@@ -1,3 +1,41 @@
 [build-system]
-requires = ["setuptools>=45", "wheel"]
+requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "pygnsslab"
+version = "0.2.0"
+description = "Modular GNSS toolkit: data download, format readers, SPP and Precise Point Positioning"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "PyGNSSLab" }]
+keywords = ["GNSS", "GPS", "Galileo", "PPP", "RINEX", "SP3", "geodesy", "positioning"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering :: GIS",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = ["numpy>=1.22"]
+
+[project.optional-dependencies]
+pandas = ["pandas>=1.4"]
+plot = ["matplotlib>=3.5"]
+dev = ["pytest>=7", "pandas>=1.4", "matplotlib>=3.5"]
+all = ["pandas>=1.4", "matplotlib>=3.5"]
+
+[project.scripts]
+pygnsslab = "pygnsslab.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/PyGNSSLab/pygnsslab"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["network: test needs internet access to GNSS archives (deselected by default)"]
+addopts = "-m 'not network'"
