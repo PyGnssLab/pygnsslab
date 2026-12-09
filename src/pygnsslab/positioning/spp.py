@@ -1,0 +1,293 @@
+"""Single point positioning (code-only, epoch-wise least squares)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Sequence
+
+import numpy as np
+
+from .. import gtime
+from ..constants import C
+from ..coords import azimuth_elevation, ecef_to_geodetic
+from ..gnss import iono_free_coefficients
+from ..io.rinex_nav import NavData
+from ..io.rinex_obs import ObsData
+from ..models import ionosphere as iono_model
+from ..models import troposphere as tropo_model
+from ..models.satellite import sagnac_rotate
+from .observables import SystemSignals, select_signals
+from .solution import PositionSolution
+
+
+@dataclass
+class SPPConfig:
+    """Options of the single point positioning engine."""
+
+    #: constellations to use (letters); those without data or orbits are skipped
+    systems: str = "GREC"
+    #: elevation cut-off angle [deg]
+    elevation_mask: float = 10.0
+    #: ``"iono-free"`` (dual-frequency), ``"klobuchar"`` (single-frequency
+    #: with the broadcast model), ``"none"`` or ``"auto"`` (dual-frequency
+    #: where two bands are available, otherwise Klobuchar)
+    ionosphere: str = "auto"
+    #: ``"saastamoinen"`` or ``"none"``
+    troposphere: str = "saastamoinen"
+    #: a priori standard deviation of a zenith pseudorange [m]
+    code_sigma: float = 0.5
+    #: additional factor on the code standard deviation per constellation
+    system_weight: Dict[str, float] = field(default_factory=lambda: {"R": 2.0, "C": 1.5})
+    max_iterations: int = 12
+    #: residuals larger than this many sigma are removed (one per iteration)
+    outlier_sigma: float = 5.0
+    #: absolute residual threshold [m] below which nothing is rejected
+    outlier_floor: float = 8.0
+    min_sats: int = 4
+    #: band digits per constellation, overriding the automatic choice
+    bands: Dict[str, Sequence[str]] = field(default_factory=dict)
+
+
+def _lsq(h: np.ndarray, v: np.ndarray, w: np.ndarray):
+    hw = h * w[:, None]
+    n = hw.T @ h
+    b = hw.T @ v
+    try:
+        q = np.linalg.inv(n)
+    except np.linalg.LinAlgError:
+        return None, None
+    return q @ b, q
+
+
+class _EpochData:
+    __slots__ = ("sats", "p", "sys_idx", "f1", "bands", "combo", "sigma_scale", "freq_ref")
+
+
+def spp(
+    obs: ObsData,
+    ephemeris,
+    nav: Optional[NavData] = None,
+    config: Optional[SPPConfig] = None,
+    initial_position: Optional[np.ndarray] = None,
+) -> PositionSolution:
+    """Compute a code-based position for every epoch of an observation file.
+
+    Parameters
+    ----------
+    obs : observation data
+    ephemeris : orbit/clock provider (:class:`~pygnsslab.orbits.broadcast.BroadcastEphemeris`
+        or :class:`~pygnsslab.orbits.precise.PreciseEphemeris`)
+    nav : navigation data providing the Klobuchar coefficients and GLONASS
+        channel numbers (optional)
+    config : processing options
+    initial_position : a priori ECEF position; defaults to the RINEX header value
+    """
+    cfg = config or SPPConfig()
+    channels = dict(obs.header.glonass_slots)
+    if nav is not None:
+        for k, v in nav.glonass_channels().items():
+            channels.setdefault(k, v)
+
+    # ---- observables per constellation -----------------------------------
+    signals: List[SystemSignals] = []
+    modes: List[str] = []
+    for system in cfg.systems:
+        if system not in obs.systems:
+            continue
+        bands = cfg.bands.get(system)
+        want_if = cfg.ionosphere in ("iono-free", "auto")
+        sig = None
+        if want_if:
+            sig = select_signals(obs, system, bands, channels)
+            if sig is not None and len(sig.bands) < 2:
+                sig = None if cfg.ionosphere == "iono-free" else sig
+        if sig is None and cfg.ionosphere != "iono-free":
+            sig = select_signals(obs, system, bands[:1] if bands else None, channels)
+            if sig is not None and len(sig.bands) > 1:
+                # keep only the first band
+                sig = SystemSignals(
+                    sig.system, sig.sats, sig.bands[:1], sig.freq[:, :1], sig.code_names[:, :1],
+                    sig.phase_names[:, :1], sig.code[:, :, :1], sig.phase[:, :, :1], sig.lli[:, :, :1],
+                    sig.snr[:, :, :1],
+                )
+        if sig is None:
+            continue
+        has_orbit = np.array([ephemeris.has(str(s)) for s in sig.sats])
+        if not has_orbit.any():
+            continue
+        signals.append(sig)
+        if len(sig.bands) >= 2 and cfg.ionosphere in ("iono-free", "auto"):
+            modes.append("if")
+        elif cfg.ionosphere in ("klobuchar", "auto"):
+            modes.append("klobuchar")
+        else:
+            modes.append("none")
+
+    sol = PositionSolution(obs.epochs, "spp")
+    sol.info["systems"] = "".join(s.system for s in signals)
+    sol.info["signals"] = {s.system: (s.bands, m) for s, m in zip(signals, modes)}
+    for s in signals:
+        sol.clock[s.system] = np.full(obs.n_epochs, np.nan)
+    if not signals:
+        return sol
+
+    klob = nav.klobuchar("G") if nav is not None else None
+    is_broadcast = getattr(ephemeris, "name", "") == "broadcast"
+
+    x = np.zeros(3)
+    if initial_position is not None and np.linalg.norm(initial_position) > 1e6:
+        x = np.asarray(initial_position, dtype=float).copy()
+    elif np.linalg.norm(obs.header.approx_position) > 1e6:
+        x = obs.header.approx_position.astype(float).copy()
+
+    el_mask = np.radians(cfg.elevation_mask)
+    for k in range(obs.n_epochs):
+        t = obs.epochs[k]
+        sats: List[str] = []
+        p_list, sys_list, f_list, scale_list, gd_a, gd_b, band_list = [], [], [], [], [], [], []
+        for isys, (sig, mode) in enumerate(zip(signals, modes)):
+            code = sig.code[k]
+            if mode == "if":
+                ok = np.isfinite(code[:, 0]) & np.isfinite(code[:, 1])
+                if not ok.any():
+                    continue
+                f1, f2 = sig.freq[ok, 0], sig.freq[ok, 1]
+                g = f1 * f1 - f2 * f2
+                a, b = f1 * f1 / g, -f2 * f2 / g
+                p = a * code[ok, 0] + b * code[ok, 1]
+                scale = np.sqrt(a * a + b * b)
+                gd_a.append(a)
+                gd_b.append(b)
+            else:
+                ok = np.isfinite(code[:, 0])
+                if not ok.any():
+                    continue
+                f1 = sig.freq[ok, 0]
+                p = code[ok, 0]
+                scale = np.ones(p.size)
+                gd_a.append(np.ones(p.size))
+                gd_b.append(np.zeros(p.size))
+            sats.extend(sig.sats[ok].tolist())
+            p_list.append(p)
+            sys_list.append(np.full(p.size, isys))
+            f_list.append(np.stack([sig.freq[ok, 0], sig.freq[ok, -1]], axis=1))
+            scale_list.append(scale * cfg.system_weight.get(sig.system, 1.0))
+            band_list.append(np.full(p.size, 1 if mode == "klobuchar" else 0))
+        if len(sats) < cfg.min_sats:
+            continue
+        p = np.concatenate(p_list)
+        sys_idx = np.concatenate(sys_list)
+        freqs = np.concatenate(f_list)
+        scale = np.concatenate(scale_list)
+        ca, cb = np.concatenate(gd_a), np.concatenate(gd_b)
+        use_klob = np.concatenate(band_list).astype(bool)
+
+        # ---- satellite states at the emission time -------------------------
+        _, clk0 = ephemeris.state(sats, t, -p / C)
+        pos, clk = ephemeris.state(sats, t, -p / C - np.nan_to_num(clk0))
+        if is_broadcast:
+            b1 = [signals[i].bands[0] for i in sys_idx]
+            b2 = [signals[i].bands[-1] for i in sys_idx]
+            gd = ca * ephemeris.group_delays(sats, t, freqs[:, 0], b1)
+            if np.any(cb != 0.0):
+                gd = gd + cb * ephemeris.group_delays(sats, t, freqs[:, 1], b2)
+            clk = clk - gd
+        good = np.isfinite(pos[:, 0]) & np.isfinite(clk) & np.isfinite(p)
+        if good.sum() < cfg.min_sats:
+            continue
+
+        # ---- iterative least squares --------------------------------------
+        active = good.copy()
+        nsys = len(signals)
+        clock = np.zeros(nsys)
+        xk = x.copy()
+        solved = False
+        q = None
+        v = None
+        for _ in range(8):  # outlier rejection passes
+            converged = False
+            for it in range(cfg.max_iterations):
+                idx = np.where(active)[0]
+                present = np.unique(sys_idx[idx])
+                if idx.size < 3 + present.size:
+                    break
+                d = pos[idx] - xk
+                tau = np.linalg.norm(d, axis=1) / C
+                prot = sagnac_rotate(pos[idx], tau)
+                d = prot - xk
+                rho = np.linalg.norm(d, axis=1)
+                e = d / rho[:, None]
+                have_pos = np.linalg.norm(xk) > 6.0e6
+                if have_pos:
+                    az, el = azimuth_elevation(xk, prot)
+                    lat, lon, hgt = ecef_to_geodetic(xk)
+                    lat, lon, hgt = float(lat), float(lon), float(hgt)
+                else:
+                    az = np.zeros(idx.size)
+                    el = np.full(idx.size, np.pi / 2)
+                    lat = lon = hgt = 0.0
+                if have_pos and it >= 1:
+                    low = el < el_mask
+                    if low.any() and (idx.size - low.sum()) >= 3 + present.size:
+                        active[idx[low]] = False
+                        continue
+                trop = np.zeros(idx.size)
+                ion = np.zeros(idx.size)
+                if have_pos and -1000.0 < hgt < 20000.0:
+                    if cfg.troposphere == "saastamoinen":
+                        zhd, zwd = tropo_model.zenith_delays(lat, hgt)
+                        trop = (zhd + zwd) * tropo_model.simple_mapping(el)
+                    kl = use_klob[idx]
+                    if kl.any() and klob is not None:
+                        ion[kl] = iono_model.klobuchar(t, lat, lon, az[kl], el[kl], klob[0], klob[1], freqs[idx[kl], 0])
+                model = rho + clock[sys_idx[idx]] - C * clk[idx] + trop + ion
+                v = p[idx] - model
+                sgm = cfg.code_sigma * scale[idx] / np.maximum(np.sin(el), 0.1)
+                w = 1.0 / (sgm * sgm)
+                h = np.zeros((idx.size, 3 + present.size))
+                h[:, :3] = -e
+                colmap = {s: j for j, s in enumerate(present)}
+                h[np.arange(idx.size), 3 + np.array([colmap[s] for s in sys_idx[idx]])] = 1.0
+                dx, q = _lsq(h, v, w)
+                if dx is None:
+                    break
+                xk = xk + dx[:3]
+                clock[present] += dx[3:]
+                if np.linalg.norm(dx[:3]) < 1e-4:
+                    converged = True
+                    # residuals after the last update
+                    v = v - h @ dx
+                    break
+            if not converged:
+                break
+            # ---- outlier test ----------------------------------------------
+            idx = np.where(active)[0]
+            dof = idx.size - (3 + present.size)
+            norm = np.abs(v) / sgm
+            worst = int(np.argmax(norm))
+            if dof > 0 and norm[worst] > cfg.outlier_sigma and abs(v[worst]) > cfg.outlier_floor:
+                active[idx[worst]] = False
+                continue
+            solved = True
+            break
+        if not solved or q is None:
+            continue
+        idx = np.where(active)[0]
+        dof = idx.size - (3 + present.size)
+        x = xk
+        sol.xyz[k] = xk
+        sol.n_sat[k] = idx.size
+        sol.rms[k] = float(np.sqrt(np.mean(v * v)))
+        s0 = float(np.sum(v * v / (sgm * sgm)) / dof) if dof > 0 else 1.0
+        cov = q[:3, :3] * max(s0, 1.0)
+        sol.cov[k] = cov
+        sol.sigma[k] = np.sqrt(np.diag(cov))
+        # PDOP from the unweighted geometry
+        try:
+            g = np.linalg.inv(h.T @ h)
+            sol.pdop[k] = float(np.sqrt(np.trace(g[:3, :3])))
+        except np.linalg.LinAlgError:
+            pass
+        for j, s in enumerate(present):
+            sol.clock[signals[s].system][k] = clock[s]
+    return sol
