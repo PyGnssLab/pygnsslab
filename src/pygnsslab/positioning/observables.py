@@ -117,18 +117,34 @@ def select_signals(
         attrs = [a for a in order if f"C{b}{a}" in have]
         if not attrs:
             continue
-        # coverage per satellite and attribute
-        cover = np.zeros((len(attrs), n_sat))
-        for ia, a in enumerate(attrs):
-            ok = np.isfinite(s.values[:, col[f"C{b}{a}"]])
-            if f"L{b}{a}" in col and (require_phase or True):
-                okl = np.isfinite(s.values[:, col[f"L{b}{a}"]])
-                ok = ok & okl if require_phase else ok
-            cover[ia] = np.bincount(s.sat_idx[ok], minlength=n_sat)
-        best = cover.max(axis=0)
-        # first attribute (in priority order) with at least 80 % of the best coverage
-        good = cover >= np.maximum(0.8 * best, 1.0)[None, :]
-        pick = np.where(good.any(axis=0), good.argmax(axis=0), -1)
+
+        def coverage(prefix: str, names: List[str]) -> np.ndarray:
+            cov = np.zeros((len(names), n_sat))
+            for ia, a in enumerate(names):
+                ok = np.isfinite(s.values[:, col[f"{prefix}{b}{a}"]])
+                cov[ia] = np.bincount(s.sat_idx[ok], minlength=n_sat)
+            return cov
+
+        def choose(cov: np.ndarray) -> np.ndarray:
+            """Index of the first entry (priority order) with at least 80 %
+            of the best coverage of each satellite; -1 if there is no data."""
+            best = cov.max(axis=0)
+            good = cov >= np.maximum(0.8 * best, 1.0)[None, :]
+            return np.where(good.any(axis=0), good.argmax(axis=0), -1)
+
+        # the code and the phase are chosen independently: many receivers
+        # report e.g. C1W together with L1C only
+        pick = choose(coverage("C", attrs))
+        pattrs = [a for a in order if f"L{b}{a}" in have]
+        ppick = choose(coverage("L", pattrs)) if pattrs else np.full(n_sat, -1)
+        if pattrs:
+            pcov = coverage("L", pattrs)
+            for k in range(n_sat):
+                # prefer the phase of the same tracking mode as the code
+                if pick[k] >= 0 and attrs[pick[k]] in pattrs:
+                    j = pattrs.index(attrs[pick[k]])
+                    if pcov[j, k] >= max(0.8 * pcov[:, k].max(), 1.0):
+                        ppick[k] = j
         for ia, a in enumerate(attrs):
             sel = np.where(pick == ia)[0]
             if sel.size == 0:
@@ -137,14 +153,19 @@ def select_signals(
             e, k = s.epoch_idx[rows], s.sat_idx[rows]
             code[e, k, ib] = s.values[rows, col[f"C{b}{a}"]]
             code_names[sel, ib] = f"C{b}{a}"
-            lname = f"L{b}{a}"
-            if lname in col:
-                phase[e, k, ib] = s.values[rows, col[lname]]
-                lli[e, k, ib] = s.lli[rows, col[lname]]
-                phase_names[sel, ib] = lname
             sname = f"S{b}{a}"
             if sname in col:
                 snr[e, k, ib] = s.values[rows, col[sname]]
+        for ia, a in enumerate(pattrs):
+            sel = np.where(ppick == ia)[0]
+            if sel.size == 0:
+                continue
+            rows = np.isin(s.sat_idx, sel)
+            e, k = s.epoch_idx[rows], s.sat_idx[rows]
+            lname = f"L{b}{a}"
+            phase[e, k, ib] = s.values[rows, col[lname]]
+            lli[e, k, ib] = s.lli[rows, col[lname]]
+            phase_names[sel, ib] = lname
         for k, sat in enumerate(s.sats):
             ch = channels.get(str(sat)) if system == "R" else None
             freq[k, ib] = frequency(system, b, ch)
