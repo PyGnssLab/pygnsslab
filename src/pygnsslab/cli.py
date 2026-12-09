@@ -1,0 +1,264 @@
+"""Command line interface: ``pygnsslab <command> ...``.
+
+Commands
+--------
+``download``  fetch observations, navigation data or products
+``info``      summarise a GNSS file (format detected automatically)
+``crx2rnx``   decompress a Hatanaka (Compact RINEX) file
+``spp``       single point positioning
+``ppp``       precise point positioning
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+from typing import List, Optional
+
+import numpy as np
+
+
+def _downloader(args):
+    from .download import Downloader
+
+    return Downloader(getattr(args, "cache", None), verbose=not getattr(args, "quiet", False))
+
+
+def _reference(args, station: Optional[str], date) -> Optional[np.ndarray]:
+    if getattr(args, "ref", None):
+        return np.array(args.ref, dtype=float)
+    if getattr(args, "ref_sinex", None):
+        from .io.sinex import read_sinex
+
+        if station:
+            return read_sinex(args.ref_sinex).coordinates(station, date)
+    if getattr(args, "compare", False) and station and date is not None:
+        from .pipeline import reference_position
+
+        return reference_position(station, date, _downloader(args))
+    return None
+
+
+# ---------------------------------------------------------------------------
+def cmd_download(args) -> int:
+    dl = _downloader(args)
+    what = args.what
+    if what == "obs":
+        if not args.station:
+            print("error: --station is required for 'download obs'", file=sys.stderr)
+            return 2
+        for s in args.station:
+            print(dl.obs(s, args.date))
+    elif what == "nav":
+        print(dl.nav(args.date, args.nav_version))
+    elif what == "products":
+        from .pipeline import default_campaign
+
+        campaign = args.campaign or (default_campaign(args.systems) if args.ac.upper() == "COD" else "OPS")
+        files = dl.ppp_products(args.date, args.ac, campaign, args.solution)
+        for key, val in files.items():
+            for p in val if isinstance(val, list) else [val]:
+                print(f"{key:6s} {p if p else '(not available)'}")
+    elif what == "antex":
+        print(dl.antex(args.date))
+    elif what in ("sp3", "clk", "erp", "bia", "dcb", "snx", "ionex", "tro"):
+        campaign = args.campaign or "OPS"
+        print(dl.product(what, args.date, args.ac, campaign, args.solution))
+    else:
+        print(f"error: unknown item {what!r}", file=sys.stderr)
+        return 2
+    return 0
+
+
+def cmd_info(args) -> int:
+    from . import io
+
+    for path in args.files:
+        kind = io.detect_format(path)
+        print(f"{path}: {kind}")
+        if kind == "unknown":
+            continue
+        obj = io.read(path)
+        if hasattr(obj, "summary"):
+            print(obj.summary())
+        elif kind == "blq":
+            print(f"  ocean loading coefficients of {len(obj)} stations: {' '.join(sorted(obj)[:20])}")
+        else:
+            print(f"  {obj!r}")
+    return 0
+
+
+def cmd_crx2rnx(args) -> int:
+    from .io.hatanaka import crx_to_rnx
+
+    for path in args.files:
+        out = crx_to_rnx(path, args.output if len(args.files) == 1 else None)
+        print(out)
+    return 0
+
+
+def _finish(sol, args, station, date) -> int:
+    ref = _reference(args, station, date)
+    print(sol.summary(ref))
+    if args.out:
+        sol.write_csv(args.out, ref)
+        print(f"epoch solutions written to {args.out}")
+    return 0 if sol.valid.any() else 1
+
+
+def cmd_spp(args) -> int:
+    from .pipeline import spp_auto, spp_files
+    from .positioning.spp import SPPConfig
+
+    cfg = SPPConfig(systems=args.systems, elevation_mask=args.elevation, ionosphere=args.ionosphere)
+    target = args.target
+    if Path(target).exists():
+        nav = args.nav
+        if not nav:
+            from .io.rinex_obs import read_rinex_obs
+
+            obs = read_rinex_obs(target)
+            nav = [_downloader(args).nav(obs.epochs[0])]
+            sol = spp_files(obs, nav, cfg)
+        else:
+            sol = spp_files(target, nav, cfg)
+        station = sol.info.get("station")
+        date = sol.epochs[0] if sol.epochs.size else None
+    else:
+        if not args.date:
+            print("error: give an observation file, or a station id together with --date", file=sys.stderr)
+            return 2
+        sol = spp_auto(target, args.date, cfg, _downloader(args))
+        station, date = target, args.date
+    return _finish(sol, args, station, date)
+
+
+def cmd_ppp(args) -> int:
+    from .pipeline import ppp_auto, ppp_files
+    from .positioning.ppp import PPPConfig
+
+    cfg = PPPConfig(
+        systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
+        estimate_gradients=args.gradients,
+    )
+    target = args.target
+    if Path(target).exists():
+        if args.sp3:
+            sol = ppp_files(target, args.sp3, args.clk, args.antex, args.bias, args.erp, args.blq, cfg)
+        else:
+            from .io.rinex_obs import read_rinex_obs
+
+            obs = read_rinex_obs(target)
+            sol = ppp_auto(
+                obs.header.station, obs.epochs[0], ac=args.ac, campaign=args.campaign, solution=args.solution,
+                config=cfg, downloader=_downloader(args), obs=obs, blq=args.blq,
+            )
+        station = sol.info.get("station")
+        date = sol.epochs[0] if sol.epochs.size else None
+    else:
+        if not args.date:
+            print("error: give an observation file, or a station id together with --date", file=sys.stderr)
+            return 2
+        sol = ppp_auto(
+            target, args.date, ac=args.ac, campaign=args.campaign, solution=args.solution, config=cfg,
+            downloader=_downloader(args), blq=args.blq,
+        )
+        station, date = target, args.date
+    print(f"products: {sol.info.get('products', 'user files')}   constellations: {sol.info.get('systems')}")
+    return _finish(sol, args, station, date)
+
+
+# ---------------------------------------------------------------------------
+def build_parser() -> argparse.ArgumentParser:
+    from . import __version__
+
+    p = argparse.ArgumentParser(prog="pygnsslab", description="GNSS data handling and positioning toolkit")
+    p.add_argument("--version", action="version", version=f"pygnsslab {__version__}")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    def common(sp):
+        sp.add_argument("--cache", help="data cache directory (default: $PYGNSSLAB_DATA or ~/.pygnsslab)")
+        sp.add_argument("-q", "--quiet", action="store_true", help="do not print downloads")
+
+    def product_opts(sp):
+        sp.add_argument("--ac", default="COD", help="analysis centre of the products (COD, IGS, ...)")
+        sp.add_argument("--campaign", default=None, help="OPS or MGX (default: chosen from the constellations)")
+        sp.add_argument("--solution", default="FIN", help="FIN, RAP or ULT")
+
+    def output_opts(sp):
+        sp.add_argument("--out", help="write the epoch solutions to this CSV file")
+        sp.add_argument("--ref", nargs=3, type=float, metavar=("X", "Y", "Z"), help="reference ECEF coordinates [m]")
+        sp.add_argument("--ref-sinex", help="SINEX file with reference coordinates")
+        sp.add_argument("--compare", action="store_true",
+                        help="compare with the CODE daily SINEX / IGS20 coordinates of the station")
+
+    d = sub.add_parser("download", help="download data or products")
+    d.add_argument("what", help="obs, nav, products, antex, sp3, clk, erp, bia, dcb, snx, ionex or tro")
+    d.add_argument("date", help="day, e.g. 2024-04-09 or '2024 100'")
+    d.add_argument("-s", "--station", nargs="+", help="station id(s) for 'obs'")
+    d.add_argument("--systems", default="G", help="constellations the products must cover")
+    d.add_argument("--nav-version", type=int, default=3, choices=(2, 3, 4))
+    product_opts(d)
+    common(d)
+    d.set_defaults(func=cmd_download)
+
+    i = sub.add_parser("info", help="summarise GNSS files")
+    i.add_argument("files", nargs="+")
+    i.set_defaults(func=cmd_info)
+
+    c = sub.add_parser("crx2rnx", help="decompress Hatanaka files")
+    c.add_argument("files", nargs="+")
+    c.add_argument("-o", "--output", help="output file (single input only)")
+    c.set_defaults(func=cmd_crx2rnx)
+
+    s = sub.add_parser("spp", help="single point positioning")
+    s.add_argument("target", help="RINEX observation file, or a station id (with --date)")
+    s.add_argument("--date", help="day to process when a station id is given")
+    s.add_argument("--nav", nargs="+", help="navigation file(s); downloaded if omitted")
+    s.add_argument("--systems", default="GREC")
+    s.add_argument("--elevation", type=float, default=10.0, help="elevation mask [deg]")
+    s.add_argument("--ionosphere", default="auto", choices=("auto", "iono-free", "klobuchar", "none"))
+    output_opts(s)
+    common(s)
+    s.set_defaults(func=cmd_spp)
+
+    q = sub.add_parser("ppp", help="precise point positioning")
+    q.add_argument("target", help="RINEX observation file, or a station id (with --date)")
+    q.add_argument("--date", help="day to process when a station id is given")
+    q.add_argument("--systems", default="G", help="constellations, e.g. G, GE, GREC")
+    q.add_argument("--mode", default="static", choices=("static", "kinematic"))
+    q.add_argument("--elevation", type=float, default=7.0, help="elevation mask [deg]")
+    q.add_argument("--interval", type=float, default=None, help="decimate the observations to this interval [s]")
+    q.add_argument("--gradients", action="store_true", help="estimate tropospheric gradients")
+    q.add_argument("--sp3", nargs="+", help="orbit file(s); products are downloaded if omitted")
+    q.add_argument("--clk", nargs="+", help="clock file(s)")
+    q.add_argument("--antex", help="ANTEX file")
+    q.add_argument("--bias", nargs="+", help="bias file(s)")
+    q.add_argument("--erp", nargs="+", help="Earth rotation parameter file(s)")
+    q.add_argument("--blq", help="ocean loading coefficients (BLQ)")
+    product_opts(q)
+    output_opts(q)
+    common(q)
+    q.set_defaults(func=cmd_ppp)
+    return p
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return int(args.func(args) or 0)
+    except KeyboardInterrupt:
+        return 130
+    except Exception as exc:  # report cleanly instead of a traceback
+        from .download import DownloadError
+        from .io.common import FormatError
+
+        if isinstance(exc, (DownloadError, FormatError, FileNotFoundError, ValueError)):
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        raise
+
+
+if __name__ == "__main__":
+    sys.exit(main())

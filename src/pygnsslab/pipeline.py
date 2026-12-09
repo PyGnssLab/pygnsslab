@@ -1,0 +1,198 @@
+"""High-level processing functions tying readers, download and engines
+together.
+
+Typical use::
+
+    from pygnsslab import pipeline
+    sol = pipeline.ppp_auto("WTZR", "2024-04-09", systems="GE")
+    print(sol.summary())
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Union
+
+import numpy as np
+
+from .download import Downloader, DownloadError
+from .io.antex import Antex, read_antex
+from .io.bias import BiasData, read_bias
+from .io.erp import ERP, read_erp
+from .io.rinex_clk import read_rinex_clk
+from .io.rinex_nav import NavData, read_rinex_nav
+from .io.rinex_obs import ObsData, read_rinex_obs
+from .io.sp3 import read_sp3
+from .orbits.broadcast import BroadcastEphemeris
+from .orbits.precise import PreciseEphemeris
+from .positioning.ppp import PPPConfig, ppp
+from .positioning.solution import PositionSolution
+from .positioning.spp import SPPConfig, spp
+
+PathLike = Union[str, Path]
+
+
+@dataclass
+class Products:
+    """Precise products loaded into memory."""
+
+    ephemeris: PreciseEphemeris
+    antex: Optional[Antex] = None
+    bias: Optional[BiasData] = None
+    erp: Optional[ERP] = None
+    files: Dict[str, object] = field(default_factory=dict)
+
+
+def _as_list(x) -> List:
+    if x is None:
+        return []
+    if isinstance(x, (str, Path)):
+        return [x]
+    return list(x)
+
+
+def load_products(
+    sp3: Union[PathLike, Sequence[PathLike]],
+    clk: Union[PathLike, Sequence[PathLike], None] = None,
+    antex: Optional[PathLike] = None,
+    bias: Union[PathLike, Sequence[PathLike], None] = None,
+    erp: Union[PathLike, Sequence[PathLike], None] = None,
+) -> Products:
+    """Read precise products from files.
+
+    Several SP3 / clock / ERP files (e.g. three consecutive days) may be
+    given; they are merged.
+    """
+    orbit = read_sp3(*_as_list(sp3))
+    clock = read_rinex_clk(*_as_list(clk)) if _as_list(clk) else None
+    return Products(
+        ephemeris=PreciseEphemeris(orbit, clock),
+        antex=read_antex(antex) if antex else None,
+        bias=read_bias(*_as_list(bias)) if _as_list(bias) else None,
+        erp=read_erp(*_as_list(erp)) if _as_list(erp) else None,
+        files={"sp3": _as_list(sp3), "clk": _as_list(clk), "antex": antex, "bias": _as_list(bias), "erp": _as_list(erp)},
+    )
+
+
+def ppp_files(
+    obs: Union[PathLike, ObsData],
+    sp3,
+    clk=None,
+    antex=None,
+    bias=None,
+    erp=None,
+    blq=None,
+    config: Optional[PPPConfig] = None,
+    initial_position=None,
+) -> PositionSolution:
+    """PPP of one observation file with products given as file paths."""
+    data = obs if isinstance(obs, ObsData) else read_rinex_obs(obs)
+    prod = load_products(sp3, clk, antex, bias, erp)
+    blq_rec = _station_blq(blq, data.header.station) if blq is not None else None
+    sol = ppp(data, prod.ephemeris, prod.antex, prod.bias, prod.erp, blq_rec, config, initial_position)
+    sol.info["station"] = data.header.station
+    sol.info["files"] = prod.files
+    return sol
+
+
+def _station_blq(blq, station: str):
+    """Accept BLQ coefficients as a file path, a parsed table or one record."""
+    if isinstance(blq, (str, Path)):
+        from .io.blq import read_blq
+
+        blq = read_blq(blq)
+    if isinstance(blq, dict) and "amplitude" in blq:
+        return blq
+    if isinstance(blq, dict):
+        return blq.get(station.upper()[:4])
+    return None
+
+
+def default_campaign(systems: str) -> str:
+    """CODE solution covering the requested constellations: the operational
+    one for GPS/GLONASS/Galileo, the MGEX one otherwise."""
+    return "OPS" if set(systems) <= set("GRE") else "MGX"
+
+
+def ppp_auto(
+    station: str,
+    date,
+    systems: str = "G",
+    mode: str = "static",
+    ac: str = "COD",
+    campaign: Optional[str] = None,
+    solution: str = "FIN",
+    config: Optional[PPPConfig] = None,
+    downloader: Optional[Downloader] = None,
+    obs: Union[PathLike, ObsData, None] = None,
+    blq=None,
+) -> PositionSolution:
+    """Download everything needed and run PPP for one station and day.
+
+    Parameters
+    ----------
+    station : station id (``"WTZR"`` or ``"WTZR00DEU"``)
+    date : day to process
+    systems, mode : shortcuts for the corresponding :class:`PPPConfig`
+        fields (ignored if ``config`` is given)
+    ac, campaign, solution : product line, e.g. ``("COD", "OPS", "FIN")`` or
+        ``("IGS", "OPS", "FIN")``; ``campaign`` defaults to the one that
+        covers the requested constellations
+    obs : use this observation file instead of downloading one
+    """
+    dl = downloader or Downloader()
+    cfg = config or PPPConfig(systems=systems, mode=mode)
+    if campaign is None:
+        campaign = default_campaign(cfg.systems) if ac.upper() == "COD" else "OPS"
+    files = dl.ppp_products(date, ac, campaign, solution)
+    obs_path = obs if obs is not None else dl.obs(station, date)
+    sol = ppp_files(
+        obs_path, files["sp3"], files.get("clk"), files.get("antex"), files.get("bias"), files.get("erp"),
+        blq=blq, config=cfg,
+    )
+    sol.info["products"] = f"{ac.upper()} {campaign} {solution}"
+    return sol
+
+
+def spp_files(
+    obs: Union[PathLike, ObsData], nav: Union[PathLike, Sequence[PathLike], NavData], config: Optional[SPPConfig] = None
+) -> PositionSolution:
+    """Single point positioning with broadcast ephemerides from files."""
+    data = obs if isinstance(obs, ObsData) else read_rinex_obs(obs)
+    navd = nav if isinstance(nav, NavData) else read_rinex_nav(*_as_list(nav))
+    sol = spp(data, BroadcastEphemeris(navd), navd, config)
+    sol.info["station"] = data.header.station
+    return sol
+
+
+def spp_auto(
+    station: str, date, config: Optional[SPPConfig] = None, downloader: Optional[Downloader] = None
+) -> PositionSolution:
+    """Download the observation and navigation files of a station and day
+    and compute single point positions."""
+    dl = downloader or Downloader()
+    return spp_files(dl.obs(station, date), dl.nav(date), config)
+
+
+def reference_position(station: str, date, downloader: Optional[Downloader] = None) -> Optional[np.ndarray]:
+    """Reference coordinates of a station for comparison purposes.
+
+    Tries the CODE daily SINEX solution of the day first and falls back to
+    the IGS20 reference frame propagated to the date.  Returns ``None`` if
+    the station is in neither.
+    """
+    from .io.sinex import read_sinex
+
+    dl = downloader or Downloader()
+    sta = station.upper()[:4]
+    try:
+        xyz = read_sinex(dl.sinex(date)).coordinates(sta)
+        if xyz is not None:
+            return xyz
+    except (DownloadError, ValueError):
+        pass
+    try:
+        return read_sinex(dl.reference_frame()).coordinates(sta, date)
+    except (DownloadError, ValueError):
+        return None

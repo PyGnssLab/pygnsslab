@@ -1,0 +1,132 @@
+"""Readers for GNSS file formats.
+
+=====================  ==========================================  =====================
+format                 reader                                      result
+=====================  ==========================================  =====================
+RINEX observation      :func:`read_rinex_obs`                      :class:`ObsData`
+  2.x / 3.x / 4.x,
+  Hatanaka compressed
+RINEX navigation       :func:`read_rinex_nav`                      :class:`NavData`
+  2.x / 3.x / 4.x
+RINEX meteorological   :func:`read_rinex_met`                      :class:`MetData`
+RINEX clock            :func:`read_rinex_clk`                      :class:`ClockData`
+SP3 a/b/c/d            :func:`read_sp3`                            :class:`SP3`
+ANTEX                  :func:`read_antex`                          :class:`Antex`
+SINEX                  :func:`read_sinex`                          :class:`SinexSolution`
+SINEX_TRO              :func:`read_sinex_tro`                      :class:`TropoSolution`
+SINEX-BIAS, CODE DCB   :func:`read_bias`                           :class:`BiasData`
+IONEX                  :func:`read_ionex`                          :class:`Ionex`
+ERP / IERS EOP         :func:`read_erp`                            :class:`ERP`
+BLQ ocean loading      :func:`read_blq`                            dict
+=====================  ==========================================  =====================
+
+All readers accept gzip, Unix-compress (``.Z``), bzip2, xz and zip
+compressed files; the compression is detected from the content.
+:func:`read` detects the format as well.
+"""
+
+from __future__ import annotations
+
+from .antex import Antenna, Antex, read_antex
+from .bias import BiasData, read_bias
+from .blq import read_blq
+from .common import FormatError, decompress_file, read_lines, read_text
+from .erp import ERP, read_erp, read_leap_seconds
+from .hatanaka import crx_to_rnx, crx_to_rnx_lines
+from .ionex import Ionex, read_ionex
+from .rinex_clk import ClockData, read_rinex_clk
+from .rinex_met import MetData, read_rinex_met
+from .rinex_nav import EphemerisTable, NavData, read_rinex_nav
+from .rinex_obs import ObsData, ObsHeader, read_rinex_obs
+from .sinex import SinexSolution, TropoSolution, read_sinex, read_sinex_blocks, read_sinex_tro
+from .sp3 import SP3, read_sp3
+
+__all__ = [
+    "Antenna", "Antex", "BiasData", "ClockData", "ERP", "EphemerisTable", "FormatError", "Ionex",
+    "MetData", "NavData", "ObsData", "ObsHeader", "SP3", "SinexSolution", "TropoSolution",
+    "crx_to_rnx", "crx_to_rnx_lines", "decompress_file", "detect_format", "read", "read_antex",
+    "read_bias", "read_blq", "read_erp", "read_ionex", "read_leap_seconds", "read_lines",
+    "read_rinex_clk", "read_rinex_met", "read_rinex_nav", "read_rinex_obs", "read_sinex",
+    "read_sinex_blocks", "read_sinex_tro", "read_sp3", "read_text",
+]
+
+
+def detect_format(path) -> str:
+    """Identify a GNSS file from its first lines.
+
+    Returns one of ``"rinex_obs"``, ``"rinex_nav"``, ``"rinex_met"``,
+    ``"rinex_clk"``, ``"sp3"``, ``"antex"``, ``"sinex"``, ``"sinex_tro"``,
+    ``"bias"``, ``"ionex"``, ``"erp"``, ``"blq"`` or ``"unknown"``.
+    """
+    import gzip
+
+    # read only the beginning of the file: SINEX files can be huge
+    with open(path, "rb") as fh:
+        magic = fh.read(2)
+    if magic == b"\x1f\x8b":
+        with gzip.open(path, "rb") as fh:
+            head = fh.read(4096)
+    elif magic == b"\x1f\x9d":
+        from .common import read_bytes
+
+        head = read_bytes(path)[:4096]
+    else:
+        with open(path, "rb") as fh:
+            head = fh.read(4096)
+    lines = head.decode("ascii", "replace").splitlines()
+    if not lines:
+        return "unknown"
+    first = lines[0]
+    label = first[60:80]
+    if "CRINEX VERS" in label:
+        return "rinex_obs"
+    if "RINEX VERSION / TYPE" in first:
+        # file type letter: column 21 (or 22 in RINEX clock 3.04)
+        kind = (first[9:40].strip()[:1] or " ").upper()
+        if kind == "C":
+            return "rinex_clk"
+        return {"O": "rinex_obs", "M": "rinex_met"}.get(kind, "rinex_nav")
+    if "IONEX VERSION / TYPE" in first:
+        return "ionex"
+    if "ANTEX VERSION / SYST" in first:
+        return "antex"
+    if first.startswith("%=SNX"):
+        return "sinex"
+    if first.startswith("%=TRO"):
+        return "sinex_tro"
+    if first.startswith("%=BIA"):
+        return "bias"
+    if first.startswith("#") and len(first) > 2 and first[1] in "abcd" and first[2] in "PV":
+        return "sp3"
+    if first.startswith("$$"):
+        return "blq"
+    text = "\n".join(lines[:12]).lower()
+    if first.lower().startswith("version 2") or ("mjd" in text and ("xpole" in text or "x-pole" in text)):
+        return "erp"
+    if "dcb" in text and "code" in text:
+        return "bias"
+    return "unknown"
+
+
+_READERS = {
+    "rinex_obs": read_rinex_obs,
+    "rinex_nav": read_rinex_nav,
+    "rinex_met": read_rinex_met,
+    "rinex_clk": read_rinex_clk,
+    "sp3": read_sp3,
+    "antex": read_antex,
+    "sinex": read_sinex,
+    "sinex_tro": read_sinex_tro,
+    "bias": read_bias,
+    "ionex": read_ionex,
+    "erp": read_erp,
+    "blq": read_blq,
+}
+
+
+def read(path):
+    """Read any supported GNSS file, detecting its format from the content."""
+    kind = detect_format(path)
+    if kind == "unknown":
+        raise FormatError(f"cannot identify the format of {path}")
+    return _READERS[kind](path)

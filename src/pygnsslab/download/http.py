@@ -1,0 +1,129 @@
+"""Minimal HTTP(S) client for GNSS archives (standard library only).
+
+Honours the usual proxy and certificate environment variables
+(``HTTPS_PROXY``, ``SSL_CERT_FILE``).  NASA Earthdata (CDDIS) logins are
+taken from ``~/.netrc`` (machine ``urs.earthdata.nasa.gov``).
+"""
+
+from __future__ import annotations
+
+import html
+import http.cookiejar
+import netrc
+import os
+import re
+import shutil
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Dict, List, Optional
+
+USER_AGENT = "pygnsslab"
+_HREF = re.compile(r'href\s*=\s*["\']([^"\'#?]+)["\']', re.IGNORECASE)
+
+
+class DownloadError(IOError):
+    """A file could not be retrieved."""
+
+
+class HttpClient:
+    """Fetch files and directory listings with retries and a listing cache."""
+
+    def __init__(self, timeout: float = 120.0, retries: int = 3, verbose: bool = False):
+        self.timeout = timeout
+        self.retries = retries
+        self.verbose = verbose
+        self._listing: Dict[str, List[str]] = {}
+        handlers = [urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())]
+        # Earthdata login (CDDIS): basic authentication from ~/.netrc
+        try:
+            auth = netrc.netrc().authenticators("urs.earthdata.nasa.gov")
+        except (FileNotFoundError, netrc.NetrcParseError, OSError):
+            auth = None
+        if auth:
+            mgr = urllib.request.HTTPPasswordMgrWithDefaultRealm()
+            mgr.add_password(None, "https://urs.earthdata.nasa.gov", auth[0], auth[2])
+            handlers.append(urllib.request.HTTPBasicAuthHandler(mgr))
+        self.has_earthdata_login = bool(auth)
+        self._opener = urllib.request.build_opener(*handlers)
+        self._opener.addheaders = [("User-Agent", USER_AGENT)]
+
+    def _log(self, msg: str) -> None:
+        if self.verbose:
+            print(msg, flush=True)
+
+    def _open(self, url: str):
+        last: Optional[Exception] = None
+        for attempt in range(self.retries):
+            try:
+                return self._opener.open(url, timeout=self.timeout)
+            except urllib.error.HTTPError as exc:
+                if exc.code in (400, 401, 403, 404, 410):
+                    raise DownloadError(f"HTTP {exc.code} for {url}") from exc
+                last = exc
+            except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+                last = exc
+            time.sleep(1.5 * (attempt + 1))
+        raise DownloadError(f"cannot fetch {url}: {last}")
+
+    def exists(self, url: str) -> bool:
+        """True if the URL can be opened."""
+        try:
+            with self._open(url) as resp:
+                resp.read(1)
+            return True
+        except DownloadError:
+            return False
+
+    def list_dir(self, url: str) -> List[str]:
+        """File and directory names of an HTML directory index.
+
+        Returns an empty list if the page cannot be read (some archives do
+        not offer listings).
+        """
+        if not url.endswith("/"):
+            url += "/"
+        if url in self._listing:
+            return self._listing[url]
+        names: List[str] = []
+        try:
+            with self._open(url) as resp:
+                text = resp.read().decode("utf-8", "replace")
+            for m in _HREF.finditer(text):
+                name = html.unescape(m.group(1))
+                if name.startswith(("http://", "https://", "/", "..", "mailto:")):
+                    continue
+                names.append(name)
+        except DownloadError:
+            names = []
+        self._listing[url] = names
+        return names
+
+    def fetch(self, url: str, dest: Path, overwrite: bool = False) -> Path:
+        """Download ``url`` to ``dest`` (atomically); existing files are kept."""
+        dest = Path(dest)
+        if dest.exists() and dest.stat().st_size > 0 and not overwrite:
+            return dest
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        self._log(f"downloading {url}")
+        with self._open(url) as resp:
+            ctype = resp.headers.get("Content-Type", "")
+            fd, tmp = tempfile.mkstemp(dir=str(dest.parent), prefix=".part-")
+            try:
+                with os.fdopen(fd, "wb") as out:
+                    shutil.copyfileobj(resp, out, 1 << 16)
+                # a login page instead of the file (CDDIS without credentials)
+                if "text/html" in ctype and not dest.name.lower().endswith((".html", ".htm")):
+                    with open(tmp, "rb") as fh:
+                        head = fh.read(512).lower()
+                    if b"<html" in head or b"<!doctype html" in head:
+                        raise DownloadError(
+                            f"{url} returned an HTML page instead of the file (authentication required?)"
+                        )
+                os.replace(tmp, dest)
+            finally:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+        return dest
