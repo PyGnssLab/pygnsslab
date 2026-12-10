@@ -281,3 +281,45 @@ def test_quality_check(data):
     col = np.argmax(np.isfinite(mp1).sum(axis=0))
     v = mp1[:, col][np.isfinite(mp1[:, col])]
     assert np.std(np.diff(v)) < 1.0
+
+
+def test_spp_pdop_limit(data, obs):
+    nav = io.read_rinex_nav(data / "brdc1000.24n.gz")
+    sub = obs.select(interval=900)
+    ok = spp(sub, BroadcastEphemeris(nav), nav, SPPConfig(systems="G"))
+    none = spp(sub, BroadcastEphemeris(nav), nav, SPPConfig(systems="G", max_pdop=0.5))
+    assert ok.valid.all() and not none.valid.any()
+
+
+def test_plots(data, zimm_ref, tmp_path):
+    pytest.importorskip("matplotlib")
+    from pygnsslab import plot
+
+    files = {k: data / v for k, v in PRODUCTS.items()}
+    sol = pipeline.ppp_files(data / OBS, config=PPPConfig(mode="kinematic", interval=120.0), **files)
+    for name, fn in (
+        ("pos.png", lambda p: plot.position_series(sol, zimm_ref, p)),
+        ("pos_own.png", lambda p: plot.position_series(sol, None, p, theme="dark")),
+        ("res.png", lambda p: plot.residuals(sol, "phase", p)),
+        ("code.png", lambda p: plot.residuals(sol, "code", p)),
+        ("sky.png", lambda p: plot.skyplot(sol, p)),
+        ("ztd.png", lambda p: plot.troposphere(sol, p)),
+        ("report.png", lambda p: plot.report(sol, zimm_ref, p)),
+        ("report.svg", lambda p: plot.report(sol, zimm_ref, p, theme="dark")),
+    ):
+        fig = fn(tmp_path / name)
+        assert (tmp_path / name).stat().st_size > 5000, name
+        assert len(fig.axes) >= 1
+    # the three position panels carry the data of the solution
+    fig = plot.position_series(sol, zimm_ref)
+    line = fig.axes[2].lines[-1]
+    assert len(line.get_ydata()) == sol.epochs.size
+    # code-only solutions get a report too, but no residual plot
+    nav = io.read_rinex_nav(data / "brdc1000.24n.gz")
+    s = spp(io.read_rinex_obs(data / OBS).select(interval=300), BroadcastEphemeris(nav), nav, SPPConfig(systems="G"))
+    plot.report(s, zimm_ref, tmp_path / "spp.png")
+    assert (tmp_path / "spp.png").stat().st_size > 5000
+    with pytest.raises(ValueError):
+        plot.residuals(s)
+    with pytest.raises(ValueError):
+        plot.skyplot(s)

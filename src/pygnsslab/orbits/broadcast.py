@@ -163,9 +163,13 @@ class BroadcastEphemeris:
             "I": ("LNAV",), "R": None, "S": None,
         }
         self._sat_rows: Dict[str, Optional[tuple]] = {}
-        #: maximum age of an ephemeris [s] per constellation
-        self._max_age: Dict[str, float] = {"G": 10800.0, "J": 10800.0, "E": 10800.0, "C": 10800.0,
-                                           "I": 10800.0, "R": 2700.0, "S": 600.0}
+        #: validity window per constellation: seconds an ephemeris may be
+        #: used after / before its reference epoch
+        self._validity: Dict[str, Tuple[float, float]] = {
+            "G": (7500.0, 7500.0), "J": (7500.0, 7500.0), "I": (7500.0, 7500.0),
+            "E": (14400.0, 600.0), "C": (7200.0, 600.0),
+            "R": (1500.0, 1500.0), "S": (600.0, 600.0),
+        }
 
     def has(self, sat: str) -> bool:
         return self._prepared(sat) is not None
@@ -197,19 +201,35 @@ class BroadcastEphemeris:
         return out
 
     def _select(self, sat: str, t) -> Optional[int]:
+        """Record to use for ``sat`` at epoch ``t`` (None if none is valid).
+
+        GPS, QZSS, NavIC and GLONASS ephemerides are fitted around their
+        reference epoch, so the nearest one is taken.  Galileo and BeiDou
+        ephemerides are predictions that start at the reference epoch and
+        degrade quickly before it, so the latest one that is not in the
+        future is taken.
+        """
         prep = self._prepared(sat)
         if prep is None:
             return None
         rows, toe = prep
         tn = int(np.datetime64(t, "ns").astype(np.int64))
         k = int(np.searchsorted(toe, tn))
-        if k <= 0:
+        back, ahead = self._validity.get(sat[0], (7500.0, 7500.0))
+        if sat[0] in "EC":
+            # latest record whose reference epoch is at most ``ahead`` in the future
+            k = int(np.searchsorted(toe, tn + int(ahead * 1e9), side="right")) - 1
+            if k < 0:
+                return None
+            best = k
+        elif k <= 0:
             best = 0
         elif k >= toe.size:
             best = toe.size - 1
         else:
             best = k if (toe[k] - tn) < (tn - toe[k - 1]) else k - 1
-        if abs(int(toe[best]) - tn) > self._max_age.get(sat[0], 10800.0) * 1e9:
+        age = (tn - int(toe[best])) / 1e9          # > 0: reference epoch in the past
+        if age > back or -age > ahead:
             return None
         return int(rows[best])
 

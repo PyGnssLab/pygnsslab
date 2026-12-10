@@ -44,6 +44,8 @@ class SPPConfig:
     #: absolute residual threshold [m] below which nothing is rejected
     outlier_floor: float = 8.0
     min_sats: int = 4
+    #: epochs with a position dilution of precision above this are not solved
+    max_pdop: float = 20.0
     #: band digits per constellation, overriding the automatic choice
     bands: Dict[str, Sequence[str]] = field(default_factory=dict)
 
@@ -274,20 +276,24 @@ def spp(
             continue
         idx = np.where(active)[0]
         dof = idx.size - (3 + present.size)
+        # PDOP from the unweighted geometry
+        pdop = np.nan
+        try:
+            g = np.linalg.inv(h.T @ h)
+            pdop = float(np.sqrt(np.trace(g[:3, :3])))
+        except np.linalg.LinAlgError:
+            pass
+        if not np.isfinite(pdop) or pdop > cfg.max_pdop:
+            continue
         x = xk
         sol.xyz[k] = xk
         sol.n_sat[k] = idx.size
+        sol.pdop[k] = pdop
         sol.rms[k] = float(np.sqrt(np.mean(v * v)))
         s0 = float(np.sum(v * v / (sgm * sgm)) / dof) if dof > 0 else 1.0
         cov = q[:3, :3] * max(s0, 1.0)
         sol.cov[k] = cov
         sol.sigma[k] = np.sqrt(np.diag(cov))
-        # PDOP from the unweighted geometry
-        try:
-            g = np.linalg.inv(h.T @ h)
-            sol.pdop[k] = float(np.sqrt(np.trace(g[:3, :3])))
-        except np.linalg.LinAlgError:
-            pass
         for j, s in enumerate(present):
             sol.clock[signals[s].system][k] = clock[s]
     return sol

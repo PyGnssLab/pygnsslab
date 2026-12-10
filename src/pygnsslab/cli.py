@@ -136,6 +136,11 @@ def _finish(sol, args, station, date) -> int:
     if args.out:
         sol.write_csv(args.out, ref)
         print(f"epoch solutions written to {args.out}")
+    if args.plot:
+        from . import plot
+
+        plot.report(sol, ref, args.plot)
+        print(f"overview figure written to {args.plot}")
     return 0 if sol.valid.any() else 1
 
 
@@ -229,6 +234,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     def output_opts(sp):
         sp.add_argument("--out", help="write the epoch solutions to this CSV file")
+        sp.add_argument("--plot", help="write an overview figure to this file (PNG, PDF or SVG; needs matplotlib)")
         sp.add_argument("--ref", nargs=3, type=float, metavar=("X", "Y", "Z"), help="reference ECEF coordinates [m]")
         sp.add_argument("--ref-sinex", help="SINEX file with reference coordinates")
         sp.add_argument("--compare", action="store_true",

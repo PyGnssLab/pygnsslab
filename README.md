@@ -44,7 +44,7 @@ helpers).
 
 | format | reader | notes |
 |---|---|---|
-| RINEX observation 2.x / 3.x / 4.x | `read_rinex_obs` | Hatanaka (CRINEX 1 and 3) decompression built in; RINEX 2 types are mapped to RINEX 3 codes |
+| RINEX observation 2.x / 3.x / 4.x | `read_rinex_obs`, `write_rinex_obs` | Hatanaka (CRINEX 1 and 3) decompression built in; RINEX 2 types are mapped to RINEX 3 codes; writing as RINEX 3 |
 | RINEX navigation 2.x / 3.x / 4.x | `read_rinex_nav` | GPS, GLONASS, Galileo, BeiDou, QZSS, NavIC, SBAS; RINEX 4 EPH/STO/EOP/ION records |
 | RINEX meteorological | `read_rinex_met` | |
 | RINEX clock 2.x – 3.04 | `read_rinex_clk` | satellite clocks, optional station clocks |
@@ -88,7 +88,7 @@ dl.product("sp3", "2010-04-10", ac="IGS")    # legacy name: igs15786.sp3.Z
 
 **SPP** — epoch-wise weighted least squares on pseudoranges, broadcast or
 precise orbits, ionosphere-free or Klobuchar, Saastamoinen troposphere,
-one clock per constellation, outlier rejection.
+one clock per constellation, outlier rejection, PDOP limit.
 
 **PPP** — extended Kalman filter on undifferenced ionosphere-free code and
 phase observations:
@@ -100,7 +100,8 @@ phase observations:
 * Rauch-Tung-Striebel smoother after the forward filter (default in kinematic
   mode), so every epoch benefits from the whole data set
 * float ambiguities, re-initialised at cycle slips (geometry-free,
-  Melbourne-Wübbena, loss-of-lock flags, gaps, and a post-fit residual test)
+  Melbourne-Wübbena, loss-of-lock flags, gaps, and a post-fit residual test);
+  millisecond receiver clock jumps are repaired beforehand
 * models: SP3/clock interpolation, satellite and receiver antenna phase
   centre offsets and variations, nominal yaw attitude, phase wind-up,
   relativistic clock and Shapiro corrections, Sagnac effect, troposphere
@@ -109,15 +110,30 @@ phase observations:
   Earth tides, pole tide, ocean tide loading (from a BLQ file), satellite code
   biases (OSB or DSB)
 
+### Quality check, editing and plots
+
+* `pygnsslab.preprocess.quality.quality_check` — data completeness, cycle
+  slips, code multipath (MP1 / MP2) and signal strength per constellation and
+  satellite; millisecond clock jumps
+* `pygnsslab.io.write_rinex_obs` — write observations as RINEX 3; with
+  `ObsData.select()` this decimates, cuts and filters files and converts
+  RINEX 2 / Hatanaka input
+* `pygnsslab.plot` (needs matplotlib) — position time series, residuals
+  against elevation, sky plots, zenith delay and a one-page report:
+
+![Kinematic PPP of WTZR, 2024-04-09, four constellations](docs/images/wtzr_kinematic_ppp.png)
+
 ## Command line
 
 ```bash
 pygnsslab download obs 2024-04-09 --station WTZR ZIMM
 pygnsslab download products 2024-04-09 --ac COD --systems GE
 pygnsslab info WTZR00DEU_R_20241000000_01D_30S_MO.crx.gz
+pygnsslab qc WTZR00DEU_R_20241000000_01D_30S_MO.crx.gz --satellites
 pygnsslab crx2rnx file.crx.gz
+pygnsslab convert file.crx.gz -o file_5min_GE.rnx --interval 300 --systems GE
 pygnsslab spp WTZR --date 2024-04-09
-pygnsslab ppp WTZR --date 2024-04-09 --systems GE --compare --out wtzr.csv
+pygnsslab ppp WTZR --date 2024-04-09 --systems GE --compare --out wtzr.csv --plot wtzr.png
 pygnsslab ppp myfile.rnx --mode kinematic            # products are downloaded for the file's date
 pygnsslab ppp myfile.rnx --mode kinematic --no-smoothing --troposphere niell
 pygnsslab ppp myfile.rnx --sp3 a.sp3 --clk a.clk --antex igs20.atx   # or use your own files
@@ -224,15 +240,14 @@ values.
   without nodal corrections, and needs a BLQ file from the user.
 * Nominal yaw attitude only (no eclipse / noon-turn models); GLONASS code
   observations are down-weighted instead of estimating inter-frequency biases.
-* No receiver clock millisecond-jump repair, no relative (baseline)
-  positioning yet.
+* No relative (baseline) positioning yet.
 * CDDIS access is untested; NOAA/UNAVCO/other regional archives are not
   included.
 
 ## Tests
 
 ```bash
-pytest                 # 71 tests, about 20 s, no network needed
+pytest                 # 79 tests, about 30 s, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
@@ -248,9 +263,10 @@ src/pygnsslab/
   download/      archive access and file-name resolution
   orbits/        broadcast and precise ephemerides, Sun and Moon
   models/        troposphere, ionosphere, tides, satellite and antenna models
-  preprocess/    cycle slip detection
+  preprocess/    cycle slip and clock jump detection, quality check
   positioning/   observable selection, SPP, PPP, solution container
   pipeline.py    high-level "download and process" functions
+  plot.py        figures of the results (optional, matplotlib)
   cli.py         the pygnsslab command
 examples/        validation script
 tests/           pytest suite and sample data
