@@ -396,7 +396,8 @@ values.
   MGEX) and works for GPS and Galileo; GLONASS and BeiDou ambiguities stay
   float. It improves the horizontal components, in particular of short
   sessions; the height of a 24 h solution is not improved (see Validation).
-  Uncombined or triple-frequency processing is not implemented.
+  PPP uses the ionosphere-free combination of two frequencies; uncombined
+  or triple-frequency PPP is not implemented.
 * In static mode the epoch-wise fixed series uses the current arcs only; the
   final position uses all arcs of the session.
 * The smoother keeps the filter states of all epochs in memory (about 20 MB
