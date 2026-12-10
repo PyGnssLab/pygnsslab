@@ -363,9 +363,18 @@ Septentrio PolaRx5S with a choke-ring antenna on a car, 1 Hz, 50 minutes on
 JOZE (base, PolaRx5) with stops at traffic lights; the baseline shrinks from
 14 km to 0.4 km. No reference trajectory is included, so the same data were
 also processed with RTKLIB 2.4.3 (`rnx2rtkp`, kinematic, combined
-forward/backward, GPS+Galileo). Fixed epochs and their agreement with the
-fixed RTKLIB epochs (horizontal median and 95 %, number of epochs more than
-5 cm apart, height median):
+forward/backward, GPS+Galileo).
+
+![Route of the car drive on OpenStreetMap, coloured by the ambiguity status of each epoch](docs/images/car_drive_route.png)
+
+*The kinematic baseline solution of the car drive (rover WUT0 relative to
+JOZE, GPS+Galileo, broadcast orbits), drawn with
+`python examples/kinematic_zenodo.py --no-ppp --map route.png`. Far from the
+base the ambiguities stay float; within about 2 km they are fixed at most
+epochs. Map tiles © OpenStreetMap contributors.*
+
+Fixed epochs and their agreement with the fixed RTKLIB epochs (horizontal
+median and 95 %, number of epochs more than 5 cm apart, height median):
 
 | | fixed: all | first 30 min (14-3 km) | last 20 min (2-0.4 km) | both fixed | horizontal | > 5 cm | height |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -505,7 +514,10 @@ publish results.
 The test with a moving receiver used a data set published under CC BY 4.0
 (it is not redistributed here): D. Borio, K. Węzka, M. Susi (2026):
 Multi-constellation, multi-frequency GNSS observations from a kinematic
-receiver and a static reference station. Zenodo, doi:10.5281/zenodo.19347614
+receiver and a static reference station. Zenodo, doi:10.5281/zenodo.19347614.
+The map background of its figure is © OpenStreetMap contributors (data under
+the Open Database Licence, tiles from the OpenStreetMap Foundation's tile
+server).
 
 ## License
 

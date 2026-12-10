@@ -9,13 +9,21 @@ and seconds) the fixed epochs are compared with it as well.
 
     python examples/kinematic_zenodo.py
     python examples/kinematic_zenodo.py --systems G --iono-ppm 1 --rtklib rtk.pos
+    python examples/kinematic_zenodo.py --no-ppp --map route.png
+
+``--map`` draws the route on OpenStreetMap tiles (needs matplotlib and access
+to tile.openstreetmap.org; the few tiles are cached).  Map data
+© OpenStreetMap contributors, available under the Open Database Licence.
 
 Data: D. Borio, K. Węzka, M. Susi (2026), Zenodo, doi:10.5281/zenodo.19347614
 (CC BY 4.0).
 """
 
 import argparse
+import math
 import time
+import urllib.request
+from pathlib import Path
 
 import numpy as np
 
@@ -34,6 +42,186 @@ NAV = "JOZE3310.25P"
 DATE = "2025-11-27"
 
 
+OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+TILE_AGENT = "gnss-track-figure/1.0 (static documentation figure)"
+EARTH = 6378137.0                       # radius of the Web Mercator sphere [m]
+
+
+def mercator(lat_deg, lon_deg):
+    """Web Mercator coordinates [m] of geographic coordinates [deg]."""
+    lat, lon = np.radians(lat_deg), np.radians(lon_deg)
+    return EARTH * lon, EARTH * np.log(np.tan(np.pi / 4.0 + lat / 2.0))
+
+
+def osm_background(xmin, xmax, ymin, ymax, zoom, cache):
+    """Stitched OSM tiles covering a Web Mercator box; (image, extent)."""
+    import matplotlib.image as mpimg
+
+    size = 2.0 * math.pi * EARTH / 2 ** zoom                 # tile edge [m]
+    origin = math.pi * EARTH
+    tx0, tx1 = int((xmin + origin) // size), int((xmax + origin) // size)
+    ty0, ty1 = int((origin - ymax) // size), int((origin - ymin) // size)
+    rows = []
+    for ty in range(ty0, ty1 + 1):
+        row = []
+        for tx in range(tx0, tx1 + 1):
+            path = Path(cache) / str(zoom) / str(tx) / f"{ty}.png"
+            if not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                req = urllib.request.Request(OSM_TILES.format(z=zoom, x=tx, y=ty), headers={"User-Agent": TILE_AGENT})
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    path.write_bytes(resp.read())
+            row.append(mpimg.imread(path)[:, :, :3])
+        rows.append(np.hstack(row))
+    image = np.vstack(rows)
+    extent = (tx0 * size - origin, (tx1 + 1) * size - origin, origin - (ty1 + 1) * size, origin - ty0 * size)
+    return image, extent
+
+
+SYSTEM_NAMES = {"G": "GPS", "R": "GLONASS", "E": "Galileo", "C": "BeiDou", "J": "QZSS"}
+
+
+def _route(ax, x, y, ok, fixed, colours, width):
+    """Route segments between consecutive epochs, coloured by the status."""
+    from matplotlib.collections import LineCollection
+
+    idx = np.where(ok)[0]
+    keep = np.diff(idx) <= 3
+    a, b = idx[:-1][keep], idx[1:][keep]
+    segs = np.stack([np.column_stack([x[a], y[a]]), np.column_stack([x[b], y[b]])], axis=1)
+    ax.add_collection(LineCollection(segs, colors="white", linewidths=width + 2.2, capstyle="round", zorder=3))
+    ax.add_collection(LineCollection(segs, colors=np.where(fixed[b], colours[0], colours[1]),
+                                     linewidths=width, capstyle="round", zorder=4))
+
+
+def _background(ax, box, zoom, cache):
+    image, extent = osm_background(*box, zoom, cache)
+    grey = image @ np.array([0.299, 0.587, 0.114])
+    ax.imshow(0.5 + 0.5 * grey, extent=extent, cmap="gray", vmin=0, vmax=1, interpolation="lanczos", zorder=0)
+    ax.set_xlim(box[0], box[1])
+    ax.set_ylim(box[2], box[3])
+    ax.set_xticks([])
+    ax.set_yticks([])
+
+
+def _scale_bar(ax, box, metres, scale, label, ink, halo, right=False):
+    width, height = box[1] - box[0], box[3] - box[2]
+    x0 = box[1] - 0.06 * width - metres * scale if right else box[0] + 0.05 * width
+    y0 = box[2] + 0.05 * height
+    ax.plot([x0, x0 + metres * scale], [y0, y0], color=ink, lw=2.5, solid_capstyle="butt", zorder=6)
+    ax.text(x0 + metres * scale / 2, y0 + 0.015 * height, label, ha="center", va="bottom", fontsize=8,
+            color=ink, zorder=6, path_effects=halo)
+
+
+def draw_map(sol, base_xyz, base_name, path, cache, zoom=13):
+    """The route of a kinematic solution on OSM tiles, coloured by the
+    ambiguity status of each epoch, with an enlarged view of the end near
+    the base station."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib import patheffects
+    from matplotlib.lines import Line2D
+
+    ink, ink2, fixed_c, float_c = "#191919", "#555555", "#257de0", "#f47230"
+    halo = [patheffects.withStroke(linewidth=3, foreground="white")]
+    lat, lon = sol.geodetic()[:2]
+    blat, blon = (float(np.degrees(v)) for v in ecef_to_geodetic(base_xyz)[:2])
+    x, y = mercator(lat, lon)
+    bx, by = mercator(blat, blon)
+    fixed = sol.extra["fixed"].astype(bool) if "fixed" in sol.extra else np.zeros(sol.epochs.size, bool)
+    ok = sol.valid
+    idx = np.where(ok)[0]
+    scale = 1.0 / math.cos(math.radians(blat))          # Mercator metres per metre on the ground
+
+    fig = plt.figure(figsize=(6.4, 8.4), dpi=160, facecolor="white")
+    ax_pos = [0.02, 0.02, 0.96, 0.86]
+    ax = fig.add_axes(ax_pos)
+    xs, ys = np.r_[x[ok], bx], np.r_[y[ok], by]
+    cx, cy = 0.5 * (xs.min() + xs.max()), 0.5 * (ys.min() + ys.max())
+    aspect = (ax_pos[2] * 6.4) / (ax_pos[3] * 8.4)
+    height = (ys.max() - ys.min()) * 1.12
+    width = max((xs.max() - xs.min()) * 1.3, height * aspect)
+    height = width / aspect
+    box = (cx - width / 2, cx + width / 2, cy - height / 2, cy + height / 2)
+    _background(ax, box, zoom, cache)
+    for side in ax.spines.values():
+        side.set_color("#bbbbbb")
+
+    # distance rings around the base
+    for r_km in (2, 5, 10, 15):
+        r = r_km * 1000.0 * scale
+        ax.add_patch(plt.Circle((bx, by), r, fill=False, color=ink2, lw=0.8, ls=(0, (4, 3)), alpha=0.7, zorder=1))
+        if box[2] < by + r < box[3]:
+            ax.text(bx, by + r, f"{r_km} km", ha="center", va="bottom", fontsize=7.5, color=ink2, zorder=2,
+                    path_effects=[patheffects.withStroke(linewidth=2.5, foreground="white")])
+    _route(ax, x, y, ok, fixed, (fixed_c, float_c), 2.4)
+    ax.plot(bx, by, marker="^", ms=9, color=ink, mec="white", mew=1.2, zorder=6, ls="none")
+    for k in (idx[0], idx[-1]):
+        ax.plot(x[k], y[k], marker="o", ms=6.5, color=ink, mec="white", mew=1.2, zorder=6, ls="none")
+    k0 = idx[0]
+    ax.text(x[k0] + 350, y[k0], f"start {str(sol.epochs[k0])[11:16]}", fontsize=8.5, color=ink, va="center",
+            zorder=6, path_effects=halo)
+    _scale_bar(ax, box, 2000.0, scale, "2 km", ink, halo)
+    ax.text(box[1] - 0.012 * width, box[2] + 0.012 * height, "© OpenStreetMap contributors", ha="right",
+            va="bottom", fontsize=7, color=ink2, zorder=7,
+            bbox=dict(boxstyle="square,pad=0.25", fc="white", ec="none", alpha=0.85))
+
+    # enlarged view of the last part, near the base
+    radius_km = 2.0
+    near = ok & (np.hypot(x - bx, y - by) < radius_km * 1000.0 * scale)
+    n_idx = np.where(near)[0]
+    zx, zy = np.r_[x[near], bx], np.r_[y[near], by]
+    zc = (0.5 * (zx.min() + zx.max()), 0.5 * (zy.min() + zy.max()))
+    inset_pos = [0.585, 0.475, 0.395, 0.425]      # upper right, away from the route
+    in_aspect = (inset_pos[2] * 6.4) / (inset_pos[3] * 8.4)
+    zh = max(zy.max() - zy.min(), (zx.max() - zx.min()) / in_aspect) * 1.18
+    zw = zh * in_aspect
+    zbox = (zc[0] - zw / 2, zc[0] + zw / 2, zc[1] - zh / 2, zc[1] + zh / 2)
+    ax.add_patch(plt.Rectangle((zbox[0], zbox[2]), zw, zh, fill=False, color=ink, lw=1.0, zorder=5))
+    axi = fig.add_axes([ax_pos[0] + inset_pos[0] * ax_pos[2], ax_pos[1] + inset_pos[1] * ax_pos[3],
+                        inset_pos[2] * ax_pos[2], inset_pos[3] * ax_pos[3]])
+    _background(axi, zbox, min(zoom + 1, 17), cache)
+    for side in axi.spines.values():
+        side.set_color(ink)
+        side.set_linewidth(1.0)
+    _route(axi, x, y, ok, fixed, (fixed_c, float_c), 2.0)
+    axi.plot(bx, by, marker="^", ms=9, color=ink, mec="white", mew=1.2, zorder=6, ls="none")
+    axi.text(bx - 0.035 * zw, by, f"{base_name} (base)", fontsize=8, color=ink, ha="right", va="center",
+             zorder=6, path_effects=halo)
+    ke = idx[-1]
+    axi.plot(x[ke], y[ke], marker="o", ms=6.5, color=ink, mec="white", mew=1.2, zorder=6, ls="none")
+    axi.text(x[ke] - 0.035 * zw, y[ke] + 0.02 * zh, f"end {str(sol.epochs[ke])[11:16]}", fontsize=8, color=ink,
+             ha="right", va="bottom", zorder=6, path_effects=halo)
+    _scale_bar(axi, zbox, 500.0, scale, "500 m", ink, halo, right=True)
+    fix_near = 100.0 * fixed[n_idx].mean() if n_idx.size else 0.0
+    axi.text(zbox[1] - 0.04 * zw, zbox[3] - 0.04 * zh, f"enlarged: within {radius_km:g} km\nof {base_name}, "
+             f"{fix_near:.0f} % fixed",
+             fontsize=7.5, color=ink, ha="right", va="top", zorder=7,
+             bbox=dict(boxstyle="square,pad=0.3", fc="white", ec="none", alpha=0.85))
+
+    share = 100.0 * fixed[ok].mean()
+    handles = [
+        Line2D([], [], color=fixed_c, lw=2.4, label=f"ambiguities fixed ({share:.0f} % of epochs)"),
+        Line2D([], [], color=float_c, lw=2.4, label="float"),
+        Line2D([], [], color=ink, marker="^", ms=8, mec="white", ls="none", label=f"base station {base_name}"),
+        Line2D([], [], color=ink, marker="o", ms=6, mec="white", ls="none", label="start and end"),
+    ]
+    leg = ax.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.0, 0.1), fontsize=8, frameon=True,
+                    framealpha=0.9, edgecolor="none", borderpad=0.6, handlelength=1.8)
+    for txt in leg.get_texts():
+        txt.set_color(ink)
+    systems = "+".join(SYSTEM_NAMES.get(c, c) for c in str(sol.info.get("systems", "")))
+    day = str(sol.epochs[k0])[:10]
+    fig.text(0.02, 0.965, f"Car drive in Warsaw, {day}: kinematic baseline solution", fontsize=11.5,
+             color=ink, ha="left", va="top", weight="bold")
+    fig.text(0.02, 0.928, f"rover {sol.info.get('station')} relative to {base_name}, {systems}, 1 Hz, "
+             "broadcast orbits; colour = ambiguity status per epoch", fontsize=8.5, color=ink2, ha="left", va="top")
+    fig.savefig(path, dpi=160, facecolor="white")
+    plt.close(fig)
+
+
 def horizontal_up(dxyz: np.ndarray, ref: np.ndarray) -> np.ndarray:
     lat, lon, _ = ecef_to_geodetic(ref)
     enu = ecef_to_enu(dxyz, float(lat), float(lon))
@@ -50,6 +238,8 @@ def main() -> None:
     ap.add_argument("--iono-ppm", type=float, default=3.0, help="ionosphere constraint [ppm of the baseline]")
     ap.add_argument("--no-ppp", action="store_true", help="skip the PPP solution")
     ap.add_argument("--rtklib", help="RTKLIB .pos file (XYZ) of the same data to compare with")
+    ap.add_argument("--map", help="draw the route on OpenStreetMap tiles into this image file")
+    ap.add_argument("--map-zoom", type=int, default=13, help="zoom level of the map tiles")
     ap.add_argument("--cache", default=None)
     args = ap.parse_args()
 
@@ -72,6 +262,10 @@ def main() -> None:
         m = slice(start, start + 600)
         print(f"  minutes {start // 60:2d}-{(start + 600) // 60:2d}: baseline {np.nanmean(length[m]):5.1f} km, "
               f"fixed {100 * fixed[m].mean():5.1f} %")
+
+    if args.map:
+        draw_map(rel, base_xyz, "JOZE", args.map, dl.cache_dir / "tiles" / "osm", args.map_zoom)
+        print(f"map written to {args.map}")
 
     if not args.no_ppp:
         t0 = time.time()
