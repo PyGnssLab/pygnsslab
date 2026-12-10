@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pygnsslab"
-version = "0.2.0"
+version = "0.3.0"
 description = "Modular GNSS toolkit: data download, format readers, SPP and Precise Point Positioning"
 readme = "README.md"
 requires-python = ">=3.10"
