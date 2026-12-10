@@ -67,8 +67,10 @@ MGEX solution adds BeiDou and QZSS. Dates before GPS week 2238 use the
 legacy file names automatically.
 
 NASA CDDIS needs an Earthdata account; put the credentials for
-`urs.earthdata.nasa.gov` into `~/.netrc` and pass `source="cddis"`. This
-path has not been tested against the live archive.
+`urs.earthdata.nasa.gov` into `~/.netrc` or into the environment variables
+`EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD`. Products of analysis centres
+other than CODE and the IGS (e.g. `ac="WUM"`) are then taken from CDDIS
+automatically; `source="cddis"` forces it for the others.
 
 ## 3. Reading files
 
@@ -248,6 +250,8 @@ The fields of `PPPConfig` with their defaults:
 | `elevation_mask` | 7.0 | degrees |
 | `interval` | None | decimate the observations [s] |
 | `bands` | {} | band pair per constellation, e.g. `{"E": ("1", "7")}` |
+| `exclude_satellites` | () | satellites not to use, e.g. `("C05",)` |
+| `beidou2` | False | also use BeiDou-2 (C01-C18); only BeiDou-3 by default |
 | `code_sigma`, `phase_sigma` | 0.30, 0.003 | metres, per frequency at zenith |
 | `code_factor`, `phase_factor` | R: 5 / 1.5, C: 1.5 / 1.5 | extra factors per constellation |
 | `kinematic_noise` | None | position random walk [m/√s]; None = no dynamics |
@@ -265,9 +269,15 @@ The fields of `PPPConfig` with their defaults:
 ### Ambiguity resolution
 
 With products whose clocks and satellite phase biases keep the ambiguities
-integer, PPP can fix them like a baseline solution does. The CODE final (and
-rapid) products are of that kind: their bias files contain code and phase
-biases for GPS and Galileo.
+integer, PPP can fix them like a baseline solution does. By default
+`ppp_auto(..., ambiguity_resolution=True)` uses the all-frequency rapid
+products of Wuhan University (`ac="WUM"`, campaign `MGX`, solution `RAP`,
+from CDDIS): code and phase biases of all GPS, Galileo and BeiDou-3
+signals, available about a day later. Without an Earthdata login, or for
+days without these products, it falls back to the CODE final products
+(GPS and Galileo phase biases) with a warning; `pipeline.resolve_products`
+makes that choice and can be called directly. Pass `ac="COD"` to use CODE
+anyway.
 
 ```python
 fix = pipeline.ppp_auto("WTZR", "2024-04-09", systems="GE", ambiguity_resolution=True, downloader=dl)
@@ -288,7 +298,7 @@ and today's file). With your own files:
 ```python
 from pygnsslab.positioning.ambiguity import ARConfig
 
-products = dl.ppp_products("2024-04-09", ambiguity_resolution=True)
+products, line = pipeline.resolve_products("2024-04-09", "GE", ambiguity_resolution=True, downloader=dl)
 cfg = PPPConfig(systems="GE", mode="kinematic", ambiguity_resolution=True, ar=ARConfig(ratio=3.0))
 kin_fix = pipeline.ppp_files(
     obs, products["sp3"], products["clk"], products["antex"], products["bias"], products["erp"],

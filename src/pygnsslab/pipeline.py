@@ -10,6 +10,7 @@ Typical use::
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Union
@@ -163,14 +164,71 @@ def default_campaign(systems: str) -> str:
     return "OPS" if set(systems) <= set("GRE") else "MGX"
 
 
+#: product line used for ambiguity resolution when none is given: the
+#: all-frequency rapid products of Wuhan University (orbits, phase clocks
+#: and observable-specific code and phase biases of GPS, Galileo and
+#: BeiDou-3), available from NASA CDDIS (Earthdata login required)
+AR_PRODUCTS = ("WUM", "MGX", "RAP")
+
+
+def resolve_products(
+    date,
+    systems: str = "G",
+    ambiguity_resolution: bool = False,
+    ac: Optional[str] = None,
+    campaign: Optional[str] = None,
+    solution: Optional[str] = None,
+    downloader: Optional[Downloader] = None,
+):
+    """Choose and download the product line for PPP.
+
+    With ``ac=None`` the CODE products are used for float PPP.  For
+    ambiguity resolution the Wuhan University all-frequency products
+    (:data:`AR_PRODUCTS`) are taken; they come from CDDIS, so without an
+    Earthdata login, or if they are not available for the day, the CODE
+    products are used instead (with a warning).
+
+    Returns ``(files, (ac, campaign, solution))`` where ``files`` is the
+    dictionary of :meth:`Downloader.ppp_products`.
+    """
+    dl = downloader or Downloader()
+    if ac is None and ambiguity_resolution:
+        if dl.http.has_earthdata_login:
+            w_ac, w_campaign, w_solution = AR_PRODUCTS
+            w_campaign = campaign or w_campaign
+            w_solution = solution or w_solution
+            try:
+                files = dl.ppp_products(date, w_ac, w_campaign, w_solution, ambiguity_resolution=True)
+                if files.get("clk") is not None and files.get("bias") is not None:
+                    return files, (w_ac, w_campaign, w_solution)
+                problem = "clock or bias file missing"
+            except DownloadError as exc:
+                problem = str(exc)
+            warnings.warn(f"Wuhan all-frequency products not available ({problem}); using CODE final products")
+        else:
+            warnings.warn(
+                "no NASA Earthdata login (~/.netrc or EARTHDATA_USERNAME / EARTHDATA_PASSWORD): the Wuhan "
+                "all-frequency products cannot be downloaded from CDDIS, using CODE final products for "
+                "ambiguity resolution"
+            )
+        campaign = solution = None
+    ac = ac or "COD"
+    if campaign is None:
+        campaign = default_campaign(systems) if ac.upper() == "COD" else ("MGX" if ac.upper() == "WUM" else "OPS")
+    if solution is None:
+        solution = "RAP" if ac.upper() == "WUM" else "FIN"
+    files = dl.ppp_products(date, ac, campaign, solution, ambiguity_resolution=ambiguity_resolution)
+    return files, (ac.upper(), campaign, solution)
+
+
 def ppp_auto(
     station: str,
     date,
     systems: str = "G",
     mode: str = "static",
-    ac: str = "COD",
+    ac: Optional[str] = None,
     campaign: Optional[str] = None,
-    solution: str = "FIN",
+    solution: Optional[str] = None,
     config: Optional[PPPConfig] = None,
     downloader: Optional[Downloader] = None,
     obs: Union[PathLike, ObsData, None] = None,
@@ -188,14 +246,18 @@ def ppp_auto(
         fields (ignored if ``config`` is given)
     ac, campaign, solution : product line, e.g. ``("COD", "OPS", "FIN")`` or
         ``("IGS", "OPS", "FIN")``; ``campaign`` defaults to the one that
-        covers the requested constellations
+        covers the requested constellations.  By default (``ac=None``) the
+        CODE final products are used for float PPP and the Wuhan
+        all-frequency products for ambiguity resolution, see
+        :func:`resolve_products`
     obs : use this observation file instead of downloading one
     troposphere : ``"gpt2w"`` (GPT2w + VMF1; the grid is downloaded once) or
         ``"niell"`` (standard atmosphere + Niell mapping, no extra file)
     ambiguity_resolution : resolve the integer ambiguities (overrides the
         field of ``config``); needs products with satellite phase biases
-        such as the CODE final ones.  The satellite attitude file and the
-        ANTEX version of the time are downloaded in addition.
+        such as the Wuhan all-frequency or the CODE final ones.  The
+        satellite attitude file and the ANTEX version of the time are
+        downloaded in addition.
     """
     dl = downloader or Downloader()
     cfg = config or PPPConfig(systems=systems, mode=mode)
@@ -203,9 +265,9 @@ def ppp_auto(
         from dataclasses import replace
 
         cfg = replace(cfg, ambiguity_resolution=bool(ambiguity_resolution))
-    if campaign is None:
-        campaign = default_campaign(cfg.systems) if ac.upper() == "COD" else "OPS"
-    files = dl.ppp_products(date, ac, campaign, solution, ambiguity_resolution=cfg.ambiguity_resolution)
+    files, (ac, campaign, solution) = resolve_products(
+        date, cfg.systems, cfg.ambiguity_resolution, ac, campaign, solution, dl
+    )
     obs_path = obs if obs is not None else dl.obs(station, date)
     gpt = None
     if troposphere == "gpt2w":
@@ -219,7 +281,7 @@ def ppp_auto(
         obs_path, files["sp3"], files.get("clk"), files.get("antex"), files.get("bias"), files.get("erp"),
         blq=blq, config=cfg, gpt=gpt, attitude=files.get("attitude"), satellite_antex=files.get("satellite_antex"),
     )
-    sol.info["products"] = f"{ac.upper()} {campaign} {solution}"
+    sol.info["products"] = f"{ac} {campaign} {solution}"
     return sol
 
 

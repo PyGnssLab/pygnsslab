@@ -268,7 +268,8 @@ class Downloader:
         campaign : ``"OPS"`` (operational) or ``"MGX"`` (multi-GNSS)
         solution : ``"FIN"`` (final), ``"RAP"`` (rapid) or ``"ULT"`` (ultra-rapid)
         source : archive key; chosen automatically if omitted (``code`` for
-            CODE products, ``bkg`` for the IGS combination)
+            CODE products, ``bkg`` for the IGS combination, ``cddis`` for
+            the other analysis centres if an Earthdata login is available)
         """
         kind = kind.lower()
         if kind not in _LONG:
@@ -278,7 +279,15 @@ class Downloader:
         if kind == "dcb":
             ac, campaign, solution = "CAS", "OPS", "RAP"
         if source is None:
-            source = "code" if ac == "COD" else "bkg"
+            # CODE products from AIUB, the IGS combination from BKG, those of
+            # the other analysis centres (e.g. WUM) from CDDIS when an
+            # Earthdata login is available
+            if ac == "COD":
+                source = "code"
+            elif ac in ("IGS", "CAS") or not getattr(self.http, "has_earthdata_login", False):
+                source = "bkg"
+            else:
+                source = "cddis"
         subdir = f"products/{week:04d}"
         if week >= LONG_NAME_WEEK:
             hit = self._long_product(kind, ac, campaign, solution, year, doy, week, dow, source, subdir)

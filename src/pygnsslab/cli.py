@@ -55,10 +55,10 @@ def cmd_download(args) -> int:
     elif what == "nav":
         print(dl.nav(args.date, args.nav_version))
     elif what == "products":
-        from .pipeline import default_campaign
+        from .pipeline import resolve_products
 
-        campaign = args.campaign or (default_campaign(args.systems) if args.ac.upper() == "COD" else "OPS")
-        files = dl.ppp_products(args.date, args.ac, campaign, args.solution, ambiguity_resolution=args.ar)
+        files, line = resolve_products(args.date, args.systems, args.ar, args.ac, args.campaign, args.solution, dl)
+        print(f"products: {' '.join(line)}")
         for key, val in files.items():
             for p in val if isinstance(val, list) else [val]:
                 print(f"{key:15s} {p if p else '(not available)'}")
@@ -66,7 +66,7 @@ def cmd_download(args) -> int:
         print(dl.antex(args.date, archived=args.archived))
     elif what in ("sp3", "clk", "erp", "bia", "dcb", "snx", "ionex", "tro", "att"):
         campaign = args.campaign or "OPS"
-        print(dl.product(what, args.date, args.ac, campaign, args.solution))
+        print(dl.product(what, args.date, args.ac or "COD", campaign, args.solution or "FIN"))
     else:
         print(f"error: unknown item {what!r}", file=sys.stderr)
         return 2
@@ -282,9 +282,11 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("-q", "--quiet", action="store_true", help="do not print downloads")
 
     def product_opts(sp):
-        sp.add_argument("--ac", default="COD", help="analysis centre of the products (COD, IGS, ...)")
+        sp.add_argument("--ac", default=None,
+                        help="analysis centre of the products (COD, WUM, IGS, ...); default: COD, and for "
+                             "ambiguity resolution WUM (Wuhan all-frequency, needs an Earthdata login)")
         sp.add_argument("--campaign", default=None, help="OPS or MGX (default: chosen from the constellations)")
-        sp.add_argument("--solution", default="FIN", help="FIN, RAP or ULT")
+        sp.add_argument("--solution", default=None, help="FIN, RAP or ULT (default: FIN, RAP for WUM)")
 
     def output_opts(sp):
         sp.add_argument("--out", help="write the epoch solutions to this CSV file")
