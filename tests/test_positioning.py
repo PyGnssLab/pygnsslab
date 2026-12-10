@@ -1,0 +1,172 @@
+import numpy as np
+import pytest
+
+from pygnsslab import io, pipeline
+from pygnsslab.coords import ecef_to_enu, ecef_to_geodetic
+from pygnsslab.orbits.broadcast import BroadcastEphemeris
+from pygnsslab.positioning.observables import select_signals
+from pygnsslab.positioning.ppp import PPPConfig
+from pygnsslab.positioning.spp import SPPConfig, spp
+from pygnsslab.preprocess.cycle_slip import SlipConfig, detect_cycle_slips, melbourne_wubbena
+
+OBS = "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz"
+PRODUCTS = dict(
+    sp3="IGS0OPSFIN_20241000000_ORB_sample.SP3.gz",
+    clk="IGS0OPSFIN_20241000000_CLK_sample.CLK.gz",
+    antex="igs20_sample.atx.gz",
+    bias="CAS0OPSRAP_20241000000_01D_01D_DCB_sat.BIA.gz",
+    erp="IGS0OPSFIN_20240980000_07D_01D_ERP.ERP.gz",
+)
+
+
+@pytest.fixture(scope="module")
+def obs(data):
+    return io.read_rinex_obs(data / OBS)
+
+
+def _enu(xyz, ref):
+    lat, lon, _ = ecef_to_geodetic(ref)
+    return ecef_to_enu(xyz - ref, float(lat), float(lon))
+
+
+def test_select_signals(obs):
+    sig = select_signals(obs, "G", require_phase=True)
+    assert sig.bands == ("1", "2")
+    assert set(sig.code_names[:, 0]) == {"C1C"} and set(sig.code_names[:, 1]) == {"C2W"}
+    assert set(sig.phase_names[:, 1]) == {"L2W"}
+    assert sig.code.shape == (obs.n_epochs, sig.n_sats, 2)
+    # phases are converted to metres: close to the pseudoranges in magnitude
+    ok = np.isfinite(sig.phase[..., 0]) & np.isfinite(sig.code[..., 0])
+    assert np.abs(sig.phase[..., 0][ok]).max() < 3e8
+    assert select_signals(obs, "E") is None
+    single = select_signals(obs, "G", bands=("1",))
+    assert single.bands == ("1",)
+
+
+def test_cycle_slip_detection(obs):
+    sig = select_signals(obs, "G", require_phase=True)
+    slip, usable = detect_cycle_slips(obs.epochs, sig.code, sig.phase, sig.lli, sig.freq, SlipConfig(use_lli=False))
+    n_clean = int(slip.sum())
+    # every satellite starts one arc; a clean receiver has only few more
+    assert sig.n_sats <= n_clean < 4 * sig.n_sats
+    # inject slips on the two satellites with the longest arcs: one cycle on
+    # L1 only, and one cycle on both carriers
+    phase = sig.phase.copy()
+    lam = 299792458.0 / sig.freq
+    cover = np.isfinite(sig.phase).all(axis=2).sum(axis=0)
+    s1, s2 = np.argsort(-cover)[:2]
+    rows1 = np.where(usable[:, s1])[0]
+    rows2 = np.where(usable[:, s2])[0]
+    k1, k2 = rows1[rows1.size // 2], rows2[rows2.size // 2]
+    phase[k1:, s1, 0] += lam[s1, 0]
+    phase[k2:, s2, 0] += lam[s2, 0]
+    phase[k2:, s2, 1] += lam[s2, 1]
+    slip2, _ = detect_cycle_slips(obs.epochs, sig.code, phase, sig.lli, sig.freq, SlipConfig(use_lli=False))
+    assert slip2[k1, s1] and slip2[k2, s2]
+    assert int(slip2.sum()) <= n_clean + 4
+    # a wide-lane slip of two cycles with almost no geometry-free signature
+    phase = sig.phase.copy()
+    phase[k1:, s1, 0] += 9 * lam[s1, 0]
+    phase[k1:, s1, 1] += 7 * lam[s1, 1]
+    slip3, _ = detect_cycle_slips(obs.epochs, sig.code, phase, sig.lli, sig.freq, SlipConfig(use_lli=False))
+    assert slip3[k1, s1]
+    mw = melbourne_wubbena(sig.code, sig.phase, sig.freq)
+    arc = mw[rows1, s1]
+    assert np.nanstd(arc - np.nanmean(arc)) < 1.5  # wide-lane cycles
+
+
+def test_spp_broadcast(data, obs, zimm_ref):
+    nav = io.read_rinex_nav(data / "brdc1000.24n.gz")
+    sol = spp(obs.select(interval=300), BroadcastEphemeris(nav), nav, SPPConfig(systems="G"))
+    assert sol.valid.all()
+    enu = _enu(sol.xyz, zimm_ref)
+    assert np.abs(enu[:, :2]).max() < 6.0 and np.abs(enu[:, 2]).max() < 12.0
+    assert np.linalg.norm(_enu(sol.mean_position(), zimm_ref)) < 2.5
+    assert (sol.n_sat >= 6).all() and (sol.pdop < 6).all()
+    # receiver clock is estimated and finite
+    assert np.isfinite(sol.clock["G"]).all()
+    klob = spp(obs.select(interval=900), BroadcastEphemeris(nav), nav, SPPConfig(systems="G", ionosphere="klobuchar"))
+    assert np.linalg.norm(_enu(klob.mean_position(), zimm_ref)) < 5.0
+    assert klob.info["signals"]["G"][1] == "klobuchar"
+
+
+def test_spp_starts_from_scratch(data, obs, zimm_ref):
+    """No a priori position at all: the iteration starts at the geocentre."""
+    nav = io.read_rinex_nav(data / "brdc1000.24n.gz")
+    sub = obs.select(interval=1800)
+    sub.header.approx_position = np.zeros(3)
+    sol = spp(sub, BroadcastEphemeris(nav), nav, SPPConfig(systems="G"))
+    assert sol.valid.all()
+    assert np.linalg.norm(sol.mean_position() - zimm_ref) < 5.0
+
+
+def test_ppp_static(data, zimm_ref):
+    sol = pipeline.ppp_files(data / OBS, **{k: data / v for k, v in PRODUCTS.items()})
+    assert sol.valid.all() and sol.final_xyz is not None
+    d = _enu(sol.final_xyz, zimm_ref)
+    # three hours of GPS-only data: a few centimetres
+    assert np.linalg.norm(d) < 0.05, d
+    assert np.sqrt(np.diag(sol.final_cov)).max() < 0.02
+    # the solution converges: later epochs are closer than early ones
+    err = np.linalg.norm(_enu(sol.xyz, zimm_ref), axis=1)
+    assert err[-60:].mean() < err[10:70].mean()
+    ztd = sol.extra["ztd"]
+    assert 1.9 < ztd[-1] < 2.4
+    res = sol.residuals["phase"]
+    assert np.sqrt(np.nanmean(res ** 2)) < 0.02
+    assert sol.info["receiver_antenna"].startswith("TRM29659.00")
+    assert "position" in sol.summary(zimm_ref)
+
+
+def test_ppp_static_against_tropo_product(data, zimm_ref):
+    """The estimated zenith delay agrees with the CODE troposphere product."""
+    sol = pipeline.ppp_files(data / OBS, **{k: data / v for k, v in PRODUCTS.items()})
+    tro = io.read_sinex_tro(data / "COD0OPSFIN_20241000000_TRO_sample.TRO.gz")
+    t = sol.epochs[-1]
+    assert sol.extra["ztd"][-1] == pytest.approx(tro.ztd("ZIMM", t), abs=0.03)
+
+
+def test_ppp_kinematic(data, zimm_ref):
+    cfg = PPPConfig(mode="kinematic")
+    sol = pipeline.ppp_files(data / OBS, config=cfg, **{k: data / v for k, v in PRODUCTS.items()})
+    assert sol.final_xyz is None and sol.valid.all()
+    st = sol.statistics(zimm_ref, skip=120)       # after one hour of convergence
+    assert st["rms"][0] < 0.20 and st["rms"][1] < 0.10 and st["rms"][2] < 0.20
+
+
+def test_ppp_decimated_and_csv(data, zimm_ref, tmp_path):
+    cfg = PPPConfig(interval=120.0)
+    sol = pipeline.ppp_files(data / OBS, config=cfg, **{k: data / v for k, v in PRODUCTS.items()})
+    assert sol.epochs.size == 90
+    assert np.linalg.norm(_enu(sol.final_xyz, zimm_ref)) < 0.10
+    out = tmp_path / "sol.csv"
+    sol.write_csv(out, zimm_ref)
+    lines = out.read_text().splitlines()
+    assert lines[0].startswith("epoch,x,y,z") and "east" in lines[0] and "ztd" in lines[0]
+    assert len(lines) == 91
+
+
+def test_ppp_requires_two_frequencies(data):
+    obs = io.read_rinex_obs(data / OBS)
+    s = obs.systems["G"]
+    keep = [j for j, c in enumerate(s.codes) if c[1] == "1"]
+    s.codes = [s.codes[j] for j in keep]
+    s.values, s.lli, s.ssi = s.values[:, keep], s.lli[:, keep], s.ssi[:, keep]
+    sol = pipeline.ppp_files(obs, **{k: data / v for k, v in PRODUCTS.items()})
+    assert not sol.valid.any()
+
+
+def test_ppp_recovers_from_undetected_slip(data, zimm_ref):
+    """A (5, 4) cycle slip is invisible to the geometry-free and
+    Melbourne-Wübbena tests; the filter must catch it by its residuals."""
+    obs = io.read_rinex_obs(data / OBS)
+    s = obs.systems["G"]
+    counts = np.bincount(s.sat_idx, minlength=s.sats.size)
+    sat = int(np.argmax(counts))
+    rows = np.where(s.sat_idx == sat)[0]
+    rows = rows[rows.size // 2 :]
+    s.values[rows, s.column("L1C")] += 5.0
+    s.values[rows, s.column("L2W")] += 4.0
+    sol = pipeline.ppp_files(obs, **{k: data / v for k, v in PRODUCTS.items()})
+    assert sol.info["ambiguity_resets"] >= 1
+    assert np.linalg.norm(_enu(sol.final_xyz, zimm_ref)) < 0.05

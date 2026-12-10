@@ -29,7 +29,14 @@ def nominal_attitude(sat_pos: np.ndarray, sun: np.ndarray) -> Tuple[np.ndarray, 
     es = np.asarray(sun, dtype=float)[None, :] - sat_pos
     es = es / np.linalg.norm(es, axis=1)[:, None]
     ey = np.cross(ez, es)
-    ey = ey / np.linalg.norm(ey, axis=1)[:, None]
+    norm = np.linalg.norm(ey, axis=1)
+    # Sun exactly on the Earth-satellite line: the yaw angle is undefined,
+    # take any direction perpendicular to z
+    degenerate = norm < 1e-9
+    if np.any(degenerate):
+        ey[degenerate] = np.cross(ez[degenerate], np.array([0.0, 0.0, 1.0]))
+        norm = np.linalg.norm(ey, axis=1)
+    ey = ey / norm[:, None]
     ex = np.cross(ey, ez)
     return ex, ey, ez
 

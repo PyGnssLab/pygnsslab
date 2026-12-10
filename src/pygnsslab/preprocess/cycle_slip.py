@@ -3,6 +3,11 @@
 Combines four indicators per satellite: data gaps, the loss-of-lock
 indicator of the RINEX file, jumps of the geometry-free phase combination
 and jumps of the Melbourne-Wübbena combination (TurboEdit style).
+
+Slips that change both carriers by nearly the same length (for GPS L1/L2
+e.g. 4 and 3 or 5 and 4 cycles) are below the noise of both combinations at
+usual sampling rates; they change the ionosphere-free phase by decimetres
+and are caught by the residual test of the positioning filter instead.
 """
 
 from __future__ import annotations
@@ -25,9 +30,9 @@ class SlipConfig:
     use_lli: bool = True
     #: threshold on the epoch-to-epoch change of the geometry-free phase
     #: after removing the trend of the previous step [m]
-    gf_threshold: float = 0.05
+    gf_threshold: float = 0.04
     #: additional allowance per second of data spacing [m/s]
-    gf_rate: float = 0.0004
+    gf_rate: float = 0.0001
     #: the threshold is raised to this many times the running scatter of the
     #: detrended geometry-free changes of the arc (active ionosphere)
     gf_sigma: float = 4.0
