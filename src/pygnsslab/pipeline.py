@@ -85,15 +85,36 @@ def ppp_files(
     blq=None,
     config: Optional[PPPConfig] = None,
     initial_position=None,
+    gpt=None,
 ) -> PositionSolution:
-    """PPP of one observation file with products given as file paths."""
+    """PPP of one observation file with products given as file paths.
+
+    ``gpt`` is the GPT2w grid file (or a loaded
+    :class:`~pygnsslab.models.gpt.GPT2w`); without it the Niell mapping
+    functions and a standard atmosphere are used.
+    """
     data = obs if isinstance(obs, ObsData) else read_rinex_obs(obs)
     prod = load_products(sp3, clk, antex, bias, erp)
     blq_rec = _station_blq(blq, data.header.station) if blq is not None else None
-    sol = ppp(data, prod.ephemeris, prod.antex, prod.bias, prod.erp, blq_rec, config, initial_position)
+    if isinstance(gpt, (str, Path)):
+        gpt = _load_gpt(gpt)
+    sol = ppp(data, prod.ephemeris, prod.antex, prod.bias, prod.erp, blq_rec, config, initial_position, gpt)
     sol.info["station"] = data.header.station
     sol.info["files"] = prod.files
     return sol
+
+
+_GPT_CACHE: Dict[str, object] = {}
+
+
+def _load_gpt(path):
+    """Read a GPT2w grid once per process."""
+    from .models.gpt import GPT2w
+
+    key = str(path)
+    if key not in _GPT_CACHE:
+        _GPT_CACHE[key] = GPT2w.read(path)
+    return _GPT_CACHE[key]
 
 
 def _station_blq(blq, station: str):
@@ -127,6 +148,7 @@ def ppp_auto(
     downloader: Optional[Downloader] = None,
     obs: Union[PathLike, ObsData, None] = None,
     blq=None,
+    troposphere: str = "gpt2w",
 ) -> PositionSolution:
     """Download everything needed and run PPP for one station and day.
 
@@ -140,6 +162,8 @@ def ppp_auto(
         ``("IGS", "OPS", "FIN")``; ``campaign`` defaults to the one that
         covers the requested constellations
     obs : use this observation file instead of downloading one
+    troposphere : ``"gpt2w"`` (GPT2w + VMF1; the grid is downloaded once) or
+        ``"niell"`` (standard atmosphere + Niell mapping, no extra file)
     """
     dl = downloader or Downloader()
     cfg = config or PPPConfig(systems=systems, mode=mode)
@@ -147,9 +171,17 @@ def ppp_auto(
         campaign = default_campaign(cfg.systems) if ac.upper() == "COD" else "OPS"
     files = dl.ppp_products(date, ac, campaign, solution)
     obs_path = obs if obs is not None else dl.obs(station, date)
+    gpt = None
+    if troposphere == "gpt2w":
+        try:
+            gpt = dl.gpt_grid()
+        except DownloadError:
+            gpt = None   # fall back to the Niell mapping functions
+    elif troposphere != "niell":
+        raise ValueError("troposphere must be 'gpt2w' or 'niell'")
     sol = ppp_files(
         obs_path, files["sp3"], files.get("clk"), files.get("antex"), files.get("bias"), files.get("erp"),
-        blq=blq, config=cfg,
+        blq=blq, config=cfg, gpt=gpt,
     )
     sol.info["products"] = f"{ac.upper()} {campaign} {solution}"
     return sol

@@ -170,3 +170,19 @@ def test_ppp_recovers_from_undetected_slip(data, zimm_ref):
     sol = pipeline.ppp_files(obs, **{k: data / v for k, v in PRODUCTS.items()})
     assert sol.info["ambiguity_resets"] >= 1
     assert np.linalg.norm(_enu(sol.final_xyz, zimm_ref)) < 0.05
+
+
+def test_ppp_with_gpt_and_options(data, zimm_ref):
+    """GPT2w/VMF1 troposphere and the gradient switch."""
+    import sys
+    sys.path.insert(0, str(data.parent))
+    from test_orbits_models import _synthetic_gpt_grid
+
+    files = {k: data / v for k, v in PRODUCTS.items()}
+    sol = pipeline.ppp_files(data / OBS, gpt=_synthetic_gpt_grid(), **files)
+    assert sol.info["troposphere"].startswith("GPT2w") and sol.info["gradients"] is True
+    assert np.linalg.norm(_enu(sol.final_xyz, zimm_ref)) < 0.05
+    plain = pipeline.ppp_files(data / OBS, config=PPPConfig(estimate_gradients=False), **files)
+    assert plain.info["gradients"] is False and plain.info["troposphere"].endswith("Niell")
+    assert np.linalg.norm(_enu(plain.final_xyz, zimm_ref)) < 0.05
+    assert pipeline.ppp_files(data / OBS, config=PPPConfig(mode="kinematic"), **files).info["gradients"] is False

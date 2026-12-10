@@ -14,6 +14,7 @@ key         content                                                login
             the multi-GNSS (MGEX) solution
 ``igs``     files.igs.org: ANTEX, reference frame, station logs    no
 ``iers``    IERS Earth orientation series and leap seconds         no
+``vmf``     TU Wien: grid of the GPT2w troposphere model           no
 ``cddis``   NASA CDDIS: everything                                 Earthdata
 ==========  =====================================================  =========
 """
@@ -35,6 +36,7 @@ AIUB = "https://download.aiub.unibe.ch"
 IGS_FILES = "https://files.igs.org/pub"
 CDDIS = "https://cddis.nasa.gov/archive/gnss"
 IERS = "https://datacenter.iers.org/data/latestVersion"
+VMF = "https://vmf.geo.tuwien.ac.at"
 
 #: first GPS week with the long product file names
 LONG_NAME_WEEK = 2238
@@ -444,6 +446,13 @@ class Downloader:
     def leap_seconds(self) -> Path:
         """IERS leap second list."""
         return self.fetch("https://hpiers.obspm.fr/iers/bul/bulc/Leap_Second.dat", "eop")
+
+    def gpt_grid(self, resolution: int = 5) -> Path:
+        """Grid file of the GPT2w troposphere model (TU Wien), with a
+        resolution of 5 or 1 degrees."""
+        if resolution not in (1, 5):
+            raise ValueError("resolution must be 1 or 5")
+        return self.fetch(f"{VMF}/codes/gpt2_{resolution}w.grd", "models")
 
     def ppp_products(
         self, date, ac: str = "COD", campaign: str = "OPS", solution: str = "FIN"

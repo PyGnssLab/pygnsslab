@@ -145,14 +145,22 @@ def cmd_ppp(args) -> int:
     target = args.target
     if Path(target).exists():
         if args.sp3:
-            sol = ppp_files(target, args.sp3, args.clk, args.antex, args.bias, args.erp, args.blq, cfg)
+            gpt = args.gpt
+            if gpt is None and args.troposphere == "gpt2w":
+                from .download import DownloadError
+
+                try:
+                    gpt = _downloader(args).gpt_grid()
+                except DownloadError:
+                    gpt = None
+            sol = ppp_files(target, args.sp3, args.clk, args.antex, args.bias, args.erp, args.blq, cfg, gpt=gpt)
         else:
             from .io.rinex_obs import read_rinex_obs
 
             obs = read_rinex_obs(target)
             sol = ppp_auto(
                 obs.header.station, obs.epochs[0], ac=args.ac, campaign=args.campaign, solution=args.solution,
-                config=cfg, downloader=_downloader(args), obs=obs, blq=args.blq,
+                config=cfg, downloader=_downloader(args), obs=obs, blq=args.blq, troposphere=args.troposphere,
             )
         station = sol.info.get("station")
         date = sol.epochs[0] if sol.epochs.size else None
@@ -162,10 +170,11 @@ def cmd_ppp(args) -> int:
             return 2
         sol = ppp_auto(
             target, args.date, ac=args.ac, campaign=args.campaign, solution=args.solution, config=cfg,
-            downloader=_downloader(args), blq=args.blq,
+            downloader=_downloader(args), blq=args.blq, troposphere=args.troposphere,
         )
         station, date = target, args.date
-    print(f"products: {sol.info.get('products', 'user files')}   constellations: {sol.info.get('systems')}")
+    print(f"products: {sol.info.get('products', 'user files')}   constellations: {sol.info.get('systems')}"
+          f"   troposphere: {sol.info.get('troposphere')}")
     return _finish(sol, args, station, date)
 
 
@@ -230,13 +239,18 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--mode", default="static", choices=("static", "kinematic"))
     q.add_argument("--elevation", type=float, default=7.0, help="elevation mask [deg]")
     q.add_argument("--interval", type=float, default=None, help="decimate the observations to this interval [s]")
-    q.add_argument("--gradients", action="store_true", help="estimate tropospheric gradients")
+    q.add_argument("--gradients", dest="gradients", action="store_true", default=None,
+                   help="estimate tropospheric gradients (default: in static mode)")
+    q.add_argument("--no-gradients", dest="gradients", action="store_false")
     q.add_argument("--sp3", nargs="+", help="orbit file(s); products are downloaded if omitted")
     q.add_argument("--clk", nargs="+", help="clock file(s)")
     q.add_argument("--antex", help="ANTEX file")
     q.add_argument("--bias", nargs="+", help="bias file(s)")
     q.add_argument("--erp", nargs="+", help="Earth rotation parameter file(s)")
     q.add_argument("--blq", help="ocean loading coefficients (BLQ)")
+    q.add_argument("--troposphere", default="gpt2w", choices=("gpt2w", "niell"),
+                   help="a priori model and mapping function (default: GPT2w + VMF1)")
+    q.add_argument("--gpt", help="GPT2w grid file (downloaded if omitted)")
     product_opts(q)
     output_opts(q)
     common(q)

@@ -14,6 +14,10 @@ Modelled effects: precise orbits and clocks, satellite and receiver antenna
 phase centre offsets and variations, phase wind-up, relativistic clock and
 Shapiro corrections, Sagnac effect, hydrostatic troposphere, solid Earth
 tides, pole tide, ocean tide loading and satellite code biases.
+
+The troposphere is modelled with the GPT2w empirical model and the Vienna
+Mapping Function 1 when a GPT2w grid is supplied, otherwise with a standard
+atmosphere and the Niell mapping functions.
 """
 
 from __future__ import annotations
@@ -32,6 +36,7 @@ from ..io.erp import ERP
 from ..io.rinex_obs import ObsData
 from ..models import tides
 from ..models import troposphere as tropo
+from ..models.gpt import GPT2w, askne_nordius_zwd, vmf1_mapping
 from ..models.satellite import (
     in_eclipse, nadir_angle, nominal_attitude, phase_windup, sagnac_rotate, shapiro_delay,
 )
@@ -87,7 +92,8 @@ class PPPConfig:
     isb_noise: float = 1e-3          # m/sqrt(s)
     zwd_sigma: float = 0.30
     zwd_noise: float = 1e-4          # m/sqrt(s)
-    estimate_gradients: bool = False
+    #: estimate horizontal troposphere gradients; ``None`` = in static mode only
+    estimate_gradients: Optional[bool] = None
     gradient_noise: float = 1e-5     # m/sqrt(s)
     ambiguity_sigma: float = 60.0
 
@@ -150,6 +156,7 @@ def ppp(
     blq=None,
     config: Optional[PPPConfig] = None,
     initial_position: Optional[np.ndarray] = None,
+    gpt: Optional[GPT2w] = None,
 ) -> PositionSolution:
     """Precise Point Positioning of one receiver.
 
@@ -167,6 +174,9 @@ def ppp(
     config : processing options
     initial_position : a priori ECEF position of the marker; by default it
         is computed by single point positioning
+    gpt : GPT2w model for the a priori hydrostatic delay and the VMF1
+        mapping function; without it a standard atmosphere and the Niell
+        mapping functions are used
 
     Returns
     -------
@@ -177,11 +187,13 @@ def ppp(
     cfg = config or PPPConfig()
     if cfg.mode not in ("static", "kinematic"):
         raise ValueError("mode must be 'static' or 'kinematic'")
+    gradients = cfg.estimate_gradients if cfg.estimate_gradients is not None else cfg.mode == "static"
     if cfg.interval:
         obs = obs.select(interval=cfg.interval)
     n_ep = obs.n_epochs
     sol = PositionSolution(obs.epochs, "ppp-" + cfg.mode)
     sol.info["mode"] = cfg.mode
+    sol.info["troposphere"] = "GPT2w + VMF1" if gpt is not None else "standard atmosphere + Niell"
     if n_ep == 0:
         return sol
     t_first = obs.epochs[0]
@@ -273,15 +285,16 @@ def ppp(
     i_isb = 4                       # nsys - 1 inter-system biases
     i_zwd = 4 + (nsys - 1)
     i_grad = i_zwd + 1
-    n_fixed = i_grad + (2 if cfg.estimate_gradients else 0)
+    n_fixed = i_grad + (2 if gradients else 0)
     n_state = n_fixed + n_sat_total
     x = np.zeros(n_state)
     p = np.zeros((n_state, n_state))
     x[:3] = x0
     p[0, 0] = p[1, 1] = p[2, 2] = cfg.position_sigma ** 2
     x[i_zwd] = 0.10
+    zwd_set = False
     p[i_zwd, i_zwd] = cfg.zwd_sigma ** 2
-    if cfg.estimate_gradients:
+    if gradients:
         p[i_grad, i_grad] = p[i_grad + 1, i_grad + 1] = 0.01 ** 2
     isb_init = np.zeros(nsys, dtype=bool)
     isb_col = np.array([-1] + [i_isb + i for i in range(nsys - 1)])
@@ -417,11 +430,19 @@ def ppp(
             windup_prev[g_idx] = phw
         else:
             phw = np.zeros(len(sats))
-        zhd, _ = tropo.zenith_delays(lat, hgt)
-        doy = float(gtime.year_doy(t)[1]) + float(gtime.seconds_of_day(t)) / 86400.0
-        mh, mw = tropo.niell_mapping(el, lat, hgt, doy)
+        if gpt is not None:
+            met = gpt.at(t, lat, lon, hgt)
+            zhd = float(tropo.saastamoinen_zhd(met.pressure, lat, hgt))
+            mh, mw = vmf1_mapping(el, met.ah, met.aw, t, lat, hgt)
+            if not zwd_set:
+                x[i_zwd] = askne_nordius_zwd(met.e, met.tm, met.la)
+                zwd_set = True
+        else:
+            zhd, _ = tropo.zenith_delays(lat, hgt)
+            doy = float(gtime.year_doy(t)[1]) + float(gtime.seconds_of_day(t)) / 86400.0
+            mh, mw = tropo.niell_mapping(el, lat, hgt, doy)
         corr = corr + mh * zhd
-        mg = tropo.gradient_mapping(el) if cfg.estimate_gradients else None
+        mg = tropo.gradient_mapping(el) if gradients else None
 
         # ---- time update ----------------------------------------------------
         if t_prev is not None:
@@ -429,7 +450,7 @@ def ppp(
             p[i_zwd, i_zwd] += cfg.zwd_noise ** 2 * dtk
             for i in range(nsys - 1):
                 p[i_isb + i, i_isb + i] += cfg.isb_noise ** 2 * dtk
-            if cfg.estimate_gradients:
+            if gradients:
                 p[i_grad, i_grad] += cfg.gradient_noise ** 2 * dtk
                 p[i_grad + 1, i_grad + 1] += cfg.gradient_noise ** 2 * dtk
         t_prev = t
@@ -573,6 +594,7 @@ def ppp(
             pass
 
     sol.extra["ztd"] = ztd
+    sol.info["gradients"] = bool(gradients)
     sol.residuals = {
         "satellites": all_sats, "code": res_code, "phase": res_phase,
         "elevation": elev, "azimuth": azim,

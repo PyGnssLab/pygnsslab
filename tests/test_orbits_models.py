@@ -190,3 +190,58 @@ def test_satellite_models():
     assert -0.5 <= w[0] <= 0.5
     # continuity: a previous value one turn away is honoured
     assert phase_windup(rcv, sat2, ex, ey, w + 1.0)[0] == pytest.approx(w[0] + 1.0)
+
+
+def _synthetic_gpt_grid():
+    """A uniform 5-degree GPT2w grid (no seasonal terms)."""
+    from pygnsslab.models.gpt import GPT2w
+
+    rows = []
+    for lat in np.arange(87.5, -90.0, -5.0):
+        for lon in np.arange(2.5, 360.0, 5.0):
+            lon_f = lon if lon < 180.0 else lon - 360.0      # as in the published files
+            rows.append(
+                [lat, lon_f, 101325.0, 0, 0, 0, 0, 288.15, 0, 0, 0, 0, 5.0, 0, 0, 0, 0, -6.5, 0, 0, 0, 0, 30.0, 100.0]
+                + [1.25, 0, 0, 0, 0, 0.57, 0, 0, 0, 0, 2.5, 0, 0, 0, 0, 280.0, 0, 0, 0, 0]
+            )
+    return GPT2w(np.array(rows))
+
+
+def test_gpt2w_reduction_and_interpolation():
+    from pygnsslab.models.gpt import askne_nordius_zwd, vmf1_mapping
+
+    g = _synthetic_gpt_grid()
+    t = np.datetime64("2024-04-09T00:00:00", "ns")
+    # ellipsoidal height 130 m = orthometric 100 m = grid height: no reduction
+    m = g.at(t, np.radians(47.0), np.radians(7.5), 130.0)
+    assert m.pressure == pytest.approx(1013.25) and m.temperature == pytest.approx(15.0)
+    assert m.undulation == pytest.approx(30.0) and m.ah == pytest.approx(0.00125)
+    assert m.e == pytest.approx(0.005 * 1013.25 / (0.622 + 0.378 * 0.005))
+    # 1000 m higher: barometric decrease and lapse rate
+    up = g.at(t, np.radians(47.0), np.radians(7.5), 1130.0)
+    assert up.pressure == pytest.approx(1013.25 * np.exp(-9.80665 * 28.965e-3 / (8.3143 * 288.15 * (1 + 0.6077 * 0.005)) * 1000.0))
+    assert up.temperature == pytest.approx(15.0 - 6.5)
+    assert up.e < m.e
+    # the same everywhere, including the poles and across the date line
+    for lat, lon in ((89.9, 0.0), (-89.9, 359.9), (0.0, -0.1), (10.0, 179.99), (-45.0, 181.0)):
+        assert g.at(t, np.radians(lat), np.radians(lon), 130.0).pressure == pytest.approx(1013.25)
+    mh, mw = vmf1_mapping(np.radians([90.0, 30.0, 10.0]), m.ah, m.aw, t, np.radians(47.0), 130.0)
+    nh, nw = troposphere.niell_mapping(np.radians([90.0, 30.0, 10.0]), np.radians(47.0), 100.0, 100.0)
+    assert mh[0] == pytest.approx(1.0) and mw[0] == pytest.approx(1.0)
+    assert np.allclose(mh, nh, rtol=5e-3) and np.allclose(mw, nw, rtol=5e-3)
+    assert 0.05 < askne_nordius_zwd(m.e, m.tm, m.la) < 0.15
+
+
+@pytest.mark.network
+def test_gpt2w_published_example(tmp_path):
+    """Example of the GPT2w reference documentation (Vienna, 2 August 2012)."""
+    from pygnsslab import gtime
+    from pygnsslab.download import Downloader
+    from pygnsslab.models.gpt import GPT2w
+
+    g = GPT2w.read(Downloader(tmp_path).gpt_grid())
+    m = g.at(gtime.from_mjd(56141.0), np.radians(48.20), np.radians(16.37), 156.0)
+    assert m.pressure == pytest.approx(1002.56, abs=0.01) and m.temperature == pytest.approx(22.12, abs=0.01)
+    assert m.tm == pytest.approx(281.11, abs=0.01) and m.e == pytest.approx(16.72, abs=0.01)
+    assert m.ah == pytest.approx(0.0012647, abs=1e-7) and m.aw == pytest.approx(0.0005726, abs=1e-7)
+    assert m.la == pytest.approx(2.6964, abs=1e-4) and m.undulation == pytest.approx(44.06, abs=0.01)
