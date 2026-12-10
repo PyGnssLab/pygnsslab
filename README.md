@@ -356,65 +356,41 @@ two longest baselines came out 19 and 62 mm (2 and 1.5 ppm) too short on
 this day near the solar maximum.
 
 **Moving receivers (open data from Zenodo).** The tests above use antennas
-that do not move. Two public data sets with moving receivers were processed
-as well:
+that do not move. A public car drive was processed as well
+([Zenodo 19347614](https://doi.org/10.5281/zenodo.19347614), CC BY 4.0):
+Septentrio PolaRx5S with a choke-ring antenna on a car, 1 Hz, 50 minutes on
+2025-11-27, driving from the city centre to the EPN station
+JOZE (base, PolaRx5) with stops at traffic lights; the baseline shrinks from
+14 km to 0.4 km. No reference trajectory is included, so the same data were
+also processed with RTKLIB 2.4.3 (`rnx2rtkp`, kinematic, combined
+forward/backward, GPS+Galileo). Fixed epochs and their agreement with the
+fixed RTKLIB epochs (horizontal median and 95 %, number of epochs more than
+5 cm apart, height median):
 
-* *Car in Warsaw* ([Zenodo 19347614](https://doi.org/10.5281/zenodo.19347614),
-  CC BY 4.0): Septentrio PolaRx5S with a choke-ring antenna on a car, 1 Hz,
-  50 minutes on 2025-11-27, driving from the city centre to the EPN station
-  JOZE (base, PolaRx5) with stops at traffic lights; the baseline shrinks from
-  14 km to 0.4 km. No reference trajectory is included, so the same data were
-  also processed with RTKLIB 2.4.3 (`rnx2rtkp`, kinematic, combined
-  forward/backward, GPS+Galileo). Fixed epochs and their agreement with the
-  fixed RTKLIB epochs (horizontal median and 95 %, number of epochs more than
-  5 cm apart, height median):
+| | fixed: all | first 30 min (14-3 km) | last 20 min (2-0.4 km) | both fixed | horizontal | > 5 cm | height |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| pygnsslab, GPS+Galileo | 34 % | 3 % | 80 % | 623 | 6.4 / 15 mm | 4 | 19 mm |
+| pygnsslab, GPS+Galileo, `iono_sigma_ppm=1` | 48 % | 20 % | 91 % | 689 | 3.1 / 16 mm | 4 | 12 mm |
+| pygnsslab, GPS only | 43 % | 17 % | 81 % | 615 | 6.6 / 23 mm | 2 | 48 mm |
+| RTKLIB, broadcast ionosphere | 38 % | 21 % | 66 % | | | | |
+| RTKLIB, ionosphere estimated | 25 % | 0 % | 63 % | | | | |
 
-  | | fixed: all | first 30 min (14-3 km) | last 20 min (2-0.4 km) | both fixed | horizontal | > 5 cm | height |
-  |---|---:|---:|---:|---:|---:|---:|---:|
-  | pygnsslab, GPS+Galileo | 34 % | 3 % | 80 % | 623 | 6.4 / 15 mm | 4 | 19 mm |
-  | pygnsslab, GPS+Galileo, `iono_sigma_ppm=1` | 48 % | 20 % | 91 % | 689 | 3.1 / 16 mm | 4 | 12 mm |
-  | pygnsslab, GPS only | 43 % | 17 % | 81 % | 615 | 6.6 / 23 mm | 2 | 48 mm |
-  | RTKLIB, broadcast ionosphere | 38 % | 21 % | 66 % | | | | |
-  | RTKLIB, ionosphere estimated | 25 % | 0 % | 63 % | | | | |
+At half of the epochs that differ by more than 5 cm the two RTKLIB variants
+also differ from each other by several centimetres. The height differences
+include the different antenna and ionosphere modelling of the programs.
+Kinematic PPP (float, smoothed, CODE final products) of the car is 13 cm
+(median) from the fixed baseline solution horizontally and 20 cm in height;
+PPP ambiguity resolution found nothing to fix, because the arcs are short
+in the city (median 76 s between signal blockages). The run is reproduced
+by `python examples/kinematic_zenodo.py`.
 
-  At half of the epochs that differ by more than 5 cm the two RTKLIB variants
-  also differ from each other by several centimetres. The height differences
-  include the different antenna and ionosphere modelling of the programs.
-  Kinematic PPP (float, smoothed, CODE final products) of the car is 13 cm
-  (median) from the fixed baseline solution horizontally and 20 cm in height;
-  PPP ambiguity resolution found nothing to fix, because the arcs are short
-  in the city (median 76 s between signal blockages). The run is reproduced
-  by `python examples/kinematic_zenodo.py`.
-
-  This data set exposed two weaknesses that are corrected now: the code was
-  weighted too optimistically for a moving antenna (0.3 m), which made the
-  float solution over-confident and let wrong integers pass the ratio test
-  (91 of 600 epochs in a 10-minute window, and 47 of 315 commonly fixed
-  epochs of the GPS-only drive; with 1 m: 4 and 2), and the ionospheric
-  constraint was computed once from the mean baseline length instead of the
-  current one. Before these changes 11 % of the epochs were fixed.
-
-* *Drone flight* ([Zenodo 18981905](https://doi.org/10.5281/zenodo.18981905),
-  CC BY 4.0, the example data of the PPPH-UAV software): u-blox receiver,
-  5 Hz, one hour on 2022-11-05 over central Anatolia at about 1575 m height,
-  with CODE MGEX products and the camera exposure times of 1770 images. The
-  kinematic PPP (GPS or GPS+Galileo, 1 Hz) ran without problems (3 to 9
-  ambiguity restarts in the hour). Compared with the camera positions
-  computed by PPPH-UAV, the trajectories agree to 7 to 10 cm horizontally
-  (median) and 10 to 12 cm in height (mean) once the two are aligned in time.
-  The alignment needs care: the receiver clock is 9 ms behind GPS time, and
-  the epochs of the file are receiver time tags. pygnsslab's positions
-  belong to the true time of reception (tag minus clock, see
-  `PositionSolution.interpolate`), and the best agreement is found 25 ms
-  away from that. The data do not show which convention is right. PPP
-  ambiguity resolution is not possible here: only seven GPS satellites
-  transmit L2C at the end of the flight, and the CODE products have no phase
-  biases for Galileo E5b.
-
-  The data set also showed that decimating such data did not work: u-blox
-  epochs are 10 ms before the full second, so no epoch fell on a multiple of
-  the interval. `ObsData.select(interval=...)` now takes the epoch nearest to
-  each multiple.
+This data set exposed two weaknesses that are corrected now: the code was
+weighted too optimistically for a moving antenna (0.3 m), which made the
+float solution over-confident and let wrong integers pass the ratio test
+(91 of 600 epochs in a 10-minute window, and 47 of 315 commonly fixed
+epochs of the GPS-only drive; with 1 m: 4 and 2), and the ionospheric
+constraint was computed once from the mean baseline length instead of the
+current one. Before these changes 11 % of the epochs were fixed.
 
 **A second day, worldwide.** 2025-07-15, 14 stations on all continents
 (ALIC, BAKO, DGAR, HRAO, ISTA, KIRU, KOUR, MAS1, MCM4, MKEA, REYK, SUTH, THTG,
@@ -478,13 +454,13 @@ values.
   long-baseline mode, no network adjustment and no moving base. GLONASS
   double differences stay float. Baselines of more than a few kilometres in
   a city, with frequent signal blockages, are fixed only now and then.
-* Moving receivers were tested with two public data sets (a car and a drone,
-  see Validation); the car has no independent reference trajectory, only an
-  RTKLIB solution of the same data. In the car data the cycle slip detector
+* Moving receivers were tested with one public data set (a car, see
+  Validation) that has no independent reference trajectory, only an RTKLIB
+  solution of the same data. In the car data the cycle slip detector
   starts many more Galileo arcs than the receiver's loss-of-lock flags and
   the data gaps explain; whether these are real slips is open.
 * PPP ambiguity resolution needs long arcs (10 minutes by default) and found
-  nothing to fix in the city drive and the drone flight.
+  nothing to fix in the city drive.
 * CDDIS access is untested; NOAA/UNAVCO/other regional archives are not
   included.
 
@@ -526,14 +502,10 @@ Orbit Determination in Europe (CODE, AIUB), the Chinese Academy of Sciences
 (DCB product) and the IERS. Please follow their citation guidelines when you
 publish results.
 
-The tests with moving receivers used two data sets published under CC BY 4.0
-(they are not redistributed here):
-
-* D. Borio, K. Węzka, M. Susi (2026): Multi-constellation, multi-frequency
-  GNSS observations from a kinematic receiver and a static reference station.
-  Zenodo, doi:10.5281/zenodo.19347614
-* B. Bahadur, C. Altuntas, Y. Demirel, T. Ocalan, T. Turk (2026): Example
-  Dataset for PPPH-UAV Software. Zenodo, doi:10.5281/zenodo.18981905
+The test with a moving receiver used a data set published under CC BY 4.0
+(it is not redistributed here): D. Borio, K. Węzka, M. Susi (2026):
+Multi-constellation, multi-frequency GNSS observations from a kinematic
+receiver and a static reference station. Zenodo, doi:10.5281/zenodo.19347614
 
 ## License
 
