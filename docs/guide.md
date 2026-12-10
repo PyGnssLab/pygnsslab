@@ -1,6 +1,6 @@
 # pygnsslab user guide
 
-This guide walks through the library from the data files to a PPP solution.
+This guide walks through the library from the data files to PPP and baseline solutions.
 All code blocks are run against real data when the documentation is checked
 (`python docs/check_guide.py`), so they show working calls.
 
@@ -12,8 +12,9 @@ Contents
 4. [Satellite orbits and clocks](#4-satellite-orbits-and-clocks)
 5. [Single point positioning](#5-single-point-positioning)
 6. [Precise point positioning](#6-precise-point-positioning)
-7. [Quality check, editing, plots](#7-quality-check-editing-plots)
-8. [Extending the library](#8-extending-the-library)
+7. [Relative positioning](#7-relative-positioning)
+8. [Quality check, editing, plots](#8-quality-check-editing-plots)
+9. [Extending the library](#9-extending-the-library)
 
 ## 1. Conventions
 
@@ -336,7 +337,79 @@ component gains most, short sessions gain most (30 minutes fixed are as good
 as many hours float), heights hardly change. GLONASS (FDMA) and BeiDou
 ambiguities stay float; they still contribute to the solution.
 
-## 7. Quality check, editing, plots
+## 7. Relative positioning
+
+Two receivers observing the same satellites: the differences of their
+observations are free of the satellite clocks and biases and, on short
+baselines, of orbit errors and the atmosphere. The position of the *rover*
+is determined relative to the *base*, whose coordinates are held fixed.
+Broadcast ephemerides are sufficient.
+
+```python
+base_xyz = snx.coordinates("WTZR")
+rel = pipeline.relative_auto("WTZZ", "WTZR", day, systems="GE", base_position=base_xyz, downloader=dl)
+print(rel.summary())
+rel.info["baseline"], rel.info["baseline_length"]      # rover minus base [m]
+rel.final_xyz                                          # rover coordinates = base + baseline
+```
+
+or with data already read (here kinematic: one position per epoch):
+
+```python
+from pygnsslab.positioning.relative import RelativeConfig, relative
+
+rover = io.read_rinex_obs(dl.obs("WTZZ", day))
+cfg = RelativeConfig(systems="GE", mode="kinematic")
+kin_rel = relative(rover, obs, brd, base_position=base_xyz, antex=atx, config=cfg)
+kin_rel.extra["fixed"].mean()                          # share of epochs with fixed ambiguities
+kin_rel.enu(snx.coordinates("WTZZ")).std(axis=0)       # scatter of the epoch solutions [m]
+```
+
+How it works (module `positioning.relative`): the between-receiver
+differences of code and phase on both frequencies enter a Kalman filter with
+the rover position, a receiver clock difference per constellation and
+frequency, and one ambiguity per satellite and frequency. Differences of
+these ambiguities between satellites (double differences) are integers; they
+are resolved at every epoch with the same machinery as in PPP and the float
+state is conditioned on them. On short baselines this works from the first
+epoch on, so every epoch of a kinematic solution is at the millimetre to
+centimetre level.
+
+| baseline | what the engine does |
+|---|---|
+| below 500 m | ionosphere neglected, troposphere from the model at both ends |
+| longer | the between-receiver ionospheric delay of every satellite is estimated, with an a priori sigma of `iono_sigma_ppm` (3 ppm of the length): tight on a few kilometres, loose on tens of kilometres, where the ambiguities then need some minutes to be fixed |
+| above 5 km, or more than 200 m height difference | a relative zenith wet delay is estimated as well |
+
+`estimate_ionosphere` and `estimate_troposphere` override these choices.
+Other fields of `RelativeConfig`: `systems`, `mode`, `elevation_mask` (10°),
+`interval`, `bands`, `code_sigma`, `phase_sigma`, `kinematic_noise`,
+`ambiguity_resolution`, `ar` (an `ARConfig`), `slip`, `outlier_sigma`.
+
+Things to keep in mind:
+
+* The rover coordinates are only as good as the base coordinates: an error
+  of the base shifts the rover by the same amount (the baseline itself
+  hardly changes, about 1 mm per metre of error over 20 km). Without
+  `base_position` the approximate position of the RINEX header is used;
+  `relative_auto` looks for reference coordinates first.
+* Give an ANTEX file when the antennas differ; the type calibrations are
+  applied at both ends.
+* The two receivers must have common epochs and track the same two
+  frequency bands. Ambiguities are fixed between satellites that both
+  receivers track with the same pair of signals; GLONASS stays float.
+* Beyond some tens of kilometres use precise orbits
+  (`relative_auto(..., orbits="precise")`) and expect a float-like
+  convergence; very long baselines are better processed with PPP.
+
+On the command line:
+
+```
+pygnsslab relative WTZZ WTZR --date 2024-04-09 --systems GE --compare
+pygnsslab relative rover.rnx base.rnx --base-position 4075580.33 931853.98 4801568.33 --mode kinematic --out track.csv
+```
+
+## 8. Quality check, editing, plots
 
 ```python
 from pygnsslab.preprocess.quality import quality_check
@@ -363,7 +436,7 @@ pygnsslab convert file.crx.gz -o part.rnx --systems GE --interval 300
 pygnsslab ppp file.crx.gz --mode kinematic --plot report.png --out epochs.csv
 ```
 
-## 8. Extending the library
+## 9. Extending the library
 
 The packages depend on each other in one direction only:
 

@@ -4,9 +4,10 @@
 
 A compact, modular GNSS toolkit in pure Python (NumPy only): it **downloads**
 data and products from public archives, **reads** the common GNSS file
-formats, and **computes positions** with single point positioning (SPP) and
+formats, and **computes positions** with single point positioning (SPP),
 precise point positioning (PPP) with float or integer-fixed ambiguities
-(PPP-AR), static or kinematic, multi-GNSS.
+(PPP-AR) and relative (baseline) positioning with double-difference
+ambiguity resolution, each static or kinematic, multi-GNSS.
 
 ```python
 from pygnsslab import pipeline
@@ -125,6 +126,23 @@ phase observations:
   Earth tides, pole tide, ocean tide loading (from a BLQ file), satellite code
   biases (OSB or DSB) and phase biases (OSB)
 
+**Relative positioning** — baseline between a rover and a base station with
+known coordinates, from the between-receiver differences of dual-frequency
+code and phase observations:
+
+* static or kinematic rover; broadcast orbits are sufficient (precise ones
+  can be used)
+* integer double-difference ambiguities at every epoch, on short baselines
+  from the first epoch on; in static mode all arcs are fixed together for the
+  final coordinates
+* one code path from metres to tens of kilometres: the between-receiver
+  ionospheric delay of each satellite is estimated with a constraint
+  proportional to the baseline length, a relative zenith delay on longer or
+  steeper baselines
+* receiver antenna calibrations at both ends, troposphere model (GPT2w/VMF1
+  or standard atmosphere), solid Earth tides, cycle slip and outlier handling
+  as in PPP
+
 ### Quality check, editing and plots
 
 * `pygnsslab.preprocess.quality.quality_check` — data completeness, cycle
@@ -151,6 +169,8 @@ pygnsslab spp WTZR --date 2024-04-09
 pygnsslab spp WTZR --date 2024-04-09 --systems G --ionosphere ionex
 pygnsslab ppp WTZR --date 2024-04-09 --systems GE --compare --out wtzr.csv --plot wtzr.png
 pygnsslab ppp WTZR --date 2024-04-09 --systems GE --ar --compare    # integer ambiguities
+pygnsslab relative WTZZ WTZR --date 2024-04-09 --systems GE --compare   # baseline rover - base
+pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --out track.csv
 pygnsslab ppp myfile.rnx --mode kinematic            # products are downloaded for the file's date
 pygnsslab ppp myfile.rnx --mode kinematic --no-smoothing --troposphere niell
 pygnsslab ppp myfile.rnx --sp3 a.sp3 --clk a.clk --antex igs20.atx   # or use your own files
@@ -307,6 +327,33 @@ offsets of the ANTEX version the products were computed with (the offsets of
 G28 were changed by 27 mm in the meantime, a quarter of a narrow-lane cycle);
 and rejecting partial fixes that leave the position essentially float.
 
+**Baselines.** Pairs of stations with coordinates in the CODE solution of
+2024-04-09, 24 hours at 30 s, broadcast ephemerides
+(`pygnsslab relative ROVER BASE --date 2024-04-09 --systems GE --compare`).
+Static: estimated minus published baseline. Kinematic: RMS of the epoch
+solutions with fixed ambiguities, which are all epochs unless noted.
+
+| rover - base | length | static: E | N | U [mm] | kinematic RMS: E | N | U [mm] | fixed |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| WTZZ - WTZR | 1.6 m | 0.4 | 1.0 | -1.5 | 1.3 | 1.8 | 3.3 | 100 % |
+| MAT1 - MATE | 10.7 m | -2.2 | -1.7 | 0.0 | 2.7 | 2.4 | 4.1 | 100 % |
+| ZIM2 - ZIMM (GPS) | 18.8 m | 0.2 | 0.5 | 1.5 | 1.7 | 2.2 | 4.2 | 100 % |
+| JOZ2 - JOZE | 84 m | -1.9 | -1.1 | -7.9 | 2.1 | 2.2 | 8.8 | 100 % |
+| SUTM - SUTH | 142 m | 2.8 | 2.5 | 1.5 | 3.1 | 2.8 | 3.2 | 100 % |
+| HARB - HRAO | 2.1 km | 0.8 | 1.7 | -4.5 | 6.2 | 5.8 | 17.1 | 100 % |
+| KIR0 - KIRU | 4.5 km | -1.5 | 0.8 | -1.7 | 5.6 | 6.5 | 16.5 | 97 % |
+| TID1 - STR2 | 9.6 km | -0.8 | -1.8 | -6.4 | 5.2 | 6.2 | 15.6 | 99 % |
+| BOGO - JOZE (GPS) | 42.1 km | -1.7 | 2.3 | -1.5 | 6.6 | 10.4 | 21.3 | 95 % |
+
+The kinematic RMS includes the offset seen in the static column (the 8 mm
+height difference of JOZ2 - JOZE with its two different antenna types, for
+instance). The largest horizontal error of a fixed kinematic epoch is 7 to
+11 mm on the baselines up to 142 m and 35 to 47 mm on the longer ones.
+Zero baseline (ZIM3 and ZIM2 share an antenna): 0.1 / 0.1 / 0.2 mm static,
+0.1 / 0.1 / 0.3 mm epoch scatter. Without the ionospheric parameters the
+two longest baselines came out 19 and 62 mm (2 and 1.5 ppm) too short on
+this day near the solar maximum.
+
 **A second day, worldwide.** 2025-07-15, 14 stations on all continents
 (ALIC, BAKO, DGAR, HRAO, ISTA, KIRU, KOUR, MAS1, MCM4, MKEA, REYK, SUTH, THTG,
 TSKB), GPS+Galileo where the file has both:
@@ -363,14 +410,19 @@ values.
 * Without an attitude file the nominal yaw attitude is used (no eclipse /
   noon-turn models); GLONASS code observations are down-weighted instead of
   estimating inter-frequency biases.
-* No relative (baseline) positioning yet.
+* Relative positioning uses the original frequencies of a dual-frequency
+  pair; it is validated up to 42 km. There is no ionosphere-free
+  long-baseline mode, no network adjustment and no moving base. GLONASS
+  double differences stay float.
+* No test with a physically moving receiver yet: "kinematic" results are
+  from stationary antennas processed without any assumption on the motion.
 * CDDIS access is untested; NOAA/UNAVCO/other regional archives are not
   included.
 
 ## Tests
 
 ```bash
-pytest                 # 105 tests, about 1 min, no network needed
+pytest                 # 115 tests, about 1 min, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
@@ -387,7 +439,8 @@ src/pygnsslab/
   orbits/        broadcast and precise ephemerides, Sun and Moon
   models/        troposphere, ionosphere, tides, satellite and antenna models
   preprocess/    cycle slip and clock jump detection, quality check
-  positioning/   observable selection, SPP, PPP, ambiguity resolution (LAMBDA), solution container
+  positioning/   observable selection, SPP, PPP, relative positioning, ambiguity resolution (LAMBDA),
+                 solution container
   pipeline.py    high-level "download and process" functions
   plot.py        figures of the results (optional, matplotlib)
   cli.py         the pygnsslab command
