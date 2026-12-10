@@ -155,6 +155,14 @@ class PositionSolution:
             s = np.sqrt(np.diag(self.final_cov))
             lines.append(f"  formal sigma  {s[0]:.4f} {s[1]:.4f} {s[2]:.4f} m")
         lines.append(f"  satellites per epoch: mean {self.n_sat[v].mean():.1f}, min {self.n_sat[v].min()}")
+        if "baseline" in self.info:
+            b = np.asarray(self.info["baseline"], dtype=float)
+            bl, bo, _ = ecef_to_geodetic(np.asarray(self.info["base_position"], dtype=float))
+            e, n, u = ecef_to_enu(b, float(bl), float(bo))
+            lines.append(
+                f"  baseline from {self.info.get('base_station') or 'base'}:  dX {b[0]:.4f}  dY {b[1]:.4f}  dZ {b[2]:.4f} m"
+            )
+            lines.append(f"            east {e:.4f}  north {n:.4f}  up {u:.4f} m   length {np.linalg.norm(b):.4f} m")
         ar = self.info.get("ambiguity_resolution")
         if ar is not None:
             text = f"  ambiguity resolution: {ar['fixed_epochs']} epochs fixed ({100.0 * ar['fix_rate']:.1f} %)"

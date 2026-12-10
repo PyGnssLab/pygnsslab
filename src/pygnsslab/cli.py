@@ -223,6 +223,52 @@ def cmd_ppp(args) -> int:
     return _finish(sol, args, station, date)
 
 
+def cmd_relative(args) -> int:
+    from .pipeline import reference_position, relative_auto, relative_files
+    from .positioning.relative import RelativeConfig
+
+    cfg = RelativeConfig(
+        systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
+        ambiguity_resolution=not args.float,
+    )
+    base_pos = np.array(args.base_position, dtype=float) if args.base_position else None
+    if Path(args.rover).exists() and Path(args.base).exists():
+        from .io.rinex_obs import read_rinex_obs
+
+        rov, bas = read_rinex_obs(args.rover), read_rinex_obs(args.base)
+        date = rov.epochs[0] if rov.n_epochs else None
+        dl = None
+        nav = args.nav
+        if not nav and not args.sp3:
+            dl = _downloader(args)
+            nav = [dl.nav(date)]
+        antex = args.antex
+        if antex is None:
+            from .download import DownloadError
+
+            try:
+                antex = (dl or _downloader(args)).antex(date)
+            except DownloadError:
+                antex = None
+        if base_pos is None and args.compare:
+            base_pos = reference_position(bas.header.station, date, _downloader(args))
+        sol = relative_files(rov, bas, nav, args.sp3, args.clk, base_pos, antex, cfg, gpt=args.gpt)
+        station = sol.info.get("station")
+    else:
+        if not args.date:
+            print("error: give two observation files, or two station ids together with --date", file=sys.stderr)
+            return 2
+        sol = relative_auto(
+            args.rover, args.base, args.date, config=cfg, downloader=_downloader(args), base_position=base_pos,
+            orbits="precise" if args.precise else "broadcast", troposphere=args.troposphere,
+        )
+        station, date = args.rover, args.date
+    print(f"rover {sol.info.get('station')}   base {sol.info.get('base_station')}   constellations: {sol.info.get('systems')}"
+          f"   ionosphere {'estimated' if sol.info.get('estimate_ionosphere') else 'neglected'}"
+          f"   troposphere {'estimated' if sol.info.get('estimate_troposphere') else 'model'}")
+    return _finish(sol, args, station, date)
+
+
 # ---------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
     from . import __version__
@@ -330,6 +376,28 @@ def build_parser() -> argparse.ArgumentParser:
     output_opts(q)
     common(q)
     q.set_defaults(func=cmd_ppp)
+
+    r = sub.add_parser("relative", help="baseline between two receivers (double differences)")
+    r.add_argument("rover", help="RINEX observation file of the rover, or a station id (with --date)")
+    r.add_argument("base", help="RINEX observation file of the base station, or a station id")
+    r.add_argument("--date", help="day to process when station ids are given")
+    r.add_argument("--systems", default="G", help="constellations, e.g. G, GE")
+    r.add_argument("--mode", default="static", choices=("static", "kinematic"), help="motion of the rover")
+    r.add_argument("--elevation", type=float, default=10.0, help="elevation mask [deg]")
+    r.add_argument("--interval", type=float, default=None, help="decimate the observations to this interval [s]")
+    r.add_argument("--base-position", nargs=3, type=float, metavar=("X", "Y", "Z"),
+                   help="ECEF coordinates of the base marker [m] (default: reference coordinates or RINEX header)")
+    r.add_argument("--float", action="store_true", help="do not resolve the integer ambiguities")
+    r.add_argument("--nav", nargs="+", help="broadcast navigation file(s); downloaded if omitted")
+    r.add_argument("--sp3", nargs="+", help="precise orbit file(s) instead of broadcast ephemerides")
+    r.add_argument("--clk", nargs="+", help="clock file(s) for --sp3")
+    r.add_argument("--precise", action="store_true", help="station mode: use CODE final orbits")
+    r.add_argument("--antex", help="ANTEX file (downloaded if omitted)")
+    r.add_argument("--troposphere", default="gpt2w", choices=("gpt2w", "niell"))
+    r.add_argument("--gpt", help="GPT2w grid file")
+    output_opts(r)
+    common(r)
+    r.set_defaults(func=cmd_relative)
     return p
 
 

@@ -71,7 +71,9 @@ def _reduce(low: np.ndarray, d: np.ndarray) -> np.ndarray:
             low[j + 2 :, [j, j + 1]] = low[j + 2 :, [j + 1, j]]
             z[:, [j, j + 1]] = z[:, [j + 1, j]]
             k = j
-            j = n - 2
+            # the pairs above j + 1 were checked on the way down and are not
+            # affected by the swap: continue with the pair (j + 1, j + 2)
+            j = min(j + 1, n - 2)
         else:
             j -= 1
     return z

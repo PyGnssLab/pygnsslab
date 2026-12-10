@@ -346,3 +346,20 @@ def test_spp_with_ionex(data, obs, zimm_ref):
     sol = pipeline.spp_files(sub, nav, SPPConfig(systems="G", ionosphere="ionex"),
                              ionex=data / "COD0OPSFIN_20241000000_GIM_sample.INX.gz")
     assert np.allclose(sol.xyz, with_map.xyz, equal_nan=True)
+
+
+def test_sparse_data_keeps_arcs(data, zimm_ref, obs):
+    """Five-minute data: the gap limit of the cycle slip detector follows
+    the sampling interval instead of starting a new arc at every epoch."""
+    from pygnsslab.preprocess.cycle_slip import effective_max_gap
+
+    sparse = obs.select(interval=300.0)
+    assert effective_max_gap(obs.epochs) == 180.0 and effective_max_gap(sparse.epochs) == 750.0
+    sig = select_signals(sparse, "G", require_phase=True)
+    slip, usable = detect_cycle_slips(sparse.epochs, sig.code, sig.phase, sig.lli, sig.freq)
+    assert usable.sum() > 0.9 * np.isfinite(sig.phase).all(axis=2).sum()
+    assert slip.sum() < 3 * sig.n_sats
+    files = {k: data / v for k, v in PRODUCTS.items()}
+    sol = pipeline.ppp_files(data / OBS, config=PPPConfig(interval=300.0), **files)
+    assert sol.valid.sum() == 36
+    assert np.linalg.norm(sol.final_xyz - zimm_ref) < 0.06

@@ -46,7 +46,9 @@ from ..models.satellite import (
     in_eclipse, nadir_angle, nominal_attitude, phase_windup, sagnac_rotate, shapiro_delay,
 )
 from ..orbits.sunmoon import sun_moon_ecef
-from ..preprocess.cycle_slip import SlipConfig, detect_clock_jumps, detect_cycle_slips, repair_clock_jumps
+from ..preprocess.cycle_slip import (
+    SlipConfig, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
+)
 from .ambiguity import ARConfig, Resolver, WidelaneArcs
 from .observables import SystemSignals, select_signals
 from .solution import PositionSolution
@@ -378,7 +380,7 @@ def ppp(
     smoothing = cfg.smoothing if cfg.smoothing is not None else cfg.mode == "kinematic"
     reset_now: set = set()                       # states re-initialised since the last stored epoch
     last_used = np.full(n_sat_total, np.iinfo(np.int64).min, dtype=np.int64)
-    gap_ns = int(cfg.slip.max_gap * 1e9)
+    gap_ns = int(effective_max_gap(obs.epochs, cfg.slip) * 1e9)
     fixed_idx = np.arange(n_fixed)
     store: List[tuple] = []
     store_bytes = 0.0

@@ -14,7 +14,7 @@ from ..constants import C
 from ..gnss import SYSTEMS
 from ..io.rinex_obs import ObsData
 from ..positioning.observables import select_signals
-from .cycle_slip import SlipConfig, detect_clock_jumps, detect_cycle_slips, repair_clock_jumps
+from .cycle_slip import SlipConfig, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps
 
 
 def multipath_combinations(code: np.ndarray, phase: np.ndarray, freq: np.ndarray):
@@ -213,14 +213,14 @@ def quality_check(
         mp1, mp2 = multipath_combinations(sig.code, phase, sig.freq)
         # the first epoch of each satellite and re-acquisitions after long
         # gaps are arc starts, not slips
-        cfg = slip_config or SlipConfig()
+        max_gap = effective_max_gap(obs.epochs, slip_config)
         t = (obs.epochs - obs.epochs[0]).astype(np.int64) / 1e9
         n_slips = np.zeros(sig.n_sats, dtype=int)
         for s in range(sig.n_sats):
             idx = np.where(valid[:, s])[0]
             if idx.size < 2:
                 continue
-            gap = np.diff(t[idx]) > cfg.max_gap
+            gap = np.diff(t[idx]) > max_gap
             flagged = slip[idx[1:], s]
             n_slips[s] = int(np.count_nonzero(flagged & ~gap))
         with np.errstate(invalid="ignore"):

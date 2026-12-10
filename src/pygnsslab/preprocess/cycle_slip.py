@@ -44,6 +44,17 @@ class SlipConfig:
     min_arc: int = 3
 
 
+def effective_max_gap(epochs: np.ndarray, config: Optional["SlipConfig"] = None) -> float:
+    """Largest time step [s] over which an arc continues: ``max_gap``, but at
+    least 2.5 sampling intervals, so that sparse data (e.g. one epoch every
+    five minutes) are not cut into single epochs."""
+    cfg = config or SlipConfig()
+    if epochs.size < 3:
+        return cfg.max_gap
+    step = float(np.median(np.diff(epochs).astype("timedelta64[ns]").astype(np.int64))) / 1e9
+    return max(cfg.max_gap, 2.5 * step)
+
+
 def geometry_free(phase: np.ndarray) -> np.ndarray:
     """Geometry-free phase combination L1 - L2 [m] (last axis = band)."""
     return phase[..., 0] - phase[..., 1]
@@ -91,6 +102,7 @@ def detect_cycle_slips(
     gf = geometry_free(phase)
     mw = melbourne_wubbena(code, phase, freq)
     t = (epochs - epochs[0]).astype(np.int64) / 1e9 if n_ep else np.zeros(0)
+    max_gap = effective_max_gap(epochs, cfg)
     lli_flag = ((lli & 1) != 0).any(axis=2) if cfg.use_lli else np.zeros((n_ep, n_sat), dtype=bool)
     slip = np.zeros((n_ep, n_sat), dtype=bool)
     usable = valid.copy()
@@ -114,7 +126,7 @@ def detect_cycle_slips(
             dt = tt[i] - tt[i - 1]
             dg = g[i] - g[i - 1]
             is_slip = False
-            if dt > cfg.max_gap or fl[i]:
+            if dt > max_gap or fl[i]:
                 is_slip = True
             else:
                 thr = max(cfg.gf_threshold + cfg.gf_rate * dt, cfg.gf_sigma * np.sqrt(gf_var))

@@ -27,6 +27,7 @@ from .io.sp3 import read_sp3
 from .orbits.broadcast import BroadcastEphemeris
 from .orbits.precise import PreciseEphemeris
 from .positioning.ppp import PPPConfig, ppp
+from .positioning.relative import RelativeConfig, relative
 from .positioning.solution import PositionSolution
 from .positioning.spp import SPPConfig, spp
 
@@ -253,6 +254,98 @@ def spp_auto(
     dl = downloader or Downloader()
     ionex = dl.ionex(date) if config is not None and config.ionosphere == "ionex" else None
     return spp_files(dl.obs(station, date), dl.nav(date), config, ionex)
+
+
+def relative_files(
+    rover: Union[PathLike, ObsData],
+    base: Union[PathLike, ObsData],
+    nav: Union[PathLike, Sequence[PathLike], NavData, None] = None,
+    sp3=None,
+    clk=None,
+    base_position=None,
+    antex: Optional[PathLike] = None,
+    config: Optional[RelativeConfig] = None,
+    gpt=None,
+) -> PositionSolution:
+    """Baseline solution of two observation files.
+
+    Give broadcast ephemerides (``nav``) or precise orbits and clocks
+    (``sp3``, ``clk``); for baselines up to some tens of kilometres the
+    broadcast ones are sufficient.  ``base_position`` are the coordinates
+    of the base marker that are held fixed (default: the approximate
+    position of its RINEX header).
+    """
+    rov = rover if isinstance(rover, ObsData) else read_rinex_obs(rover)
+    bas = base if isinstance(base, ObsData) else read_rinex_obs(base)
+    if _as_list(sp3):
+        eph = load_products(sp3, clk).ephemeris
+    elif nav is not None:
+        eph = BroadcastEphemeris(nav if isinstance(nav, NavData) else read_rinex_nav(*_as_list(nav)))
+    else:
+        raise ValueError("give broadcast ephemerides (nav) or precise orbits (sp3)")
+    if isinstance(gpt, (str, Path)):
+        gpt = _load_gpt(gpt)
+    atx = read_antex(antex) if isinstance(antex, (str, Path)) else antex
+    return relative(rov, bas, eph, base_position, atx, config, gpt)
+
+
+def relative_auto(
+    rover: str,
+    base: str,
+    date,
+    systems: str = "G",
+    mode: str = "static",
+    config: Optional[RelativeConfig] = None,
+    downloader: Optional[Downloader] = None,
+    base_position=None,
+    orbits: str = "broadcast",
+    troposphere: str = "gpt2w",
+) -> PositionSolution:
+    """Download the data of two stations and compute the baseline.
+
+    Parameters
+    ----------
+    rover, base : station ids
+    systems, mode : shortcuts for the :class:`RelativeConfig` fields
+        (ignored if ``config`` is given)
+    base_position : coordinates of the base that are held fixed; by default
+        those of :func:`reference_position` (CODE daily solution or IGS20
+        frame), else the RINEX header
+    orbits : ``"broadcast"`` or ``"precise"`` (CODE final products)
+    troposphere : ``"gpt2w"`` or ``"niell"`` as in :func:`ppp_auto`
+    """
+    dl = downloader or Downloader()
+    cfg = config or RelativeConfig(systems=systems, mode=mode)
+    if orbits == "precise":
+        files = dl.ppp_products(date, "COD", default_campaign(cfg.systems), "FIN")
+        eph_args = dict(sp3=files["sp3"], clk=files.get("clk"))
+    elif orbits == "broadcast":
+        eph_args = dict(nav=dl.nav(date))
+    else:
+        raise ValueError("orbits must be 'broadcast' or 'precise'")
+    gpt = None
+    if troposphere == "gpt2w":
+        try:
+            gpt = dl.gpt_grid()
+        except DownloadError:
+            gpt = None
+    elif troposphere != "niell":
+        raise ValueError("troposphere must be 'gpt2w' or 'niell'")
+    try:
+        antex = dl.antex(date)
+    except DownloadError:
+        antex = None
+    source = "given"
+    if base_position is None:
+        base_position = reference_position(base, date, dl)
+        source = "reference coordinates" if base_position is not None else "RINEX header"
+    sol = relative_files(
+        dl.obs(rover, date), dl.obs(base, date), base_position=base_position, antex=antex, config=cfg, gpt=gpt,
+        **eph_args,
+    )
+    sol.info["orbits"] = orbits
+    sol.info["base_position_source"] = source
+    return sol
 
 
 def reference_position(station: str, date, downloader: Optional[Downloader] = None) -> Optional[np.ndarray]:
