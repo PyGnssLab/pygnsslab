@@ -188,12 +188,23 @@ def ppp_auto(
 
 
 def spp_files(
-    obs: Union[PathLike, ObsData], nav: Union[PathLike, Sequence[PathLike], NavData], config: Optional[SPPConfig] = None
+    obs: Union[PathLike, ObsData],
+    nav: Union[PathLike, Sequence[PathLike], NavData],
+    config: Optional[SPPConfig] = None,
+    ionex=None,
 ) -> PositionSolution:
-    """Single point positioning with broadcast ephemerides from files."""
+    """Single point positioning with broadcast ephemerides from files.
+
+    ``ionex`` (a file path or loaded maps) is needed for
+    ``SPPConfig(ionosphere="ionex")``.
+    """
     data = obs if isinstance(obs, ObsData) else read_rinex_obs(obs)
     navd = nav if isinstance(nav, NavData) else read_rinex_nav(*_as_list(nav))
-    sol = spp(data, BroadcastEphemeris(navd), navd, config)
+    if isinstance(ionex, (str, Path)):
+        from .io.ionex import read_ionex
+
+        ionex = read_ionex(ionex)
+    sol = spp(data, BroadcastEphemeris(navd), navd, config, ionex=ionex)
     sol.info["station"] = data.header.station
     return sol
 
@@ -202,9 +213,11 @@ def spp_auto(
     station: str, date, config: Optional[SPPConfig] = None, downloader: Optional[Downloader] = None
 ) -> PositionSolution:
     """Download the observation and navigation files of a station and day
-    and compute single point positions."""
+    (and the CODE ionosphere map if ``config.ionosphere == "ionex"``) and
+    compute single point positions."""
     dl = downloader or Downloader()
-    return spp_files(dl.obs(station, date), dl.nav(date), config)
+    ionex = dl.ionex(date) if config is not None and config.ionosphere == "ionex" else None
+    return spp_files(dl.obs(station, date), dl.nav(date), config, ionex)
 
 
 def reference_position(station: str, date, downloader: Optional[Downloader] = None) -> Optional[np.ndarray]:

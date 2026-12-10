@@ -29,7 +29,8 @@ class SPPConfig:
     #: elevation cut-off angle [deg]
     elevation_mask: float = 10.0
     #: ``"iono-free"`` (dual-frequency), ``"klobuchar"`` (single-frequency
-    #: with the broadcast model), ``"none"`` or ``"auto"`` (dual-frequency
+    #: with the broadcast model), ``"ionex"`` (single-frequency with a
+    #: global ionosphere map), ``"none"`` or ``"auto"`` (dual-frequency
     #: where two bands are available, otherwise Klobuchar)
     ionosphere: str = "auto"
     #: ``"saastamoinen"`` or ``"none"``
@@ -71,6 +72,7 @@ def spp(
     nav: Optional[NavData] = None,
     config: Optional[SPPConfig] = None,
     initial_position: Optional[np.ndarray] = None,
+    ionex=None,
 ) -> PositionSolution:
     """Compute a code-based position for every epoch of an observation file.
 
@@ -83,8 +85,14 @@ def spp(
         channel numbers (optional)
     config : processing options
     initial_position : a priori ECEF position; defaults to the RINEX header value
+    ionex : :class:`~pygnsslab.io.ionex.Ionex` maps, needed for
+        ``ionosphere="ionex"``
     """
     cfg = config or SPPConfig()
+    if cfg.ionosphere not in ("auto", "iono-free", "klobuchar", "ionex", "none"):
+        raise ValueError(f"unknown ionosphere option {cfg.ionosphere!r}")
+    if cfg.ionosphere == "ionex" and ionex is None:
+        raise ValueError("ionosphere='ionex' needs the ionex argument")
     channels = dict(obs.header.glonass_slots)
     if nav is not None:
         for k, v in nav.glonass_channels().items():
@@ -120,6 +128,8 @@ def spp(
         signals.append(sig)
         if len(sig.bands) >= 2 and cfg.ionosphere in ("iono-free", "auto"):
             modes.append("if")
+        elif cfg.ionosphere == "ionex":
+            modes.append("ionex")
         elif cfg.ionosphere in ("klobuchar", "auto"):
             modes.append("klobuchar")
         else:
@@ -174,7 +184,7 @@ def spp(
             sys_list.append(np.full(p.size, isys))
             f_list.append(np.stack([sig.freq[ok, 0], sig.freq[ok, -1]], axis=1))
             scale_list.append(scale * cfg.system_weight.get(sig.system, 1.0))
-            band_list.append(np.full(p.size, 1 if mode == "klobuchar" else 0))
+            band_list.append(np.full(p.size, {"klobuchar": 1, "ionex": 2}.get(mode, 0)))
         if len(sats) < cfg.min_sats:
             continue
         p = np.concatenate(p_list)
@@ -182,7 +192,7 @@ def spp(
         freqs = np.concatenate(f_list)
         scale = np.concatenate(scale_list)
         ca, cb = np.concatenate(gd_a), np.concatenate(gd_b)
-        use_klob = np.concatenate(band_list).astype(bool)
+        iono_mode = np.concatenate(band_list)
 
         # ---- satellite states at the emission time -------------------------
         _, clk0 = ephemeris.state(sats, t, -p / C)
@@ -239,9 +249,12 @@ def spp(
                     if cfg.troposphere == "saastamoinen":
                         zhd, zwd = tropo_model.zenith_delays(lat, hgt)
                         trop = (zhd + zwd) * tropo_model.simple_mapping(el)
-                    kl = use_klob[idx]
+                    kl = iono_mode[idx] == 1
                     if kl.any() and klob is not None:
                         ion[kl] = iono_model.klobuchar(t, lat, lon, az[kl], el[kl], klob[0], klob[1], freqs[idx[kl], 0])
+                    gm = iono_mode[idx] == 2
+                    if gm.any():
+                        ion[gm] = ionex.slant_delay(t, lat, lon, az[gm], el[gm], freqs[idx[gm], 0])
                 model = rho + clock[sys_idx[idx]] - C * clk[idx] + trop + ion
                 v = p[idx] - model
                 sgm = cfg.code_sigma * scale[idx] / np.maximum(np.sin(el), 0.1)

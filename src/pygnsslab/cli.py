@@ -151,22 +151,25 @@ def cmd_spp(args) -> int:
     cfg = SPPConfig(systems=args.systems, elevation_mask=args.elevation, ionosphere=args.ionosphere)
     target = args.target
     if Path(target).exists():
-        nav = args.nav
-        if not nav:
-            from .io.rinex_obs import read_rinex_obs
+        from .io.rinex_obs import read_rinex_obs
 
-            obs = read_rinex_obs(target)
-            nav = [_downloader(args).nav(obs.epochs[0])]
-            sol = spp_files(obs, nav, cfg)
-        else:
-            sol = spp_files(target, nav, cfg)
+        obs = read_rinex_obs(target)
+        nav = args.nav or [_downloader(args).nav(obs.epochs[0])]
+        ionex = args.ionex
+        if cfg.ionosphere == "ionex" and not ionex:
+            ionex = _downloader(args).ionex(obs.epochs[0])
+        sol = spp_files(obs, nav, cfg, ionex)
         station = sol.info.get("station")
         date = sol.epochs[0] if sol.epochs.size else None
     else:
         if not args.date:
             print("error: give an observation file, or a station id together with --date", file=sys.stderr)
             return 2
-        sol = spp_auto(target, args.date, cfg, _downloader(args))
+        if args.ionex:
+            dl = _downloader(args)
+            sol = spp_files(dl.obs(target, args.date), dl.nav(args.date), cfg, args.ionex)
+        else:
+            sol = spp_auto(target, args.date, cfg, _downloader(args))
         station, date = target, args.date
     return _finish(sol, args, station, date)
 
@@ -281,7 +284,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--nav", nargs="+", help="navigation file(s); downloaded if omitted")
     s.add_argument("--systems", default="GREC")
     s.add_argument("--elevation", type=float, default=10.0, help="elevation mask [deg]")
-    s.add_argument("--ionosphere", default="auto", choices=("auto", "iono-free", "klobuchar", "none"))
+    s.add_argument("--ionosphere", default="auto", choices=("auto", "iono-free", "klobuchar", "ionex", "none"),
+                   help="ionosphere handling; 'ionex' uses a global ionosphere map on one frequency")
+    s.add_argument("--ionex", help="IONEX file for --ionosphere ionex (downloaded if omitted)")
     output_opts(s)
     common(s)
     s.set_defaults(func=cmd_spp)

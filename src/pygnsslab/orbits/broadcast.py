@@ -184,7 +184,12 @@ class BroadcastEphemeris:
         if table is not None:
             rows = table.rows(sat)
             if rows.size and self.healthy_only:
-                rows = rows[table.columns["health"][rows] == 0]
+                health = table.columns["health"][rows]
+                if sat[0] == "J":
+                    # QZSS: the last bit only says that L1C/B is not transmitted
+                    rows = rows[(health.astype(np.int64) & 0x3E) == 0]
+                else:
+                    rows = rows[health == 0]
             msgs = self.msg.get(sat[0])
             if rows.size and msgs is not None:
                 m = table.columns["msg"][rows]

@@ -323,3 +323,26 @@ def test_plots(data, zimm_ref, tmp_path):
         plot.residuals(s)
     with pytest.raises(ValueError):
         plot.skyplot(s)
+
+
+def test_spp_with_ionex(data, obs, zimm_ref):
+    """Single-frequency SPP: a global ionosphere map removes the height bias."""
+    nav = io.read_rinex_nav(data / "brdc1000.24n.gz")
+    gim = io.read_ionex(data / "COD0OPSFIN_20241000000_GIM_sample.INX.gz")     # maps 00-02 UT
+    sub = obs.select(end="2024-04-09T02:00:00", interval=300)
+    brd = BroadcastEphemeris(nav)
+    none = spp(sub, brd, nav, SPPConfig(systems="G", ionosphere="none", bands={"G": ("1",)}))
+    with_map = spp(sub, brd, nav, SPPConfig(systems="G", ionosphere="ionex"), ionex=gim)
+    up_none = _enu(none.mean_position(), zimm_ref)[2]
+    up_map = _enu(with_map.mean_position(), zimm_ref)[2]
+    assert with_map.info["signals"]["G"] == (("1",), "ionex")
+    assert up_none > 1.5 and abs(up_map) < abs(up_none) / 2
+    assert np.linalg.norm(_enu(with_map.mean_position(), zimm_ref)) < 2.5
+    with pytest.raises(ValueError):
+        spp(sub, brd, nav, SPPConfig(ionosphere="ionex"))
+    with pytest.raises(ValueError):
+        spp(sub, brd, nav, SPPConfig(ionosphere="nonsense"))
+    # through the pipeline with a file path
+    sol = pipeline.spp_files(sub, nav, SPPConfig(systems="G", ionosphere="ionex"),
+                             ionex=data / "COD0OPSFIN_20241000000_GIM_sample.INX.gz")
+    assert np.allclose(sol.xyz, with_map.xyz, equal_nan=True)
