@@ -104,6 +104,12 @@ def _enu_panels(axes, sol, reference, th):
     scale, unit = (1e3, "mm") if spread < 0.5 else (1.0, "m")
     t = _dates(sol.epochs)
     color = th["series"][0]
+    # ambiguity-resolved solutions: the float solution of the same run as context
+    flt = sol.info.get("float_xyz")
+    if flt is not None and np.shape(flt) == sol.xyz.shape:
+        flt = (np.asarray(flt) - ref) @ enu_rotation(float(lat), float(lon)).T
+    else:
+        flt = None
     for ax, j, name in zip(axes, range(3), ("East", "North", "Up")):
         v = enu[:, j] * scale
         s = sig[:, j] * scale
@@ -112,13 +118,23 @@ def _enu_panels(axes, sol, reference, th):
         ok = np.isfinite(v) & np.isfinite(s)
         if ok.any() and np.nanmedian(s[ok]) < 5 * np.nanstd(v[ok]) + 1e-9:
             ax.fill_between(t, np.where(ok, v - s, np.nan), np.where(ok, v + s, np.nan), color=color, alpha=0.12, linewidth=0)
-        ax.plot(t, v, color=color, linewidth=_LINE, solid_joinstyle="round", solid_capstyle="round")
+        if flt is not None:
+            ax.plot(t, flt[:, j] * scale, color=th["muted"], linewidth=_LINE, solid_joinstyle="round",
+                    solid_capstyle="round", label="float")
+        ax.plot(t, v, color=color, linewidth=_LINE, solid_joinstyle="round", solid_capstyle="round",
+                label="ambiguities fixed" if flt is not None else None)
+        if flt is not None and j == 0:
+            leg = ax.legend(loc="upper right", fontsize=7.5, frameon=False, ncol=2, handlelength=1.6,
+                            handletextpad=0.5, columnspacing=1.2, borderaxespad=0.2)
+            for txt in leg.get_texts():
+                txt.set_color(th["text2"])
         fin = v[np.isfinite(v)]
         stats = f"mean {round(float(fin.mean()), 1) + 0.0:.1f}, RMS {np.sqrt((fin ** 2).mean()):.1f} {unit}" if fin.size else ""
         ax.set_title(f"{name} [{unit}]", loc="left", fontsize=9, color=th["text"], pad=4)
         ax.set_title(stats, loc="right", fontsize=8, color=th["text2"], pad=4)
         if fin.size:
-            lim = np.percentile(np.abs(fin), 99.5) * 1.25 + 1e-9
+            # nearly the whole series, but not the convergence period of a forward filter
+            lim = min(np.percentile(np.abs(fin), 99.5), 3.0 * np.percentile(np.abs(fin), 95.0)) * 1.25 + 1e-9
             ax.set_ylim(-lim, lim)
     for ax in axes[:-1]:
         ax.tick_params(labelbottom=False)

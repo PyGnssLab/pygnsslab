@@ -9,8 +9,11 @@ of these ambiguities consist of integers:
    Melbourne-Wuebbena combination of each arc,
 2. with the wide lane known, the ionosphere-free ambiguity
    ``B = lam_NL * N1 + beta * N_WL`` yields the float narrow-lane ambiguity
-   ``N1`` (wavelength about 10.7 cm), which is resolved by integer least
-   squares (LAMBDA) with partial fixing and a ratio test,
+   ``N1`` (wavelength about 10.7 cm).  Narrow-lane ambiguities that are
+   individually well determined (long sessions) are fixed one by one, each
+   time conditioning the others on the result; the remaining, correlated
+   ones are resolved by integer least squares (LAMBDA) with partial fixing
+   and a ratio test,
 3. the float solution is conditioned on the resolved integer combinations.
 
 The fixed solution is derived from the float one at every epoch; nothing is
@@ -38,6 +41,13 @@ class ARConfig:
     success_rate: float = 0.99
     #: smallest number of narrow-lane ambiguities that makes a fixed solution
     min_fixed: int = 4
+    #: sequential rounding of well determined narrow-lane ambiguities:
+    #: required probability of the nearest integer, largest distance from
+    #: it [cycles] and factor applied to the formal standard deviations
+    #: (those of long sessions are optimistic)
+    round_probability: float = 0.9999
+    round_max_fraction: float = 0.25
+    round_sigma_scale: float = 3.0
     #: largest distance of a wide-lane ambiguity from an integer [cycles]
     wl_tolerance: float = 0.25
     #: largest standard deviation of the averaged Melbourne-Wuebbena
@@ -47,8 +57,13 @@ class ARConfig:
     min_arc_time: float = 600.0
     #: a partially fixed solution is accepted if its formal position sigma
     #: does not exceed this factor times the sigma that fixing all candidate
-    #: ambiguities would give; otherwise the float solution is kept
-    max_sigma_factor: float = 1.1
+    #: ambiguities would give; otherwise the float solution is kept.
+    #: ``None``: 1.5 for a static position, 1.1 for epoch-wise positions
+    #: (where a few integers leave the position essentially float)
+    max_sigma_factor: Optional[float] = None
+    #: static mode: largest number of ambiguities of finished arcs kept in the
+    #: filter, so that all arcs of the session are fixed together at its end
+    max_finished_arcs: int = 400
     #: noise floor of one Melbourne-Wuebbena value and correlation time used
     #: for the standard deviation of the arc mean [cycles], [s]
     mw_noise_floor: float = 0.15
@@ -149,6 +164,48 @@ def _receiver_wl_bias(values: np.ndarray, sigma: np.ndarray, tol: float) -> floa
     return float(np.arctan2(np.sum(w[m] * np.sin(ang)), np.sum(w[m] * np.cos(ang))) / (2.0 * np.pi)) % 1.0
 
 
+def _sequential_rounding(a: np.ndarray, q: np.ndarray, cfg: ARConfig):
+    """Fix the ambiguities that are well determined on their own.
+
+    The ambiguity whose nearest integer is most probable is fixed, the
+    others are conditioned on it, and so on until no ambiguity reaches the
+    required probability.  A biased ambiguity is simply left over, it does
+    not prevent the others from being fixed.
+
+    Returns the indices and integers of the fixed ambiguities, the float
+    values and covariance of all ambiguities conditioned on them and the
+    mask of those still free.
+    """
+    a = a.copy()
+    q = q.copy()
+    n = a.size
+    free = np.ones(n, dtype=bool)
+    idx, val = [], []
+    need = np.log(cfg.round_probability / (1.0 - cfg.round_probability))
+    while free.any():
+        d = np.diag(q)
+        sig = np.maximum(cfg.round_sigma_scale * np.sqrt(np.maximum(d, 0.0)), 0.03)
+        frac = a - np.round(a)
+        # odds of the nearest against the second nearest integer
+        odds = (1.0 - 2.0 * np.abs(frac)) / (2.0 * sig * sig)
+        ok = free & (np.abs(frac) <= cfg.round_max_fraction) & (odds >= need)
+        if not ok.any():
+            break
+        i = int(np.argmax(np.where(ok, odds, -np.inf)))
+        value = float(np.round(a[i]))
+        if d[i] > 1e-14:
+            gain = q[:, i] / d[i]
+            a = a - gain * (a[i] - value)
+            q = q - np.outer(gain, q[i, :])
+        a[i] = value
+        q[i, :] = 0.0
+        q[:, i] = 0.0
+        free[i] = False
+        idx.append(i)
+        val.append(value)
+    return idx, val, a, q, free
+
+
 @dataclass
 class FixResult:
     """Fixed solution of one epoch."""
@@ -157,15 +214,18 @@ class FixResult:
     cov_position: np.ndarray      # covariance of its first three elements
     n_fixed: int                  # number of resolved narrow-lane combinations
     n_candidates: int             # number of single-difference ambiguities tried
-    ratio: float
+    ratio: float                  # of the integer least-squares part (10 if there was none)
     success_rate: float
 
 
 class Resolver:
     """Derives the fixed solution of an epoch from the float filter state."""
 
-    def __init__(self, cfg: ARConfig):
+    def __init__(self, cfg: ARConfig, static: bool = False):
         self.cfg = cfg
+        self.max_sigma_factor = (
+            cfg.max_sigma_factor if cfg.max_sigma_factor is not None else (1.5 if static else 1.1)
+        )
         self._key = None          # identification of the last ambiguity set
         self._a = None            # its float narrow-lane values
         self._z = None            # its Z-transformation (warm start)
@@ -247,21 +307,37 @@ class Resolver:
         if not (same_set and self._a is not None and np.max(np.abs(a - self._a)) < 1e-4):
             pa = p[np.ix_(ia, ia)]
             q = dm @ pa @ dm.T
-            info: dict = {}
+            q = 0.5 * (q + q.T)
             self.n_searches += 1
-            try:
-                res = partial_lambda(
-                    a, q, cfg.success_rate, cfg.ratio, cfg.min_fixed,
-                    z0=self._z if same_set else None, info=info,
-                )
-            except (LambdaError, np.linalg.LinAlgError):
-                res = None
+            # 1. ambiguities that are well determined on their own
+            idx1, val1, a2, q2, free = _sequential_rounding(a, q, cfg)
+            rows = np.zeros((len(idx1), n))
+            rows[np.arange(len(idx1)), idx1] = 1.0
+            vals = np.array(val1, dtype=float)
+            ratio, success = (10.0, 1.0) if idx1 else (0.0, 0.0)
+            # 2. integer least squares for the others
+            rest = np.where(free)[0]
+            info: dict = {}
+            if rest.size:
+                z0 = self._z if same_set and self._z is not None and self._z.shape[0] == rest.size else None
+                try:
+                    res = partial_lambda(
+                        a2[rest], q2[np.ix_(rest, rest)], cfg.success_rate, cfg.ratio,
+                        max(cfg.min_fixed - len(idx1), 1), z0=z0, info=info,
+                    )
+                except (LambdaError, np.linalg.LinAlgError):
+                    res = None
+                if res is not None:
+                    zt, zfix, ratio, success = res
+                    more = np.zeros((zt.shape[0], n))
+                    more[:, rest] = zt
+                    rows = np.vstack([rows, more])
+                    vals = np.concatenate([vals, zfix])
             self._key, self._a, self._z = key, a, info.get("z")
-            if res is None:
+            if rows.shape[0] < cfg.min_fixed:
                 self._constraints = None
             else:
-                zt, zfix, ratio, success = res
-                self._constraints = (zt, zfix + zt @ off, ratio, success)
+                self._constraints = (rows, vals + rows @ off, ratio, success)
         if self._constraints is None:
             return None
         # integer combinations of the single differences -> of the candidates
@@ -290,7 +366,7 @@ class Resolver:
                 ideal = p[:3, :3] - pd @ np.linalg.solve(dm @ p[np.ix_(ia, ia)] @ dm.T, pd.T)
             except np.linalg.LinAlgError:
                 return None
-            if np.trace(cov) > cfg.max_sigma_factor ** 2 * max(np.trace(ideal), 0.0):
+            if np.trace(cov) > self.max_sigma_factor ** 2 * max(np.trace(ideal), 0.0):
                 return None
         return FixResult(x_fix, cov, n_fix, n_cand, ratio, success)
 

@@ -13,8 +13,8 @@ from pygnsslab.models.satellite import nominal_attitude
 from pygnsslab.orbits.precise import PreciseEphemeris
 from pygnsslab.orbits.sunmoon import sun_moon_ecef
 from pygnsslab.positioning import lambda_ar
-from pygnsslab.positioning.ambiguity import ARConfig, Resolver, WidelaneArcs, _receiver_wl_bias
-from pygnsslab.positioning.ppp import PPPConfig
+from pygnsslab.positioning.ambiguity import ARConfig, Resolver, WidelaneArcs, _receiver_wl_bias, _sequential_rounding
+from pygnsslab.positioning.ppp import PPPConfig, _append_copy
 
 OBS = "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz"
 #: CODE final products: clocks and phase biases that keep the ambiguities integer
@@ -198,6 +198,43 @@ def test_receiver_wl_bias():
         assert abs(diff) < 0.05
         ok = np.abs(v - est - np.round(v - est)) <= 0.25
         assert ok.sum() == 8 and not ok[3]
+
+
+def test_sequential_rounding():
+    rng = np.random.default_rng(21)
+    cfg = ARConfig()
+    n = 8
+    truth = rng.integers(-20, 20, n).astype(float)
+    # ambiguities with a common error (a poorly known parameter) and small individual ones
+    common = np.ones((n, 1))
+    q = common @ common.T * 0.02 ** 2 + np.eye(n) * 0.01 ** 2
+    a = truth + rng.multivariate_normal(np.zeros(n), q)
+    a[5] += 0.4                                         # a biased one
+    q[6, 6] += 1.0                                      # one of a short arc
+    idx, val, a2, q2, free = _sequential_rounding(a, q, cfg)
+    assert set(idx) == {0, 1, 2, 3, 4, 7} and free.sum() == 2 and free[5] and free[6]
+    assert np.array_equal(np.array(val), truth[idx])
+    assert np.array_equal(a2[idx], truth[idx]) and np.allclose(q2[idx], 0.0)
+    # the others are conditioned on the fixed ones: more precise, still not integer
+    assert q2[5, 5] < q[5, 5] and abs(a2[5] - truth[5] - 0.4) < 0.05
+    # imprecise ambiguities are left to the integer least-squares search
+    idx, val, _, _, free = _sequential_rounding(a, q * 100.0, cfg)
+    assert idx == [] and free.all()
+    # the formal precision is not trusted blindly: scaled sigmas decide
+    loose = ARConfig(round_sigma_scale=30.0)
+    assert _sequential_rounding(a, q, loose)[0] == []
+
+
+def test_append_copy_of_a_state():
+    rng = np.random.default_rng(22)
+    m = rng.normal(size=(4, 4))
+    p = m @ m.T
+    x = rng.normal(size=4)
+    x2, p2 = _append_copy(x, p, 2)
+    assert x2.shape == (5,) and p2.shape == (5, 5)
+    assert np.array_equal(x2[:4], x) and x2[4] == x[2]
+    assert np.array_equal(p2[:4, :4], p) and np.array_equal(p2[4, :4], p[2]) and p2[4, 4] == p[2, 2]
+    assert np.allclose(p2, p2.T)
 
 
 def _synthetic_state(rng, n_amb=12, wl_error=None):
@@ -400,6 +437,9 @@ def test_ppp_ar_static(data, zimm_ref):
     d = _enu(sol.final_xyz, zimm_ref)
     assert abs(d[0]) < 0.006 and abs(d[1]) < 0.004 and abs(d[2]) < 0.02
     assert np.linalg.norm(sol.final_xyz - sol.info["float_final_xyz"]) < 0.02
+    # the final position comes from all arcs of the session, finished ones included
+    final = sol.info["final_ambiguities"]
+    assert final["candidates"] > sol.n_sat[sol.valid][-1] and final["fixed"] >= 0.7 * final["candidates"]
     assert "ambiguity resolution:" in sol.summary() and "final position fixed" in sol.summary()
 
 
@@ -468,3 +508,18 @@ def test_cli_ppp_ar(data, capsys, tmp_path, zimm_ref):
     assert {"fixed", "n_fixed", "ratio", "ztd"} <= set(head)
     last = dict(zip(head, rows[-1].split(",")))
     assert last["fixed"] == "1" and int(last["n_fixed"]) >= 4
+
+
+def test_plot_fixed_and_float(data, zimm_ref, tmp_path):
+    pytest.importorskip("matplotlib")
+    from pygnsslab import plot
+
+    sol = _run(data, mode="kinematic", smoothing=False)
+    fig = plot.position_series(sol, zimm_ref, tmp_path / "ar.png")
+    assert (tmp_path / "ar.png").stat().st_size > 5000
+    for ax in fig.axes[:3]:
+        assert [line.get_label() for line in ax.lines[-2:]] == ["float", "ambiguities fixed"]
+        assert len(ax.lines[-1].get_ydata()) == sol.epochs.size
+    assert fig.axes[0].get_legend() is not None and fig.axes[1].get_legend() is None
+    plot.report(sol, zimm_ref, tmp_path / "report.png")
+    assert (tmp_path / "report.png").stat().st_size > 5000

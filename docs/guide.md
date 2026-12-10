@@ -201,7 +201,7 @@ kin.write_csv("/tmp/wtzr_kinematic.csv")
 | inter-system biases | random walk | random walk |
 | zenith wet delay | random walk (`zwd_noise`) | random walk |
 | troposphere gradients | yes (`estimate_gradients`) | no |
-| ambiguities | one per satellite arc, float | same |
+| ambiguities | one per satellite arc, float (integers resolved afterwards with `ambiguity_resolution`, see below) | same |
 
 After the forward filter a Rauch-Tung-Striebel smoother can run backwards
 (`smoothing`; default in kinematic mode). In static mode `final_xyz` is the
@@ -211,12 +211,13 @@ convergence unless smoothing is switched on.
 ### What is modelled
 
 Precise orbits and clocks; satellite antenna offsets and variations with the
-nominal yaw attitude; receiver antenna offsets and variations (type-mean
+nominal yaw attitude (or the attitude quaternions of the product line, an
+ORBEX file passed as `attitude`); receiver antenna offsets and variations (type-mean
 ANTEX calibration) and the antenna height from the RINEX header; phase
 wind-up; relativistic clock and Shapiro delays; the Sagnac effect;
 hydrostatic troposphere from GPT2w with the VMF1 mapping function (Niell and
 a standard atmosphere without the GPT2w grid); solid Earth tides; pole tide;
-ocean tide loading; satellite code biases.
+ocean tide loading; satellite code and phase biases.
 
 Without an ANTEX file the solution is biased by decimetres; without ERP the
 pole tide (up to about 2 cm) is skipped.
@@ -257,6 +258,83 @@ The fields of `PPPConfig` with their defaults:
 | `repair_clock_jumps` | True | millisecond jumps on code or phase only |
 | `slip` | `SlipConfig()` | cycle slip thresholds |
 | `outlier_sigma`, `phase_floor`, `code_floor` | 4.0, 0.03, 3.0 | post-fit residual test |
+| `ambiguity_resolution` | False | resolve the integer ambiguities (next section) |
+| `ar` | `ARConfig()` | thresholds of the ambiguity resolution |
+
+### Ambiguity resolution
+
+With products whose clocks and satellite phase biases keep the ambiguities
+integer, PPP can fix them like a baseline solution does. The CODE final (and
+rapid) products are of that kind: their bias files contain code and phase
+biases for GPS and Galileo.
+
+```python
+fix = pipeline.ppp_auto("WTZR", "2024-04-09", systems="GE", ambiguity_resolution=True, downloader=dl)
+print(fix.summary(snx.coordinates("WTZR")))
+fix.info["ambiguity_resolution"]               # fixed epochs, fix rate, signal groups
+fix.info["float_final_xyz"], fix.final_xyz     # float and fixed coordinates
+fix.extra["fixed"]                             # per epoch: was the solution fixed?
+```
+
+`ppp_auto` then fetches two more files: the satellite attitude (ORBEX) and
+the ANTEX version that was in use when the products were computed. The
+second one matters more than it seems: the antenna offsets of satellites are
+revised now and then, and an offset that differs from the one behind the
+clock product shifts the ambiguity of that satellite by a fraction of a
+cycle (27 mm, a quarter of a narrow-lane cycle, for G28 between April 2024
+and today's file). With your own files:
+
+```python
+from pygnsslab.positioning.ambiguity import ARConfig
+
+products = dl.ppp_products("2024-04-09", ambiguity_resolution=True)
+cfg = PPPConfig(systems="GE", mode="kinematic", ambiguity_resolution=True, ar=ARConfig(ratio=3.0))
+kin_fix = pipeline.ppp_files(
+    obs, products["sp3"], products["clk"], products["antex"], products["bias"], products["erp"],
+    config=cfg, gpt=gpt_file, attitude=products["attitude"], satellite_antex=products["satellite_antex"],
+)
+enu_fixed = kin_fix.enu(snx.coordinates("WTZR"))
+float_xyz = kin_fix.info["float_xyz"]          # the float solution of the same run
+```
+
+How it works (module `positioning.ambiguity`):
+
+1. *Wide lane.* For every arc the Melbourne-Wübbena combination is averaged
+   (with the satellite biases and the antenna corrections applied). The
+   values of all satellites share a receiver bias; what remains is the
+   integer `N1 - N2`.
+2. *Narrow lane.* The float ionosphere-free ambiguity of the filter and the
+   wide lane give a float `N1` with a wavelength of 10.7 cm. Differences
+   between satellites of one constellation and signal type are integers.
+   Those that are well determined on their own are fixed one after the
+   other; the rest by integer least squares (LAMBDA) with partial fixing and
+   a ratio test.
+3. *Fixed solution.* The float state of the epoch is conditioned on the
+   integers. Nothing is fed back into the filter, so a wrong decision at one
+   epoch cannot spoil the following ones.
+
+In static mode the ambiguities of finished arcs stay in the filter, and
+`final_xyz` comes from fixing all arcs of the session together. In kinematic
+mode every epoch is fixed on its own, from the smoothed state if the
+smoother is on. An epoch stays float (`extra["fixed"]` is False) when too few
+ambiguities can be fixed: in the first minutes, after a loss of lock on all
+satellites, or when a partial set would leave the position essentially
+float.
+
+| `ARConfig` field | default | meaning |
+|---|---|---|
+| `ratio` | 3.0 | acceptance threshold of the ratio test |
+| `success_rate` | 0.99 | required bootstrapped success rate of the fixed set |
+| `min_fixed` | 4 | smallest number of fixed ambiguities |
+| `min_arc_time` | 600 | an arc is used after this many seconds |
+| `wl_tolerance`, `wl_max_sigma` | 0.25, 0.10 | wide lane: distance from an integer and sigma of the arc mean [cycles] |
+| `max_sigma_factor` | None | partial fixes: largest loss of precision against fixing everything (None: 1.5 static, 1.1 kinematic) |
+| `round_probability`, `round_max_fraction`, `round_sigma_scale` | 0.9999, 0.25, 3 | sequential rounding of well determined ambiguities |
+
+What to expect is shown in the validation section of the README: the east
+component gains most, short sessions gain most (30 minutes fixed are as good
+as many hours float), heights hardly change. GLONASS (FDMA) and BeiDou
+ambiguities stay float; they still contribute to the solution.
 
 ## 7. Quality check, editing, plots
 

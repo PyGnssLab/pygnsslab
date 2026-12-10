@@ -167,6 +167,20 @@ class _Sys:
         self.freq_codes = tuple(f"{sig.system}{int(b):02d}" for b in sig.bands)
 
 
+def _append_copy(x: np.ndarray, p: np.ndarray, i: int):
+    """State vector and covariance extended by a copy of state ``i``."""
+    n = x.size
+    x2 = np.empty(n + 1)
+    x2[:n] = x
+    x2[n] = x[i]
+    p2 = np.empty((n + 1, n + 1))
+    p2[:n, :n] = p
+    p2[n, :n] = p[i, :]
+    p2[:n, n] = p[:, i]
+    p2[n, n] = p[i, i]
+    return x2, p2
+
+
 def _reset(x: np.ndarray, p: np.ndarray, i: int, value: float, var: float) -> None:
     x[i] = value
     p[i, :] = 0.0
@@ -393,7 +407,7 @@ def ppp(
             amb_beta[sy.offset + j] = sy.beta[j]
     ar_on = bool(cfg.ambiguity_resolution and (amb_group >= 0).sum() >= cfg.ar.min_fixed + 1)
     wl_arcs = WidelaneArcs(n_sat_total, cfg.ar)
-    resolver = Resolver(cfg.ar)
+    resolver = Resolver(cfg.ar, static=cfg.mode == "static")
     fix_xyz = np.full((n_ep, 3), np.nan)
     fix_cov = np.full((n_ep, 3, 3), np.nan)
     fix_ztd = np.full(n_ep, np.nan)
@@ -401,6 +415,18 @@ def ppp(
     ar_n = np.zeros(n_ep, dtype=np.int16)
     ar_ratio = np.full(n_ep, np.nan)
     fix_last: Optional[tuple] = None
+    # static mode: the ambiguity of a finished arc stays in the filter as a
+    # constant (appended to the state vector), so that at the end of the
+    # session all arcs are fixed together, not just the current ones
+    keep_arcs = ar_on and cfg.mode == "static" and not smoothing
+    done_gi: List[int] = []                           # satellite slot of each finished arc
+    done_arc: List[int] = []                          # its arc number
+
+    def worth_keeping(gi: int) -> bool:
+        if not keep_arcs or amb_group[gi] < 0 or len(done_gi) >= cfg.ar.max_finished_arcs:
+            return False
+        _, sig, span = wl_arcs.current(np.array([gi]))
+        return bool(span[0] >= cfg.ar.min_arc_time and sig[0] <= cfg.ar.wl_max_sigma)
 
     def resolve(k, xk, pk, ia, gi, arcs, stats, zhd):
         """Fixed solution of epoch ``k`` from the float state ``xk, pk``."""
@@ -638,6 +664,10 @@ def ppp(
         for ii in idx:
             gi = g_idx[ii]
             if pending[gi] or not amb_init[gi]:
+                if amb_init[gi] and worth_keeping(gi):
+                    x, p = _append_copy(x, p, n_fixed + gi)
+                    done_gi.append(int(gi))
+                    done_arc.append(int(wl_arcs.arc[gi]))
                 reset(n_fixed + gi, pre_phase[ii], cfg.ambiguity_sigma ** 2)
                 pending[gi] = False
                 amb_init[gi] = True
@@ -656,7 +686,7 @@ def ppp(
             m_obs = rows_c.size + rows_p.size
             if rows_p.size < cfg.min_sats:
                 break
-            h = np.zeros((m_obs, n_state))
+            h = np.zeros((m_obs, x.size))
             z = np.empty(m_obs)
             r = np.empty(m_obs)
             sel = np.concatenate([idx[rows_c], idx[rows_p]])
@@ -703,6 +733,10 @@ def ppp(
                 # treat as an undetected cycle slip: restart the ambiguity
                 ii = idx[rows_p[w - nc]]
                 gi = g_idx[ii]
+                if worth_keeping(gi):
+                    x_pred, p_pred = _append_copy(x_pred, p_pred, n_fixed + gi)
+                    done_gi.append(int(gi))
+                    done_arc.append(int(wl_arcs.arc[gi]))
                 _reset(x_pred, p_pred, n_fixed + gi, pre_phase[ii], cfg.ambiguity_sigma ** 2)
                 reset_now.add(int(n_fixed + gi))
                 wl_arcs.restart(gi)
@@ -765,6 +799,21 @@ def ppp(
             pass
 
     forward_final = (x[:3].copy(), p[:3, :3].copy()) if sol.valid.any() else None
+    if keep_arcs and done_gi and sol.valid.any():
+        # final position: the ambiguities of all arcs of the session together
+        wl_arcs.close()
+        cur = np.where(amb_init)[0]
+        gi = np.concatenate([cur, np.array(done_gi, dtype=int)])
+        arcs = np.concatenate([wl_arcs.arc[cur], np.array(done_arc, dtype=int)])
+        ia = np.concatenate([n_fixed + cur, n_state + np.arange(len(done_gi))])
+        m = amb_group[gi] >= 0
+        res = resolver.fix(
+            x, p, ia[m], gi[m], arcs[m], amb_group[gi[m]], *wl_arcs.lookup(gi[m], arcs[m]),
+            amb_lam[gi[m]], amb_beta[gi[m]],
+        ) if m.sum() > cfg.ar.min_fixed else None
+        if res is not None:
+            fix_last = (res.x[:3].copy(), res.cov_position.copy())
+            sol.info["final_ambiguities"] = {"fixed": res.n_fixed, "candidates": res.n_candidates, "ratio": res.ratio}
     smoothed = bool(smoothing and len(store) > 1)
     if smoothed:
         sol.info["forward_xyz"] = sol.xyz.copy()
