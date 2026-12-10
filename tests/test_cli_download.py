@@ -64,10 +64,11 @@ def test_cli_errors(tmp_path, capsys):
 class FakeHttp:
     """Stands in for :class:`HttpClient`: serves listings and records fetches."""
 
-    def __init__(self, listings=None, existing=()):
+    def __init__(self, listings=None, existing=(), earthdata=False):
         self.listings = listings or {}
         self.existing = set(existing)
         self.fetched = []
+        self.has_earthdata_login = earthdata
 
     def list_dir(self, url):
         return self.listings.get(url if url.endswith("/") else url + "/", [])
@@ -83,9 +84,9 @@ class FakeHttp:
         return dest
 
 
-def _dl(tmp_path, listings=None, existing=()):
+def _dl(tmp_path, listings=None, existing=(), earthdata=False):
     dl = Downloader(tmp_path)
-    dl.http = FakeHttp(listings, existing)
+    dl.http = FakeHttp(listings, existing, earthdata)
     return dl
 
 
@@ -186,6 +187,73 @@ def test_antex_by_epoch_and_offline(tmp_path):
         off.obs("WTZR", "2024-04-09")
 
 
+WUM_NAMES = [
+    "WUM0MGXRAP_20253310000_01D_05M_ORB.SP3.gz", "WUM0MGXRAP_20253310000_01D_30S_CLK.CLK.gz",
+    "WUM0MGXRAP_20253310000_01D_01D_OSB.BIA.gz", "WUM0MGXRAP_20253310000_01D_01D_ERP.ERP.gz",
+    "WUM0MGXRAP_20253310000_01D_30S_ATT.OBX.gz",
+]
+
+
+def test_ar_products_wuhan_from_cddis(tmp_path):
+    from pygnsslab.pipeline import resolve_products
+
+    dl = _dl(tmp_path, {f"{mgr.CDDIS}/products/2394/": WUM_NAMES}, earthdata=True)
+    assert dl.product("bia", "2025-11-27", "WUM", "MGX", "RAP").name == WUM_NAMES[2]   # source: cddis
+    files, line = resolve_products("2025-11-27", "GEC", ambiguity_resolution=True, downloader=dl)
+    assert line == ("WUM", "MGX", "RAP")
+    assert files["clk"].name == WUM_NAMES[1] and files["attitude"].name == WUM_NAMES[4]
+    # float PPP keeps the CODE products
+    dl2 = _dl(tmp_path / "f", existing=[
+        f"{mgr.AIUB}/CODE/2025/COD0OPSFIN_20253310000_01D_05M_ORB.SP3.gz",
+    ], earthdata=True)
+    _, line = resolve_products("2025-11-27", "G", downloader=dl2)
+    assert line == ("COD", "OPS", "FIN")
+
+
+def test_ar_products_fall_back_to_code(tmp_path):
+    from pygnsslab.pipeline import resolve_products
+
+    base = f"{mgr.AIUB}/CODE/2025"
+    code = [f"{base}/COD0OPSFIN_20253310000_01D_05M_ORB.SP3.gz", f"{base}/COD0OPSFIN_20253310000_01D_30S_CLK.CLK.gz",
+            f"{base}/COD0OPSFIN_20253310000_01D_01D_OSB.BIA.gz"]
+    # no Earthdata login
+    dl = _dl(tmp_path / "a", existing=code)
+    with pytest.warns(UserWarning, match="Earthdata"):
+        files, line = resolve_products("2025-11-27", "GE", ambiguity_resolution=True, downloader=dl)
+    assert line == ("COD", "OPS", "FIN") and files["bias"].name.startswith("COD0OPSFIN")
+    # login, but no Wuhan products for the day
+    dl = _dl(tmp_path / "b", existing=code, earthdata=True)
+    with pytest.warns(UserWarning, match="Wuhan"):
+        _, line = resolve_products("2025-11-27", "GE", ambiguity_resolution=True, downloader=dl)
+    assert line == ("COD", "OPS", "FIN")
+    # an explicit product line is used as given
+    dl = _dl(tmp_path / "c", existing=code)
+    _, line = resolve_products("2025-11-27", "GE", True, ac="COD", downloader=dl)
+    assert line == ("COD", "OPS", "FIN")
+
+
+def test_earthdata_login(tmp_path, monkeypatch):
+    import urllib.request
+
+    from pygnsslab.download import http
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("NETRC", raising=False)
+    monkeypatch.delenv("EARTHDATA_USERNAME", raising=False)
+    monkeypatch.delenv("EARTHDATA_PASSWORD", raising=False)
+    assert http.earthdata_credentials() is None
+    monkeypatch.setenv("EARTHDATA_USERNAME", "user")
+    monkeypatch.setenv("EARTHDATA_PASSWORD", "secret")
+    assert http.earthdata_credentials() == ("user", "secret")
+    assert http.HttpClient().has_earthdata_login
+    # the credentials go to the login server only, before any challenge
+    auth = http._EarthdataAuth("user", "secret")
+    req = auth.https_request(urllib.request.Request("https://urs.earthdata.nasa.gov/oauth/authorize?x=1"))
+    assert req.unredirected_hdrs["Authorization"] == "Basic dXNlcjpzZWNyZXQ="
+    req = auth.https_request(urllib.request.Request("https://cddis.nasa.gov/archive/gnss/products/"))
+    assert "Authorization" not in req.unredirected_hdrs
+
+
 def test_default_campaign():
     from pygnsslab.pipeline import default_campaign
 
@@ -241,3 +309,16 @@ def test_zenodo_from_cache(tmp_path):
         dl.zenodo(123, ["c.obs"])            # not in the record
     with pytest.raises(DownloadError):
         dl.zenodo(456)                       # record unknown offline
+
+
+def test_listing_names_are_stripped(monkeypatch):
+    import io as _io
+
+    from pygnsslab.download import http
+
+    page = b'<a href="WUM0MGXRAP_20253310000_01D_01D_OSB.BIA.gz ">x</a> <a href="/up/">up</a>'
+    client = http.HttpClient()
+    monkeypatch.setattr(client, "_open", lambda url: _io.BytesIO(page))
+    assert client.list_dir("https://cddis.nasa.gov/archive/gnss/products/2394/") == [
+        "WUM0MGXRAP_20253310000_01D_01D_OSB.BIA.gz"
+    ]

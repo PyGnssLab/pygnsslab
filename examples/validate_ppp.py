@@ -41,7 +41,9 @@ def main() -> None:
     ap.add_argument("stations", nargs="+")
     ap.add_argument("--systems", default="G")
     ap.add_argument("--mode", default="static", choices=("static", "kinematic"))
-    ap.add_argument("--ac", default="COD")
+    ap.add_argument("--ac", default=None,
+                    help="analysis centre (default: COD, with --ar WUM if an Earthdata login is available)")
+    ap.add_argument("--solution", default=None, help="FIN, RAP or ULT (default: FIN, RAP for WUM)")
     ap.add_argument("--cache", default=None)
     ap.add_argument("--no-smoothing", action="store_true", help="kinematic: forward filter only")
     ap.add_argument("--ar", action="store_true", help="resolve the integer ambiguities")
@@ -51,8 +53,8 @@ def main() -> None:
 
     dl = Downloader(args.cache)
     reference = read_sinex(dl.sinex(args.date))
-    campaign = pipeline.default_campaign(args.systems) if args.ac.upper() == "COD" else "OPS"
-    files = dl.ppp_products(args.date, args.ac, campaign, "FIN", ambiguity_resolution=args.ar)
+    files, line = pipeline.resolve_products(args.date, args.systems, args.ar, args.ac, None, args.solution, dl)
+    print("products:", " ".join(line))
     prod = pipeline.load_products(
         files["sp3"], files.get("clk"), files.get("antex"), files.get("bias"), files.get("erp"),
         files.get("attitude"), files.get("satellite_antex"),

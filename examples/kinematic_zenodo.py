@@ -3,8 +3,9 @@
 A Septentrio receiver on a car (WUT0, 1 Hz, 50 minutes on 2025-11-27) drives
 from the city centre to the EPN station JOZE, which serves as the base.  The
 script downloads the data, computes the kinematic baseline solution and a
-kinematic PPP solution with integer ambiguity resolution (PPP-AR, GPS),
-and compares the float and the fixed PPP epochs with the fixed baseline
+kinematic PPP solution with integer ambiguity resolution (PPP-AR,
+GPS+Galileo+BeiDou-3 with the Wuhan University all-frequency products, or
+the CODE final products without an Earthdata login), and compares the float and the fixed PPP epochs with the fixed baseline
 solution.  If an RTKLIB solution of the
 same data is given (``--rtklib file.pos``, XYZ output with time as GPS week
 and seconds) the fixed epochs are compared with it as well.
@@ -49,7 +50,8 @@ DATE = "2025-11-27"
 # itself the signal selection picks per satellite (C1C/C2L for some, C1W/C2W
 # for others), which splits the satellites into groups with different
 # receiver biases, each too small for ambiguity resolution in the city.
-PPP_SIGNALS = {"G": ("C1C", "L1C", "C2W", "L2W"), "E": ("C1C", "L1C", "C5Q", "L5Q")}
+PPP_SIGNALS = {"G": ("C1C", "L1C", "C2W", "L2W"), "E": ("C1C", "L1C", "C5Q", "L5Q"),
+               "C": ("C2I", "L2I", "C6I", "L6I")}
 # arcs in the city are short (median 76 s between blockages), so arcs from
 # two minutes on are considered; at least six narrow-lane integers keep the
 # few wrong fixes of a weaker solution out
@@ -263,7 +265,7 @@ def difference_stats(label: str, d: np.ndarray) -> None:
           f"3D {np.median(d3):4.1f}/{np.percentile(d3, 95):4.1f}")
 
 
-def draw_ppp_differences(kin, rel, fixed_rel, ref, path):
+def draw_ppp_differences(kin, rel, fixed_rel, ref, path, products="CODE final"):
     """East, north and up of the float and fixed PPP minus the baseline solution."""
     import matplotlib
 
@@ -300,7 +302,7 @@ def draw_ppp_differences(kin, rel, fixed_rel, ref, path):
     fig.text(0.08, 0.985, "Car drive in Warsaw: kinematic PPP minus baseline solution", fontsize=11,
              weight="bold", color=ink, va="top")
     systems = "+".join(SYSTEM_NAMES.get(c, c) for c in str(kin.info.get("systems", "")))
-    fig.text(0.08, 0.955, f"PPP {systems}, CODE final orbits, clocks and phase biases, 1 Hz; "
+    fig.text(0.08, 0.955, f"PPP {systems}, {products} orbits, clocks and phase biases, 1 Hz; "
              "baseline to JOZE with broadcast orbits", fontsize=8, color=ink2, va="top")
     fig.subplots_adjust(top=0.86, bottom=0.08, left=0.1, right=0.98, hspace=0.12)
     fig.savefig(path, facecolor="white")
@@ -322,7 +324,9 @@ def main() -> None:
     ap.add_argument("--systems", default="GE")
     ap.add_argument("--iono-ppm", type=float, default=3.0, help="ionosphere constraint [ppm of the baseline]")
     ap.add_argument("--no-ppp", action="store_true", help="skip the PPP solution")
-    ap.add_argument("--ppp-systems", default="G", help="constellations of the PPP-AR solution")
+    ap.add_argument("--ppp-systems", default="GEC", help="constellations of the PPP-AR solution")
+    ap.add_argument("--ppp-ac", default=None,
+                    help="products of the PPP-AR solution (default: WUM with an Earthdata login, else COD)")
     ap.add_argument("--ppp-plot", help="plot the PPP minus baseline differences into this image file")
     ap.add_argument("--rtklib", help="RTKLIB .pos file (XYZ) of the same data to compare with")
     ap.add_argument("--map", help="draw the route on OpenStreetMap tiles into this image file")
@@ -356,8 +360,9 @@ def main() -> None:
 
     if not args.no_ppp:
         t0 = time.time()
-        prod_files = dl.ppp_products(DATE, "COD", pipeline.default_campaign(args.ppp_systems), "FIN",
-                                     ambiguity_resolution=True)
+        prod_files, line = pipeline.resolve_products(DATE, args.ppp_systems, True, args.ppp_ac, downloader=dl)
+        products = {"WUM": "Wuhan all-frequency rapid", "COD": "CODE final"}.get(line[0], " ".join(line))
+        print(f"PPP products: {' '.join(line)}")
         prod = pipeline.load_products(
             prod_files["sp3"], prod_files["clk"], prod_files["antex"], prod_files["bias"], prod_files["erp"],
             prod_files.get("attitude"), prod_files.get("satellite_antex"),
@@ -378,7 +383,7 @@ def main() -> None:
             difference_stats("float, epochs fixed in both", enu_cm(kin_float[both] - rel.xyz[both], base_xyz))
             difference_stats("fixed, epochs fixed in both", enu_cm(kin.xyz[both] - rel.xyz[both], base_xyz))
         if args.ppp_plot:
-            draw_ppp_differences(kin, rel, fixed, base_xyz, args.ppp_plot)
+            draw_ppp_differences(kin, rel, fixed, base_xyz, args.ppp_plot, products)
             print(f"plot written to {args.ppp_plot}")
 
     if args.rtklib:

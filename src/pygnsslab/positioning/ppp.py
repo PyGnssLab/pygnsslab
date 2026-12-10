@@ -79,6 +79,12 @@ class PPPConfig:
     interval: Optional[float] = None
     #: band digits per constellation, overriding the default pairs
     bands: Dict[str, Sequence[str]] = field(default_factory=dict)
+    #: satellites not to use (e.g. ``("C05", "G18")``)
+    exclude_satellites: Sequence[str] = ()
+    #: use the BeiDou-2 satellites (C01-C18); their orbits, clocks and code
+    #: biases (satellite-induced variations) are much weaker than those of
+    #: BeiDou-3 and degrade the solution, so only BeiDou-3 is used by default
+    beidou2: bool = False
 
     # ---- stochastic model -------------------------------------------------
     #: standard deviation of an undifferenced code / phase observation [m];
@@ -255,7 +261,11 @@ def ppp(
         sig = select_signals(obs, system, cfg.bands.get(system), require_phase=True)
         if sig is None or len(sig.bands) < 2:
             continue
-        keep = np.array([ephemeris.has(str(s)) for s in sig.sats])
+        keep = np.array([
+            ephemeris.has(str(s)) and str(s) not in cfg.exclude_satellites
+            and (cfg.beidou2 or system != "C" or int(str(s)[1:]) > 18)
+            for s in sig.sats
+        ])
         if not keep.any():
             continue
         if not keep.all():

@@ -81,7 +81,7 @@ short names before), fetches the files into a local cache (`~/.pygnsslab` or
 | IERS | Earth orientation series, leap seconds | no |
 | TU Wien | grid of the GPT2w troposphere model | no |
 | Zenodo | files of published data sets (`Downloader.zenodo(record)`) | no |
-| NASA CDDIS | implemented, **not tested live** (needs an Earthdata login in `~/.netrc`) | yes |
+| NASA CDDIS | products of the other analysis centres, e.g. the Wuhan all-frequency ones (Earthdata login in `~/.netrc` or `EARTHDATA_USERNAME` / `EARTHDATA_PASSWORD`) | yes |
 
 ```python
 from pygnsslab.download import Downloader
@@ -104,15 +104,18 @@ phase observations:
 
 * static (constant position) or kinematic (position re-estimated every epoch,
   or random walk)
-* GPS, GLONASS, Galileo, BeiDou; receiver clock plus inter-system biases
+* GPS, GLONASS, Galileo, BeiDou (BeiDou-3 only by default,
+  `PPPConfig(beidou2=True)` adds BeiDou-2); receiver clock plus inter-system biases
 * zenith wet delay as random walk, horizontal gradients (default in static mode)
 * Rauch-Tung-Striebel smoother after the forward filter (default in kinematic
   mode), so every epoch benefits from the whole data set
 * float ambiguities, re-initialised at cycle slips (geometry-free,
   Melbourne-Wübbena, loss-of-lock flags, gaps, and a post-fit residual test);
   millisecond receiver clock jumps are repaired beforehand
-* **integer ambiguity resolution** (optional, GPS and Galileo) with products
-  that provide satellite phase biases, such as the CODE final ones: wide
+* **integer ambiguity resolution** (optional, GPS, Galileo and BeiDou-3) with
+  products that provide satellite phase biases: by default the all-frequency
+  rapid products of Wuhan University (`WUM0MGXRAP`, from CDDIS), without an
+  Earthdata login the CODE final ones (GPS and Galileo); wide
   lanes from the Melbourne-Wübbena combination, narrow lanes by sequential
   rounding and integer least squares (own LAMBDA implementation, partial
   fixing, ratio test); the fixed solution is derived from the float one at
@@ -321,6 +324,14 @@ compared with the forward float solution it is large (POTS east 24 → 5 mm).
 the float solution needs hours to settle in the east component, the fixed
 one is at the centimetre level 20 minutes after the start.*
 
+The same one-hour static sessions with the Wuhan all-frequency rapid
+products (now the default for ambiguity resolution) give practically the
+same result as CODE on these open-sky stations: all 192 sessions fixed,
+RMS 3.6 / 3.3 / 13.5 mm (east / north / up) for GPS+Galileo against
+3.5 / 3.4 / 12.8 mm with CODE, and 3.6 / 3.4 / 13.5 mm with BeiDou-3 added.
+The benefit of the Wuhan products shows where the CODE Galileo biases fail
+or BeiDou helps, as in the car drive below.
+
 Three things turned out to be necessary for reliable fixing, and are done
 automatically by `ppp_auto(..., ambiguity_resolution=True)`: the antenna
 corrections also on the Melbourne-Wübbena combination; the satellite antenna
@@ -387,34 +398,41 @@ median and 95 %, number of epochs more than 5 cm apart, height median):
 At half of the epochs that differ by more than 5 cm the two RTKLIB variants
 also differ from each other by several centimetres. The height differences
 include the different antenna and ionosphere modelling of the programs.
-Kinematic PPP of the car (GPS, smoothed, CODE final orbits, clocks and
-phase biases) against the fixed baseline solution, median / RMS [cm]:
+Kinematic PPP-AR of the car (smoothed, 1 Hz) against the fixed baseline
+solution, at the epochs where both are fixed, median [cm]:
 
-| PPP | epochs | east | north | up | horizontal median / 95 % |
-|---|---:|---:|---:|---:|---:|
-| float, all epochs with a fixed baseline | 1018 | 9.5 / 10.2 | −7.7 / 19.8 | −12.8 / 19.6 | 12.9 / 36.1 |
-| float, epochs fixed in both | 140 | 10.5 / 10.5 | −5.3 / 5.3 | −14.7 / 15.1 | 11.7 / 13.0 |
-| ambiguities fixed, the same epochs | 140 | 0.1 / 0.7 | 0.3 / 0.8 | −6.9 / 6.9 | 0.9 / 2.1 |
+| products, constellations | PPP epochs fixed | both fixed | east | north | up | horizontal median / 95 % |
+|---|---:|---:|---:|---:|---:|---:|
+| Wuhan all-frequency rapid, GPS+Galileo+BeiDou-3 (default) | 34 % | 764 | 0.0 | 0.7 | −3.7 | 1.3 / 2.3 |
+| Wuhan all-frequency rapid, GPS+Galileo | 22 % | 496 | −0.1 | 1.0 | −3.0 | 1.4 / 2.3 |
+| Wuhan all-frequency rapid, GPS | 5 % | 141 | −0.2 | 0.2 | −8.0 | 0.9 / 1.9 |
+| CODE final, GPS | 5 % | 140 | 0.1 | 0.3 | −6.9 | 0.9 / 2.1 |
+| CODE final, GPS+Galileo | 18 % | 43 | 3.4 | 3.6 | **−29.8** | 5.0 / 6.8 |
 
-The PPP ambiguities are fixed at only 5 % of the epochs (two minutes near
-the base): the arcs are short in the city (median 76 s between signal
-blockages), so a narrow-lane integer is rarely well enough determined. Two
-settings were needed for any fix at all: the same signals for all GPS
-satellites (C1C/L1C and C2W/L2W; chosen per satellite, the satellites fell
-into four groups with different receiver biases, each too small) and arcs
-from 2 minutes on instead of 10. Accepting fixes with five instead of six
-narrow-lane integers raises the share to 18 %, but adds a 7-minute stretch
-that is about 15 cm north and 30 cm in height from the baseline solution,
-most likely wrong integers. The remaining 7 cm in height is not explained.
-Galileo is left out of the PPP-AR run: at the base JOZE (not moving, same
-50 minutes, same products) the Galileo-only fixed solution is 13 cm off in
-height, the GPS-only one 1.2 cm; the cause is open.
+The float solution of the same run (Wuhan, three constellations) is
+−1.5 / −17.8 / −7.3 cm (east / north / up, median) from the baseline
+solution. The arcs are short in the city (median 76 s between signal
+blockages), so a narrow-lane integer is rarely well enough determined; with
+GPS alone the ambiguities are fixed only in two minutes near the base. Two
+settings were needed for any fix at all: the same signals for all
+satellites of a constellation (GPS C1C/L1C and C2W/L2W, Galileo C1C/L1C and
+C5Q/L5Q, BeiDou C2I/L2I and C6I/L6I; chosen per satellite, the GPS
+satellites fell into four groups with different receiver biases, each too
+small) and arcs from 2 minutes on instead of 10. With the CODE products the
+Galileo ambiguities of that day are fixed to wrong integers (also at the
+base JOZE, not moving: 13 cm in height); with the Wuhan products JOZE is
+fixed at 94 % of the epochs of the forward filter, first fix after 167 s,
+height RMS 0.9 cm. BeiDou-2 satellites spoil the float solution by
+decimetres and are therefore not used by default. Not every fix is right:
+the fixed stretch between minutes 4 and 8, where the baseline solution is
+float, drifts to 20 cm north of the float solution.
 
 ![Kinematic PPP minus the fixed baseline solution, float and fixed epochs](docs/images/car_drive_ppp_ar.png)
 
-*`python examples/kinematic_zenodo.py --ppp-plot ppp.png`; shaded: epochs
-where the baseline solution is fixed.* The run is reproduced
-by `python examples/kinematic_zenodo.py`.
+*`python examples/kinematic_zenodo.py --ppp-plot ppp.png` (Wuhan products,
+GPS+Galileo+BeiDou-3); shaded: epochs where the baseline solution is fixed.*
+The run is reproduced by `python examples/kinematic_zenodo.py`;
+`--ppp-ac COD --ppp-systems G` gives the CODE run.
 
 This data set exposed two weaknesses that are corrected now: the code was
 weighted too optimistically for a moving antenna (0.3 m), which made the
@@ -463,8 +481,10 @@ values.
 
 * Ambiguity resolution needs satellite phase biases that are consistent
   with the clocks (tested with the CODE final products, operational and
-  MGEX) and works for GPS and Galileo; GLONASS and BeiDou ambiguities stay
-  float. It improves the horizontal components, in particular of short
+  MGEX, and the Wuhan all-frequency rapid products) and works for GPS,
+  Galileo and, with the Wuhan products, BeiDou-3; GLONASS ambiguities stay
+  float. Only two frequencies per constellation are used (ionosphere-free),
+  not all frequencies the products support. It improves the horizontal components, in particular of short
   sessions; the height of a 24 h solution is not improved (see Validation).
   PPP uses the ionosphere-free combination of two frequencies; uncombined
   or triple-frequency PPP is not implemented.
@@ -492,11 +512,11 @@ values.
   starts many more Galileo arcs than the receiver's loss-of-lock flags and
   the data gaps explain; whether these are real slips is open.
 * PPP ambiguity resolution needs long arcs (10 minutes by default); in the
-  city drive, with 2-minute arcs, it fixed 5 % of the epochs. Galileo-only
-  fixed solutions of 2025-11-27 at JOZE are off by 13 cm in height (cause
-  unknown).
-* CDDIS access is untested; NOAA/UNAVCO/other regional archives are not
-  included.
+  city drive, with 2-minute arcs, it fixed 34 % of the epochs with the Wuhan
+  products (GPS+Galileo+BeiDou-3), 5 % with the CODE ones (GPS). With the
+  CODE products of 2025-11-27 the Galileo ambiguities are fixed to wrong
+  integers (13 cm in height at JOZE); with the Wuhan products they are not.
+* NOAA/UNAVCO/other regional archives are not included.
 
 ## Tests
 

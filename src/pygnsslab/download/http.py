@@ -2,11 +2,13 @@
 
 Honours the usual proxy and certificate environment variables
 (``HTTPS_PROXY``, ``SSL_CERT_FILE``).  NASA Earthdata (CDDIS) logins are
-taken from ``~/.netrc`` (machine ``urs.earthdata.nasa.gov``).
+taken from ``~/.netrc`` (machine ``urs.earthdata.nasa.gov``) or from the
+environment variables ``EARTHDATA_USERNAME`` and ``EARTHDATA_PASSWORD``.
 """
 
 from __future__ import annotations
 
+import base64
 import html
 import http.cookiejar
 import netrc
@@ -28,6 +30,41 @@ class DownloadError(IOError):
     """A file could not be retrieved."""
 
 
+EARTHDATA_HOST = "urs.earthdata.nasa.gov"
+
+
+def earthdata_credentials():
+    """``(user, password)`` of the NASA Earthdata login, or ``None``."""
+    try:
+        auth = netrc.netrc().authenticators(EARTHDATA_HOST)
+    except (FileNotFoundError, netrc.NetrcParseError, OSError):
+        auth = None
+    if auth and auth[0] and auth[2]:
+        return auth[0], auth[2]
+    user, password = os.environ.get("EARTHDATA_USERNAME"), os.environ.get("EARTHDATA_PASSWORD")
+    if user and password:
+        return user, password
+    return None
+
+
+class _EarthdataAuth(urllib.request.BaseHandler):
+    """Sends the Earthdata login with every request to the login server.
+
+    The server answers an unauthenticated request with a login page (HTTP
+    200) instead of a challenge, so the credentials are sent up front; the
+    CDDIS redirects then lead back to the file with a session cookie.
+    """
+
+    def __init__(self, user: str, password: str):
+        token = base64.b64encode(f"{user}:{password}".encode()).decode("ascii")
+        self._header = f"Basic {token}"
+
+    def https_request(self, req):
+        if req.host.split(":")[0].lower() == EARTHDATA_HOST:
+            req.add_unredirected_header("Authorization", self._header)
+        return req
+
+
 class HttpClient:
     """Fetch files and directory listings with retries and a listing cache."""
 
@@ -37,15 +74,10 @@ class HttpClient:
         self.verbose = verbose
         self._listing: Dict[str, List[str]] = {}
         handlers = [urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())]
-        # Earthdata login (CDDIS): basic authentication from ~/.netrc
-        try:
-            auth = netrc.netrc().authenticators("urs.earthdata.nasa.gov")
-        except (FileNotFoundError, netrc.NetrcParseError, OSError):
-            auth = None
+        # Earthdata login (CDDIS): ~/.netrc or environment variables
+        auth = earthdata_credentials()
         if auth:
-            mgr = urllib.request.HTTPPasswordMgrWithDefaultRealm()
-            mgr.add_password(None, "https://urs.earthdata.nasa.gov", auth[0], auth[2])
-            handlers.append(urllib.request.HTTPBasicAuthHandler(mgr))
+            handlers.append(_EarthdataAuth(*auth))
         self.has_earthdata_login = bool(auth)
         self._opener = urllib.request.build_opener(*handlers)
         self._opener.addheaders = [("User-Agent", USER_AGENT)]
@@ -92,7 +124,7 @@ class HttpClient:
             with self._open(url) as resp:
                 text = resp.read().decode("utf-8", "replace")
             for m in _HREF.finditer(text):
-                name = html.unescape(m.group(1))
+                name = html.unescape(m.group(1)).strip()
                 if name.startswith(("http://", "https://", "/", "..", "mailto:")):
                     continue
                 names.append(name)
