@@ -3,13 +3,16 @@
 A Septentrio receiver on a car (WUT0, 1 Hz, 50 minutes on 2025-11-27) drives
 from the city centre to the EPN station JOZE, which serves as the base.  The
 script downloads the data, computes the kinematic baseline solution and a
-kinematic PPP solution, and compares them.  If an RTKLIB solution of the
+kinematic PPP solution with integer ambiguity resolution (PPP-AR, GPS),
+and compares the float and the fixed PPP epochs with the fixed baseline
+solution.  If an RTKLIB solution of the
 same data is given (``--rtklib file.pos``, XYZ output with time as GPS week
 and seconds) the fixed epochs are compared with it as well.
 
     python examples/kinematic_zenodo.py
     python examples/kinematic_zenodo.py --systems G --iono-ppm 1 --rtklib rtk.pos
     python examples/kinematic_zenodo.py --no-ppp --map route.png
+    python examples/kinematic_zenodo.py --ppp-plot ppp_minus_baseline.png
 
 ``--map`` draws the route on OpenStreetMap tiles (needs matplotlib and access
 to tile.openstreetmap.org; the few tiles are cached).  Map data
@@ -32,6 +35,7 @@ from pygnsslab.coords import ecef_to_enu, ecef_to_geodetic
 from pygnsslab.download import Downloader
 from pygnsslab.models.gpt import GPT2w
 from pygnsslab.orbits.broadcast import BroadcastEphemeris
+from pygnsslab.positioning.ambiguity import ARConfig
 from pygnsslab.positioning.ppp import PPPConfig, ppp
 from pygnsslab.positioning.relative import RelativeConfig, relative
 
@@ -40,6 +44,16 @@ ROVER = "WUT000XXX_R_20253310800_50M_01S_MO.rnx"
 BASE = "JOZE00XXX_R_20253310800_50M_01S_MO.rnx"
 NAV = "JOZE3310.25P"
 DATE = "2025-11-27"
+
+# PPP-AR: the same signals for all satellites of a constellation.  Left to
+# itself the signal selection picks per satellite (C1C/C2L for some, C1W/C2W
+# for others), which splits the satellites into groups with different
+# receiver biases, each too small for ambiguity resolution in the city.
+PPP_SIGNALS = {"G": ("C1C", "L1C", "C2W", "L2W"), "E": ("C1C", "L1C", "C5Q", "L5Q")}
+# arcs in the city are short (median 76 s between blockages), so arcs from
+# two minutes on are considered; at least six narrow-lane integers keep the
+# few wrong fixes of a weaker solution out
+PPP_AR = ARConfig(min_arc_time=120.0, min_fixed=6)
 
 
 OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -222,6 +236,77 @@ def draw_map(sol, base_xyz, base_name, path, cache, zoom=13):
     plt.close(fig)
 
 
+def keep_signals(obs, signals):
+    """Blank all code and phase observations except the given ones."""
+    for system, names in signals.items():
+        s = obs.systems.get(system)
+        if s is None:
+            continue
+        for j, c in enumerate(s.codes):
+            if c[0] in "CL" and c not in names:
+                s.values[:, j] = np.nan
+    return obs
+
+
+def enu_cm(dxyz: np.ndarray, ref: np.ndarray) -> np.ndarray:
+    lat, lon, _ = ecef_to_geodetic(ref)
+    return ecef_to_enu(dxyz, float(lat), float(lon)) * 1e2
+
+
+def difference_stats(label: str, d: np.ndarray) -> None:
+    """Median / RMS of east, north, up and horizontal / 3D statistics [cm]."""
+    rms = np.sqrt(np.mean(d ** 2, axis=0))
+    med = np.median(d, axis=0)
+    h, d3 = np.hypot(d[:, 0], d[:, 1]), np.linalg.norm(d, axis=1)
+    print(f"  {label:<38s} {d.shape[0]:5d} epochs  E {med[0]:5.1f}/{rms[0]:4.1f}  N {med[1]:5.1f}/{rms[1]:4.1f}  "
+          f"U {med[2]:5.1f}/{rms[2]:4.1f}  horizontal {np.median(h):4.1f}/{np.percentile(h, 95):4.1f}  "
+          f"3D {np.median(d3):4.1f}/{np.percentile(d3, 95):4.1f}")
+
+
+def draw_ppp_differences(kin, rel, fixed_rel, ref, path):
+    """East, north and up of the float and fixed PPP minus the baseline solution."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
+
+    ink, ink2 = "#191919", "#666666"
+    minutes = (kin.epochs - kin.epochs[0]).astype("timedelta64[ms]").astype(float) / 6e4
+    fixed = kin.extra["fixed"].astype(bool)
+    d_float = enu_cm(kin.info["float_xyz"] - rel.xyz, ref)
+    d_fixed = enu_cm(kin.xyz - rel.xyz, ref)
+    fig, axes = plt.subplots(3, 1, figsize=(7.5, 6.6), sharex=True, dpi=150)
+    edges = np.diff(np.r_[0, fixed_rel.astype(int), 0])
+    for i, (ax, name) in enumerate(zip(axes, ("east", "north", "up"))):
+        for a, b in zip(np.where(edges == 1)[0], np.where(edges == -1)[0]):
+            ax.axvspan(minutes[a], minutes[b - 1], color="#e8f0fb", lw=0, zorder=0)
+        ax.axhline(0.0, color="#bbbbbb", lw=0.8, zorder=1)
+        ax.plot(minutes, np.where(kin.valid, d_float[:, i], np.nan), color="#9c9c9c", lw=1.0, zorder=2,
+                label="PPP float (smoothed)")
+        ax.plot(minutes, np.where(fixed, d_fixed[:, i], np.nan), color="#257de0", lw=1.8, zorder=3,
+                label="PPP ambiguities fixed")
+        ax.set_ylim(-50, 50)
+        ax.set_ylabel(f"{name} [cm]", color=ink)
+        ax.grid(axis="y", color="#eeeeee", lw=0.6)
+        ax.tick_params(colors=ink2, labelsize=8)
+        for side in ax.spines.values():
+            side.set_visible(False)
+    axes[2].set_xlabel(f"minutes from {str(kin.epochs[0])[:16].replace('T', ' ')} UTC", color=ink2, fontsize=8.5)
+    handles, labels = axes[0].get_legend_handles_labels()
+    handles.append(Patch(color="#e8f0fb"))
+    labels.append("baseline solution fixed (reference)")
+    fig.legend(handles, labels, loc="upper left", bbox_to_anchor=(0.08, 0.935), ncol=3, fontsize=7.5, frameon=False)
+    fig.text(0.08, 0.985, "Car drive in Warsaw: kinematic PPP minus baseline solution", fontsize=11,
+             weight="bold", color=ink, va="top")
+    systems = "+".join(SYSTEM_NAMES.get(c, c) for c in str(kin.info.get("systems", "")))
+    fig.text(0.08, 0.955, f"PPP {systems}, CODE final orbits, clocks and phase biases, 1 Hz; "
+             "baseline to JOZE with broadcast orbits", fontsize=8, color=ink2, va="top")
+    fig.subplots_adjust(top=0.86, bottom=0.08, left=0.1, right=0.98, hspace=0.12)
+    fig.savefig(path, facecolor="white")
+    plt.close(fig)
+
+
 def horizontal_up(dxyz: np.ndarray, ref: np.ndarray) -> np.ndarray:
     lat, lon, _ = ecef_to_geodetic(ref)
     enu = ecef_to_enu(dxyz, float(lat), float(lon))
@@ -237,6 +322,8 @@ def main() -> None:
     ap.add_argument("--systems", default="GE")
     ap.add_argument("--iono-ppm", type=float, default=3.0, help="ionosphere constraint [ppm of the baseline]")
     ap.add_argument("--no-ppp", action="store_true", help="skip the PPP solution")
+    ap.add_argument("--ppp-systems", default="G", help="constellations of the PPP-AR solution")
+    ap.add_argument("--ppp-plot", help="plot the PPP minus baseline differences into this image file")
     ap.add_argument("--rtklib", help="RTKLIB .pos file (XYZ) of the same data to compare with")
     ap.add_argument("--map", help="draw the route on OpenStreetMap tiles into this image file")
     ap.add_argument("--map-zoom", type=int, default=13, help="zoom level of the map tiles")
@@ -269,16 +356,30 @@ def main() -> None:
 
     if not args.no_ppp:
         t0 = time.time()
-        prod_files = dl.ppp_products(DATE, "COD", pipeline.default_campaign(args.systems), "FIN")
+        prod_files = dl.ppp_products(DATE, "COD", pipeline.default_campaign(args.ppp_systems), "FIN",
+                                     ambiguity_resolution=True)
         prod = pipeline.load_products(
             prod_files["sp3"], prod_files["clk"], prod_files["antex"], prod_files["bias"], prod_files["erp"],
+            prod_files.get("attitude"), prod_files.get("satellite_antex"),
         )
-        kin = ppp(rover, prod.ephemeris, prod.antex, prod.bias, prod.erp,
-                  config=PPPConfig(systems=args.systems, mode="kinematic"), gpt=gpt)
+        rover_ppp = keep_signals(io.read_rinex_obs(files[ROVER]), PPP_SIGNALS)
+        cfg = PPPConfig(systems=args.ppp_systems, mode="kinematic", ambiguity_resolution=True, ar=PPP_AR)
+        kin = ppp(rover_ppp, prod.ephemeris, prod.antex, prod.bias, prod.erp, config=cfg, gpt=gpt,
+                  attitude=prod.attitude)
+        kin_fixed = kin.extra["fixed"].astype(bool)
+        print(f"kinematic PPP ({time.time() - t0:.0f} s): {kin.valid.sum()} epochs, "
+              f"{100 * kin_fixed[kin.valid].mean():.0f} % with fixed ambiguities")
+        print("  minus the fixed baseline solution, median/RMS [cm] (horizontal, 3D: median/95 %):")
+        kin_float = kin.info["float_xyz"]
         both = fixed & kin.valid
-        d = horizontal_up(kin.xyz[both] - rel.xyz[both], base_xyz)
-        print(f"kinematic PPP ({time.time() - t0:.0f} s) minus fixed baseline solution, {both.sum()} epochs: "
-              f"horizontal median {np.median(d[:, 0]):.0f} mm, height median {np.median(d[:, 1]):.0f} mm")
+        difference_stats("float, all commonly valid epochs", enu_cm(kin_float[both] - rel.xyz[both], base_xyz))
+        both = fixed & kin_fixed
+        if both.any():
+            difference_stats("float, epochs fixed in both", enu_cm(kin_float[both] - rel.xyz[both], base_xyz))
+            difference_stats("fixed, epochs fixed in both", enu_cm(kin.xyz[both] - rel.xyz[both], base_xyz))
+        if args.ppp_plot:
+            draw_ppp_differences(kin, rel, fixed, base_xyz, args.ppp_plot)
+            print(f"plot written to {args.ppp_plot}")
 
     if args.rtklib:
         rows = np.array([line.split()[:6] for line in open(args.rtklib) if not line.startswith("%")], dtype=float)

@@ -387,10 +387,33 @@ median and 95 %, number of epochs more than 5 cm apart, height median):
 At half of the epochs that differ by more than 5 cm the two RTKLIB variants
 also differ from each other by several centimetres. The height differences
 include the different antenna and ionosphere modelling of the programs.
-Kinematic PPP (float, smoothed, CODE final products) of the car is 13 cm
-(median) from the fixed baseline solution horizontally and 20 cm in height;
-PPP ambiguity resolution found nothing to fix, because the arcs are short
-in the city (median 76 s between signal blockages). The run is reproduced
+Kinematic PPP of the car (GPS, smoothed, CODE final orbits, clocks and
+phase biases) against the fixed baseline solution, median / RMS [cm]:
+
+| PPP | epochs | east | north | up | horizontal median / 95 % |
+|---|---:|---:|---:|---:|---:|
+| float, all epochs with a fixed baseline | 1018 | 9.5 / 10.2 | −7.7 / 19.8 | −12.8 / 19.6 | 12.9 / 36.1 |
+| float, epochs fixed in both | 140 | 10.5 / 10.5 | −5.3 / 5.3 | −14.7 / 15.1 | 11.7 / 13.0 |
+| ambiguities fixed, the same epochs | 140 | 0.1 / 0.7 | 0.3 / 0.8 | −6.9 / 6.9 | 0.9 / 2.1 |
+
+The PPP ambiguities are fixed at only 5 % of the epochs (two minutes near
+the base): the arcs are short in the city (median 76 s between signal
+blockages), so a narrow-lane integer is rarely well enough determined. Two
+settings were needed for any fix at all: the same signals for all GPS
+satellites (C1C/L1C and C2W/L2W; chosen per satellite, the satellites fell
+into four groups with different receiver biases, each too small) and arcs
+from 2 minutes on instead of 10. Accepting fixes with five instead of six
+narrow-lane integers raises the share to 18 %, but adds a 7-minute stretch
+that is about 15 cm north and 30 cm in height from the baseline solution,
+most likely wrong integers. The remaining 7 cm in height is not explained.
+Galileo is left out of the PPP-AR run: at the base JOZE (not moving, same
+50 minutes, same products) the Galileo-only fixed solution is 13 cm off in
+height, the GPS-only one 1.2 cm; the cause is open.
+
+![Kinematic PPP minus the fixed baseline solution, float and fixed epochs](docs/images/car_drive_ppp_ar.png)
+
+*`python examples/kinematic_zenodo.py --ppp-plot ppp.png`; shaded: epochs
+where the baseline solution is fixed.* The run is reproduced
 by `python examples/kinematic_zenodo.py`.
 
 This data set exposed two weaknesses that are corrected now: the code was
@@ -468,8 +491,10 @@ values.
   solution of the same data. In the car data the cycle slip detector
   starts many more Galileo arcs than the receiver's loss-of-lock flags and
   the data gaps explain; whether these are real slips is open.
-* PPP ambiguity resolution needs long arcs (10 minutes by default) and found
-  nothing to fix in the city drive.
+* PPP ambiguity resolution needs long arcs (10 minutes by default); in the
+  city drive, with 2-minute arcs, it fixed 5 % of the epochs. Galileo-only
+  fixed solutions of 2025-11-27 at JOZE are off by 13 cm in height (cause
+  unknown).
 * CDDIS access is untested; NOAA/UNAVCO/other regional archives are not
   included.
 
