@@ -28,6 +28,7 @@ def main() -> None:
     ap.add_argument("--mode", default="static", choices=("static", "kinematic"))
     ap.add_argument("--ac", default="COD")
     ap.add_argument("--cache", default=None)
+    ap.add_argument("--no-smoothing", action="store_true", help="kinematic: forward filter only")
     args = ap.parse_args()
 
     dl = Downloader(args.cache)
@@ -40,8 +41,8 @@ def main() -> None:
             continue
         t0 = time.time()
         try:
-            sol = pipeline.ppp_auto(sta, args.date, config=PPPConfig(systems=args.systems, mode=args.mode),
-                                    ac=args.ac, downloader=dl)
+            cfg = PPPConfig(systems=args.systems, mode=args.mode, smoothing=False if args.no_smoothing else None)
+            sol = pipeline.ppp_auto(sta, args.date, config=cfg, ac=args.ac, downloader=dl)
         except DownloadError as exc:
             print(f"{sta}: {exc}")
             continue
@@ -50,10 +51,8 @@ def main() -> None:
             d = ecef_to_enu(sol.final_xyz - ref, float(lat), float(lon)) * 1e3
             label = "final - reference [mm]"
         else:
-            # skip the first two hours (convergence of the forward filter)
-            n = int(np.searchsorted(sol.epochs, sol.epochs[0] + np.timedelta64(2, "h")))
-            d = sol.statistics(ref, skip=n)["rms"] * 1e3
-            label = "epoch RMS after 2 h [mm]"
+            d = sol.statistics(ref)["rms"] * 1e3
+            label = "epoch RMS, whole day [mm]" if sol.info.get("smoothed") else "epoch RMS incl. convergence [mm]"
         rows.append((sta, d, time.time() - t0, sol.info.get("systems")))
         print(f"{sta}  {label}:  E {d[0]:7.1f}  N {d[1]:7.1f}  U {d[2]:7.1f}   3D {np.linalg.norm(d):6.1f}"
               f"   [{sol.info.get('systems')}, {rows[-1][2]:.0f} s]")

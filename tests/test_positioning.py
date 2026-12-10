@@ -186,3 +186,29 @@ def test_ppp_with_gpt_and_options(data, zimm_ref):
     assert plain.info["gradients"] is False and plain.info["troposphere"].endswith("Niell")
     assert np.linalg.norm(_enu(plain.final_xyz, zimm_ref)) < 0.05
     assert pipeline.ppp_files(data / OBS, config=PPPConfig(mode="kinematic"), **files).info["gradients"] is False
+
+
+def test_ppp_smoothing(data, zimm_ref):
+    """The RTS smoother removes the convergence period of the forward filter."""
+    files = {k: data / v for k, v in PRODUCTS.items()}
+    fwd = pipeline.ppp_files(data / OBS, config=PPPConfig(mode="kinematic", smoothing=False), **files)
+    smo = pipeline.ppp_files(data / OBS, config=PPPConfig(mode="kinematic"), **files)   # default: smoothed
+    assert fwd.info["smoothed"] is False and smo.info["smoothed"] is True
+    ef = np.linalg.norm(_enu(fwd.xyz, zimm_ref), axis=1)
+    es = np.linalg.norm(_enu(smo.xyz, zimm_ref), axis=1)
+    # first half hour: decimetres forward, centimetres smoothed
+    assert ef[:60].mean() > 3 * es[:60].mean()
+    assert es.max() < 0.15 and np.sqrt((es ** 2).mean()) < 0.05
+    # the last epoch is the same (nothing after it to learn from)
+    assert np.allclose(fwd.xyz[-1], smo.xyz[-1], atol=1e-9)
+    # the forward solution is kept for reference; formal errors shrink
+    assert np.allclose(smo.info["forward_xyz"], fwd.xyz, equal_nan=True)
+    assert np.nanmean(smo.sigma[:60]) < np.nanmean(fwd.sigma[:60])
+    # static mode with smoothing: every epoch carries the final position
+    sta = pipeline.ppp_files(data / OBS, config=PPPConfig(smoothing=True), **files)
+    assert np.allclose(sta.xyz[5], sta.final_xyz, atol=1e-6) and sta.info["smoothed"]
+    assert abs(sta.extra["ztd"][5] - sta.extra["ztd"][-1]) < 0.05
+    # too little memory allowed: falls back to the forward solution
+    low = pipeline.ppp_files(data / OBS, config=PPPConfig(mode="kinematic", smoothing_memory_limit=1e4), **files)
+    assert low.info["smoothed"] is False and "smoothing_skipped" in low.info
+    assert np.allclose(low.xyz, fwd.xyz, equal_nan=True)

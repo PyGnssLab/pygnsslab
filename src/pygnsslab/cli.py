@@ -140,7 +140,7 @@ def cmd_ppp(args) -> int:
 
     cfg = PPPConfig(
         systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
-        estimate_gradients=args.gradients,
+        estimate_gradients=args.gradients, smoothing=args.smoothing,
     )
     target = args.target
     if Path(target).exists():
@@ -242,6 +242,9 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--gradients", dest="gradients", action="store_true", default=None,
                    help="estimate tropospheric gradients (default: in static mode)")
     q.add_argument("--no-gradients", dest="gradients", action="store_false")
+    q.add_argument("--smoothing", dest="smoothing", action="store_true", default=None,
+                   help="apply the backward smoother (default: in kinematic mode)")
+    q.add_argument("--no-smoothing", dest="smoothing", action="store_false")
     q.add_argument("--sp3", nargs="+", help="orbit file(s); products are downloaded if omitted")
     q.add_argument("--clk", nargs="+", help="clock file(s)")
     q.add_argument("--antex", help="ANTEX file")

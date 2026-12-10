@@ -106,6 +106,12 @@ class PPPConfig:
     receiver_antenna: bool = True
     #: exclude satellites while they are in the Earth's shadow
     exclude_eclipsed: bool = False
+    #: apply a Rauch-Tung-Striebel smoother after the forward filter, so that
+    #: every epoch solution benefits from the whole data set (removes the
+    #: convergence period); ``None`` = in kinematic mode only
+    smoothing: Optional[bool] = None
+    #: skip the smoother if it would need more than this much memory [bytes]
+    smoothing_memory_limit: float = 2.0e9
 
     # ---- quality control --------------------------------------------------
     slip: SlipConfig = field(default_factory=SlipConfig)
@@ -302,6 +308,20 @@ def ppp(
     pending = np.ones(n_sat_total, dtype=bool)      # ambiguity must be (re)initialised
     windup_prev = np.full(n_sat_total, np.nan)
 
+    # ---- bookkeeping for the smoother --------------------------------------
+    smoothing = cfg.smoothing if cfg.smoothing is not None else cfg.mode == "kinematic"
+    reset_now: set = set()                       # states re-initialised since the last stored epoch
+    last_used = np.full(n_sat_total, np.iinfo(np.int64).min, dtype=np.int64)
+    gap_ns = int(cfg.slip.max_gap * 1e9)
+    fixed_idx = np.arange(n_fixed)
+    store: List[tuple] = []
+    store_bytes = 0.0
+    zhd_ep = np.full(n_ep, np.nan)
+
+    def reset(i: int, value: float, var: float) -> None:
+        _reset(x, p, i, value, var)
+        reset_now.add(int(i))
+
     res_code = np.full((n_ep, n_sat_total), np.nan)
     res_phase = np.full((n_ep, n_sat_total), np.nan)
     elev = np.full((n_ep, n_sat_total), np.nan)
@@ -470,9 +490,9 @@ def ppp(
         if cfg.mode == "kinematic" and cfg.kinematic_noise is None:
             # position from a code-only least squares around the previous value
             xr = _code_position(xr, code_median(ref_sys), pre_code, e, idx, isys_a, code_sig)
-            _reset(x, p, 0, xr[0], cfg.position_sigma ** 2)
-            _reset(x, p, 1, xr[1], cfg.position_sigma ** 2)
-            _reset(x, p, 2, xr[2], cfg.position_sigma ** 2)
+            reset(0, xr[0], cfg.position_sigma ** 2)
+            reset(1, xr[1], cfg.position_sigma ** 2)
+            reset(2, xr[2], cfg.position_sigma ** 2)
             arp, prot, rho, e = geometry(xr)
             base = rho + corr + mw * x[i_zwd]
             if mg is not None:
@@ -485,13 +505,13 @@ def ppp(
         else:
             c = isb_col[ref_sys]
             if not isb_init[ref_sys]:
-                _reset(x, p, c, 0.0, cfg.isb_sigma ** 2)
+                reset(c, 0.0, cfg.isb_sigma ** 2)
                 isb_init[ref_sys] = True
             clk = code_median(ref_sys) - x[c]
-        _reset(x, p, i_clk, clk, cfg.clock_sigma ** 2)
+        reset(i_clk, clk, cfg.clock_sigma ** 2)
         for isys in present:
             if isys != 0 and not isb_init[isys]:
-                _reset(x, p, isb_col[isys], code_median(isys) - clk, cfg.isb_sigma ** 2)
+                reset(isb_col[isys], code_median(isys) - clk, cfg.isb_sigma ** 2)
                 isb_init[isys] = True
         cols_all = isb_col[isys_a]
         clk_all = x[i_clk] + np.where(cols_all >= 0, x[np.maximum(cols_all, 0)], 0.0)
@@ -501,7 +521,7 @@ def ppp(
         for ii in idx:
             gi = g_idx[ii]
             if pending[gi] or not amb_init[gi]:
-                _reset(x, p, n_fixed + gi, pre_phase[ii], cfg.ambiguity_sigma ** 2)
+                reset(n_fixed + gi, pre_phase[ii], cfg.ambiguity_sigma ** 2)
                 pending[gi] = False
                 amb_init[gi] = True
 
@@ -566,6 +586,7 @@ def ppp(
                 ii = idx[rows_p[w - nc]]
                 gi = g_idx[ii]
                 _reset(x_pred, p_pred, n_fixed + gi, pre_phase[ii], cfg.ambiguity_sigma ** 2)
+                reset_now.add(int(n_fixed + gi))
                 n_reset += 1
         if not updated:
             x, p = x_pred, p_pred
@@ -578,6 +599,22 @@ def ppp(
         sol.n_sat[k] = rows_p.size
         sol.rms[k] = float(np.sqrt(np.mean(post[nc:] ** 2))) if m_obs > nc else np.nan
         ztd[k] = zhd + x[i_zwd]
+        zhd_ep[k] = zhd
+        if smoothing:
+            # states that matter from here on: the fixed ones and the
+            # ambiguities of the satellites tracked recently
+            tk_ns = int(t.astype("datetime64[ns]").astype(np.int64))
+            last_used[g_idx[idx[rows_p]]] = tk_ns
+            act = np.concatenate([fixed_idx, n_fixed + np.where(last_used >= tk_ns - gap_ns)[0]])
+            carried = np.array([int(i) not in reset_now for i in act])
+            ix = np.ix_(act, act)
+            store.append((k, act, x[act].copy(), p[ix].copy(), x_pred[act].copy(), p_pred[ix].copy(), carried))
+            store_bytes += 16.0 * act.size * act.size
+            if store_bytes > cfg.smoothing_memory_limit:
+                smoothing = False
+                store.clear()
+                sol.info["smoothing_skipped"] = "memory limit exceeded"
+        reset_now.clear()
         for isys, sy in enumerate(systems):
             if (isys_a[idx] == isys).any():
                 c = isb_col[isys]
@@ -593,6 +630,11 @@ def ppp(
         except np.linalg.LinAlgError:
             pass
 
+    forward_final = (x[:3].copy(), p[:3, :3].copy()) if sol.valid.any() else None
+    if smoothing and len(store) > 1:
+        sol.info["forward_xyz"] = sol.xyz.copy()
+        _rts_smooth(store, sol, ztd, zhd_ep, i_clk, isb_col, i_zwd, [s_.system for s_ in systems])
+    sol.info["smoothed"] = bool(smoothing and len(store) > 1)
     sol.extra["ztd"] = ztd
     sol.info["gradients"] = bool(gradients)
     sol.residuals = {
@@ -602,10 +644,53 @@ def ppp(
     sol.info["rejected_observations"] = n_reject
     sol.info["ambiguity_resets"] = n_reset
     sol.info["a_priori"] = x0
-    if cfg.mode == "static" and sol.valid.any():
-        sol.final_xyz = x[:3].copy()
-        sol.final_cov = p[:3, :3].copy()
+    if cfg.mode == "static" and forward_final is not None:
+        sol.final_xyz, sol.final_cov = forward_final
     return sol
+
+
+def _rts_smooth(store, sol, ztd, zhd_ep, i_clk, isb_col, i_zwd, system_names) -> None:
+    """Rauch-Tung-Striebel smoother over the stored filter states.
+
+    Each entry of ``store`` holds, for one epoch, the indices of the states
+    kept, the filtered state and covariance, the predicted state and
+    covariance (after all re-initialisations) and a mask of the states that
+    were carried over from the previous epoch.  States that were
+    re-initialised (receiver clock, kinematic position, new ambiguities)
+    receive no information from their own past, only through their
+    correlation with the carried ones.
+    """
+    k_next, act_next, xs, ps, xp_next, pp_next, carried_next = store[-1]
+    for n in range(len(store) - 2, -1, -1):
+        k, act, xf, pf, xp, pp, carried = store[n]
+        # states present at both epochs and carried over into the later one
+        pos_next = {int(i): j for j, i in enumerate(act_next)}
+        a, b = [], []
+        for j, i in enumerate(act):
+            jn = pos_next.get(int(i))
+            if jn is not None and carried_next[jn]:
+                a.append(j)
+                b.append(jn)
+        if a:
+            try:
+                inv = np.linalg.inv(pp_next)
+            except np.linalg.LinAlgError:
+                inv = np.linalg.pinv(pp_next)
+            gain = pf[:, a] @ inv[b, :]
+            x_new = xf + gain @ (xs - xp_next)
+            p_new = pf + gain @ (ps - pp_next) @ gain.T
+            p_new = 0.5 * (p_new + p_new.T)
+        else:
+            x_new, p_new = xf, pf
+        sol.xyz[k] = x_new[:3]
+        sol.cov[k] = p_new[:3, :3]
+        sol.sigma[k] = np.sqrt(np.maximum(np.diag(p_new[:3, :3]), 0.0))
+        ztd[k] = zhd_ep[k] + x_new[i_zwd]
+        for isys, name in enumerate(system_names):
+            if np.isfinite(sol.clock[name][k]):
+                c = isb_col[isys]
+                sol.clock[name][k] = x_new[i_clk] + (x_new[c] if c >= 0 else 0.0)
+        k_next, act_next, xs, ps, xp_next, pp_next, carried_next = k, act, x_new, p_new, xp, pp, carried
 
 
 def _thin(obs: ObsData, keep: np.ndarray) -> ObsData:
