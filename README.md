@@ -17,13 +17,13 @@ print(sol.summary())
 
 ```
 PPP-STATIC solution: 2880 of 2880 epochs solved
-  position  X   4075580.2423  Y    931854.1262  Z   4801568.3270 m
-            lat 49.144201145 deg  lon 12.878915105 deg  h 666.0223 m
-  formal sigma  0.0007 0.0005 0.0007 m
+  position  X   4075580.2420  Y    931854.1279  Z   4801568.3264 m
+            lat 49.144201141 deg  lon 12.878915128 deg  h 666.0219 m
+  formal sigma  0.0007 0.0006 0.0008 m
   satellites per epoch: mean 17.0, min 13
 ```
 
-That position is 4.0 mm (3D) from the CODE daily SINEX coordinates of the
+That position is 3.8 mm (3D) from the CODE daily SINEX coordinates of the
 station; see [Validation](#validation).
 
 ## Installation
@@ -72,6 +72,7 @@ short names before), fetches the files into a local cache (`~/.pygnsslab` or
 | CODE (AIUB) | final / rapid orbits, clocks, biases, ERP, daily SINEX, IONEX, troposphere; operational and MGEX solutions | no |
 | files.igs.org | ANTEX, reference frame | no |
 | IERS | Earth orientation series, leap seconds | no |
+| TU Wien | grid of the GPT2w troposphere model | no |
 | NASA CDDIS | implemented, **not tested live** (needs an Earthdata login in `~/.netrc`) | yes |
 
 ```python
@@ -95,14 +96,18 @@ phase observations:
 * static (constant position) or kinematic (position re-estimated every epoch,
   or random walk)
 * GPS, GLONASS, Galileo, BeiDou; receiver clock plus inter-system biases
-* zenith wet delay as random walk, optional horizontal gradients
+* zenith wet delay as random walk, horizontal gradients (default in static mode)
+* Rauch-Tung-Striebel smoother after the forward filter (default in kinematic
+  mode), so every epoch benefits from the whole data set
 * float ambiguities, re-initialised at cycle slips (geometry-free,
   Melbourne-Wübbena, loss-of-lock flags, gaps, and a post-fit residual test)
 * models: SP3/clock interpolation, satellite and receiver antenna phase
   centre offsets and variations, nominal yaw attitude, phase wind-up,
-  relativistic clock and Shapiro corrections, Sagnac effect, Saastamoinen
-  hydrostatic delay with Niell mapping, solid Earth tides, pole tide, ocean
-  tide loading (from a BLQ file), satellite code biases (OSB or DSB)
+  relativistic clock and Shapiro corrections, Sagnac effect, troposphere
+  from the GPT2w model with the VMF1 mapping function (or a standard
+  atmosphere with Niell mapping when the GPT2w grid is not available), solid
+  Earth tides, pole tide, ocean tide loading (from a BLQ file), satellite code
+  biases (OSB or DSB)
 
 ## Command line
 
@@ -114,6 +119,7 @@ pygnsslab crx2rnx file.crx.gz
 pygnsslab spp WTZR --date 2024-04-09
 pygnsslab ppp WTZR --date 2024-04-09 --systems GE --compare --out wtzr.csv
 pygnsslab ppp myfile.rnx --mode kinematic            # products are downloaded for the file's date
+pygnsslab ppp myfile.rnx --mode kinematic --no-smoothing --troposphere niell
 pygnsslab ppp myfile.rnx --sp3 a.sp3 --clk a.clk --antex igs20.atx   # or use your own files
 ```
 
@@ -147,51 +153,72 @@ sol.write_csv("wtzr_kinematic.csv")
 ## Validation
 
 Results of `examples/validate_ppp.py` for 2024-04-09 (30 s data, 24 h, CODE
-final products, elevation mask 7°), compared with the station coordinates of
+final products, default settings), compared with the station coordinates of
 the CODE daily SINEX solution of the same day.
 
 **Static PPP, final estimate minus reference [mm]**
 
 | station | GPS: E | N | U | 3D | GPS+Galileo: E | N | U | 3D |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| WTZR | -1.2 | 1.3 | 5.4 | 5.7 | -0.2 | 1.6 | 3.7 | 4.0 |
-| ZIMM | -0.9 | 2.6 | -0.4 | 2.8 | – | – | – | – |
-| MATE | 2.4 | 2.1 | 5.1 | 6.1 | 3.3 | 2.0 | 1.8 | 4.3 |
-| POTS | -0.5 | 1.5 | 9.0 | 9.2 | -0.6 | 2.0 | 6.8 | 7.1 |
-| GOPE | -0.2 | 2.5 | 9.1 | 9.4 | 0.6 | 2.6 | 7.8 | 8.2 |
-| BRUX | -4.8 | 3.2 | 1.7 | 6.0 | -4.5 | 2.7 | 0.1 | 5.2 |
-| ISTA | -0.8 | 4.0 | -2.8 | 4.9 | -1.4 | 3.0 | -5.1 | 6.1 |
-| ABMF | -7.2 | -0.1 | -4.6 | 8.5 | 0.1 | 1.2 | 0.6 | 1.3 |
-| **RMS** | **3.2** | **2.4** | **5.6** | | **2.2** | **2.3** | **4.6** | |
+| WTZR | 0.5 | 1.3 | 4.3 | 4.6 | 1.6 | 1.1 | 3.3 | 3.8 |
+| ZIMM | 0.7 | 1.4 | -1.0 | 1.9 | – | – | – | – |
+| MATE | -0.2 | 0.8 | 4.1 | 4.2 | 1.8 | 0.5 | 2.7 | 3.3 |
+| POTS | 0.2 | 0.7 | 7.9 | 7.9 | 0.2 | 0.5 | 6.0 | 6.0 |
+| GOPE | -0.3 | 1.7 | 8.8 | 8.9 | 0.4 | 1.1 | 8.5 | 8.6 |
+| BRUX | -2.0 | 1.8 | 1.2 | 2.9 | -1.6 | 1.2 | -0.3 | 2.0 |
+| ISTA | 2.0 | 0.1 | -0.7 | 2.1 | 1.0 | 0.4 | -3.5 | 3.7 |
+| ABMF | -10.7 | 1.4 | -7.0 | 12.9 | -3.9 | 3.0 | -1.6 | 5.2 |
+| **RMS** | **3.9** | **1.3** | **5.3** | | **1.9** | **1.4** | **4.5** | |
 
-(The ZIMM file of that day contains GPS only.)
+The ZIMM file of that day contains GPS only. ABMF (Guadeloupe) is the
+outlier: its GPS-only east component is off by 11 mm while a Galileo-only
+solution agrees to 1 mm. The cause is not established; no ocean loading
+correction was applied (no BLQ file), which is a candidate for an island
+site.
 
-**Kinematic PPP (station treated as moving, forward filter only), epoch-wise
-RMS after the first two hours [mm]**
+**Kinematic PPP (station treated as moving, position re-estimated at every
+epoch), epoch-wise RMS over the whole day [mm]**
 
-| | E | N | U |
-|---|---:|---:|---:|
-| GPS, 6 stations | 10.2 | 8.5 | 23.1 |
-| GPS+Galileo, 5 stations | 7.6 | 6.9 | 18.6 |
+| station | GPS: E | N | U | GPS+Galileo: E | N | U |
+|---|---:|---:|---:|---:|---:|---:|
+| WTZR | 6.6 | 7.9 | 17.8 | 4.5 | 6.0 | 14.4 |
+| ZIMM | 7.8 | 5.8 | 14.1 | – | – | – |
+| MATE | 6.9 | 6.5 | 19.2 | 5.4 | 4.4 | 12.8 |
+| POTS | 6.3 | 7.6 | 16.5 | 4.7 | 5.2 | 15.6 |
+| GOPE | 7.0 | 6.6 | 18.0 | 6.1 | 5.9 | 15.8 |
+| BRUX | 8.4 | 6.6 | 9.8 | 8.2 | 6.0 | 13.2 |
+| ABMF | 11.3 | 11.3 | 26.1 | 9.3 | 9.2 | 23.2 |
+| ISTA | 40.3 | 13.0 | 29.9 | 44.9 | 23.1 | 38.8 |
 
-A full day at 30 s takes about 10 s per station on one core. Kinematic
-results degrade to decimetres for a while after a complete loss of lock (all
-ambiguities restart); ISTA had 17 such receiver outages on that day and is
-therefore not in the kinematic table.
+These are smoothed solutions (the default in kinematic mode). With the
+forward filter alone the same GPS runs give 66 / 45 / 89 mm, dominated by
+the convergence at the start of the day and after losses of lock. ISTA lost
+lock on all satellites 17 times that day, which still shows after smoothing.
+
+A full day at 30 s takes 10–20 s per station on one core.
+
+The first and last minutes of a day can be degraded by a few centimetres
+with the IGS combined products: their orbits end at 23:45 and are continued
+with the next day's solution, and the combined clocks are not consistent
+with that blend (seen as a 1 cm clock step for G06 in the last minute of the
+test day). The CODE products do not show it.
 
 Other checks made during development: the Hatanaka decompression reproduces
 the output of the reference `CRX2RNX` tool on ten daily files; broadcast and
 precise orbits agree to 0.9–2.8 m (median, per constellation); the SP3
 interpolation reproduces withheld 5-minute nodes from 15-minute data to
-0.6 mm (median).
+0.6 mm (median); the GPT2w implementation reproduces the published example
+values.
 
 ## Known limitations
 
 * Ambiguities are float; integer ambiguity resolution (PPP-AR) is not yet
   implemented.
-* Forward filter only — no backward smoothing yet, so kinematic solutions
-  show the initial convergence.
-* Troposphere: Niell mapping with a standard-atmosphere a priori; no VMF/GPT.
+* The smoother keeps the filter states of all epochs in memory (about 20 MB
+  for a day of 30 s GPS data, more with four constellations); it is skipped
+  above a configurable limit, e.g. for a full day of 1 Hz data.
+* Troposphere: empirical GPT2w/VMF1 only; the VMF1/VMF3 products based on
+  numerical weather models are not used.
 * Solid Earth tides use the IERS step-1 model plus the K1 term (the omitted
   terms are at the 1–2 mm level). Ocean loading uses the 11 main constituents
   without nodal corrections, and needs a BLQ file from the user.
@@ -205,7 +232,7 @@ interpolation reproduces withheld 5-minute nodes from 15-minute data to
 ## Tests
 
 ```bash
-pytest                 # 68 tests, about 10 s, no network needed
+pytest                 # 71 tests, about 20 s, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
