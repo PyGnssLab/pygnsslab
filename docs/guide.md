@@ -422,7 +422,7 @@ pygnsslab relative rover.rnx base.rnx --base-position 4075580.33 931853.98 48015
 ### Positions at other times (cameras, sensors)
 
 `sol.interpolate(times)` gives positions at arbitrary times, for example the
-exposure times of a camera on a drone. Receivers that do not steer their
+exposure times of a camera. Receivers that do not steer their
 clock to GPS time (u-blox modules are often several milliseconds off) tag
 the epochs in receiver time, while the estimated position belongs to the
 true time of reception; `interpolate` corrects for the estimated receiver
