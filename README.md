@@ -80,6 +80,7 @@ short names before), fetches the files into a local cache (`~/.pygnsslab` or
 | files.igs.org | ANTEX (current file and the archived versions), reference frame | no |
 | IERS | Earth orientation series, leap seconds | no |
 | TU Wien | grid of the GPT2w troposphere model | no |
+| Zenodo | files of published data sets (`Downloader.zenodo(record)`) | no |
 | NASA CDDIS | implemented, **not tested live** (needs an Earthdata login in `~/.netrc`) | yes |
 
 ```python
@@ -336,23 +337,84 @@ solutions with fixed ambiguities, which are all epochs unless noted.
 | rover - base | length | static: E | N | U [mm] | kinematic RMS: E | N | U [mm] | fixed |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | WTZZ - WTZR | 1.6 m | 0.4 | 1.0 | -1.5 | 1.3 | 1.8 | 3.3 | 100 % |
-| MAT1 - MATE | 10.7 m | -2.2 | -1.7 | 0.0 | 2.7 | 2.4 | 4.1 | 100 % |
+| MAT1 - MATE | 10.7 m | -2.2 | -1.7 | 0.0 | 2.7 | 2.5 | 4.1 | 100 % |
 | ZIM2 - ZIMM (GPS) | 18.8 m | 0.2 | 0.5 | 1.5 | 1.7 | 2.2 | 4.2 | 100 % |
 | JOZ2 - JOZE | 84 m | -1.9 | -1.1 | -7.9 | 2.1 | 2.2 | 8.8 | 100 % |
 | SUTM - SUTH | 142 m | 2.8 | 2.5 | 1.5 | 3.1 | 2.8 | 3.2 | 100 % |
-| HARB - HRAO | 2.1 km | 0.8 | 1.7 | -4.5 | 6.2 | 5.8 | 17.1 | 100 % |
-| KIR0 - KIRU | 4.5 km | -1.5 | 0.8 | -1.7 | 5.6 | 6.5 | 16.5 | 97 % |
-| TID1 - STR2 | 9.6 km | -0.8 | -1.8 | -6.4 | 5.2 | 6.2 | 15.6 | 99 % |
-| BOGO - JOZE (GPS) | 42.1 km | -1.7 | 2.3 | -1.5 | 6.6 | 10.4 | 21.3 | 95 % |
+| HARB - HRAO | 2.1 km | 4.2 | 1.8 | -6.2 | 8.6 | 6.0 | 18.2 | 100 % |
+| KIR0 - KIRU | 4.5 km | -1.3 | -0.6 | -1.8 | 4.9 | 6.4 | 15.1 | 99.7 % |
+| TID1 - STR2 | 9.6 km | -0.2 | -1.0 | -6.1 | 5.0 | 5.7 | 14.5 | 99.7 % |
+| BOGO - JOZE (GPS) | 42.1 km | -1.5 | 1.9 | -0.9 | 6.6 | 10.6 | 21.4 | 97 % |
 
 The kinematic RMS includes the offset seen in the static column (the 8 mm
 height difference of JOZ2 - JOZE with its two different antenna types, for
 instance). The largest horizontal error of a fixed kinematic epoch is 7 to
-11 mm on the baselines up to 142 m and 35 to 47 mm on the longer ones.
+11 mm on the baselines up to 142 m and 29 to 42 mm on the longer ones.
 Zero baseline (ZIM3 and ZIM2 share an antenna): 0.1 / 0.1 / 0.2 mm static,
 0.1 / 0.1 / 0.3 mm epoch scatter. Without the ionospheric parameters the
 two longest baselines came out 19 and 62 mm (2 and 1.5 ppm) too short on
 this day near the solar maximum.
+
+**Moving receivers (open data from Zenodo).** The tests above use antennas
+that do not move. Two public data sets with moving receivers were processed
+as well:
+
+* *Car in Warsaw* ([Zenodo 19347614](https://doi.org/10.5281/zenodo.19347614),
+  CC BY 4.0): Septentrio PolaRx5S with a choke-ring antenna on a car, 1 Hz,
+  50 minutes on 2025-11-27, driving from the city centre to the EPN station
+  JOZE (base, PolaRx5) with stops at traffic lights; the baseline shrinks from
+  14 km to 0.4 km. No reference trajectory is included, so the same data were
+  also processed with RTKLIB 2.4.3 (`rnx2rtkp`, kinematic, combined
+  forward/backward, GPS+Galileo). Fixed epochs and their agreement with the
+  fixed RTKLIB epochs (horizontal median and 95 %, number of epochs more than
+  5 cm apart, height median):
+
+  | | fixed: all | first 30 min (14-3 km) | last 20 min (2-0.4 km) | both fixed | horizontal | > 5 cm | height |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | pygnsslab, GPS+Galileo | 34 % | 3 % | 80 % | 623 | 6.4 / 15 mm | 4 | 19 mm |
+  | pygnsslab, GPS+Galileo, `iono_sigma_ppm=1` | 48 % | 20 % | 91 % | 689 | 3.1 / 16 mm | 4 | 12 mm |
+  | pygnsslab, GPS only | 43 % | 17 % | 81 % | 615 | 6.6 / 23 mm | 2 | 48 mm |
+  | RTKLIB, broadcast ionosphere | 38 % | 21 % | 66 % | | | | |
+  | RTKLIB, ionosphere estimated | 25 % | 0 % | 63 % | | | | |
+
+  At half of the epochs that differ by more than 5 cm the two RTKLIB variants
+  also differ from each other by several centimetres. The height differences
+  include the different antenna and ionosphere modelling of the programs.
+  Kinematic PPP (float, smoothed, CODE final products) of the car is 13 cm
+  (median) from the fixed baseline solution horizontally and 20 cm in height;
+  PPP ambiguity resolution found nothing to fix, because the arcs are short
+  in the city (median 76 s between signal blockages). The run is reproduced
+  by `python examples/kinematic_zenodo.py`.
+
+  This data set exposed two weaknesses that are corrected now: the code was
+  weighted too optimistically for a moving antenna (0.3 m), which made the
+  float solution over-confident and let wrong integers pass the ratio test
+  (91 of 600 epochs in a 10-minute window, and 47 of 315 commonly fixed
+  epochs of the GPS-only drive; with 1 m: 4 and 2), and the ionospheric
+  constraint was computed once from the mean baseline length instead of the
+  current one. Before these changes 11 % of the epochs were fixed.
+
+* *Drone flight* ([Zenodo 18981905](https://doi.org/10.5281/zenodo.18981905),
+  CC BY 4.0, the example data of the PPPH-UAV software): u-blox receiver,
+  5 Hz, one hour on 2022-11-05 over central Anatolia at about 1575 m height,
+  with CODE MGEX products and the camera exposure times of 1770 images. The
+  kinematic PPP (GPS or GPS+Galileo, 1 Hz) ran without problems (3 to 9
+  ambiguity restarts in the hour). Compared with the camera positions
+  computed by PPPH-UAV, the trajectories agree to 7 to 10 cm horizontally
+  (median) and 10 to 12 cm in height (mean) once the two are aligned in time.
+  The alignment needs care: the receiver clock is 9 ms behind GPS time, and
+  the epochs of the file are receiver time tags. pygnsslab's positions
+  belong to the true time of reception (tag minus clock, see
+  `PositionSolution.interpolate`), and the best agreement is found 25 ms
+  away from that. The data do not show which convention is right. PPP
+  ambiguity resolution is not possible here: only seven GPS satellites
+  transmit L2C at the end of the flight, and the CODE products have no phase
+  biases for Galileo E5b.
+
+  The data set also showed that decimating such data did not work: u-blox
+  epochs are 10 ms before the full second, so no epoch fell on a multiple of
+  the interval. `ObsData.select(interval=...)` now takes the epoch nearest to
+  each multiple.
 
 **A second day, worldwide.** 2025-07-15, 14 stations on all continents
 (ALIC, BAKO, DGAR, HRAO, ISTA, KIRU, KOUR, MAS1, MCM4, MKEA, REYK, SUTH, THTG,
@@ -414,16 +476,22 @@ values.
 * Relative positioning uses the original frequencies of a dual-frequency
   pair; it is validated up to 42 km. There is no ionosphere-free
   long-baseline mode, no network adjustment and no moving base. GLONASS
-  double differences stay float.
-* No test with a physically moving receiver yet: "kinematic" results are
-  from stationary antennas processed without any assumption on the motion.
+  double differences stay float. Baselines of more than a few kilometres in
+  a city, with frequent signal blockages, are fixed only now and then.
+* Moving receivers were tested with two public data sets (a car and a drone,
+  see Validation); the car has no independent reference trajectory, only an
+  RTKLIB solution of the same data. In the car data the cycle slip detector
+  starts many more Galileo arcs than the receiver's loss-of-lock flags and
+  the data gaps explain; whether these are real slips is open.
+* PPP ambiguity resolution needs long arcs (10 minutes by default) and found
+  nothing to fix in the city drive and the drone flight.
 * CDDIS access is untested; NOAA/UNAVCO/other regional archives are not
   included.
 
 ## Tests
 
 ```bash
-pytest                 # 115 tests, about 1 min, no network needed
+pytest                 # 119 tests, about 1 min, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
@@ -445,7 +513,7 @@ src/pygnsslab/
   pipeline.py    high-level "download and process" functions
   plot.py        figures of the results (optional, matplotlib)
   cli.py         the pygnsslab command
-examples/        validation script
+examples/        validation scripts (stations, sessions, a car drive from Zenodo)
 docs/            user guide (its code blocks are run by docs/check_guide.py)
 tests/           pytest suite and sample data
 ```
@@ -457,6 +525,15 @@ International GNSS Service (IGS), the BKG GNSS Data Center, the Center for
 Orbit Determination in Europe (CODE, AIUB), the Chinese Academy of Sciences
 (DCB product) and the IERS. Please follow their citation guidelines when you
 publish results.
+
+The tests with moving receivers used two data sets published under CC BY 4.0
+(they are not redistributed here):
+
+* D. Borio, K. Węzka, M. Susi (2026): Multi-constellation, multi-frequency
+  GNSS observations from a kinematic receiver and a static reference station.
+  Zenodo, doi:10.5281/zenodo.19347614
+* B. Bahadur, C. Altuntas, Y. Demirel, T. Ocalan, T. Turk (2026): Example
+  Dataset for PPPH-UAV Software. Zenodo, doi:10.5281/zenodo.18981905
 
 ## License
 

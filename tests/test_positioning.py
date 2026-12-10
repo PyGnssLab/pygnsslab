@@ -363,3 +363,46 @@ def test_sparse_data_keeps_arcs(data, zimm_ref, obs):
     sol = pipeline.ppp_files(data / OBS, config=PPPConfig(interval=300.0), **files)
     assert sol.valid.sum() == 36
     assert np.linalg.norm(sol.final_xyz - zimm_ref) < 0.06
+
+
+def test_decimation_of_unsteered_receiver_clock():
+    """u-blox style epochs 10 ms before the full second."""
+    from pygnsslab.io.rinex_obs import decimation_mask
+
+    t = np.datetime64("2022-11-05T09:26:00.390", "ns") + np.arange(60) * np.timedelta64(200, "ms")
+    m = decimation_mask(t, 1.0)
+    kept = t[m]
+    assert kept.size == 12
+    assert np.all((kept.astype("datetime64[ms]").astype(np.int64) % 1000) == 990)
+    assert decimation_mask(t, 5.0).sum() == 2
+    # aligned data: exact multiples only, gaps are not filled with neighbours
+    a = np.datetime64("2024-04-09T00:00:00", "ns") + np.arange(0, 600, 30) * np.timedelta64(1, "s")
+    a = np.delete(a, 4)                         # 00:02:00 missing
+    assert decimation_mask(a, 60).sum() == 9
+    assert decimation_mask(a[:0], 60).size == 0
+
+
+def test_interpolation_with_receiver_clock():
+    from pygnsslab.positioning.solution import PositionSolution
+
+    t = np.datetime64("2022-11-05T09:00:00.990", "ns") + np.arange(20) * np.timedelta64(1, "s")
+    sol = PositionSolution(t, "ppp-kinematic")
+    clock_s = -0.0091                           # receiver clock 9.1 ms behind GPS time
+    true_t = (t - np.timedelta64(int(clock_s * 1e9), "ns")).astype(np.int64) / 1e9
+    v = np.array([20.0, -5.0, 1.0])            # m/s
+    sol.xyz = np.array([4.0e6, 3.0e6, 4.0e6]) + (true_t - true_t[0])[:, None] * v
+    sol.clock = {"G": np.full(t.size, clock_s * 299792458.0)}
+    sol.info["systems"] = "G"
+    assert np.all(sol.reception_epochs() - t == np.timedelta64(9100000, "ns"))
+    query = np.datetime64("2022-11-05T09:00:05.250", "ns")
+    expect = sol.xyz[0] + ((query.astype(np.int64) / 1e9) - true_t[0]) * v
+    got = sol.interpolate(query)[0]
+    assert np.linalg.norm(got - expect) < 1e-4
+    naive = sol.interpolate(query, correct_clock=False)[0]
+    assert abs(np.linalg.norm(naive - expect) - 0.0091 * np.linalg.norm(v)) < 1e-4
+    # outside the solution and in gaps: NaN
+    sol.xyz[10:12] = np.nan
+    far = np.array(["2022-11-05T08:00:00", "2022-11-05T09:00:11.5", "2022-11-05T09:00:03"], dtype="datetime64[ns]")
+    out = sol.interpolate(far)
+    assert np.isnan(out[0]).all() and np.isnan(out[1]).all() and np.isfinite(out[2]).all()
+    assert np.isfinite(sol.interpolate(far[1], max_gap=5.0)).all()

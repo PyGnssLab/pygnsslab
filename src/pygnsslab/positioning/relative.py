@@ -24,10 +24,12 @@ first epoch on.
 
 The original frequencies are used.  On very short baselines the
 ionosphere cancels; otherwise its difference between the receivers is
-estimated per satellite with an a priori uncertainty that grows with the
-baseline length (ionosphere-weighted model), so the solution changes
-gradually from the short-baseline case to an ionosphere-free one, and the
-ambiguities need the longer to be fixed the longer the baseline is.
+estimated per satellite as a first-order Gauss-Markov process whose
+variance follows the current baseline length (ionosphere-weighted model),
+so the solution changes gradually from the short-baseline case to an
+ionosphere-free one - also within one kinematic session in which the rover
+approaches or leaves the base - and the ambiguities need the longer to be
+fixed the longer the baseline is.
 Further models: troposphere (GPT2w/VMF1 or standard atmosphere/Niell) at
 both ends, receiver antenna offsets and variations, solid Earth tides.
 """
@@ -74,8 +76,12 @@ class RelativeConfig:
 
     # ---- stochastic model -------------------------------------------------
     #: standard deviation of an undifferenced code / phase observation at
-    #: the zenith [m]
-    code_sigma: float = 0.30
+    #: the zenith [m].  ``None`` for the code: 0.3 m in static mode and 1 m
+    #: in kinematic mode, where multipath and signal diffraction make the
+    #: code errors of a moving antenna larger and correlated in time (with
+    #: 0.3 m the float solution becomes over-optimistic and wrong integers
+    #: are accepted)
+    code_sigma: Optional[float] = None
     phase_sigma: float = 0.003
     #: additional factors per constellation
     code_factor: Dict[str, float] = field(default_factory=lambda: {"R": 3.0})
@@ -92,12 +98,13 @@ class RelativeConfig:
     zwd_sigma: float = 0.10
     zwd_noise: float = 1e-4          # m/sqrt(s)
     #: estimate the between-receiver ionospheric delay of each satellite;
-    #: ``None`` = for baselines longer than 500 m
+    #: ``None`` = if the baseline is longer than 500 m at some time
     estimate_ionosphere: Optional[bool] = None
-    #: a priori standard deviation and random-walk noise of that delay (on
-    #: the first frequency), in parts per million of the baseline length
+    #: standard deviation of that delay (on the first frequency) in parts
+    #: per million of the current baseline length, and its correlation
+    #: time [s] (first-order Gauss-Markov process)
     iono_sigma_ppm: float = 3.0
-    iono_noise_ppm: float = 0.1      # per sqrt(s)
+    iono_correlation_time: float = 300.0
 
     # ---- models -----------------------------------------------------------
     troposphere: bool = True
@@ -312,17 +319,24 @@ def relative(
     if np.linalg.norm(xb) < 1e6:
         raise ValueError("no coordinates of the base station (give base_position)")
     sol.info["base_position"] = xb
+    farthest: Optional[np.ndarray] = None            # kinematic: rover position farthest from the base
     if initial_position is not None and np.linalg.norm(initial_position) > 1e6:
         x0 = np.asarray(initial_position, dtype=float).copy()
     else:
         thin = np.zeros(n_ep, dtype=bool)
         thin[:: max(1, n_ep // 60)] = True
-        x0 = spp(_thin(rover, thin), ephemeris, config=SPPConfig(systems="".join(p.system for p in pairs))).mean_position()
+        s0 = spp(_thin(rover, thin), ephemeris, config=SPPConfig(systems="".join(p.system for p in pairs)))
+        x0 = s0.mean_position()
         if not np.isfinite(x0).all():
             x0 = rover.header.approx_position.astype(float).copy()
+        elif cfg.mode == "kinematic":
+            track = s0.xyz[s0.valid]
+            farthest = track[int(np.argmax(np.linalg.norm(track - xb, axis=1)))]
     if np.linalg.norm(x0) < 1e6:
         raise ValueError("no a priori position of the rover")
     length0 = float(np.linalg.norm(x0 - xb))
+    if farthest is not None:
+        length0 = max(length0, float(np.linalg.norm(farthest - xb)))   # longest baseline of the session
     dh0 = abs(float(ecef_to_geodetic(x0)[2]) - float(ecef_to_geodetic(xb)[2]))
     est_zwd = cfg.estimate_troposphere
     if est_zwd is None:
@@ -330,8 +344,12 @@ def relative(
     est_ion = cfg.estimate_ionosphere
     if est_ion is None:
         est_ion = length0 > 500.0
-    ion_sigma = max(cfg.iono_sigma_ppm * 1e-6 * length0, 1e-4)
-    ion_noise = cfg.iono_noise_ppm * 1e-6 * length0
+
+    def ion_sigma(length: float) -> float:
+        """Standard deviation of the relative ionospheric delay [m]."""
+        return max(cfg.iono_sigma_ppm * 1e-6 * length, 1e-4)
+
+    code_sigma = cfg.code_sigma if cfg.code_sigma is not None else (1.0 if cfg.mode == "kinematic" else 0.3)
 
     # ---- state vector -------------------------------------------------------
     nsys = len(pairs)
@@ -457,8 +475,14 @@ def relative(
         if est_zwd and t_prev is not None:
             p[i_zwd, i_zwd] += cfg.zwd_noise ** 2 * float((t - t_prev).astype(np.int64)) / 1e9
         if est_ion and t_prev is not None:
+            # Gauss-Markov process with the variance of the current baseline length
             ii = i_ion + np.where(ion_init)[0]
-            p[ii, ii] += ion_noise ** 2 * float((t - t_prev).astype(np.int64)) / 1e9
+            dtk = float((t - t_prev).astype(np.int64)) / 1e9
+            phi = np.exp(-dtk / cfg.iono_correlation_time)
+            x[ii] *= phi
+            p[ii, :] *= phi
+            p[:, ii] *= phi
+            p[ii, ii] += (1.0 - phi * phi) * ion_sigma(float(np.linalg.norm(x[:3] - xb))) ** 2
         t_prev = t
 
         disp_r = disp_b = np.zeros(3)
@@ -500,7 +524,7 @@ def relative(
         sig_scale = np.sqrt(2.0 * (1.0 + 1.0 / np.maximum(np.sin(np.minimum(el, el_b)), 0.05) ** 2))
         fac_c = np.array([cfg.code_factor.get(pairs[i].system, 1.0) for i in isys_a])
         fac_p = np.array([cfg.phase_factor.get(pairs[i].system, 1.0) for i in isys_a])
-        code_sig = cfg.code_sigma * fac_c * sig_scale
+        code_sig = code_sigma * fac_c * sig_scale
         phase_sig = cfg.phase_sigma * fac_p * sig_scale
         dcode = code_r - code_b
         dphase = phase_r - phase_b
@@ -514,12 +538,6 @@ def relative(
                 return dcode - model - ion, dphase - model + ion
             return dcode - model, dphase - model
 
-        if est_ion:
-            for gi in g_idx[idx]:
-                # new satellite, or back after a long gap: no memory of the delay
-                if not ion_init[gi] or float((t - common[last_epoch[gi]]).astype(np.int64)) > 600e9:
-                    _reset(x, p, i_ion + gi, 0.0, ion_sigma ** 2)
-                    ion_init[gi] = True
         pc, pl = prefit(model)
         present = np.unique(isys_a[idx])
 
@@ -539,6 +557,20 @@ def relative(
             model, e, az, el, mw = rover_model(xr)
             pc, pl = prefit(model)
             clk = clocks(pc)
+        if est_ion:
+            # new satellite, or back after a long gap: no memory of the delay;
+            # the length comes from the current position (code solution in
+            # kinematic mode), not from a distant a priori one
+            new_ion = False
+            length = float(np.linalg.norm(x[:3] - xb))
+            for gi in g_idx[idx]:
+                if not ion_init[gi] or float((t - common[last_epoch[gi]]).astype(np.int64)) > 600e9:
+                    _reset(x, p, i_ion + gi, 0.0, ion_sigma(length) ** 2)
+                    ion_init[gi] = True
+                    new_ion = True
+            if new_ion:
+                pc, pl = prefit(model)
+                clk = clocks(pc)
         for i in present:
             for b in (0, 1):
                 _reset(x, p, i_clk + 2 * i + b, clk[i, b], cfg.clock_sigma ** 2)

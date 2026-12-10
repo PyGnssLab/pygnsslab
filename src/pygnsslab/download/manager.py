@@ -37,6 +37,7 @@ IGS_FILES = "https://files.igs.org/pub"
 CDDIS = "https://cddis.nasa.gov/archive/gnss"
 IERS = "https://datacenter.iers.org/data/latestVersion"
 VMF = "https://vmf.geo.tuwien.ac.at"
+ZENODO = "https://zenodo.org"
 
 #: first GPS week with the long product file names
 LONG_NAME_WEEK = 2238
@@ -466,6 +467,34 @@ class Downloader:
             if best is None:
                 return None
         return self._first_existing([url + best[1]], "antex")
+
+    def zenodo(self, record: int, names: Optional[Sequence[str]] = None) -> Dict[str, Path]:
+        """Files of a Zenodo record (e.g. published GNSS data sets).
+
+        Parameters
+        ----------
+        record : record number, the digits of ``doi:10.5281/zenodo.<record>``
+        names : file names to download; all files of the record by default
+
+        Returns a mapping file name -> local path (``<cache>/zenodo/<record>/``).
+        The record's file list is read from the Zenodo API; downloaded files
+        are reused from the cache.
+        """
+        import json
+
+        subdir = f"zenodo/{int(record)}"
+        index = self.cache_dir / subdir / "record.json"
+        if not (index.exists() and index.stat().st_size > 0):
+            if self.offline:
+                raise DownloadError(f"Zenodo record {record} is not in the cache (offline mode)")
+            self.http.fetch(f"{ZENODO}/api/records/{int(record)}", index)
+        meta = json.loads(index.read_text())
+        files = {f["key"]: f["links"]["self"] for f in meta.get("files", [])}
+        wanted = list(names) if names is not None else list(files)
+        missing = [n for n in wanted if n not in files]
+        if missing:
+            raise DownloadError(f"Zenodo record {record} has no file(s) {missing}; it has {sorted(files)}")
+        return {n: self.fetch(files[n], subdir, n) for n in wanted}
 
     def attitude(self, date, ac="COD", campaign="OPS", solution="FIN") -> Path:
         """Satellite attitude quaternions (ORBEX) of a product line."""

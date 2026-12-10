@@ -378,12 +378,22 @@ centimetre level.
 | baseline | what the engine does |
 |---|---|
 | below 500 m | ionosphere neglected, troposphere from the model at both ends |
-| longer | the between-receiver ionospheric delay of every satellite is estimated, with an a priori sigma of `iono_sigma_ppm` (3 ppm of the length): tight on a few kilometres, loose on tens of kilometres, where the ambiguities then need some minutes to be fixed |
+| longer | the between-receiver ionospheric delay of every satellite is estimated as a Gauss-Markov process (correlation time `iono_correlation_time`, 300 s) whose sigma is `iono_sigma_ppm` (3 ppm) of the *current* baseline length: tight on a few kilometres, loose on tens of kilometres, where the ambiguities then need some minutes to be fixed; a rover driving towards the base gets the tighter constraint as it approaches |
 | above 5 km, or more than 200 m height difference | a relative zenith wet delay is estimated as well |
 
-`estimate_ionosphere` and `estimate_troposphere` override these choices.
+`estimate_ionosphere` and `estimate_troposphere` override these choices. In
+quiet ionospheric conditions `iono_sigma_ppm=1` fixes baselines of 5 to 15 km
+noticeably faster; the default of 3 ppm is the safer one near the solar
+maximum.
+
+The code observations are weighted with `code_sigma` = 0.3 m in static and
+1 m in kinematic mode: the code errors of a moving antenna (multipath,
+diffraction in a city) are large and correlated over many seconds, and with
+0.3 m the float solution of a car drive became over-optimistic, so that wrong
+integers passed the ratio test (see the README, "Moving receivers").
+
 Other fields of `RelativeConfig`: `systems`, `mode`, `elevation_mask` (10°),
-`interval`, `bands`, `code_sigma`, `phase_sigma`, `kinematic_noise`,
+`interval`, `bands`, `phase_sigma`, `kinematic_noise`,
 `ambiguity_resolution`, `ar` (an `ARConfig`), `slip`, `outlier_sigma`.
 
 Things to keep in mind:
@@ -407,6 +417,21 @@ On the command line:
 ```
 pygnsslab relative WTZZ WTZR --date 2024-04-09 --systems GE --compare
 pygnsslab relative rover.rnx base.rnx --base-position 4075580.33 931853.98 4801568.33 --mode kinematic --out track.csv
+```
+
+### Positions at other times (cameras, sensors)
+
+`sol.interpolate(times)` gives positions at arbitrary times, for example the
+exposure times of a camera on a drone. Receivers that do not steer their
+clock to GPS time (u-blox modules are often several milliseconds off) tag
+the epochs in receiver time, while the estimated position belongs to the
+true time of reception; `interpolate` corrects for the estimated receiver
+clock (`reception_epochs()`), which at 20 m/s and 10 ms is 20 cm:
+
+```python
+times = kin.epochs[100:103] + np.timedelta64(250, "ms")
+kin.interpolate(times)                         # (3, 3) ECEF positions [m]
+kin.reception_epochs()[:2] - kin.epochs[:2]    # receiver clock offset per epoch
 ```
 
 ## 8. Quality check, editing, plots

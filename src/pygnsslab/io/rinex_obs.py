@@ -26,6 +26,39 @@ from .hatanaka import crx_to_rnx_lines, is_crinex
 # containers
 # ---------------------------------------------------------------------------
 
+
+def decimation_mask(epochs: np.ndarray, interval: float) -> np.ndarray:
+    """Epochs at multiples of ``interval`` [s] of the day.
+
+    Exact multiples are taken if there are any.  Otherwise (receiver clock
+    not steered to full seconds) the epoch nearest to each multiple is taken
+    if it lies within half the sampling interval of it.
+    """
+    n = epochs.size
+    if n == 0:
+        return np.zeros(0, dtype=bool)
+    ns = (epochs - epochs.astype("datetime64[D]")).astype("timedelta64[ns]").astype(np.int64)
+    step = int(round(interval * 1e9))
+    if step <= 0:
+        return np.ones(n, dtype=bool)
+    rem = ns % step
+    exact = rem == 0
+    if exact.any():
+        return exact
+    dist = np.minimum(rem, step - rem)
+    sampling = int(np.median(np.diff(ns))) if n > 1 else step
+    near = dist <= max(sampling // 2, 1)
+    # one epoch per multiple: the nearest
+    target = np.rint(ns / step).astype(np.int64)
+    keep = np.zeros(n, dtype=bool)
+    idx = np.where(near)[0]
+    if idx.size:
+        order = idx[np.lexsort((dist[idx], target[idx]))]
+        first = np.r_[True, np.diff(target[order]) != 0]
+        keep[order[first]] = True
+    return keep
+
+
 @dataclass
 class ObsHeader:
     """Header of a RINEX observation file."""
@@ -203,7 +236,10 @@ class ObsData:
         """Return a subset: constellations, time window, decimation, satellites.
 
         ``interval`` keeps the epochs whose seconds of day are a multiple of
-        the given value (the usual meaning of RINEX decimation).
+        the given value (the usual meaning of RINEX decimation).  Receivers
+        whose clock is not steered to full seconds (e.g. u-blox modules)
+        tag the epochs a few milliseconds off; then, for each multiple, the
+        nearest epoch within half the sampling interval is kept.
         """
         keep = np.ones(self.n_epochs, dtype=bool)
         if start is not None:
@@ -211,9 +247,7 @@ class ObsData:
         if end is not None:
             keep &= self.epochs <= gtime.to_datetime64(end)
         if interval:
-            ns = (self.epochs - self.epochs.astype("datetime64[D]")).astype(np.int64)
-            step = int(round(interval * 1e9))
-            keep &= (ns % step) == 0
+            keep &= decimation_mask(self.epochs, interval)
         new_index = np.cumsum(keep) - 1
         sat_set = set(satellites) if satellites is not None else None
         systems = set(systems) if systems is not None else None

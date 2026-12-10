@@ -241,6 +241,7 @@ def ppp(
     n_ep = obs.n_epochs
     sol = PositionSolution(obs.epochs, "ppp-" + cfg.mode)
     sol.info["mode"] = cfg.mode
+    sol.info["systems"] = ""
     sol.info["troposphere"] = "GPT2w + VMF1" if gpt is not None else "standard atmosphere + Niell"
     sol.info["attitude"] = "product quaternions" if attitude is not None else "nominal yaw steering"
     if n_ep == 0:

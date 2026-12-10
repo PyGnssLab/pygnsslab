@@ -220,3 +220,24 @@ def test_cli_qc_and_convert(data, tmp_path, capsys):
 
     assert io.read_rinex_obs(dst).n_epochs == 13
     assert cli.main(["convert", str(src), "-o", str(tmp_path / "none.rnx"), "--systems", "E"]) == 1
+
+
+def test_zenodo_from_cache(tmp_path):
+    import json
+
+    d = tmp_path / "zenodo" / "123"
+    d.mkdir(parents=True)
+    (d / "record.json").write_text(json.dumps({"files": [
+        {"key": "a.rnx", "links": {"self": "https://zenodo.org/api/records/123/files/a.rnx/content"}},
+        {"key": "b.nav", "links": {"self": "https://zenodo.org/api/records/123/files/b.nav/content"}},
+    ]}))
+    (d / "a.rnx").write_text("x")
+    dl = Downloader(tmp_path, offline=True)
+    got = dl.zenodo(123, ["a.rnx"])
+    assert got == {"a.rnx": d / "a.rnx"}
+    with pytest.raises(DownloadError):
+        dl.zenodo(123)                       # b.nav is not in the cache
+    with pytest.raises(DownloadError):
+        dl.zenodo(123, ["c.obs"])            # not in the record
+    with pytest.raises(DownloadError):
+        dl.zenodo(456)                       # record unknown offline

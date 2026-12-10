@@ -65,6 +65,62 @@ class PositionSolution:
             return self.final_xyz
         return self.mean_position()
 
+    def reception_epochs(self, system: Optional[str] = None) -> np.ndarray:
+        """Epochs corrected for the receiver clock offset.
+
+        RINEX epochs are receiver time tags.  Receivers that do not steer
+        their clock to GPS time (e.g. u-blox modules, often several
+        milliseconds off) tag the measurements with that offset, whereas the
+        estimated position belongs to the true time of signal reception,
+        ``tag - clock``.  For a moving receiver this matters: 10 ms at
+        20 m/s is 20 cm.  The clock of ``system`` (default: the first
+        constellation of the solution) is used; epochs without a clock
+        estimate, and solutions without clocks (relative positioning), keep
+        their tags.
+        """
+        if not self.clock:
+            return self.epochs.copy()
+        name = system or str(self.info.get("systems") or "")[:1] or next(iter(self.clock))
+        clk = self.clock.get(name)
+        if clk is None:
+            return self.epochs.copy()
+        shift = np.rint(np.nan_to_num(np.asarray(clk, dtype=float)) / 299792458.0 * 1e9).astype(np.int64)
+        return self.epochs.astype("datetime64[ns]") - shift.astype("timedelta64[ns]")
+
+    def interpolate(self, times, correct_clock: bool = True, max_gap: Optional[float] = None) -> np.ndarray:
+        """Positions (n, 3) ECEF at arbitrary times, e.g. camera exposures.
+
+        Linear interpolation between neighbouring epoch solutions; with
+        ``correct_clock`` the epochs are first moved to the true reception
+        time (:meth:`reception_epochs`).  Times outside the solution or in
+        gaps longer than ``max_gap`` seconds (default: 2.5 sampling
+        intervals) give NaN.
+        """
+        t = gtime.to_datetime64(times)
+        t = np.atleast_1d(t).astype("datetime64[ns]").astype(np.int64)
+        ep = (self.reception_epochs() if correct_clock else self.epochs).astype("datetime64[ns]").astype(np.int64)
+        v = self.valid
+        out = np.full((t.size, 3), np.nan)
+        if v.sum() < 2:
+            return out
+        te, xe = ep[v], self.xyz[v]
+        order = np.argsort(te, kind="stable")
+        te, xe = te[order], xe[order]
+        step = float(np.median(np.diff(te)))
+        limit = (max_gap * 1e9) if max_gap is not None else 2.5 * step
+        i1 = np.searchsorted(te, t)
+        ok = (i1 > 0) & (i1 < te.size)
+        exact = (i1 < te.size) & (te[np.minimum(i1, te.size - 1)] == t)
+        i1c = np.clip(i1, 1, te.size - 1)
+        i0 = i1c - 1
+        span = (te[i1c] - te[i0]).astype(float)
+        ok &= span <= limit
+        w = np.where(span > 0, (t - te[i0]) / np.where(span > 0, span, 1.0), 0.0)
+        res = xe[i0] + w[:, None] * (xe[i1c] - xe[i0])
+        out[ok] = res[ok]
+        out[exact] = xe[np.minimum(i1, te.size - 1)][exact]
+        return out
+
     def geodetic(self):
         """Latitude, longitude [deg] and ellipsoidal height [m] per epoch."""
         lat, lon, h = ecef_to_geodetic(self.xyz)

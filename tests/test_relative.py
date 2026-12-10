@@ -68,7 +68,13 @@ def test_static_baseline(inputs, zimm_ref, zim2_ref):
 def test_kinematic_baseline(inputs, zimm_ref, zim2_ref):
     sol = _run(inputs, zimm_ref, mode="kinematic")
     fixed = sol.extra["fixed"].astype(bool)
-    assert sol.kind == "relative-kinematic" and fixed.all() and sol.final_xyz is None
+    # the code is weighted down in kinematic mode: fixed from the second epoch on
+    assert sol.kind == "relative-kinematic" and fixed[1:].all() and sol.final_xyz is None
+    e = _enu(sol.xyz, zim2_ref)[fixed]
+    assert np.all(_rms(e) < [0.003, 0.003, 0.007])
+    sol = _run(inputs, zimm_ref, mode="kinematic", code_sigma=0.3)
+    fixed = sol.extra["fixed"].astype(bool)
+    assert fixed.all()
     e = _enu(sol.xyz, zim2_ref)
     assert np.all(_rms(e) < [0.003, 0.003, 0.007])
     assert np.linalg.norm(e[:, :2], axis=1).max() < 0.012
@@ -76,8 +82,9 @@ def test_kinematic_baseline(inputs, zimm_ref, zim2_ref):
     assert np.linalg.norm(sol.info["baseline"]) == pytest.approx(18.768, abs=0.003)
     # random-walk position instead of independent epochs
     walk = _run(inputs, zimm_ref, mode="kinematic", kinematic_noise=0.001)
-    assert walk.extra["fixed"].astype(bool).mean() > 0.98
-    assert np.all(_rms(_enu(walk.xyz, zim2_ref)) < [0.003, 0.003, 0.007])
+    wf = walk.extra["fixed"].astype(bool)
+    assert wf.mean() > 0.98
+    assert np.all(_rms(_enu(walk.xyz, zim2_ref)[wf]) < [0.003, 0.003, 0.007])
 
 
 def test_baseline_options(inputs, zimm_ref, zim2_ref):
@@ -205,3 +212,21 @@ def test_cli_relative(data, capsys, tmp_path, zimm_ref, zim2_ref):
     out = capsys.readouterr().out
     assert rc == 0 and "RELATIVE-KINEMATIC solution: 90 of 90" in out and "ambiguity resolution" not in out
     assert cli.main(["relative", "NOPE", "NADA"]) == 2
+
+
+def test_ionosphere_follows_the_baseline_length(inputs, zimm_ref, zim2_ref):
+    """A rover far from the base for a while: the ionospheric parameters are
+    switched on, constrained by the current (short) baseline length, so the
+    short baseline is still fixed at once."""
+    far = zimm_ref + np.array([3000.0, 2000.0, -1500.0])
+    sol = relative(
+        inputs["rover"], inputs["base"], inputs["eph"], zimm_ref, inputs["antex"],
+        # (the troposphere is not estimated: the a priori position is also
+        # 1 km lower, which would switch on a relative zenith delay)
+        RelativeConfig(mode="kinematic", estimate_ionosphere=True, estimate_troposphere=False),
+        initial_position=far,
+    )
+    assert sol.info["estimate_ionosphere"]
+    fixed = sol.extra["fixed"].astype(bool)
+    assert fixed[10:].all()             # the first minutes still use the distant a priori position
+    assert np.all(_rms(_enu(sol.xyz, zim2_ref)[fixed]) < [0.003, 0.003, 0.007])
