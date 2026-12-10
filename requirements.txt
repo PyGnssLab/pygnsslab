@@ -1,9 +1,0 @@
-numpy
-pandas
-matplotlib
-setuptools
-pytest
-pyarrow
-sphinx
-sphinx-rtd-theme
-myst-parser

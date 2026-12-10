@@ -26,9 +26,8 @@ share/python-wheels/
 *.egg
 MANIFEST
 
-# User defined
-data/
-update_directory_structure.py
+# Local data directory (downloads, results)
+/data/
 
 # PyInstaller
 #  Usually these files are written by a python script from a template

@@ -1,85 +1,540 @@
 <img src="pygnsslab_logo.png" alt="PyGNSSLab Logo" width="300">
 
 # pygnsslab
-Open-source Python-based GNSS software.
 
-# PyGNSSLab
-**PyGNSSLab** is an open-source project focused on developing modular, Python-based GNSS tools and libraries. Our aim is to provide accurate, reliable, and extensible solutions for GNSS data processing — from basic RINEX handling to advanced PPP-AR techniques.
+A compact, modular GNSS toolkit in pure Python (NumPy only): it **downloads**
+data and products from public archives, **reads** the common GNSS file
+formats, and **computes positions** with single point positioning (SPP),
+precise point positioning (PPP) with float or integer-fixed ambiguities
+(PPP-AR) and relative (baseline) positioning with double-difference
+ambiguity resolution, each static or kinematic, multi-GNSS.
 
-## 🔍 Key Features
+```python
+from pygnsslab import pipeline
 
-- 🛰️ RINEX reading & conversion tools
-- 📡 PPP and PPP-AR processing engines
-- 🧪 Real-time GNSS data stream support
-- 🧰 Modular structure for research & development
-- 📦 Ready-to-use APIs and command-line tools
+sol = pipeline.ppp_auto("WTZR", "2024-04-09", systems="GE")   # downloads everything it needs
+print(sol.summary())
+```
 
-## 💡 Who is it for?
+```
+PPP-STATIC solution: 2880 of 2880 epochs solved
+  position  X   4075580.2420  Y    931854.1279  Z   4801568.3264 m
+            lat 49.144201141 deg  lon 12.878915128 deg  h 666.0219 m
+  formal sigma  0.0007 0.0006 0.0008 m
+  satellites per epoch: mean 17.0, min 13
+```
 
-- Geodesists & Earth scientists
-- Researchers working on GNSS positioning
-- Developers creating custom GNSS pipelines
-- Students learning GNSS with Python
+That position is 3.8 mm (3D) from the CODE daily SINEX coordinates of the
+station. With `ambiguity_resolution=True` the integer ambiguities are
+resolved, which brings a 30-minute session to the 5 mm level horizontally;
+see [Validation](#validation).
 
-## 📁 Modules
+The [user guide](docs/guide.md) goes through every part with runnable
+examples.
 
-This organization hosts multiple standalone and integrated modules:
-- **RINEX2**: A comprehensive parser for RINEX 2.x observation files, supporting:
-  - Fast reading of observation data
-  - Metadata extraction
-  - Export to Parquet format for efficient storage
-  - JSON metadata output
-  
-  - [Example usage](src/pygnsslab/io/rinex2/example_usage.py)
-  - [Test output](tests/rinex2/test_output.py)
+## Installation
 
-- **RINEX3**: Modern RINEX 3.x file handler with features for:
-  - Multi-GNSS observation data parsing
-  - Complete metadata extraction
-  - Parquet file conversion
-  - Standardized JSON metadata output
-  
-  - [Example usage](src/pygnsslab/io/rinex3/example_usage.py)
+```bash
+git clone https://github.com/PyGNSSLab/pygnsslab.git
+cd pygnsslab
+pip install -e .            # core: needs only numpy
+pip install -e ".[dev]"     # plus pytest, pandas, matplotlib
+```
 
-- **Coming Soon**:
-  - SPP Capabilities
-  - PPP/PPP-AR Processing Engine
-  - Real-time Data Stream Handler
-  - Troposphere & Ionosphere Models
-  - Orbit & Clock Products Interface
+Python 3.10 or newer. `pandas` is optional (only for the `to_dataframe()`
+helpers).
 
-## 🚀 Getting Started
+## What it does
 
-### Installation
+### File formats (`pygnsslab.io`)
 
-Follow these steps to get PyGNSSLab set up on your local machine:
+| format | reader | notes |
+|---|---|---|
+| RINEX observation 2.x / 3.x / 4.x | `read_rinex_obs`, `write_rinex_obs` | Hatanaka (CRINEX 1 and 3) decompression built in; RINEX 2 types are mapped to RINEX 3 codes; writing as RINEX 3 |
+| RINEX navigation 2.x / 3.x / 4.x | `read_rinex_nav` | GPS, GLONASS, Galileo, BeiDou, QZSS, NavIC, SBAS; RINEX 4 EPH/STO/EOP/ION records |
+| RINEX meteorological | `read_rinex_met` | |
+| RINEX clock 2.x – 3.04 | `read_rinex_clk` | satellite clocks, optional station clocks |
+| SP3 a/b/c/d | `read_sp3` | several files can be merged |
+| ANTEX 1.4 | `read_antex` | lazy block parsing, PCO/PCV interpolation, frequency fallback; `CombinedAntex` takes the satellites from another file version |
+| ORBEX | `read_orbex` | satellite attitude quaternions |
+| SINEX, SINEX_TRO | `read_sinex`, `read_sinex_tro` | coordinates, velocities, site metadata; streams large files |
+| SINEX-BIAS, CODE DCB | `read_bias` | code and phase OSB, DSB |
+| IONEX | `read_ionex` | TEC maps, interpolation, slant delays |
+| IGS ERP, IERS finals / C04, leap seconds | `read_erp`, `read_leap_seconds` | |
+| BLQ ocean loading | `read_blq` | |
 
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/PyGNSSLab/pygnsslab.git
-    cd pygnsslab
-    ```
+Every reader accepts gzip, Unix-compress (`.Z`), bzip2, xz and zip files; the
+compression and — with `pygnsslab.io.read()` — the format itself are detected
+from the content.
 
-2.  **Create and activate a virtual environment (Recommended):**
-    ```bash
-    python -m venv venv
-    # On Windows
-    .\venv\Scripts\activate
-    # On macOS/Linux
-    source venv/bin/activate
-    ```
+### Download (`pygnsslab.download`)
 
-3.  **Install the required dependencies:**
-    ```bash
-    pip install -r requirements.txt
-    ```
+`Downloader` resolves file names (IGS long names since GPS week 2238, legacy
+short names before), fetches the files into a local cache (`~/.pygnsslab` or
+`$PYGNSSLAB_DATA`) and returns paths.
 
-Now you're ready to use the PyGNSSLab tools and libraries!
+| archive | content | login |
+|---|---|---|
+| BKG GNSS Data Center | daily observations (IGS, EUREF, MGEX), merged broadcast navigation, IGS combined products | no |
+| CODE (AIUB) | final / rapid orbits, clocks, code and phase biases, attitude, ERP, daily SINEX, IONEX, troposphere; operational and MGEX solutions | no |
+| files.igs.org | ANTEX (current file and the archived versions), reference frame | no |
+| IERS | Earth orientation series, leap seconds | no |
+| TU Wien | grid of the GPT2w troposphere model | no |
+| Zenodo | files of published data sets (`Downloader.zenodo(record)`) | no |
+| NASA CDDIS | implemented, **not tested live** (needs an Earthdata login in `~/.netrc`) | yes |
 
-## 📜 License
+```python
+from pygnsslab.download import Downloader
+dl = Downloader()
+dl.obs("ISTA", "2024-04-09")                 # .../ISTA00TUR_R_20241000000_01D_30S_MO.crx.gz
+dl.nav("2024-04-09")                         # merged multi-GNSS broadcast ephemerides
+dl.ppp_products("2024-04-09", ac="COD")      # orbits (3 days), clocks, biases, ERP, ANTEX
+dl.product("sp3", "2010-04-10", ac="IGS")    # legacy name: igs15786.sp3.Z
+```
 
-All repositories under PyGNSSLab are released under the **MIT License** unless otherwise specified.
+### Positioning (`pygnsslab.positioning`)
 
----
+**SPP** — epoch-wise weighted least squares on pseudoranges, broadcast or
+precise orbits; ionosphere-free, Klobuchar or a global ionosphere map (IONEX)
+on one frequency; Saastamoinen troposphere, one clock per constellation,
+outlier rejection, PDOP limit.
 
-> Made with 🛰️ by the GNSS community, for the GNSS community.
+**PPP** — extended Kalman filter on undifferenced ionosphere-free code and
+phase observations:
+
+* static (constant position) or kinematic (position re-estimated every epoch,
+  or random walk)
+* GPS, GLONASS, Galileo, BeiDou; receiver clock plus inter-system biases
+* zenith wet delay as random walk, horizontal gradients (default in static mode)
+* Rauch-Tung-Striebel smoother after the forward filter (default in kinematic
+  mode), so every epoch benefits from the whole data set
+* float ambiguities, re-initialised at cycle slips (geometry-free,
+  Melbourne-Wübbena, loss-of-lock flags, gaps, and a post-fit residual test);
+  millisecond receiver clock jumps are repaired beforehand
+* **integer ambiguity resolution** (optional, GPS and Galileo) with products
+  that provide satellite phase biases, such as the CODE final ones: wide
+  lanes from the Melbourne-Wübbena combination, narrow lanes by sequential
+  rounding and integer least squares (own LAMBDA implementation, partial
+  fixing, ratio test); the fixed solution is derived from the float one at
+  every epoch without feedback into the filter, and in static mode all arcs
+  of the session are fixed together at the end
+* models: SP3/clock interpolation, satellite and receiver antenna phase
+  centre offsets and variations, nominal yaw attitude or the attitude
+  quaternions of the product line (ORBEX), phase wind-up,
+  relativistic clock and Shapiro corrections, Sagnac effect, troposphere
+  from the GPT2w model with the VMF1 mapping function (or a standard
+  atmosphere with Niell mapping when the GPT2w grid is not available), solid
+  Earth tides, pole tide, ocean tide loading (from a BLQ file), satellite code
+  biases (OSB or DSB) and phase biases (OSB)
+
+**Relative positioning** — baseline between a rover and a base station with
+known coordinates, from the between-receiver differences of dual-frequency
+code and phase observations:
+
+* static or kinematic rover; broadcast orbits are sufficient (precise ones
+  can be used)
+* integer double-difference ambiguities at every epoch, on short baselines
+  from the first epoch on; in static mode all arcs are fixed together for the
+  final coordinates
+* one code path from metres to tens of kilometres: the between-receiver
+  ionospheric delay of each satellite is estimated with a constraint
+  proportional to the baseline length, a relative zenith delay on longer or
+  steeper baselines
+* receiver antenna calibrations at both ends, troposphere model (GPT2w/VMF1
+  or standard atmosphere), solid Earth tides, cycle slip and outlier handling
+  as in PPP
+
+### Quality check, editing and plots
+
+* `pygnsslab.preprocess.quality.quality_check` — data completeness, cycle
+  slips, code multipath (MP1 / MP2) and signal strength per constellation and
+  satellite; millisecond clock jumps
+* `pygnsslab.io.write_rinex_obs` — write observations as RINEX 3; with
+  `ObsData.select()` this decimates, cuts and filters files and converts
+  RINEX 2 / Hatanaka input; `merge_obs` joins hourly or 15-minute files
+* `pygnsslab.plot` (needs matplotlib) — position time series, residuals
+  against elevation, sky plots, zenith delay and a one-page report:
+
+![Kinematic PPP of WTZR, 2024-04-09, four constellations](docs/images/wtzr_kinematic_ppp.png)
+
+## Command line
+
+```bash
+pygnsslab download obs 2024-04-09 --station WTZR ZIMM
+pygnsslab download products 2024-04-09 --ac COD --systems GE
+pygnsslab info WTZR00DEU_R_20241000000_01D_30S_MO.crx.gz
+pygnsslab qc WTZR00DEU_R_20241000000_01D_30S_MO.crx.gz --satellites
+pygnsslab crx2rnx file.crx.gz
+pygnsslab convert file.crx.gz -o file_5min_GE.rnx --interval 300 --systems GE
+pygnsslab spp WTZR --date 2024-04-09
+pygnsslab spp WTZR --date 2024-04-09 --systems G --ionosphere ionex
+pygnsslab ppp WTZR --date 2024-04-09 --systems GE --compare --out wtzr.csv --plot wtzr.png
+pygnsslab ppp WTZR --date 2024-04-09 --systems GE --ar --compare    # integer ambiguities
+pygnsslab relative WTZZ WTZR --date 2024-04-09 --systems GE --compare   # baseline rover - base
+pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --out track.csv
+pygnsslab ppp myfile.rnx --mode kinematic            # products are downloaded for the file's date
+pygnsslab ppp myfile.rnx --mode kinematic --no-smoothing --troposphere niell
+pygnsslab ppp myfile.rnx --sp3 a.sp3 --clk a.clk --antex igs20.atx   # or use your own files
+```
+
+`--compare` prints the difference to the station's coordinates in the CODE
+daily SINEX solution (or the IGS20 frame), where available. With `--ar`:
+
+```
+products: COD OPS FIN   constellations: GE   troposphere: GPT2w + VMF1
+satellite attitude: product quaternions
+PPP-STATIC solution: 2880 of 2880 epochs solved
+  position  X   4075580.2429  Y    931854.1267  Z   4801568.3271 m
+            lat 49.144201140 deg  lon 12.878915110 deg  h 666.0228 m
+  formal sigma  0.0006 0.0002 0.0007 m
+  satellites per epoch: mean 17.0, min 13
+  ambiguity resolution: 2851 epochs fixed (99.0 %), final position fixed
+  difference to reference: E      0.2  N      1.1  U      4.2 mm  (3D 4.4 mm)
+  epoch-wise RMS vs reference: E 0.007  N 0.012  U 0.025 m
+```
+
+## Using the building blocks
+
+```python
+import numpy as np
+from pygnsslab import io
+from pygnsslab.orbits.broadcast import BroadcastEphemeris
+from pygnsslab.orbits.precise import PreciseEphemeris
+from pygnsslab.positioning.ppp import ppp, PPPConfig
+
+obs = io.read_rinex_obs("WTZR00DEU_R_20241000000_01D_30S_MO.crx.gz")
+print(obs.summary())
+c1 = obs.grid("G", "C1C")                 # (epochs, satellites) array, NaN = missing
+df = obs.to_dataframe("E")                # needs pandas
+
+nav = io.read_rinex_nav("BRDC00IGS_R_20241000000_01D_MN.rnx.gz")
+pos, clk = BroadcastEphemeris(nav).state(["G05", "E11", "R07"], np.datetime64("2024-04-09T12:00:00"))
+
+eph = PreciseEphemeris(io.read_sp3("yesterday.sp3", "today.sp3", "tomorrow.sp3"), io.read_rinex_clk("today.clk"))
+sol = ppp(obs, eph, antex=io.read_antex("igs20.atx"), bias=io.read_bias("today.bia"),
+          erp=io.read_erp("today.erp"), config=PPPConfig(systems="GE", mode="kinematic"))
+enu = sol.enu()                            # east, north, up per epoch
+sol.write_csv("wtzr_kinematic.csv")
+
+# integer ambiguities: CODE biases, the attitude file and the ANTEX version of the time
+atx = io.CombinedAntex(io.read_antex("igs20.atx"), io.read_antex("igs20_2309.atx"))
+fix = ppp(obs, eph, antex=atx, bias=io.read_bias("COD0OPSFIN_20241000000_01D_01D_OSB.BIA.gz"),
+          erp=io.read_erp("today.erp"), attitude=io.read_orbex("COD0OPSFIN_20241000000_01D_30S_ATT.OBX.gz"),
+          config=PPPConfig(systems="GE", mode="kinematic", ambiguity_resolution=True))
+fix.extra["fixed"], fix.info["float_xyz"]  # which epochs are fixed; the float solution of the same run
+```
+
+## Validation
+
+Results of `examples/validate_ppp.py` for 2024-04-09 (30 s data, 24 h, CODE
+final products, default settings), compared with the station coordinates of
+the CODE daily SINEX solution of the same day.
+
+**Static PPP, final estimate minus reference [mm]**
+
+| station | GPS: E | N | U | 3D | GPS+Galileo: E | N | U | 3D |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| WTZR | 0.5 | 1.3 | 4.3 | 4.6 | 1.6 | 1.1 | 3.3 | 3.8 |
+| ZIMM | 0.7 | 1.4 | -1.0 | 1.9 | – | – | – | – |
+| MATE | -0.2 | 0.8 | 4.1 | 4.2 | 1.8 | 0.5 | 2.7 | 3.3 |
+| POTS | 0.2 | 0.7 | 7.9 | 7.9 | 0.2 | 0.5 | 6.0 | 6.0 |
+| GOPE | -0.3 | 1.7 | 8.8 | 8.9 | 0.4 | 1.1 | 8.5 | 8.6 |
+| BRUX | -2.0 | 1.8 | 1.2 | 2.9 | -1.6 | 1.2 | -0.3 | 2.0 |
+| ISTA | 2.0 | 0.1 | -0.7 | 2.1 | 1.0 | 0.4 | -3.5 | 3.7 |
+| ABMF | -10.7 | 1.4 | -7.0 | 12.9 | -3.9 | 3.0 | -1.6 | 5.2 |
+| **RMS** | **3.9** | **1.3** | **5.3** | | **1.9** | **1.4** | **4.5** | |
+
+The ZIMM file of that day contains GPS only. ABMF (Guadeloupe) is the
+outlier: its GPS-only east component is off by 11 mm while a Galileo-only
+solution agrees to 1 mm. The cause is not established; no ocean loading
+correction was applied (no BLQ file), which is a candidate for an island
+site.
+
+**Kinematic PPP (station treated as moving, position re-estimated at every
+epoch), epoch-wise RMS over the whole day [mm]**
+
+| station | GPS: E | N | U | GPS+Galileo: E | N | U |
+|---|---:|---:|---:|---:|---:|---:|
+| WTZR | 6.6 | 7.9 | 17.8 | 4.5 | 6.0 | 14.4 |
+| ZIMM | 7.8 | 5.8 | 14.1 | – | – | – |
+| MATE | 6.9 | 6.5 | 19.2 | 5.4 | 4.4 | 12.8 |
+| POTS | 6.3 | 7.6 | 16.5 | 4.7 | 5.2 | 15.6 |
+| GOPE | 7.0 | 6.6 | 18.0 | 6.1 | 5.9 | 15.8 |
+| BRUX | 8.4 | 6.6 | 9.8 | 8.2 | 6.0 | 13.2 |
+| ABMF | 11.3 | 11.3 | 26.1 | 9.3 | 9.2 | 23.2 |
+| ISTA | 40.3 | 13.0 | 29.9 | 44.9 | 23.1 | 38.8 |
+
+These are smoothed solutions (the default in kinematic mode). With the
+forward filter alone the same GPS runs give 66 / 45 / 89 mm, dominated by
+the convergence at the start of the day and after losses of lock. ISTA lost
+lock on all satellites 17 times that day, which still shows after smoothing.
+
+A full day at 30 s takes 10–20 s per station on one core.
+
+**Ambiguity resolution.** Same day and stations (ZIMM tracks GPS only),
+CODE final products with their phase biases and attitude files, ANTEX
+version `igs20_2309`. Static sessions of different length, cut out of the
+day one after the other; RMS of the final position of each session against
+the CODE coordinates [mm]:
+
+| session | systems | sessions | fixed | float: E | N | U | fixed: E | N | U |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 30 min | GPS | 384 | 89 % | 58.5 | 20.9 | 44.5 | 5.1 | 5.3 | 18.0 |
+| 30 min | GPS+Galileo | 384 | 96 % | 30.8 | 13.8 | 31.4 | 4.0 | 4.0 | 15.3 |
+| 1 h | GPS | 192 | 100 % | 27.7 | 10.0 | 25.4 | 3.9 | 4.1 | 14.1 |
+| 1 h | GPS+Galileo | 192 | 100 % | 17.8 | 7.4 | 19.1 | 3.4 | 3.2 | 13.0 |
+| 2 h | GPS | 96 | 100 % | 14.1 | 5.2 | 14.5 | 3.4 | 3.2 | 11.6 |
+| 2 h | GPS+Galileo | 96 | 100 % | 8.6 | 4.3 | 12.4 | 3.0 | 2.6 | 10.6 |
+| 24 h | GPS | 8 | 100 % | 4.0 | 1.3 | 5.3 | 0.6 | 1.3 | 6.5 |
+| 24 h | GPS+Galileo | 8 | 100 % | 1.9 | 0.9 | 4.3 | 0.6 | 1.0 | 5.1 |
+
+The float and fixed columns refer to the same (fixed) sessions; such a table
+is produced by `python examples/validate_ppp.py 2024-04-09 WTZR POTS ...
+--systems GE --ar --session 1`. Among the
+30-minute sessions one fixed GPS-only solution is off by more than 3 cm
+horizontally (4.5 cm); none of the others. The 11 mm east offset of the
+GPS-only float solution at ABMF becomes 1.8 mm.
+
+Kinematic, forward filter restarted every hour (192 one-hour sessions), which
+shows how fast a fixed solution is available:
+
+| | GPS | GPS+Galileo |
+|---|---:|---:|
+| time to the first fixed epoch, median / 90 % | 23 / 40 min | 10 / 22 min |
+| fixed epochs, all / after the first 30 minutes | 56 % / 88 % | 76 % / 98 % |
+| horizontal RMS of the fixed epochs | 9.0 mm | 7.4 mm |
+| horizontal RMS of the float solution at these epochs | 80 mm | 57 mm |
+| fixed epochs off by more than 5 cm horizontally | 7 of 12 743 | 0 of 17 504 |
+
+Kinematic over the whole day: the smoothed solutions are fixed at 100 % of
+the epochs (96–99 % at ISTA with its 17 losses of lock), the forward filter
+at 98–99 % after the first hour (76–87 % at ISTA). The fixed epochs have an
+RMS of 4–6 mm in east and north (8–9 mm at ABMF) and 12–26 mm in height;
+no fixed epoch is off by more than 5 cm horizontally. Compared with the
+smoothed float solution the gain is modest (e.g. ZIMM east 7.7 → 5.0 mm),
+compared with the forward float solution it is large (POTS east 24 → 5 mm).
+
+![Kinematic PPP of POTS with and without ambiguity resolution](docs/images/pots_kinematic_ar.png)
+
+*POTS, GPS only, forward filter without smoothing
+(`pygnsslab ppp POTS --date 2024-04-09 --mode kinematic --no-smoothing --ar --plot ...`):
+the float solution needs hours to settle in the east component, the fixed
+one is at the centimetre level 20 minutes after the start.*
+
+Three things turned out to be necessary for reliable fixing, and are done
+automatically by `ppp_auto(..., ambiguity_resolution=True)`: the antenna
+corrections also on the Melbourne-Wübbena combination; the satellite antenna
+offsets of the ANTEX version the products were computed with (the offsets of
+G28 were changed by 27 mm in the meantime, a quarter of a narrow-lane cycle);
+and rejecting partial fixes that leave the position essentially float.
+
+**Baselines.** Pairs of stations with coordinates in the CODE solution of
+2024-04-09, 24 hours at 30 s, broadcast ephemerides
+(`pygnsslab relative ROVER BASE --date 2024-04-09 --systems GE --compare`).
+Static: estimated minus published baseline. Kinematic: RMS of the epoch
+solutions with fixed ambiguities, which are all epochs unless noted.
+
+| rover - base | length | static: E | N | U [mm] | kinematic RMS: E | N | U [mm] | fixed |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| WTZZ - WTZR | 1.6 m | 0.4 | 1.0 | -1.5 | 1.3 | 1.8 | 3.3 | 100 % |
+| MAT1 - MATE | 10.7 m | -2.2 | -1.7 | 0.0 | 2.7 | 2.5 | 4.1 | 100 % |
+| ZIM2 - ZIMM (GPS) | 18.8 m | 0.2 | 0.5 | 1.5 | 1.7 | 2.2 | 4.2 | 100 % |
+| JOZ2 - JOZE | 84 m | -1.9 | -1.1 | -7.9 | 2.1 | 2.2 | 8.8 | 100 % |
+| SUTM - SUTH | 142 m | 2.8 | 2.5 | 1.5 | 3.1 | 2.8 | 3.2 | 100 % |
+| HARB - HRAO | 2.1 km | 4.2 | 1.8 | -6.2 | 8.6 | 6.0 | 18.2 | 100 % |
+| KIR0 - KIRU | 4.5 km | -1.3 | -0.6 | -1.8 | 4.9 | 6.4 | 15.1 | 99.7 % |
+| TID1 - STR2 | 9.6 km | -0.2 | -1.0 | -6.1 | 5.0 | 5.7 | 14.5 | 99.7 % |
+| BOGO - JOZE (GPS) | 42.1 km | -1.5 | 1.9 | -0.9 | 6.6 | 10.6 | 21.4 | 97 % |
+
+The kinematic RMS includes the offset seen in the static column (the 8 mm
+height difference of JOZ2 - JOZE with its two different antenna types, for
+instance). The largest horizontal error of a fixed kinematic epoch is 7 to
+11 mm on the baselines up to 142 m and 29 to 42 mm on the longer ones.
+Zero baseline (ZIM3 and ZIM2 share an antenna): 0.1 / 0.1 / 0.2 mm static,
+0.1 / 0.1 / 0.3 mm epoch scatter. Without the ionospheric parameters the
+two longest baselines came out 19 and 62 mm (2 and 1.5 ppm) too short on
+this day near the solar maximum.
+
+**Moving receivers (open data from Zenodo).** The tests above use antennas
+that do not move. Two public data sets with moving receivers were processed
+as well:
+
+* *Car in Warsaw* ([Zenodo 19347614](https://doi.org/10.5281/zenodo.19347614),
+  CC BY 4.0): Septentrio PolaRx5S with a choke-ring antenna on a car, 1 Hz,
+  50 minutes on 2025-11-27, driving from the city centre to the EPN station
+  JOZE (base, PolaRx5) with stops at traffic lights; the baseline shrinks from
+  14 km to 0.4 km. No reference trajectory is included, so the same data were
+  also processed with RTKLIB 2.4.3 (`rnx2rtkp`, kinematic, combined
+  forward/backward, GPS+Galileo). Fixed epochs and their agreement with the
+  fixed RTKLIB epochs (horizontal median and 95 %, number of epochs more than
+  5 cm apart, height median):
+
+  | | fixed: all | first 30 min (14-3 km) | last 20 min (2-0.4 km) | both fixed | horizontal | > 5 cm | height |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | pygnsslab, GPS+Galileo | 34 % | 3 % | 80 % | 623 | 6.4 / 15 mm | 4 | 19 mm |
+  | pygnsslab, GPS+Galileo, `iono_sigma_ppm=1` | 48 % | 20 % | 91 % | 689 | 3.1 / 16 mm | 4 | 12 mm |
+  | pygnsslab, GPS only | 43 % | 17 % | 81 % | 615 | 6.6 / 23 mm | 2 | 48 mm |
+  | RTKLIB, broadcast ionosphere | 38 % | 21 % | 66 % | | | | |
+  | RTKLIB, ionosphere estimated | 25 % | 0 % | 63 % | | | | |
+
+  At half of the epochs that differ by more than 5 cm the two RTKLIB variants
+  also differ from each other by several centimetres. The height differences
+  include the different antenna and ionosphere modelling of the programs.
+  Kinematic PPP (float, smoothed, CODE final products) of the car is 13 cm
+  (median) from the fixed baseline solution horizontally and 20 cm in height;
+  PPP ambiguity resolution found nothing to fix, because the arcs are short
+  in the city (median 76 s between signal blockages). The run is reproduced
+  by `python examples/kinematic_zenodo.py`.
+
+  This data set exposed two weaknesses that are corrected now: the code was
+  weighted too optimistically for a moving antenna (0.3 m), which made the
+  float solution over-confident and let wrong integers pass the ratio test
+  (91 of 600 epochs in a 10-minute window, and 47 of 315 commonly fixed
+  epochs of the GPS-only drive; with 1 m: 4 and 2), and the ionospheric
+  constraint was computed once from the mean baseline length instead of the
+  current one. Before these changes 11 % of the epochs were fixed.
+
+* *Drone flight* ([Zenodo 18981905](https://doi.org/10.5281/zenodo.18981905),
+  CC BY 4.0, the example data of the PPPH-UAV software): u-blox receiver,
+  5 Hz, one hour on 2022-11-05 over central Anatolia at about 1575 m height,
+  with CODE MGEX products and the camera exposure times of 1770 images. The
+  kinematic PPP (GPS or GPS+Galileo, 1 Hz) ran without problems (3 to 9
+  ambiguity restarts in the hour). Compared with the camera positions
+  computed by PPPH-UAV, the trajectories agree to 7 to 10 cm horizontally
+  (median) and 10 to 12 cm in height (mean) once the two are aligned in time.
+  The alignment needs care: the receiver clock is 9 ms behind GPS time, and
+  the epochs of the file are receiver time tags. pygnsslab's positions
+  belong to the true time of reception (tag minus clock, see
+  `PositionSolution.interpolate`), and the best agreement is found 25 ms
+  away from that. The data do not show which convention is right. PPP
+  ambiguity resolution is not possible here: only seven GPS satellites
+  transmit L2C at the end of the flight, and the CODE products have no phase
+  biases for Galileo E5b.
+
+  The data set also showed that decimating such data did not work: u-blox
+  epochs are 10 ms before the full second, so no epoch fell on a multiple of
+  the interval. `ObsData.select(interval=...)` now takes the epoch nearest to
+  each multiple.
+
+**A second day, worldwide.** 2025-07-15, 14 stations on all continents
+(ALIC, BAKO, DGAR, HRAO, ISTA, KIRU, KOUR, MAS1, MCM4, MKEA, REYK, SUTH, THTG,
+TSKB), GPS+Galileo where the file has both:
+
+| | E | N | U | mean 3D |
+|---|---:|---:|---:|---:|
+| static, final minus reference, RMS over stations [mm] | 2.0 | 2.1 | 5.6 | 5.7 |
+| kinematic, epoch-wise RMS over the whole day [mm] | 10.4 | 8.9 | 24.4 | 26.9 |
+
+The largest static differences are 11 mm (height at MCM4 and SUTH). On six of
+these stations, single-constellation static solutions differ from the
+reference by 4.0 mm (Galileo), 9.2 mm (GLONASS) and 11.1 mm (BeiDou) in the
+mean, and the four-constellation solution by 4.5 mm.
+
+With ambiguity resolution (13 of these stations, everything downloaded
+automatically, 56 to 382 ambiguities fixed per station): static 24 h RMS
+1.6 / 1.9 / 7.7 mm in E / N / U against 2.0 / 2.2 / 5.7 mm float. The
+horizontal components improve, the height does not; it is 2 mm worse in the
+RMS, with the largest change at the island station DGAR (-4 → -14 mm). Ocean
+tide loading was not corrected in these runs, and a fixed solution has no
+float ambiguities left that could absorb such errors.
+
+The first and last minutes of a day can be degraded by a few centimetres
+with the IGS combined products: their orbits end at 23:45 and are continued
+with the next day's solution, and the combined clocks are not consistent
+with that blend (seen as a 1 cm clock step for G06 in the last minute of the
+test day). The CODE products do not show it.
+
+Other checks made during development: the Hatanaka decompression reproduces
+the output of the reference `CRX2RNX` tool on ten daily files; broadcast and
+precise orbits agree to 0.9–2.8 m (median, per constellation); the SP3
+interpolation reproduces withheld 5-minute nodes from 15-minute data to
+0.6 mm (median); the GPT2w implementation reproduces the published example
+values.
+
+## Known limitations
+
+* Ambiguity resolution needs satellite phase biases that are consistent
+  with the clocks (tested with the CODE final products, operational and
+  MGEX) and works for GPS and Galileo; GLONASS and BeiDou ambiguities stay
+  float. It improves the horizontal components, in particular of short
+  sessions; the height of a 24 h solution is not improved (see Validation).
+  PPP uses the ionosphere-free combination of two frequencies; uncombined
+  or triple-frequency PPP is not implemented.
+* In static mode the epoch-wise fixed series uses the current arcs only; the
+  final position uses all arcs of the session.
+* The smoother keeps the filter states of all epochs in memory (about 20 MB
+  for a day of 30 s GPS data, more with four constellations); it is skipped
+  above a configurable limit, e.g. for a full day of 1 Hz data.
+* Troposphere: empirical GPT2w/VMF1 only; the VMF1/VMF3 products based on
+  numerical weather models are not used.
+* Solid Earth tides use the IERS step-1 model plus the K1 term (the omitted
+  terms are at the 1–2 mm level). Ocean loading uses the 11 main constituents
+  without nodal corrections, and needs a BLQ file from the user.
+* Without an attitude file the nominal yaw attitude is used (no eclipse /
+  noon-turn models); GLONASS code observations are down-weighted instead of
+  estimating inter-frequency biases.
+* Relative positioning uses the original frequencies of a dual-frequency
+  pair; it is validated up to 42 km. There is no ionosphere-free
+  long-baseline mode, no network adjustment and no moving base. GLONASS
+  double differences stay float. Baselines of more than a few kilometres in
+  a city, with frequent signal blockages, are fixed only now and then.
+* Moving receivers were tested with two public data sets (a car and a drone,
+  see Validation); the car has no independent reference trajectory, only an
+  RTKLIB solution of the same data. In the car data the cycle slip detector
+  starts many more Galileo arcs than the receiver's loss-of-lock flags and
+  the data gaps explain; whether these are real slips is open.
+* PPP ambiguity resolution needs long arcs (10 minutes by default) and found
+  nothing to fix in the city drive and the drone flight.
+* CDDIS access is untested; NOAA/UNAVCO/other regional archives are not
+  included.
+
+## Tests
+
+```bash
+pytest                 # 119 tests, about 1 min, no network needed
+pytest -m network      # additionally: live download + PPP against the archives
+```
+
+The suite uses small excerpts of real files in `tests/data` (see the README
+there for their origin).
+
+## Project layout
+
+```
+src/pygnsslab/
+  constants.py  gnss.py  gtime.py  coords.py   physical constants, signals, time scales, frames
+  io/            file readers (one module per format), Hatanaka, compression
+  download/      archive access and file-name resolution
+  orbits/        broadcast and precise ephemerides, Sun and Moon
+  models/        troposphere, ionosphere, tides, satellite and antenna models
+  preprocess/    cycle slip and clock jump detection, quality check
+  positioning/   observable selection, SPP, PPP, relative positioning, ambiguity resolution (LAMBDA),
+                 solution container
+  pipeline.py    high-level "download and process" functions
+  plot.py        figures of the results (optional, matplotlib)
+  cli.py         the pygnsslab command
+examples/        validation scripts (stations, sessions, a car drive from Zenodo)
+docs/            user guide (its code blocks are run by docs/check_guide.py)
+tests/           pytest suite and sample data
+```
+
+## Data and acknowledgements
+
+The software relies on the freely available data and products of the
+International GNSS Service (IGS), the BKG GNSS Data Center, the Center for
+Orbit Determination in Europe (CODE, AIUB), the Chinese Academy of Sciences
+(DCB product) and the IERS. Please follow their citation guidelines when you
+publish results.
+
+The tests with moving receivers used two data sets published under CC BY 4.0
+(they are not redistributed here):
+
+* D. Borio, K. Węzka, M. Susi (2026): Multi-constellation, multi-frequency
+  GNSS observations from a kinematic receiver and a static reference station.
+  Zenodo, doi:10.5281/zenodo.19347614
+* B. Bahadur, C. Altuntas, Y. Demirel, T. Ocalan, T. Turk (2026): Example
+  Dataset for PPPH-UAV Software. Zenodo, doi:10.5281/zenodo.18981905
+
+## License
+
+MIT — see `LICENSE`.
