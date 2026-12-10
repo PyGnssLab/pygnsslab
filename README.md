@@ -38,7 +38,7 @@ pip install -e .            # core: needs only numpy
 pip install -e ".[dev]"     # plus pytest, pandas, matplotlib
 ```
 
-Python 3.9 or newer. `pandas` is optional (only for the `to_dataframe()`
+Python 3.10 or newer. `pandas` is optional (only for the `to_dataframe()`
 helpers).
 
 ## What it does
