@@ -5,6 +5,7 @@ Commands
 ``download``  fetch observations, navigation data or products
 ``info``      summarise a GNSS file (format detected automatically)
 ``qc``        quality check of observation files
+``convert``   write an observation file as RINEX 3 (decimate, cut, select)
 ``crx2rnx``   decompress a Hatanaka (Compact RINEX) file
 ``spp``       single point positioning
 ``ppp``       precise point positioning
@@ -100,6 +101,23 @@ def cmd_qc(args) -> int:
         if args.satellites:
             print()
             print(report.satellite_table())
+    return 0
+
+
+def cmd_convert(args) -> int:
+    from .io.rinex_obs import read_rinex_obs
+    from .io.rinex_writer import write_rinex_obs
+
+    obs = read_rinex_obs(args.file)
+    if args.systems or args.start or args.end or args.interval or args.satellites:
+        obs = obs.select(
+            systems=args.systems, start=args.start, end=args.end, interval=args.interval, satellites=args.satellites
+        )
+    if obs.n_epochs == 0 or not obs.systems:
+        print("error: no observations left after the selection", file=sys.stderr)
+        return 1
+    out = write_rinex_obs(obs, args.output)
+    print(f"{out}: {obs.n_epochs} epochs, systems {''.join(obs.systems)}")
     return 0
 
 
@@ -235,6 +253,16 @@ def build_parser() -> argparse.ArgumentParser:
     k.add_argument("--systems", default=None, help="constellations to analyse (default: all)")
     k.add_argument("--satellites", action="store_true", help="also print the per-satellite table")
     k.set_defaults(func=cmd_qc)
+
+    v = sub.add_parser("convert", help="write an observation file as RINEX 3, optionally filtered")
+    v.add_argument("file", help="observation file (RINEX 2/3/4, Hatanaka, compressed)")
+    v.add_argument("-o", "--output", required=True, help="output file (.gz is compressed)")
+    v.add_argument("--systems", default=None, help="keep these constellations, e.g. GE")
+    v.add_argument("--satellites", nargs="+", default=None, help="keep these satellites")
+    v.add_argument("--start", default=None, help="first epoch, e.g. 2024-04-09T06:00:00")
+    v.add_argument("--end", default=None, help="last epoch")
+    v.add_argument("--interval", type=float, default=None, help="decimate to this interval [s]")
+    v.set_defaults(func=cmd_convert)
 
     c = sub.add_parser("crx2rnx", help="decompress Hatanaka files")
     c.add_argument("files", nargs="+")

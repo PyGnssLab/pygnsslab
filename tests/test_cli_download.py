@@ -206,3 +206,17 @@ def test_live_download_and_ppp(tmp_path):
     ref = pipeline.reference_position("WTZR", "2024-04-09", dl)
     assert sol.final_xyz is not None and ref is not None
     assert np.linalg.norm(sol.final_xyz - ref) < 0.02
+
+
+def test_cli_qc_and_convert(data, tmp_path, capsys):
+    src = data / "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz"
+    assert cli.main(["qc", str(src), "--satellites"]) == 0
+    out = capsys.readouterr().out
+    assert "Quality check of ZIMM" in out and "MP1" in out and "G05" in out
+    dst = tmp_path / "zimm_5min.rnx"
+    rc = cli.main(["convert", str(src), "-o", str(dst), "--interval", "300", "--end", "2024-04-09T01:00:00"])
+    assert rc == 0 and "13 epochs" in capsys.readouterr().out
+    from pygnsslab import io
+
+    assert io.read_rinex_obs(dst).n_epochs == 13
+    assert cli.main(["convert", str(src), "-o", str(tmp_path / "none.rnx"), "--systems", "E"]) == 1

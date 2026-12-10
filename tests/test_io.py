@@ -318,3 +318,38 @@ def test_wrong_format_raises(data, tmp_path):
     assert io.detect_format(junk) == "unknown"
     with pytest.raises(FormatError):
         io.read(junk)
+
+
+@pytest.mark.parametrize("name", ["ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz", "ankr1000_20min.10d.gz"])
+def test_rinex_writer_round_trip(data, tmp_path, name):
+    a = io.read_rinex_obs(data / name)
+    out = io.write_rinex_obs(a, tmp_path / "copy.rnx.gz")
+    b = io.read_rinex_obs(out)
+    assert b.header.version == pytest.approx(3.04)
+    assert np.array_equal(a.epochs, b.epochs) and np.array_equal(a.epoch_flags, b.epoch_flags)
+    assert set(a.systems) == set(b.systems)
+    for key in a.systems:
+        for code in a.codes(key):
+            assert np.array_equal(a.grid(key, code), b.grid(key, code), equal_nan=True), (key, code)
+            assert np.array_equal(a.grid(key, code, "lli"), b.grid(key, code, "lli"))
+            assert np.array_equal(a.grid(key, code, "ssi"), b.grid(key, code, "ssi"))
+    for attr in ("marker_name", "receiver_type", "antenna_type", "observer", "agency"):
+        assert getattr(a.header, attr) == getattr(b.header, attr)
+    assert np.allclose(a.header.approx_position, b.header.approx_position, atol=1e-4)
+    assert np.allclose(a.header.antenna_delta, b.header.antenna_delta, atol=1e-4)
+
+
+def test_rinex_writer_text_layout(data):
+    from pygnsslab.io.rinex_writer import rinex_obs_lines
+
+    obs = io.read_rinex_obs(data / "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz").select(interval=900)
+    lines = rinex_obs_lines(obs)
+    assert lines[0].endswith("RINEX VERSION / TYPE") and lines[0].startswith("     3.04           OBSERVATION DATA")
+    end = next(i for i, l in enumerate(lines) if l.endswith("END OF HEADER"))
+    assert all(len(l) <= 80 for l in lines[: end + 1])
+    first = lines[end + 1]
+    assert first.startswith("> 2024 04 09 00 00  0.0000000  0") and int(first[32:35]) == 10
+    sat = lines[end + 2]
+    assert sat[:3] == "G05" or sat[0] == "G"
+    assert float(sat[3:17]) > 1.9e7           # first observable is a pseudorange
+    assert sum(1 for l in lines if l.startswith(">")) == obs.n_epochs == 12
