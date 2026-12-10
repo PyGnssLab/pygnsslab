@@ -148,3 +148,63 @@ def detect_cycle_slips(
         if idx.size - arc_start < cfg.min_arc:
             usable[idx[arc_start:], s] = False
     return slip, usable
+
+
+#: range equivalent of one millisecond [m]
+_MS = C * 1.0e-3
+
+
+def detect_clock_jumps(epochs: np.ndarray, code: np.ndarray, phase: np.ndarray, tolerance: float = 50.0) -> np.ndarray:
+    """Find millisecond receiver clock jumps that affect code and phase
+    differently.
+
+    Some receivers keep their clock within a millisecond of system time by
+    inserting jumps, and apply them to the pseudoranges only (or to the
+    phases only).  Such a jump changes the code-minus-phase difference of
+    *all* satellites by the same multiple of 299.79 km.
+
+    Parameters
+    ----------
+    epochs : (n_epochs,) time tags
+    code, phase : (n_epochs, n_sats) observations on one frequency [m];
+        satellites of several constellations can be stacked along axis 1
+    tolerance : allowed deviation from an integer number of milliseconds [m]
+
+    Returns
+    -------
+    jumps : (n_epochs,) integer number of milliseconds by which code minus
+        phase jumped *at* each epoch (0 where there is no jump)
+    """
+    n_ep = code.shape[0]
+    jumps = np.zeros(n_ep, dtype=np.int64)
+    if n_ep < 2:
+        return jumps
+    d = code - phase
+    last = np.full(d.shape[1], np.nan)
+    for k in range(n_ep):
+        cur = d[k]
+        both = np.isfinite(cur) & np.isfinite(last)
+        if both.sum() >= 3:
+            step = cur[both] - last[both]
+            med = float(np.median(step))
+            n = int(round(med / _MS))
+            if n != 0 and abs(med - n * _MS) < tolerance:
+                # all satellites must agree (a cycle slip affects only one)
+                agree = np.abs(step - n * _MS) < tolerance
+                if agree.sum() >= max(3, int(0.7 * step.size)):
+                    jumps[k] = n
+        ok = np.isfinite(cur)
+        last = np.where(ok, cur, last)
+    return jumps
+
+
+def repair_clock_jumps(phase: np.ndarray, jumps: np.ndarray) -> np.ndarray:
+    """Make the phases consistent with the codes after millisecond jumps.
+
+    ``phase`` has the shape (n_epochs, ...) in metres; ``jumps`` is the
+    result of :func:`detect_clock_jumps`.  Returns a corrected copy.
+    """
+    if not jumps.any():
+        return phase
+    shift = np.cumsum(jumps) * _MS
+    return phase + shift.reshape((-1,) + (1,) * (phase.ndim - 1))

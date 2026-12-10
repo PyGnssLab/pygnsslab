@@ -4,6 +4,7 @@ Commands
 --------
 ``download``  fetch observations, navigation data or products
 ``info``      summarise a GNSS file (format detected automatically)
+``qc``        quality check of observation files
 ``crx2rnx``   decompress a Hatanaka (Compact RINEX) file
 ``spp``       single point positioning
 ``ppp``       precise point positioning
@@ -86,6 +87,19 @@ def cmd_info(args) -> int:
             print(f"  ocean loading coefficients of {len(obj)} stations: {' '.join(sorted(obj)[:20])}")
         else:
             print(f"  {obj!r}")
+    return 0
+
+
+def cmd_qc(args) -> int:
+    from .io.rinex_obs import read_rinex_obs
+    from .preprocess.quality import quality_check
+
+    for path in args.files:
+        report = quality_check(read_rinex_obs(path), args.systems)
+        print(report.summary())
+        if args.satellites:
+            print()
+            print(report.satellite_table())
     return 0
 
 
@@ -215,6 +229,12 @@ def build_parser() -> argparse.ArgumentParser:
     i = sub.add_parser("info", help="summarise GNSS files")
     i.add_argument("files", nargs="+")
     i.set_defaults(func=cmd_info)
+
+    k = sub.add_parser("qc", help="quality check of observation files (completeness, slips, multipath, SNR)")
+    k.add_argument("files", nargs="+")
+    k.add_argument("--systems", default=None, help="constellations to analyse (default: all)")
+    k.add_argument("--satellites", action="store_true", help="also print the per-satellite table")
+    k.set_defaults(func=cmd_qc)
 
     c = sub.add_parser("crx2rnx", help="decompress Hatanaka files")
     c.add_argument("files", nargs="+")

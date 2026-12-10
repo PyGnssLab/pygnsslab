@@ -41,7 +41,7 @@ from ..models.satellite import (
     in_eclipse, nadir_angle, nominal_attitude, phase_windup, sagnac_rotate, shapiro_delay,
 )
 from ..orbits.sunmoon import sun_moon_ecef
-from ..preprocess.cycle_slip import SlipConfig, detect_cycle_slips
+from ..preprocess.cycle_slip import SlipConfig, detect_clock_jumps, detect_cycle_slips, repair_clock_jumps
 from .observables import SystemSignals, select_signals
 from .solution import PositionSolution
 from .spp import SPPConfig, spp
@@ -114,6 +114,8 @@ class PPPConfig:
     smoothing_memory_limit: float = 2.0e9
 
     # ---- quality control --------------------------------------------------
+    #: repair millisecond receiver clock jumps that affect code and phase differently
+    repair_clock_jumps: bool = True
     slip: SlipConfig = field(default_factory=SlipConfig)
     #: normalised post-fit residual above which an observation is rejected
     outlier_sigma: float = 4.0
@@ -219,12 +221,27 @@ def ppp(
                 sig.system, sig.sats[keep], sig.bands, sig.freq[keep], sig.code_names[keep],
                 sig.phase_names[keep], sig.code[:, keep], sig.phase[:, keep], sig.lli[:, keep], sig.snr[:, keep],
             )
-        sy = _Sys(sig, offset)
-        sy.slip, sy.usable = detect_cycle_slips(obs.epochs, sig.code, sig.phase, sig.lli, sig.freq, cfg.slip)
-        systems.append(sy)
+        systems.append(_Sys(sig, offset))
         offset += sig.n_sats
+    # millisecond clock jumps applied to the codes or the phases only: found
+    # from all satellites together, repaired on the phases
+    n_jumps = 0
+    if systems and cfg.repair_clock_jumps:
+        jumps = detect_clock_jumps(
+            obs.epochs,
+            np.concatenate([s_.sig.code[:, :, 0] for s_ in systems], axis=1),
+            np.concatenate([s_.sig.phase[:, :, 0] for s_ in systems], axis=1),
+        )
+        n_jumps = int(np.count_nonzero(jumps))
+        if n_jumps:
+            for sy in systems:
+                sy.sig.phase = repair_clock_jumps(sy.sig.phase, jumps)
+    for sy in systems:
+        sig = sy.sig
+        sy.slip, sy.usable = detect_cycle_slips(obs.epochs, sig.code, sig.phase, sig.lli, sig.freq, cfg.slip)
     n_sat_total = offset
     sol.info["systems"] = "".join(s.system for s in systems)
+    sol.info["clock_jumps"] = n_jumps
     sol.info["signals"] = {
         s.system: sorted({(str(a), str(b)) for a, b in s.sig.code_names}) for s in systems
     }

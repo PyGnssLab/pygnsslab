@@ -212,3 +212,72 @@ def test_ppp_smoothing(data, zimm_ref):
     low = pipeline.ppp_files(data / OBS, config=PPPConfig(mode="kinematic", smoothing_memory_limit=1e4), **files)
     assert low.info["smoothed"] is False and "smoothing_skipped" in low.info
     assert np.allclose(low.xyz, fwd.xyz, equal_nan=True)
+
+
+def test_clock_jump_repair(data, zimm_ref):
+    """A millisecond jump that affects the phases but not the pseudoranges
+    is found from all satellites together and removed."""
+    from pygnsslab.preprocess.cycle_slip import detect_clock_jumps, repair_clock_jumps
+
+    ms = 299792458.0 * 1e-3
+    files = {k: data / v for k, v in PRODUCTS.items()}
+    clean = pipeline.ppp_files(data / OBS, **files)
+    assert clean.info["clock_jumps"] == 0
+
+    obs = io.read_rinex_obs(data / OBS)
+    s = obs.systems["G"]
+    late = s.epoch_idx >= 200
+    for code in s.codes:
+        if code[0] == "L":
+            # phases are stored in cycles
+            band = code[1]
+            freq = {"1": 1575.42e6, "2": 1227.60e6, "5": 1176.45e6}[band]
+            s.values[late, s.column(code)] += ms / (299792458.0 / freq)
+    sig = select_signals(obs, "G", require_phase=True)
+    jumps = detect_clock_jumps(obs.epochs, sig.code[:, :, 0], sig.phase[:, :, 0])
+    assert np.count_nonzero(jumps) == 1 and jumps[200] == -1
+    fixed = repair_clock_jumps(sig.phase, jumps)
+    diff = fixed[200:] - sig.phase[200:]
+    assert np.allclose(diff[np.isfinite(diff)], -ms)
+    assert np.array_equal(fixed[:200], sig.phase[:200], equal_nan=True)
+
+    sol = pipeline.ppp_files(obs, **files)
+    assert sol.info["clock_jumps"] == 1
+    # the repaired data give the same solution as the clean file
+    assert np.linalg.norm(sol.final_xyz - clean.final_xyz) < 1e-3
+    assert sol.info["ambiguity_resets"] == clean.info["ambiguity_resets"]
+    # without the repair the jump looks like a slip on every satellite
+    off = pipeline.ppp_files(obs, config=PPPConfig(repair_clock_jumps=False), **files)
+    assert off.info["clock_jumps"] == 0
+    assert np.linalg.norm(off.final_xyz - clean.final_xyz) > np.linalg.norm(sol.final_xyz - clean.final_xyz)
+    # a jump on a single satellite is a cycle slip, not a clock jump
+    one = sig.phase[:, :, 0].copy()
+    one[150:, 0] += 5 * ms
+    assert np.count_nonzero(detect_clock_jumps(obs.epochs, sig.code[:, :, 0], one)) == 1
+
+
+def test_quality_check(data):
+    from pygnsslab.preprocess.quality import multipath_combinations, quality_check
+
+    obs = io.read_rinex_obs(data / OBS)
+    q = quality_check(obs)
+    assert q.station == "ZIMM" and q.n_epochs == 360 and q.n_expected == 360 and q.completeness == 1.0
+    g = q.systems["G"]
+    assert g.bands == ("1", "2") and g.total_obs > 2500
+    # code multipath of a geodetic receiver: a few decimetres
+    assert 0.05 < g.mp1_rms < 0.8 and 0.05 < g.mp2_rms < 0.8
+    assert 30.0 < np.nanmean(g.snr1) < 60.0
+    assert g.total_slips < 60
+    text = q.summary()
+    assert "GPS" in text and "MP1" in text and "100.0 %" in text
+    assert len(q.satellite_table().splitlines()) == 1 + g.sats.size
+    assert q.to_dict()["systems"]["G"]["observations"] == g.total_obs
+    # a gap in the file lowers the completeness
+    gap = obs.select(end="2024-04-09T01:00:00")
+    assert quality_check(gap).n_expected == 121
+    # the combinations are free of geometry: constant along an arc up to multipath
+    sig = select_signals(obs, "G", require_phase=True)
+    mp1, _ = multipath_combinations(sig.code, sig.phase, sig.freq)
+    col = np.argmax(np.isfinite(mp1).sum(axis=0))
+    v = mp1[:, col][np.isfinite(mp1[:, col])]
+    assert np.std(np.diff(v)) < 1.0

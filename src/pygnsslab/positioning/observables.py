@@ -153,9 +153,12 @@ def select_signals(
             e, k = s.epoch_idx[rows], s.sat_idx[rows]
             code[e, k, ib] = s.values[rows, col[f"C{b}{a}"]]
             code_names[sel, ib] = f"C{b}{a}"
-            sname = f"S{b}{a}"
-            if sname in col:
-                snr[e, k, ib] = s.values[rows, col[sname]]
+            # signal strength of the same tracking mode, else of any on the band
+            snames = [f"S{b}{a}"] + sorted(c for c in col if len(c) == 3 and c[0] == "S" and c[1] == b)
+            for sname in snames:
+                if sname in col and np.isfinite(s.values[rows, col[sname]]).any():
+                    snr[e, k, ib] = s.values[rows, col[sname]]
+                    break
         for ia, a in enumerate(pattrs):
             sel = np.where(ppick == ia)[0]
             if sel.size == 0:
