@@ -168,9 +168,8 @@ class Downloader:
         year, doy, _, _ = _date_parts(date)
         sta = station.upper()
         sta4 = sta[:4]
-        long_pat = (
-            rf"{sta if len(sta) == 9 else sta4 + r'\d\d[A-Z]{3}'}_[RSU]_{year}{doy:03d}0000_01D_{rate}_MO\.(crx|rnx)(\.gz)?"
-        )
+        name = sta if len(sta) == 9 else sta4 + r"\d\d[A-Z]{3}"
+        long_pat = name + rf"_[RSU]_{year}{doy:03d}0000_01D_{rate}_MO\.(crx|rnx)(\.gz)?"
         short_pat = rf"{sta4}{doy:03d}0\.{year % 100:02d}[do](\.Z|\.gz)?"
         subdir = f"obs/{year}/{doy:03d}"
         dirs = self._obs_dirs(source, year, doy)
