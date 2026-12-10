@@ -96,6 +96,17 @@ class Antenna:
         zen = np.degrees(np.asarray(zenith, dtype=float))
         if key is None:
             return np.zeros_like(zen)
+        bad = ~np.isfinite(zen)
+        if azimuth is not None:
+            bad = bad | ~np.isfinite(np.asarray(azimuth, dtype=float))
+        if np.any(bad):
+            # undefined direction (e.g. satellite without orbit): no value
+            out = np.full(np.shape(bad), np.nan)
+            ok = ~bad
+            if np.any(ok):
+                az = None if azimuth is None else np.asarray(azimuth, dtype=float)[ok]
+                out[ok] = self.pcv(freq, np.asarray(zenith, dtype=float)[ok], az)
+            return out
         f = self.freqs[key]
         x = np.clip((zen - self.zen1) / self.dzen, 0.0, f.noazi.size - 1.0)
         i0 = np.minimum(np.floor(x).astype(int), f.noazi.size - 2) if f.noazi.size > 1 else np.zeros_like(x, dtype=int)

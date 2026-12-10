@@ -213,6 +213,20 @@ lock on all satellites 17 times that day, which still shows after smoothing.
 
 A full day at 30 s takes 10–20 s per station on one core.
 
+**A second day, worldwide.** 2025-07-15, 14 stations on all continents
+(ALIC, BAKO, DGAR, HRAO, ISTA, KIRU, KOUR, MAS1, MCM4, MKEA, REYK, SUTH, THTG,
+TSKB), GPS+Galileo where the file has both:
+
+| | E | N | U | mean 3D |
+|---|---:|---:|---:|---:|
+| static, final minus reference, RMS over stations [mm] | 2.0 | 2.1 | 5.6 | 5.7 |
+| kinematic, epoch-wise RMS over the whole day [mm] | 10.4 | 8.9 | 24.4 | 26.9 |
+
+The largest static differences are 11 mm (height at MCM4 and SUTH). On six of
+these stations, single-constellation static solutions differ from the
+reference by 4.0 mm (Galileo), 9.2 mm (GLONASS) and 11.1 mm (BeiDou) in the
+mean, and the four-constellation solution by 4.5 mm.
+
 The first and last minutes of a day can be degraded by a few centimetres
 with the IGS combined products: their orbits end at 23:45 and are continued
 with the next day's solution, and the combined clocks are not consistent

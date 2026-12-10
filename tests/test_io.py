@@ -353,3 +353,14 @@ def test_rinex_writer_text_layout(data):
     assert sat[:3] == "G05" or sat[0] == "G"
     assert float(sat[3:17]) > 1.9e7           # first observable is a pseudorange
     assert sum(1 for l in lines if l.startswith(">")) == obs.n_epochs == 12
+
+
+def test_antex_pcv_handles_nan(data):
+    atx = io.read_antex(data / "igs20_sample.atx.gz")
+    sat = atx.satellite("G05", "2024-04-09")
+    v = sat.pcv("G01", np.array([0.1, np.nan, 0.2]))
+    assert np.isfinite(v[0]) and np.isnan(v[1]) and np.isfinite(v[2])
+    assert np.isnan(sat.pcv("G01", np.nan))
+    rcv = atx.receiver("LEIAR25.R3      LEIT")
+    w = rcv.pcv("G01", np.array([0.3, 0.4]), np.array([np.nan, 1.0]))
+    assert np.isnan(w[0]) and np.isfinite(w[1])
