@@ -364,3 +364,30 @@ def test_antex_pcv_handles_nan(data):
     rcv = atx.receiver("LEIAR25.R3      LEIT")
     w = rcv.pcv("G01", np.array([0.3, 0.4]), np.array([np.nan, 1.0]))
     assert np.isnan(w[0]) and np.isfinite(w[1])
+
+
+def test_merge_obs(data, tmp_path):
+    src = data / "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz"
+    full = io.read_rinex_obs(src)
+    a = full.select(end="2024-04-09T01:00:00")
+    b = full.select(start="2024-04-09T00:50:00", end="2024-04-09T02:00:00")     # overlaps with a
+    c = full.select(start="2024-04-09T02:00:30")
+    merged = io.merge_obs([c, a, b])                                           # any order
+    assert np.array_equal(merged.epochs, full.epochs)
+    for code in full.codes("G"):
+        assert np.array_equal(merged.grid("G", code), full.grid("G", code), equal_nan=True)
+        assert np.array_equal(merged.grid("G", code, "lli"), full.grid("G", code, "lli"))
+    # reading several files at once does the same
+    pa, pb = io.write_rinex_obs(a, tmp_path / "a.rnx"), io.write_rinex_obs(c, tmp_path / "c.rnx")
+    two = io.read_rinex_obs(pa, pb)
+    assert two.n_epochs == a.n_epochs + c.n_epochs
+    assert two.epochs[0] == full.epochs[0] and two.epochs[-1] == full.epochs[-1]
+    # different code sets are united
+    d = full.select(end="2024-04-09T00:10:00")
+    s = d.systems["G"]
+    keep = [j for j, name in enumerate(s.codes) if name[1] == "1"]
+    s.codes, s.values, s.lli, s.ssi = [s.codes[j] for j in keep], s.values[:, keep], s.lli[:, keep], s.ssi[:, keep]
+    mixed = io.merge_obs([d, c])
+    assert set(mixed.codes("G")) == set(full.codes("G"))
+    assert np.isnan(mixed.grid("G", "C2W")[0]).all() and np.isfinite(mixed.grid("G", "C1C")[0]).any()
+    assert io.merge_obs([a]) is a

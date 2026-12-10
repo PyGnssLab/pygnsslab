@@ -693,10 +693,78 @@ def parse_rinex_obs(lines: List[str], path=None) -> ObsData:
     )
 
 
-def read_rinex_obs(path: PathLike) -> ObsData:
+def merge_obs(parts: Sequence[ObsData]) -> ObsData:
+    """Combine several observation data sets of one receiver into one
+    (e.g. hourly or 15-minute files of a day).
+
+    Epochs are sorted and made unique; the observation codes of each
+    constellation are the union of those of the parts.  Where two parts
+    contain the same epoch and satellite the first one is kept.  The header
+    is taken from the first part.
+    """
+    parts = [p for p in parts if p is not None]
+    if not parts:
+        raise ValueError("nothing to merge")
+    if len(parts) == 1:
+        return parts[0]
+    epochs = np.unique(np.concatenate([p.epochs for p in parts]))
+    flags = np.zeros(epochs.size, dtype=np.int8)
+    clocks = np.full(epochs.size, np.nan)
+    for p in reversed(parts):
+        pos = np.searchsorted(epochs, p.epochs)
+        flags[pos] = p.epoch_flags
+        clocks[pos] = p.clock_offsets
+    systems: Dict[str, SystemObs] = {}
+    order = "GRECJIS"
+    keys = sorted({k for p in parts for k in p.systems}, key=lambda c: order.find(c) if c in order else 99)
+    for key in keys:
+        codes: List[str] = []
+        for p in parts:
+            for c in p.codes(key):
+                if c not in codes:
+                    codes.append(c)
+        chunks = []
+        for p in parts:
+            so = p.systems.get(key)
+            if so is None or len(so) == 0:
+                continue
+            cols = [codes.index(c) for c in so.codes]
+            n = len(so)
+            v = np.full((n, len(codes)), np.nan)
+            l = np.zeros((n, len(codes)), dtype=np.int8)
+            q = np.zeros((n, len(codes)), dtype=np.int8)
+            v[:, cols], l[:, cols], q[:, cols] = so.values, so.lli, so.ssi
+            chunks.append((np.searchsorted(epochs, p.epochs[so.epoch_idx]), so.sats[so.sat_idx], v, l, q))
+        if not chunks:
+            continue
+        eidx = np.concatenate([c[0] for c in chunks])
+        names = np.concatenate([c[1] for c in chunks])
+        values = np.concatenate([c[2] for c in chunks])
+        lli = np.concatenate([c[3] for c in chunks])
+        ssi = np.concatenate([c[4] for c in chunks])
+        # stable sort by epoch and satellite, then drop repeated records
+        srt = np.lexsort((names, eidx))
+        eidx, names, values, lli, ssi = eidx[srt], names[srt], values[srt], lli[srt], ssi[srt]
+        first = np.ones(eidx.size, dtype=bool)
+        first[1:] = (eidx[1:] != eidx[:-1]) | (names[1:] != names[:-1])
+        sats, inv = np.unique(names[first], return_inverse=True)
+        systems[key] = SystemObs(
+            key, codes, sats, eidx[first].astype(np.int32), inv.astype(np.int16), values[first], lli[first], ssi[first]
+        )
+    header = parts[0].header
+    events = [e for p in parts for e in p.events]
+    return ObsData(header, epochs, flags, clocks, systems, events, parts[0].path)
+
+
+def read_rinex_obs(path: PathLike, *more: PathLike) -> ObsData:
     """Read a RINEX observation file.
 
     Handles RINEX 2.x, 3.x and 4.x, Hatanaka compression (``.crx``, ``.??d``)
     and gzip / compress / bzip2 / zip wrapping, detected from the content.
+    Several files of the same receiver (e.g. hourly files) can be given and
+    are merged in time.
     """
-    return parse_rinex_obs(read_lines(path), path=str(path))
+    first = parse_rinex_obs(read_lines(path), path=str(path))
+    if not more:
+        return first
+    return merge_obs([first] + [parse_rinex_obs(read_lines(p), path=str(p)) for p in more])

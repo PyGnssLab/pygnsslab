@@ -37,7 +37,7 @@ from .ionex import Ionex, read_ionex
 from .rinex_clk import ClockData, read_rinex_clk
 from .rinex_met import MetData, read_rinex_met
 from .rinex_nav import EphemerisTable, NavData, read_rinex_nav
-from .rinex_obs import ObsData, ObsHeader, read_rinex_obs
+from .rinex_obs import ObsData, ObsHeader, merge_obs, read_rinex_obs
 from .rinex_writer import write_rinex_obs
 from .sinex import SinexSolution, TropoSolution, read_sinex, read_sinex_blocks, read_sinex_tro
 from .sp3 import SP3, read_sp3
@@ -46,7 +46,7 @@ __all__ = [
     "Antenna", "Antex", "BiasData", "ClockData", "ERP", "EphemerisTable", "FormatError", "Ionex",
     "MetData", "NavData", "ObsData", "ObsHeader", "SP3", "SinexSolution", "TropoSolution",
     "crx_to_rnx", "crx_to_rnx_lines", "decompress_file", "detect_format", "read", "read_antex",
-    "read_bias", "read_blq", "read_erp", "read_ionex", "read_leap_seconds", "read_lines",
+    "merge_obs", "read_bias", "read_blq", "read_erp", "read_ionex", "read_leap_seconds", "read_lines",
     "read_rinex_clk", "read_rinex_met", "read_rinex_nav", "read_rinex_obs", "read_sinex",
     "read_sinex_blocks", "read_sinex_tro", "read_sp3", "read_text", "write_rinex_obs",
 ]
