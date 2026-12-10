@@ -105,6 +105,11 @@ class RelativeConfig:
     #: time [s] (first-order Gauss-Markov process)
     iono_sigma_ppm: float = 3.0
     iono_correlation_time: float = 300.0
+    #: lower limit of that standard deviation [m]; with corrections of a
+    #: reference station network (:mod:`.network`) the remaining delay does
+    #: not depend on the distance to the (virtual) base, so a value of a few
+    #: centimetres with ``iono_sigma_ppm=0`` describes it
+    iono_sigma_floor: float = 1e-4
 
     # ---- models -----------------------------------------------------------
     troposphere: bool = True
@@ -114,6 +119,11 @@ class RelativeConfig:
     # ---- ambiguity resolution ---------------------------------------------
     ambiguity_resolution: bool = True
     ar: ARConfig = field(default_factory=ARConfig)
+    #: keep, for every epoch, the observed minus computed phase differences
+    #: and the fixed ambiguities (``extra["phase_omc"]``,
+    #: ``extra["ambiguities"]``); used to derive the corrections of a
+    #: reference station network
+    record_ambiguities: bool = False
 
     # ---- quality control --------------------------------------------------
     repair_clock_jumps: bool = True
@@ -343,11 +353,11 @@ def relative(
         est_zwd = cfg.troposphere and (length0 > 5000.0 or dh0 > 200.0)
     est_ion = cfg.estimate_ionosphere
     if est_ion is None:
-        est_ion = length0 > 500.0
+        est_ion = length0 > 500.0 or cfg.iono_sigma_floor > 1e-3
 
     def ion_sigma(length: float) -> float:
         """Standard deviation of the relative ionospheric delay [m]."""
-        return max(cfg.iono_sigma_ppm * 1e-6 * length, 1e-4)
+        return max(cfg.iono_sigma_ppm * 1e-6 * length, cfg.iono_sigma_floor)
 
     code_sigma = cfg.code_sigma if cfg.code_sigma is not None else (1.0 if cfg.mode == "kinematic" else 0.3)
 
@@ -402,6 +412,10 @@ def relative(
     fix_cov = np.full((n_ep, 3, 3), np.nan)
     ar_n = np.zeros(n_ep, dtype=np.int16)
     ar_ratio = np.full(n_ep, np.nan)
+    if cfg.record_ambiguities:
+        rec_omc = np.full((n_ep, n_sat_total, 2), np.nan)
+        rec_amb = np.full((n_ep, n_sat_total, 2), np.nan)
+        rec_arc = np.full((n_ep, n_sat_total, 2), -1, dtype=np.int64)
     fix_last: Optional[tuple] = None
     n_reject = n_reset = 0
     el_mask = np.radians(cfg.elevation_mask)
@@ -423,6 +437,23 @@ def relative(
         return xs, ps
 
     first_of_arc = np.zeros(n_sat_total, dtype=np.int64)
+
+    def _record(k, x_fix, slots):
+        """Store the observed minus computed phases of the epoch and the
+        ambiguities that the fixed solution made integer (relative to the
+        reference of their group)."""
+        for grp in np.unique(amb_group[slots]):
+            m = slots[amb_group[slots] == grp]
+            ref = resolver._refs.get(int(grp))
+            if ref is None or ref[0] not in m:
+                continue
+            lam_g = amb_lam[m]
+            d = (x_fix[n_fixed + m] - x_fix[n_fixed + ref[0]]) / lam_g
+            dfl = (x[n_fixed + m] - x[n_fixed + ref[0]]) / lam_g
+            ok = (np.abs(d - np.round(d)) < 1e-3) & (np.abs(dfl - np.round(d)) < 0.35)
+            for sl, good_ in zip(m, ok):
+                if good_:
+                    rec_amb[k, sl // 2, sl % 2] = x_fix[n_fixed + sl]
 
     for k in range(n_ep):
         t = common[k]
@@ -517,6 +548,8 @@ def relative(
             return model, e_r, az_r, el_r, mw
 
         model, e, az, el, mw = rover_model(x[:3])
+        if cfg.record_ambiguities:
+            omc_now = phase_r - phase_b - model
         use = good & (el >= el_mask) & (el_b >= el_mask)
         if use.sum() < cfg.min_sats:
             continue
@@ -664,6 +697,10 @@ def relative(
         res_phase[k, g_idx[idx[rp_i[mb]]]] = post[nc:][mb]
         elev[k, used] = el[idx]
         azim[k, used] = az[idx]
+        if cfg.record_ambiguities:
+            rec_omc[k, used] = omc_now[idx]
+            rec_arc[k, used, 0] = arc[2 * used]
+            rec_arc[k, used, 1] = arc[2 * used + 1]
         try:
             hh = np.hstack([-e[idx], np.ones((idx.size, 1))])
             sol.pdop[k] = float(np.sqrt(np.trace(np.linalg.inv(hh.T @ hh)[:3, :3])))
@@ -683,6 +720,8 @@ def relative(
                 ar_n[k] = res.n_fixed
                 ar_ratio[k] = res.ratio
                 fix_last = (res.x[:3].copy(), res.cov_position.copy())
+                if cfg.record_ambiguities:
+                    _record(k, res.x, slots)
             else:
                 fix_last = None
 
@@ -698,6 +737,11 @@ def relative(
         if res is not None:
             fix_last = (res.x[:3].copy(), res.cov_position.copy())
             sol.info["final_ambiguities"] = {"fixed": res.n_fixed, "candidates": res.n_candidates, "ratio": res.ratio}
+    if cfg.record_ambiguities:
+        sol.extra["phase_omc"] = rec_omc
+        sol.extra["ambiguities"] = rec_amb
+        sol.extra["arcs"] = rec_arc
+        sol.extra["frequencies"] = np.concatenate([pr.freq for pr in pairs])
     sol.info["estimate_troposphere"] = bool(est_zwd)
     sol.info["estimate_ionosphere"] = bool(est_ion)
     sol.info["rejected_observations"] = n_reject
