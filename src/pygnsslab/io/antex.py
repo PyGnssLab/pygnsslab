@@ -275,6 +275,38 @@ def _norm_type(text: str) -> str:
     return f"{name:16s}{dome:4s}"
 
 
+class CombinedAntex:
+    """Receiver antennas from one ANTEX file, satellite antennas from another.
+
+    Satellite phase centre offsets are revised from time to time; they have
+    to be those the orbit, clock and bias products were computed with (the
+    file version of that GPS week), whereas the newest file knows the most
+    receiver antennas.
+    """
+
+    def __init__(self, receivers: Antex, satellites: Antex):
+        self.receivers = receivers
+        self._satellites = satellites
+        self.path = receivers.path
+        self.satellite_path = satellites.path
+
+    @property
+    def satellites(self) -> List[str]:
+        return self._satellites.satellites
+
+    @property
+    def receiver_types(self) -> List[str]:
+        return self.receivers.receiver_types
+
+    def satellite(self, sat: str, epoch) -> Optional[Antenna]:
+        ant = self._satellites.satellite(sat, epoch)
+        return ant if ant is not None else self.receivers.satellite(sat, epoch)
+
+    def receiver(self, antenna_type: str, radome: Optional[str] = None) -> Optional[Antenna]:
+        ant = self.receivers.receiver(antenna_type, radome)
+        return ant if ant is not None else self._satellites.receiver(antenna_type, radome)
+
+
 def read_antex(path: PathLike) -> Antex:
     """Open an ANTEX file (optionally compressed)."""
     return Antex(read_lines(path), path=str(path))

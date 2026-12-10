@@ -306,6 +306,30 @@ def _sat_id(text: str) -> str:
     return f"{t[0]}{int(t[1:]):02d}"
 
 
+def _unique_epochs(s: SP3) -> SP3:
+    """Remove repeated epochs (some files of consecutive days both contain
+    the day boundary); the first occurrence wins unless its value is missing."""
+    uniq, first = np.unique(s.epochs, return_index=True)
+    if uniq.size == s.epochs.size:
+        if np.array_equal(first, np.arange(first.size)):
+            return s
+        rest = np.zeros(0, dtype=int)
+    else:
+        mask = np.ones(s.epochs.size, dtype=bool)
+        mask[first] = False
+        rest = np.where(mask)[0]
+
+    def take(idx: np.ndarray) -> SP3:
+        flags = {k: getattr(s, k)[idx] for k in ("clk_event", "clk_pred", "maneuver", "orb_pred")}
+        return SP3(
+            s.header, s.epochs[idx], s.sats, s.pos[idx], s.clk[idx],
+            None if s.vel is None else s.vel[idx], None if s.clk_rate is None else s.clk_rate[idx], flags, s.path,
+        )
+
+    out = take(first)
+    return out.merge(_unique_epochs(take(rest))) if rest.size else out
+
+
 def read_sp3(*paths: PathLike) -> SP3:
     """Read one or more SP3 files (optionally compressed) and merge them.
 
@@ -317,5 +341,6 @@ def read_sp3(*paths: PathLike) -> SP3:
     out: Optional[SP3] = None
     for p in paths:
         s = parse_sp3(read_lines(p), path=str(p))
+        s = _unique_epochs(s)
         out = s if out is None else out.merge(s)
     return out

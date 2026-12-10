@@ -17,7 +17,7 @@ from typing import Dict, List, Optional, Sequence, Union
 import numpy as np
 
 from .download import Downloader, DownloadError
-from .io.antex import Antex, read_antex
+from .io.antex import Antex, CombinedAntex, read_antex
 from .io.bias import BiasData, read_bias
 from .io.erp import ERP, read_erp
 from .io.rinex_clk import read_rinex_clk
@@ -41,6 +41,7 @@ class Products:
     antex: Optional[Antex] = None
     bias: Optional[BiasData] = None
     erp: Optional[ERP] = None
+    attitude: Optional[object] = None
     files: Dict[str, object] = field(default_factory=dict)
 
 
@@ -58,20 +59,38 @@ def load_products(
     antex: Optional[PathLike] = None,
     bias: Union[PathLike, Sequence[PathLike], None] = None,
     erp: Union[PathLike, Sequence[PathLike], None] = None,
+    attitude: Union[PathLike, Sequence[PathLike], None] = None,
+    satellite_antex: Optional[PathLike] = None,
 ) -> Products:
     """Read precise products from files.
 
-    Several SP3 / clock / ERP files (e.g. three consecutive days) may be
-    given; they are merged.
+    Several SP3 / clock / ERP / attitude files (e.g. three consecutive
+    days) may be given; they are merged.  ``satellite_antex`` is an ANTEX
+    file from which the satellite antennas are taken instead of ``antex``
+    (the version the products were computed with, see
+    :meth:`pygnsslab.download.Downloader.antex`).
     """
     orbit = read_sp3(*_as_list(sp3))
     clock = read_rinex_clk(*_as_list(clk)) if _as_list(clk) else None
+    atx = read_antex(antex) if antex else None
+    if satellite_antex:
+        sat_atx = read_antex(satellite_antex)
+        atx = CombinedAntex(atx, sat_atx) if atx is not None else sat_atx
+    att = None
+    if _as_list(attitude):
+        from .io.orbex import read_orbex
+
+        att = read_orbex(*_as_list(attitude))
     return Products(
         ephemeris=PreciseEphemeris(orbit, clock),
-        antex=read_antex(antex) if antex else None,
+        antex=atx,
         bias=read_bias(*_as_list(bias)) if _as_list(bias) else None,
         erp=read_erp(*_as_list(erp)) if _as_list(erp) else None,
-        files={"sp3": _as_list(sp3), "clk": _as_list(clk), "antex": antex, "bias": _as_list(bias), "erp": _as_list(erp)},
+        attitude=att,
+        files={
+            "sp3": _as_list(sp3), "clk": _as_list(clk), "antex": antex, "bias": _as_list(bias),
+            "erp": _as_list(erp), "attitude": _as_list(attitude), "satellite_antex": satellite_antex,
+        },
     )
 
 
@@ -86,19 +105,26 @@ def ppp_files(
     config: Optional[PPPConfig] = None,
     initial_position=None,
     gpt=None,
+    attitude=None,
+    satellite_antex=None,
 ) -> PositionSolution:
     """PPP of one observation file with products given as file paths.
 
     ``gpt`` is the GPT2w grid file (or a loaded
     :class:`~pygnsslab.models.gpt.GPT2w`); without it the Niell mapping
-    functions and a standard atmosphere are used.
+    functions and a standard atmosphere are used.  ``attitude`` (ORBEX) and
+    ``satellite_antex`` are optional and matter for ambiguity resolution,
+    see :func:`load_products`.
     """
     data = obs if isinstance(obs, ObsData) else read_rinex_obs(obs)
-    prod = load_products(sp3, clk, antex, bias, erp)
+    prod = load_products(sp3, clk, antex, bias, erp, attitude, satellite_antex)
     blq_rec = _station_blq(blq, data.header.station) if blq is not None else None
     if isinstance(gpt, (str, Path)):
         gpt = _load_gpt(gpt)
-    sol = ppp(data, prod.ephemeris, prod.antex, prod.bias, prod.erp, blq_rec, config, initial_position, gpt)
+    sol = ppp(
+        data, prod.ephemeris, prod.antex, prod.bias, prod.erp, blq_rec, config, initial_position, gpt,
+        attitude=prod.attitude,
+    )
     sol.info["station"] = data.header.station
     sol.info["files"] = prod.files
     return sol
@@ -149,6 +175,7 @@ def ppp_auto(
     obs: Union[PathLike, ObsData, None] = None,
     blq=None,
     troposphere: str = "gpt2w",
+    ambiguity_resolution: Optional[bool] = None,
 ) -> PositionSolution:
     """Download everything needed and run PPP for one station and day.
 
@@ -164,12 +191,20 @@ def ppp_auto(
     obs : use this observation file instead of downloading one
     troposphere : ``"gpt2w"`` (GPT2w + VMF1; the grid is downloaded once) or
         ``"niell"`` (standard atmosphere + Niell mapping, no extra file)
+    ambiguity_resolution : resolve the integer ambiguities (overrides the
+        field of ``config``); needs products with satellite phase biases
+        such as the CODE final ones.  The satellite attitude file and the
+        ANTEX version of the time are downloaded in addition.
     """
     dl = downloader or Downloader()
     cfg = config or PPPConfig(systems=systems, mode=mode)
+    if ambiguity_resolution is not None and ambiguity_resolution != cfg.ambiguity_resolution:
+        from dataclasses import replace
+
+        cfg = replace(cfg, ambiguity_resolution=bool(ambiguity_resolution))
     if campaign is None:
         campaign = default_campaign(cfg.systems) if ac.upper() == "COD" else "OPS"
-    files = dl.ppp_products(date, ac, campaign, solution)
+    files = dl.ppp_products(date, ac, campaign, solution, ambiguity_resolution=cfg.ambiguity_resolution)
     obs_path = obs if obs is not None else dl.obs(station, date)
     gpt = None
     if troposphere == "gpt2w":
@@ -181,7 +216,7 @@ def ppp_auto(
         raise ValueError("troposphere must be 'gpt2w' or 'niell'")
     sol = ppp_files(
         obs_path, files["sp3"], files.get("clk"), files.get("antex"), files.get("bias"), files.get("erp"),
-        blq=blq, config=cfg, gpt=gpt,
+        blq=blq, config=cfg, gpt=gpt, attitude=files.get("attitude"), satellite_antex=files.get("satellite_antex"),
     )
     sol.info["products"] = f"{ac.upper()} {campaign} {solution}"
     return sol

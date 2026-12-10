@@ -51,6 +51,7 @@ _LONG = {
     "snx": ("SOL", "SNX"),
     "ionex": ("GIM", "INX"),
     "tro": ("TRO", "TRO"),
+    "att": ("ATT", "OBX"),
 }
 # product type -> legacy short-name extensions (in order of preference)
 _SHORT = {
@@ -66,6 +67,7 @@ _SHORT = {
 _SAMPLING = {
     "sp3": ("05M", "15M", "01M", "10M"),
     "clk": ("30S", "05S", "05M"),
+    "att": ("30S", "15M", "05M"),
 }
 
 
@@ -260,7 +262,7 @@ class Downloader:
         ----------
         kind : ``"sp3"``, ``"clk"``, ``"erp"``, ``"bia"`` (observable-specific
             biases), ``"dcb"`` (CAS differential code biases), ``"snx"``,
-            ``"ionex"`` or ``"tro"``
+            ``"ionex"``, ``"tro"`` or ``"att"`` (attitude quaternions, ORBEX)
         ac : analysis centre, e.g. ``"IGS"``, ``"COD"``
         campaign : ``"OPS"`` (operational) or ``"MGX"`` (multi-GNSS)
         solution : ``"FIN"`` (final), ``"RAP"`` (rapid) or ``"ULT"`` (ultra-rapid)
@@ -307,6 +309,7 @@ class Downloader:
                 "snx": [("01D", "01D")],
                 "ionex": [("01D", "01H"), ("01D", "02H")],
                 "tro": [("01D", "01H"), ("01D", "02H")],
+                "att": [("01D", "30S"), ("01D", "15M")],
             }[kind]
             urls = []
             for b in base:
@@ -414,10 +417,17 @@ class Downloader:
     # ------------------------------------------------------------------
     # auxiliary files
     # ------------------------------------------------------------------
-    def antex(self, date=None, name: Optional[str] = None) -> Path:
+    def antex(self, date=None, name: Optional[str] = None, archived: bool = False) -> Path:
         """IGS ANTEX file matching the reference frame of the products of
         ``date`` (``igs20`` since GPS week 2238, ``igs14`` since week 1934,
-        ``igs08`` before), or the file given by ``name``."""
+        ``igs08`` before), or the file given by ``name``.
+
+        By default the current file of the frame is returned.  With
+        ``archived=True`` the version that was in use at ``date`` is taken
+        from the IGS archive (e.g. ``igs20_2309.atx``): satellite antenna
+        offsets are revised from time to time, and for ambiguity resolution
+        they have to be those the products were computed with.
+        """
         if name is None:
             if date is None:
                 name = "igs20"
@@ -425,11 +435,41 @@ class Downloader:
                 week = _date_parts(date)[2]
                 name = "igs20" if week >= 2238 else "igs14" if week >= 1934 else "igs08"
         name = name.lower().replace(".atx", "")
+        if archived and date is not None and "_" not in name:
+            hit = self._archived_antex(name, _date_parts(date)[2])
+            if hit is not None:
+                return hit
         urls = [f"{IGS_FILES}/station/general/{name}.atx.gz", f"{IGS_FILES}/station/general/{name}.atx"]
         hit = self._first_existing(urls, "antex")
         if hit is None:
             raise DownloadError(f"ANTEX file {name} not found")
         return hit
+
+    def _archived_antex(self, frame: str, week: int) -> Optional[Path]:
+        """Newest archived version of an ANTEX frame released up to ``week``."""
+        rx = re.compile(rf"{frame}_(\d{{4}})\.atx(\.gz)?", re.IGNORECASE)
+
+        def pick(names):
+            best = None
+            for n in names:
+                m = rx.fullmatch(n)
+                if m and int(m.group(1)) <= week and (best is None or int(m.group(1)) > best[0]):
+                    best = (int(m.group(1)), n)
+            return best
+
+        url = f"{IGS_FILES}/station/general/pcv_archive/"
+        best = None if self.offline else pick(self.http.list_dir(url))
+        if best is None:
+            # no listing (offline): the newest suitable version in the cache
+            d = self.cache_dir / "antex"
+            best = pick([p.name for p in d.iterdir()]) if d.is_dir() else None
+            if best is None:
+                return None
+        return self._first_existing([url + best[1]], "antex")
+
+    def attitude(self, date, ac="COD", campaign="OPS", solution="FIN") -> Path:
+        """Satellite attitude quaternions (ORBEX) of a product line."""
+        return self.product("att", date, ac, campaign, solution)
 
     def reference_frame(self, name: str = "IGS20") -> Path:
         """Reference frame station coordinates and velocities (``.ssc`` SINEX)."""
@@ -454,13 +494,16 @@ class Downloader:
         return self.fetch(f"{VMF}/codes/gpt2_{resolution}w.grd", "models")
 
     def ppp_products(
-        self, date, ac: str = "COD", campaign: str = "OPS", solution: str = "FIN"
+        self, date, ac: str = "COD", campaign: str = "OPS", solution: str = "FIN",
+        ambiguity_resolution: bool = False,
     ) -> Dict[str, object]:
         """Everything the PPP engine needs for one day.
 
         Returns a dictionary with the keys ``sp3`` (list of paths), ``clk``,
         ``erp``, ``bias`` and ``antex``; entries that are not available are
-        ``None`` (only the orbit is mandatory).
+        ``None`` (only the orbit is mandatory).  For ambiguity resolution
+        the satellite attitude (``attitude``) and the ANTEX version in use
+        at the time (``satellite_antex``) are fetched as well.
         """
         out: Dict[str, object] = {"sp3": self.sp3(date, ac, campaign, solution, neighbours=True)}
         for key, fn in (("clk", self.clk), ("erp", self.erp), ("bias", self.bias)):
@@ -472,4 +515,15 @@ class Downloader:
             out["antex"] = self.antex(date)
         except DownloadError:
             out["antex"] = None
+        if ambiguity_resolution:
+            for key, fn in (
+                ("attitude", lambda: self.attitude(date, ac, campaign, solution)),
+                ("satellite_antex", lambda: self.antex(date, archived=True)),
+            ):
+                try:
+                    out[key] = fn()
+                except DownloadError:
+                    out[key] = None
+            if out.get("satellite_antex") == out.get("antex"):
+                out["satellite_antex"] = None
         return out

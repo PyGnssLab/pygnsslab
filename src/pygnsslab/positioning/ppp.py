@@ -1,4 +1,4 @@
-"""Precise Point Positioning (float ambiguities, ionosphere-free combination).
+"""Precise Point Positioning (ionosphere-free combination).
 
 Undifferenced dual-frequency code and phase observations are processed
 epoch by epoch in an extended Kalman filter.  Estimated parameters:
@@ -13,11 +13,16 @@ epoch by epoch in an extended Kalman filter.  Estimated parameters:
 Modelled effects: precise orbits and clocks, satellite and receiver antenna
 phase centre offsets and variations, phase wind-up, relativistic clock and
 Shapiro corrections, Sagnac effect, hydrostatic troposphere, solid Earth
-tides, pole tide, ocean tide loading and satellite code biases.
+tides, pole tide, ocean tide loading and satellite code and phase biases.
 
 The troposphere is modelled with the GPT2w empirical model and the Vienna
 Mapping Function 1 when a GPT2w grid is supplied, otherwise with a standard
 atmosphere and the Niell mapping functions.
+
+Optionally a Rauch-Tung-Striebel smoother is run over the filter states,
+and the integer ambiguities are resolved (:mod:`.ambiguity`): the fixed
+solution of an epoch is derived from the float (filtered or smoothed) state
+of that epoch without feeding anything back into the filter.
 """
 
 from __future__ import annotations
@@ -42,6 +47,7 @@ from ..models.satellite import (
 )
 from ..orbits.sunmoon import sun_moon_ecef
 from ..preprocess.cycle_slip import SlipConfig, detect_clock_jumps, detect_cycle_slips, repair_clock_jumps
+from .ambiguity import ARConfig, Resolver, WidelaneArcs
 from .observables import SystemSignals, select_signals
 from .solution import PositionSolution
 from .spp import SPPConfig, spp
@@ -113,6 +119,12 @@ class PPPConfig:
     #: skip the smoother if it would need more than this much memory [bytes]
     smoothing_memory_limit: float = 2.0e9
 
+    # ---- ambiguity resolution ---------------------------------------------
+    #: resolve the integer ambiguities (PPP-AR); needs satellite phase biases
+    #: that are consistent with the clock product (e.g. CODE OSB files)
+    ambiguity_resolution: bool = False
+    ar: ARConfig = field(default_factory=ARConfig)
+
     # ---- quality control --------------------------------------------------
     #: repair millisecond receiver clock jumps that affect code and phase differently
     repair_clock_jumps: bool = True
@@ -141,10 +153,17 @@ class _Sys:
         self.lam_windup = self.a * C / f1 + self.b * C / f2
         self.slip = None
         self.usable = None
+        # wide-lane / narrow-lane quantities
+        self.lam_wl = C / (f1 - f2)
+        self.lam_nl = C / (f1 + f2)
+        self.beta = C * f2 / g                            # factor of N_WL in the IF ambiguity [m]
+        self.k_mw = 2.0 * f1 * f2 / g                     # effect of (d1 - d2) on the MW combination
         self.code_bias = np.zeros(sig.code.shape[1:])     # (n_sats, 2) [m]
-        self.sat_pco = np.zeros((sig.n_sats, 3))          # IF body-frame PCO
+        self.phase_bias = np.zeros(sig.code.shape[1:])    # (n_sats, 2) [m]
+        self.ar_ok = np.zeros(sig.n_sats, dtype=bool)     # all biases for integer ambiguities known
+        self.sat_pco = np.zeros((sig.n_sats, 2, 3))       # body-frame PCO per frequency
         self.sat_ant: List[Optional[object]] = [None] * sig.n_sats
-        self.rcv_pco_enu = np.zeros((sig.n_sats, 3))      # IF receiver PCO (E, N, U)
+        self.rcv_pco_enu = np.zeros((2, 3))               # receiver PCO per frequency (E, N, U)
         self.freq_codes = tuple(f"{sig.system}{int(b):02d}" for b in sig.bands)
 
 
@@ -165,6 +184,7 @@ def ppp(
     config: Optional[PPPConfig] = None,
     initial_position: Optional[np.ndarray] = None,
     gpt: Optional[GPT2w] = None,
+    attitude=None,
 ) -> PositionSolution:
     """Precise Point Positioning of one receiver.
 
@@ -185,6 +205,10 @@ def ppp(
     gpt : GPT2w model for the a priori hydrostatic delay and the VMF1
         mapping function; without it a standard atmosphere and the Niell
         mapping functions are used
+    attitude : satellite attitude quaternions
+        (:class:`~pygnsslab.io.orbex.Orbex`) of the product line; without
+        them the nominal yaw-steering attitude is used, which is wrong for
+        some satellites while they cross the Earth's shadow
 
     Returns
     -------
@@ -202,6 +226,7 @@ def ppp(
     sol = PositionSolution(obs.epochs, "ppp-" + cfg.mode)
     sol.info["mode"] = cfg.mode
     sol.info["troposphere"] = "GPT2w + VMF1" if gpt is not None else "standard atmosphere + Niell"
+    sol.info["attitude"] = "product quaternions" if attitude is not None else "nominal yaw steering"
     if n_ep == 0:
         return sol
     t_first = obs.epochs[0]
@@ -250,24 +275,33 @@ def ppp(
     all_sats = np.concatenate([s.sig.sats for s in systems])
     sol.info["satellites"] = all_sats
 
-    # ---- satellite code biases ---------------------------------------------
+    # ---- satellite code and phase biases -----------------------------------
     if bias is not None:
         for sy in systems:
             ref = _REFERENCE_CODES.get(sy.system, {})
             for j, sat in enumerate(sy.sig.sats):
+                n_osb = 0
                 for ib, band in enumerate(sy.sig.bands):
+                    pname = str(sy.sig.phase_names[j, ib])
+                    posb = bias.phase_osb(str(sat), pname, t_first) if pname else None
+                    if posb is not None:
+                        sy.phase_bias[j, ib] = posb
+                        n_osb += 1
                     name = str(sy.sig.code_names[j, ib])
                     if not name:
                         continue
                     osb = bias.code_osb(str(sat), name, t_first)
                     if osb is not None:
                         sy.code_bias[j, ib] = osb
+                        n_osb += 1
                         continue
                     target = ref.get(band)
                     if target and target != name:
                         d = bias.code_dsb(str(sat), name, target, t_first)
                         if d is not None:
                             sy.code_bias[j, ib] = d
+                # "no phase bias, no ambiguity resolution"
+                sy.ar_ok[j] = n_osb == 4
 
     # ---- antennas -----------------------------------------------------------
     rcv_ant = None
@@ -281,11 +315,12 @@ def ppp(
                     ant = antex.satellite(str(sat), t_first)
                     sy.sat_ant[j] = ant
                     if ant is not None:
-                        sy.sat_pco[j] = sy.a[j] * ant.pco(sy.freq_codes[0]) + sy.b[j] * ant.pco(sy.freq_codes[1])
-                if rcv_ant is not None:
-                    p1, p2 = rcv_ant.pco(sy.freq_codes[0]), rcv_ant.pco(sy.freq_codes[1])
-                    neu = sy.a[j] * p1 + sy.b[j] * p2
-                    sy.rcv_pco_enu[j] = (neu[1], neu[0], neu[2])
+                        sy.sat_pco[j, 0] = ant.pco(sy.freq_codes[0])
+                        sy.sat_pco[j, 1] = ant.pco(sy.freq_codes[1])
+            if rcv_ant is not None:
+                for f in (0, 1):
+                    neu = rcv_ant.pco(sy.freq_codes[f])
+                    sy.rcv_pco_enu[f] = (neu[1], neu[0], neu[2])
     delta = obs.header.antenna_delta          # height, east, north
     delta_enu = np.array([delta[1], delta[2], delta[0]])
 
@@ -339,6 +374,53 @@ def ppp(
         _reset(x, p, i, value, var)
         reset_now.add(int(i))
 
+    # ---- ambiguity resolution ----------------------------------------------
+    # satellites of one group share the receiver biases: same constellation
+    # and the same code and phase signals
+    amb_group = np.full(n_sat_total, -1)
+    amb_lam = np.zeros(n_sat_total)
+    amb_beta = np.zeros(n_sat_total)
+    group_names: List[str] = []
+    for sy in systems:
+        keys: Dict[tuple, int] = {}
+        for j in np.where(sy.ar_ok)[0]:
+            key = tuple(sy.sig.code_names[j]) + tuple(sy.sig.phase_names[j])
+            if key not in keys:
+                keys[key] = len(group_names)
+                group_names.append(sy.system + ":" + "/".join(key))
+            amb_group[sy.offset + j] = keys[key]
+            amb_lam[sy.offset + j] = sy.lam_nl[j]
+            amb_beta[sy.offset + j] = sy.beta[j]
+    ar_on = bool(cfg.ambiguity_resolution and (amb_group >= 0).sum() >= cfg.ar.min_fixed + 1)
+    wl_arcs = WidelaneArcs(n_sat_total, cfg.ar)
+    resolver = Resolver(cfg.ar)
+    fix_xyz = np.full((n_ep, 3), np.nan)
+    fix_cov = np.full((n_ep, 3, 3), np.nan)
+    fix_ztd = np.full(n_ep, np.nan)
+    fix_clk = np.full(n_ep, np.nan)                  # change of the receiver clock [m]
+    ar_n = np.zeros(n_ep, dtype=np.int16)
+    ar_ratio = np.full(n_ep, np.nan)
+    fix_last: Optional[tuple] = None
+
+    def resolve(k, xk, pk, ia, gi, arcs, stats, zhd):
+        """Fixed solution of epoch ``k`` from the float state ``xk, pk``."""
+        m = amb_group[gi] >= 0
+        if m.sum() <= cfg.ar.min_fixed:
+            return None
+        res = resolver.fix(
+            xk, pk, ia[m], gi[m], arcs[m], amb_group[gi[m]],
+            stats[0][m], stats[1][m], stats[2][m], amb_lam[gi[m]], amb_beta[gi[m]],
+        )
+        if res is None:
+            return None
+        fix_xyz[k] = res.x[:3]
+        fix_cov[k] = res.cov_position
+        fix_ztd[k] = zhd + res.x[i_zwd]
+        fix_clk[k] = res.x[i_clk] - xk[i_clk]
+        ar_n[k] = res.n_fixed
+        ar_ratio[k] = res.ratio
+        return res
+
     res_code = np.full((n_ep, n_sat_total), np.nan)
     res_phase = np.full((n_ep, n_sat_total), np.nan)
     elev = np.full((n_ep, n_sat_total), np.nan)
@@ -357,7 +439,7 @@ def ppp(
     for k in range(n_ep):
         t = obs.epochs[k]
         # ---- collect the observations of the epoch -------------------------
-        g_idx, p_if, l_if, isys_l = [], [], [], []
+        g_idx, p_if, l_if, isys_l, mwc_l = [], [], [], [], []
         for isys, sy in enumerate(systems):
             # remember slips also for epochs where the satellite is not usable
             sl = sy.slip[k]
@@ -367,9 +449,16 @@ def ppp(
             if ok.size == 0:
                 continue
             code = sy.sig.code[k, ok] - sy.code_bias[ok]
-            phase = sy.sig.phase[k, ok]
+            phase = sy.sig.phase[k, ok] - sy.phase_bias[ok]
             p_if.append(sy.a[ok] * code[:, 0] + sy.b[ok] * code[:, 1])
             l_if.append(sy.a[ok] * phase[:, 0] + sy.b[ok] * phase[:, 1])
+            if ar_on:
+                # Melbourne-Wuebbena combination [m]
+                f1, f2 = sy.sig.freq[ok, 0], sy.sig.freq[ok, 1]
+                mwc_l.append(
+                    (f1 * phase[:, 0] - f2 * phase[:, 1]) / (f1 - f2)
+                    - (f1 * code[:, 0] + f2 * code[:, 1]) / (f1 + f2)
+                )
             g_idx.append(sy.offset + ok)
             isys_l.append(np.full(ok.size, isys))
         if not g_idx:
@@ -378,6 +467,7 @@ def ppp(
         p_if = np.concatenate(p_if)
         l_if = np.concatenate(l_if)
         isys_a = np.concatenate(isys_l)
+        mwc = np.concatenate(mwc_l) if ar_on else None
         sats = all_sats[g_idx].tolist()
         loc = g_idx - np.array([systems[i].offset for i in isys_a])   # index within the system
 
@@ -431,6 +521,10 @@ def ppp(
         # ---- range corrections ---------------------------------------------
         corr = shapiro_delay(arp, prot) - C * sclk
         ex, ey, ez = nominal_attitude(prot, sun)
+        if attitude is not None:
+            qx, qy, qz = attitude.axes(sats, t)
+            m = np.isfinite(qx[:, 0]) & np.isfinite(qz[:, 0])
+            ex[m], ey[m], ez[m] = qx[m], qy[m], qz[m]
         e_enu = np.stack([np.cos(el) * np.sin(az), np.cos(el) * np.cos(az), np.sin(el)], axis=1)
         zen = np.pi / 2.0 - el
         nad = nadir_angle(arp, prot)
@@ -442,22 +536,28 @@ def ppp(
             if not m.any():
                 continue
             j = loc[m]
+            # antenna phase centre corrections of the two frequencies
+            dant = np.zeros((j.size, 2))
             if cfg.satellite_antenna:
-                pco = sy.sat_pco[j]
-                dvec = pco[:, 0:1] * ex[m] + pco[:, 1:2] * ey[m] + pco[:, 2:3] * ez[m]
-                corr[m] += np.sum(e[m] * dvec, axis=1)
-                pcv = np.zeros(j.size)
+                for f in (0, 1):
+                    pco = sy.sat_pco[j, f]
+                    dvec = pco[:, 0:1] * ex[m] + pco[:, 1:2] * ey[m] + pco[:, 2:3] * ez[m]
+                    dant[:, f] += np.sum(e[m] * dvec, axis=1)
+                nad_m = nad[m]
                 for ii, jj in enumerate(j):
                     ant = sy.sat_ant[jj]
                     if ant is not None:
-                        n_ang = nad[m][ii]
-                        pcv[ii] = sy.a[jj] * ant.pcv(sy.freq_codes[0], n_ang) + sy.b[jj] * ant.pcv(sy.freq_codes[1], n_ang)
-                corr[m] += pcv
+                        dant[ii, 0] += ant.pcv(sy.freq_codes[0], nad_m[ii])
+                        dant[ii, 1] += ant.pcv(sy.freq_codes[1], nad_m[ii])
             if rcv_ant is not None:
-                corr[m] -= np.sum(e_enu[m] * sy.rcv_pco_enu[j], axis=1)
-                v1 = rcv_ant.pcv(sy.freq_codes[0], zen[m], az[m])
-                v2 = rcv_ant.pcv(sy.freq_codes[1], zen[m], az[m])
-                corr[m] += sy.a[j] * v1 + sy.b[j] * v2
+                for f in (0, 1):
+                    dant[:, f] -= e_enu[m] @ sy.rcv_pco_enu[f]
+                    dant[:, f] += rcv_ant.pcv(sy.freq_codes[f], zen[m], az[m])
+            corr[m] += sy.a[j] * dant[:, 0] + sy.b[j] * dant[:, 1]
+            if ar_on:
+                # the antenna corrections do not cancel in the Melbourne-
+                # Wuebbena combination; wide-lane cycles from here on
+                mwc[m] = (mwc[m] - sy.k_mw[j] * (dant[:, 0] - dant[:, 1])) / sy.lam_wl[j]
             lam_w[m] = sy.lam_windup[j]
             sc = sy.scale[j] * np.sqrt(1.0 + 1.0 / np.maximum(np.sin(el[m]), 0.05) ** 2)
             code_sig[m] = cfg.code_sigma * cfg.code_factor.get(sy.system, 1.0) * sc
@@ -541,6 +641,7 @@ def ppp(
                 reset(n_fixed + gi, pre_phase[ii], cfg.ambiguity_sigma ** 2)
                 pending[gi] = False
                 amb_init[gi] = True
+                wl_arcs.restart(gi)
 
         # ---- measurement update with outlier rejection ----------------------
         x_pred, p_pred = x.copy(), p.copy()
@@ -604,6 +705,7 @@ def ppp(
                 gi = g_idx[ii]
                 _reset(x_pred, p_pred, n_fixed + gi, pre_phase[ii], cfg.ambiguity_sigma ** 2)
                 reset_now.add(int(n_fixed + gi))
+                wl_arcs.restart(gi)
                 n_reset += 1
         if not updated:
             x, p = x_pred, p_pred
@@ -617,20 +719,35 @@ def ppp(
         sol.rms[k] = float(np.sqrt(np.mean(post[nc:] ** 2))) if m_obs > nc else np.nan
         ztd[k] = zhd + x[i_zwd]
         zhd_ep[k] = zhd
+        tk_ns = int(t.astype("datetime64[ns]").astype(np.int64))
+        used = g_idx[idx[rows_p]]
+        last_used[used] = tk_ns
+        if ar_on:
+            wl_arcs.add(used, mwc[idx[rows_p]], tk_ns)
         if smoothing:
             # states that matter from here on: the fixed ones and the
             # ambiguities of the satellites tracked recently
-            tk_ns = int(t.astype("datetime64[ns]").astype(np.int64))
-            last_used[g_idx[idx[rows_p]]] = tk_ns
-            act = np.concatenate([fixed_idx, n_fixed + np.where(last_used >= tk_ns - gap_ns)[0]])
+            recent = np.where(last_used >= tk_ns - gap_ns)[0]
+            act = np.concatenate([fixed_idx, n_fixed + recent])
             carried = np.array([int(i) not in reset_now for i in act])
             ix = np.ix_(act, act)
-            store.append((k, act, x[act].copy(), p[ix].copy(), x_pred[act].copy(), p_pred[ix].copy(), carried))
+            store.append((
+                k, act, x[act].copy(), p[ix].copy(), x_pred[act].copy(), p_pred[ix].copy(), carried,
+                wl_arcs.arc[recent].copy(),
+            ))
             store_bytes += 16.0 * act.size * act.size
             if store_bytes > cfg.smoothing_memory_limit:
                 smoothing = False
                 store.clear()
                 sol.info["smoothing_skipped"] = "memory limit exceeded"
+        elif ar_on:
+            # fixed solution from the float state; in static mode the
+            # ambiguities of satellites that have set still carry
+            # information, an epoch-wise position only depends on those of
+            # the satellites tracked at the epoch
+            gi = np.where(amb_init & ~pending)[0] if cfg.mode == "static" else np.sort(used)
+            res = resolve(k, x, p, n_fixed + gi, gi, wl_arcs.arc[gi], wl_arcs.current(gi), zhd)
+            fix_last = (res.x[:3].copy(), res.cov_position.copy()) if res is not None else None
         reset_now.clear()
         for isys, sy in enumerate(systems):
             if (isys_a[idx] == isys).any():
@@ -648,10 +765,55 @@ def ppp(
             pass
 
     forward_final = (x[:3].copy(), p[:3, :3].copy()) if sol.valid.any() else None
-    if smoothing and len(store) > 1:
+    smoothed = bool(smoothing and len(store) > 1)
+    if smoothed:
         sol.info["forward_xyz"] = sol.xyz.copy()
-        _rts_smooth(store, sol, ztd, zhd_ep, i_clk, isb_col, i_zwd, [s_.system for s_ in systems])
-    sol.info["smoothed"] = bool(smoothing and len(store) > 1)
+        wl_arcs.close()
+        names = [s_.system for s_ in systems]
+        for k, act, xs, ps, arcs in _rts_smooth(store):
+            sol.xyz[k] = xs[:3]
+            sol.cov[k] = ps[:3, :3]
+            sol.sigma[k] = np.sqrt(np.maximum(np.diag(ps[:3, :3]), 0.0))
+            ztd[k] = zhd_ep[k] + xs[i_zwd]
+            for isys, name in enumerate(names):
+                if np.isfinite(sol.clock[name][k]):
+                    c = isb_col[isys]
+                    sol.clock[name][k] = xs[i_clk] + (xs[c] if c >= 0 else 0.0)
+            if ar_on:
+                # fixed solution from the smoothed state, with the wide lanes
+                # of the complete arcs
+                gi = act[n_fixed:] - n_fixed
+                ia = np.arange(n_fixed, act.size)
+                if cfg.mode != "static":
+                    m = np.isfinite(res_phase[k, gi])        # tracked at this epoch
+                    gi, ia, arcs = gi[m], ia[m], arcs[m]
+                resolve(k, xs, ps, ia, gi, arcs, wl_arcs.lookup(gi, arcs), zhd_ep[k])
+    sol.info["smoothed"] = smoothed
+    if ar_on:
+        fixed = np.isfinite(fix_xyz[:, 0]) & sol.valid
+        sol.info["float_xyz"] = sol.xyz.copy()
+        sol.info["float_sigma"] = sol.sigma.copy()
+        sol.xyz[fixed] = fix_xyz[fixed]
+        sol.cov[fixed] = fix_cov[fixed]
+        sol.sigma[fixed] = np.sqrt(np.maximum(np.diagonal(fix_cov[fixed], axis1=1, axis2=2), 0.0))
+        ztd[fixed] = fix_ztd[fixed]
+        for name in sol.clock:
+            sol.clock[name][fixed] += fix_clk[fixed]
+        sol.extra["fixed"] = fixed
+        sol.extra["n_fixed"] = ar_n
+        sol.extra["ratio"] = ar_ratio
+        n_valid = int(sol.valid.sum())
+        sol.info["ambiguity_resolution"] = {
+            "fixed_epochs": int(fixed.sum()),
+            "fix_rate": float(fixed.sum() / n_valid) if n_valid else 0.0,
+            "groups": group_names,
+            "searches": resolver.n_searches,
+        }
+    elif cfg.ambiguity_resolution:
+        sol.info["ambiguity_resolution"] = {
+            "fixed_epochs": 0, "fix_rate": 0.0, "groups": group_names,
+            "note": "no satellite phase biases for the signals used",
+        }
     sol.extra["ztd"] = ztd
     sol.info["gradients"] = bool(gradients)
     sol.residuals = {
@@ -663,23 +825,32 @@ def ppp(
     sol.info["a_priori"] = x0
     if cfg.mode == "static" and forward_final is not None:
         sol.final_xyz, sol.final_cov = forward_final
+        if ar_on:
+            sol.info["float_final_xyz"] = forward_final[0]
+            sol.info["final_fixed"] = fix_last is not None
+            if fix_last is not None:
+                sol.final_xyz, sol.final_cov = fix_last
     return sol
 
 
-def _rts_smooth(store, sol, ztd, zhd_ep, i_clk, isb_col, i_zwd, system_names) -> None:
+def _rts_smooth(store):
     """Rauch-Tung-Striebel smoother over the stored filter states.
 
     Each entry of ``store`` holds, for one epoch, the indices of the states
     kept, the filtered state and covariance, the predicted state and
-    covariance (after all re-initialisations) and a mask of the states that
-    were carried over from the previous epoch.  States that were
-    re-initialised (receiver clock, kinematic position, new ambiguities)
-    receive no information from their own past, only through their
-    correlation with the carried ones.
+    covariance (after all re-initialisations), a mask of the states that
+    were carried over from the previous epoch and the arc numbers of the
+    ambiguities.  States that were re-initialised (receiver clock, kinematic
+    position, new ambiguities) receive no information from their own past,
+    only through their correlation with the carried ones.
+
+    Yields ``(epoch index, state indices, state, covariance, arc numbers)``
+    from the last epoch to the first.
     """
-    k_next, act_next, xs, ps, xp_next, pp_next, carried_next = store[-1]
+    k_next, act_next, xs, ps, xp_next, pp_next, carried_next, arcs = store[-1]
+    yield k_next, act_next, xs, ps, arcs
     for n in range(len(store) - 2, -1, -1):
-        k, act, xf, pf, xp, pp, carried = store[n]
+        k, act, xf, pf, xp, pp, carried, arcs = store[n]
         # states present at both epochs and carried over into the later one
         pos_next = {int(i): j for j, i in enumerate(act_next)}
         a, b = [], []
@@ -689,24 +860,22 @@ def _rts_smooth(store, sol, ztd, zhd_ep, i_clk, isb_col, i_zwd, system_names) ->
                 a.append(j)
                 b.append(jn)
         if a:
+            # the re-initialised states of the later epoch are independent of
+            # the earlier one, so only the block of the carried states enters
+            # (inverting the full matrix with its huge prior variances would
+            # ruin the covariance of the ambiguities after many steps)
+            bb = np.ix_(b, b)
+            pb = pp_next[bb]
             try:
-                inv = np.linalg.inv(pp_next)
+                gain = np.linalg.solve(pb, pf[:, a].T).T
             except np.linalg.LinAlgError:
-                inv = np.linalg.pinv(pp_next)
-            gain = pf[:, a] @ inv[b, :]
-            x_new = xf + gain @ (xs - xp_next)
-            p_new = pf + gain @ (ps - pp_next) @ gain.T
+                gain = pf[:, a] @ np.linalg.pinv(pb)
+            x_new = xf + gain @ (xs[b] - xp_next[b])
+            p_new = pf + gain @ (ps[bb] - pb) @ gain.T
             p_new = 0.5 * (p_new + p_new.T)
         else:
             x_new, p_new = xf, pf
-        sol.xyz[k] = x_new[:3]
-        sol.cov[k] = p_new[:3, :3]
-        sol.sigma[k] = np.sqrt(np.maximum(np.diag(p_new[:3, :3]), 0.0))
-        ztd[k] = zhd_ep[k] + x_new[i_zwd]
-        for isys, name in enumerate(system_names):
-            if np.isfinite(sol.clock[name][k]):
-                c = isb_col[isys]
-                sol.clock[name][k] = x_new[i_clk] + (x_new[c] if c >= 0 else 0.0)
+        yield k, act, x_new, p_new, arcs
         k_next, act_next, xs, ps, xp_next, pp_next, carried_next = k, act, x_new, p_new, xp, pp, carried
 
 

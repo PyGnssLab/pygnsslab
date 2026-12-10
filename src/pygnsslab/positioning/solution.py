@@ -134,7 +134,12 @@ class PositionSolution:
                 ]
                 if enu is not None:
                     row += [f"{enu[i, 0]:.4f}", f"{enu[i, 1]:.4f}", f"{enu[i, 2]:.4f}"]
-                row += [f"{self.extra[k][i]:.5f}" for k in extra]
+                for k in extra:
+                    val = self.extra[k][i]
+                    if self.extra[k].dtype.kind in "biu":
+                        row.append(str(int(val)))
+                    else:
+                        row.append(f"{val:.5f}")
                 fh.write(",".join(row) + "\n")
 
     def summary(self, reference=None) -> str:
@@ -150,6 +155,14 @@ class PositionSolution:
             s = np.sqrt(np.diag(self.final_cov))
             lines.append(f"  formal sigma  {s[0]:.4f} {s[1]:.4f} {s[2]:.4f} m")
         lines.append(f"  satellites per epoch: mean {self.n_sat[v].mean():.1f}, min {self.n_sat[v].min()}")
+        ar = self.info.get("ambiguity_resolution")
+        if ar is not None:
+            text = f"  ambiguity resolution: {ar['fixed_epochs']} epochs fixed ({100.0 * ar['fix_rate']:.1f} %)"
+            if "final_fixed" in self.info:
+                text += f", final position {'fixed' if self.info['final_fixed'] else 'float'}"
+            if ar.get("note"):
+                text += f" - {ar['note']}"
+            lines.append(text)
         if reference is not None:
             ref = np.asarray(reference, dtype=float)
             rl, ro, _ = ecef_to_geodetic(ref)

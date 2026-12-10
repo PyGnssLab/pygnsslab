@@ -1,0 +1,301 @@
+"""Integer ambiguity resolution for PPP (PPP-AR).
+
+The float PPP filter estimates one ionosphere-free ambiguity per satellite
+arc.  With satellite phase biases that are consistent with the clock
+product (e.g. the CODE OSB files) the between-satellite single differences
+of these ambiguities consist of integers:
+
+1. the wide-lane ambiguity ``N1 - N2`` follows from the time average of the
+   Melbourne-Wuebbena combination of each arc,
+2. with the wide lane known, the ionosphere-free ambiguity
+   ``B = lam_NL * N1 + beta * N_WL`` yields the float narrow-lane ambiguity
+   ``N1`` (wavelength about 10.7 cm), which is resolved by integer least
+   squares (LAMBDA) with partial fixing and a ratio test,
+3. the float solution is conditioned on the resolved integer combinations.
+
+The fixed solution is derived from the float one at every epoch; nothing is
+fed back into the filter, so a wrong decision cannot propagate.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Dict, Optional, Tuple
+
+import numpy as np
+
+from .lambda_ar import LambdaError, partial_lambda
+
+
+@dataclass
+class ARConfig:
+    """Options of the ambiguity resolution."""
+
+    #: acceptance threshold of the ratio test (second best / best)
+    ratio: float = 3.0
+    #: required bootstrapped success rate of the set of narrow-lane
+    #: ambiguities that is fixed (partial ambiguity resolution)
+    success_rate: float = 0.99
+    #: smallest number of narrow-lane ambiguities that makes a fixed solution
+    min_fixed: int = 4
+    #: largest distance of a wide-lane ambiguity from an integer [cycles]
+    wl_tolerance: float = 0.25
+    #: largest standard deviation of the averaged Melbourne-Wuebbena
+    #: combination of an arc [wide-lane cycles]
+    wl_max_sigma: float = 0.10
+    #: shortest arc whose ambiguity is considered [s]
+    min_arc_time: float = 600.0
+    #: a partially fixed solution is accepted if its formal position sigma
+    #: does not exceed this factor times the sigma that fixing all candidate
+    #: ambiguities would give; otherwise the float solution is kept
+    max_sigma_factor: float = 1.1
+    #: noise floor of one Melbourne-Wuebbena value and correlation time used
+    #: for the standard deviation of the arc mean [cycles], [s]
+    mw_noise_floor: float = 0.15
+    mw_correlation_time: float = 30.0
+
+
+class WidelaneArcs:
+    """Running statistics of the Melbourne-Wuebbena combination per ambiguity arc."""
+
+    def __init__(self, n: int, cfg: ARConfig):
+        self.cfg = cfg
+        self.arc = np.zeros(n, dtype=np.int64)         # number of the current arc
+        self.count = np.zeros(n, dtype=np.int64)
+        self._ref = np.zeros(n)                        # first value (keeps the sums small)
+        self._s1 = np.zeros(n)
+        self._s2 = np.zeros(n)
+        self._t0 = np.zeros(n, dtype=np.int64)
+        self._t1 = np.zeros(n, dtype=np.int64)
+        #: statistics (mean, sigma, duration) of the arcs, current ones
+        #: included after :meth:`close`
+        self.finished: Dict[Tuple[int, int], Tuple[float, float, float]] = {}
+
+    def restart(self, i: int) -> None:
+        """A new ambiguity was set up for slot ``i``."""
+        if self.count[i] > 0:
+            self.finished[(int(i), int(self.arc[i]))] = self._one(i)
+        self.arc[i] += 1
+        self.count[i] = 0
+        self._s1[i] = self._s2[i] = 0.0
+
+    def add(self, idx: np.ndarray, values: np.ndarray, t_ns: int) -> None:
+        """Add the values [wide-lane cycles] of one epoch."""
+        for i, v in zip(idx, values):
+            if not np.isfinite(v):
+                continue
+            n = self.count[i]
+            if n == 0:
+                self._ref[i] = v
+                self._t0[i] = t_ns
+            elif n >= 5 and abs(v - self._ref[i] - self._s1[i] / n) > 2.0:
+                continue                                  # gross outlier of the code
+            dv = v - self._ref[i]
+            self._s1[i] += dv
+            self._s2[i] += dv * dv
+            self.count[i] = n + 1
+            self._t1[i] = t_ns
+
+    def _one(self, i: int) -> Tuple[float, float, float]:
+        n = int(self.count[i])
+        if n == 0:
+            return np.nan, np.inf, 0.0
+        mean = self._s1[i] / n
+        std = np.sqrt(max(self._s2[i] / n - mean * mean, 0.0))
+        span = (self._t1[i] - self._t0[i]) * 1e-9
+        n_eff = min(float(n), span / self.cfg.mw_correlation_time + 1.0)
+        sigma = max(std, self.cfg.mw_noise_floor) / np.sqrt(n_eff)
+        return float(self._ref[i] + mean), float(sigma), float(span)
+
+    def current(self, idx: np.ndarray):
+        """Mean, sigma and duration of the current arcs of the given slots."""
+        out = np.array([self._one(int(i)) for i in idx], dtype=float).reshape(-1, 3)
+        return out[:, 0], out[:, 1], out[:, 2]
+
+    def close(self) -> None:
+        """Make the statistics of the current arcs available in ``finished``."""
+        for i in np.where(self.count > 0)[0]:
+            self.finished[(int(i), int(self.arc[i]))] = self._one(int(i))
+
+    def lookup(self, idx: np.ndarray, arcs: np.ndarray):
+        """Statistics of whole arcs (after :meth:`close`)."""
+        nan = (np.nan, np.inf, 0.0)
+        out = np.array([self.finished.get((int(i), int(a)), nan) for i, a in zip(idx, arcs)], dtype=float)
+        out = out.reshape(-1, 3)
+        return out[:, 0], out[:, 1], out[:, 2]
+
+
+def _receiver_wl_bias(values: np.ndarray, sigma: np.ndarray, tol: float) -> float:
+    """Common fractional part of the wide-lane arc means of one receiver.
+
+    The offset with the largest number of values within ``tol`` of an
+    integer is refined by a weighted circular mean of these values.
+    """
+    w = 1.0 / np.maximum(sigma, 0.02) ** 2
+    frac = values - np.floor(values)
+    best, best_score = 0.0, -1.0
+    for b in np.arange(0.0, 1.0, 0.05):
+        r = frac - b
+        r -= np.round(r)
+        score = float(np.sum(w[np.abs(r) <= tol * 0.8]))
+        if score > best_score:
+            best, best_score = b, score
+    r = frac - best
+    r -= np.round(r)
+    m = np.abs(r) <= tol
+    if not m.any():
+        return best
+    ang = 2.0 * np.pi * frac[m]
+    return float(np.arctan2(np.sum(w[m] * np.sin(ang)), np.sum(w[m] * np.cos(ang))) / (2.0 * np.pi)) % 1.0
+
+
+@dataclass
+class FixResult:
+    """Fixed solution of one epoch."""
+
+    x: np.ndarray                 # conditioned state vector
+    cov_position: np.ndarray      # covariance of its first three elements
+    n_fixed: int                  # number of resolved narrow-lane combinations
+    n_candidates: int             # number of single-difference ambiguities tried
+    ratio: float
+    success_rate: float
+
+
+class Resolver:
+    """Derives the fixed solution of an epoch from the float filter state."""
+
+    def __init__(self, cfg: ARConfig):
+        self.cfg = cfg
+        self._key = None          # identification of the last ambiguity set
+        self._a = None            # its float narrow-lane values
+        self._z = None            # its Z-transformation (warm start)
+        self._constraints = None  # (zt, values, ratio, success) of the last set, or None
+        self.n_calls = 0
+        self.n_searches = 0
+
+    def fix(
+        self,
+        x: np.ndarray,
+        p: np.ndarray,
+        ia: np.ndarray,
+        ids: np.ndarray,
+        arcs: np.ndarray,
+        group: np.ndarray,
+        wl_mean: np.ndarray,
+        wl_sigma: np.ndarray,
+        duration: np.ndarray,
+        lam_nl: np.ndarray,
+        beta: np.ndarray,
+    ) -> Optional[FixResult]:
+        """Resolve the ambiguities of one epoch.
+
+        Parameters
+        ----------
+        x, p : float state and covariance; the position is ``x[:3]``
+        ia : indices of the candidate ambiguity states in ``x`` [m]
+        ids, arcs : satellite slot and arc number of each candidate
+        group : candidates of the same group share the receiver biases
+            (same constellation and signals)
+        wl_mean, wl_sigma, duration : statistics of the Melbourne-Wuebbena
+            combination of each arc [cycles, cycles, s]
+        lam_nl, beta : narrow-lane wavelength and wide-lane factor of each
+            candidate, ``B = lam_nl * N1 + beta * N_WL``
+        """
+        cfg = self.cfg
+        self.n_calls += 1
+        ok = np.isfinite(wl_mean) & (wl_sigma <= cfg.wl_max_sigma) & (duration >= cfg.min_arc_time)
+        var = p[ia, ia]
+        ok &= var > 0.0
+        rows_i, rows_r, dnwl = [], [], []
+        for g in np.unique(group[ok]):
+            m = np.where(ok & (group == g))[0]
+            if m.size < 2:
+                continue
+            bias = _receiver_wl_bias(wl_mean[m], wl_sigma[m], cfg.wl_tolerance)
+            v = wl_mean[m] - bias
+            nwl = np.round(v)
+            keep = np.abs(v - nwl) <= cfg.wl_tolerance
+            m, nwl = m[keep], nwl[keep]
+            if m.size < 2:
+                continue
+            r = int(np.argmin(var[m]))
+            for j in range(m.size):
+                if j != r:
+                    rows_i.append(m[j])
+                    rows_r.append(m[r])
+                    dnwl.append(nwl[j] - nwl[r])
+        n = len(rows_i)
+        if n < cfg.min_fixed:
+            return None
+        rows_i = np.array(rows_i)
+        rows_r = np.array(rows_r)
+        dnwl = np.array(dnwl)
+        lam = lam_nl[rows_i]
+        dm = np.zeros((n, ia.size))
+        ar = np.arange(n)
+        dm[ar, rows_i] = 1.0 / lam
+        dm[ar, rows_r] = -1.0 / lam
+        off = beta[rows_i] * dnwl / lam
+        xa = x[ia]
+        # single differences of the float values first: they are of the size
+        # of the receiver-satellite distance
+        a = (xa[rows_i] - xa[rows_r]) / lam - off
+
+        key = (tuple(int(i) for i in ids[rows_i]), tuple(int(i) for i in ids[rows_r]),
+               tuple(int(i) for i in arcs[rows_i]), tuple(int(i) for i in arcs[rows_r]), tuple(dnwl))
+        same_set = key == self._key
+        if not (same_set and self._a is not None and np.max(np.abs(a - self._a)) < 1e-4):
+            pa = p[np.ix_(ia, ia)]
+            q = dm @ pa @ dm.T
+            info: dict = {}
+            self.n_searches += 1
+            try:
+                res = partial_lambda(
+                    a, q, cfg.success_rate, cfg.ratio, cfg.min_fixed,
+                    z0=self._z if same_set else None, info=info,
+                )
+            except (LambdaError, np.linalg.LinAlgError):
+                res = None
+            self._key, self._a, self._z = key, a, info.get("z")
+            if res is None:
+                self._constraints = None
+            else:
+                zt, zfix, ratio, success = res
+                self._constraints = (zt, zfix + zt @ off, ratio, success)
+        if self._constraints is None:
+            return None
+        # integer combinations of the single differences -> of the candidates
+        zt, cvec, ratio, success = self._constraints
+        cm = zt @ dm
+        n_fix, n_cand = zt.shape[0], n
+        # condition the float solution on the integer combinations
+        pc = p[:, ia] @ cm.T
+        s = cm @ pc[ia]
+        try:
+            gain = np.linalg.solve(s, pc.T).T
+        except np.linalg.LinAlgError:
+            return None
+        # misclosure from single differences (see above)
+        w = zt_dot(cm, xa) - cvec
+        x_fix = x - gain @ w
+        cov = p[:3, :3] - gain[:3] @ pc[:3].T
+        cov = 0.5 * (cov + cov.T)
+        if not np.isfinite(x_fix).all() or np.any(np.diag(cov) < 0.0):
+            return None
+        if n_fix < n_cand:
+            # too few integers leave the position essentially float: compare
+            # with the precision all candidates together would give
+            pd = p[:3][:, ia] @ dm.T
+            try:
+                ideal = p[:3, :3] - pd @ np.linalg.solve(dm @ p[np.ix_(ia, ia)] @ dm.T, pd.T)
+            except np.linalg.LinAlgError:
+                return None
+            if np.trace(cov) > cfg.max_sigma_factor ** 2 * max(np.trace(ideal), 0.0):
+                return None
+        return FixResult(x_fix, cov, n_fix, n_cand, ratio, success)
+
+
+def zt_dot(cm: np.ndarray, xa: np.ndarray) -> np.ndarray:
+    """``cm @ xa`` for rows that sum to zero, evaluated on values reduced by
+    their mean so that the large common part cancels exactly."""
+    return cm @ (xa - xa.mean())

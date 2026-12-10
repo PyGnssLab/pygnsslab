@@ -58,13 +58,13 @@ def cmd_download(args) -> int:
         from .pipeline import default_campaign
 
         campaign = args.campaign or (default_campaign(args.systems) if args.ac.upper() == "COD" else "OPS")
-        files = dl.ppp_products(args.date, args.ac, campaign, args.solution)
+        files = dl.ppp_products(args.date, args.ac, campaign, args.solution, ambiguity_resolution=args.ar)
         for key, val in files.items():
             for p in val if isinstance(val, list) else [val]:
-                print(f"{key:6s} {p if p else '(not available)'}")
+                print(f"{key:15s} {p if p else '(not available)'}")
     elif what == "antex":
-        print(dl.antex(args.date))
-    elif what in ("sp3", "clk", "erp", "bia", "dcb", "snx", "ionex", "tro"):
+        print(dl.antex(args.date, archived=args.archived))
+    elif what in ("sp3", "clk", "erp", "bia", "dcb", "snx", "ionex", "tro", "att"):
         campaign = args.campaign or "OPS"
         print(dl.product(what, args.date, args.ac, campaign, args.solution))
     else:
@@ -180,7 +180,7 @@ def cmd_ppp(args) -> int:
 
     cfg = PPPConfig(
         systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
-        estimate_gradients=args.gradients, smoothing=args.smoothing,
+        estimate_gradients=args.gradients, smoothing=args.smoothing, ambiguity_resolution=args.ar,
     )
     target = args.target
     if Path(target).exists():
@@ -193,7 +193,10 @@ def cmd_ppp(args) -> int:
                     gpt = _downloader(args).gpt_grid()
                 except DownloadError:
                     gpt = None
-            sol = ppp_files(target, args.sp3, args.clk, args.antex, args.bias, args.erp, args.blq, cfg, gpt=gpt)
+            sol = ppp_files(
+                target, args.sp3, args.clk, args.antex, args.bias, args.erp, args.blq, cfg, gpt=gpt,
+                attitude=args.attitude, satellite_antex=args.sat_antex,
+            )
         else:
             from .io.rinex_obs import read_rinex_obs
 
@@ -215,6 +218,8 @@ def cmd_ppp(args) -> int:
         station, date = target, args.date
     print(f"products: {sol.info.get('products', 'user files')}   constellations: {sol.info.get('systems')}"
           f"   troposphere: {sol.info.get('troposphere')}")
+    if args.ar:
+        print(f"satellite attitude: {sol.info.get('attitude')}")
     return _finish(sol, args, station, date)
 
 
@@ -244,11 +249,15 @@ def build_parser() -> argparse.ArgumentParser:
                         help="compare with the CODE daily SINEX / IGS20 coordinates of the station")
 
     d = sub.add_parser("download", help="download data or products")
-    d.add_argument("what", help="obs, nav, products, antex, sp3, clk, erp, bia, dcb, snx, ionex or tro")
+    d.add_argument("what", help="obs, nav, products, antex, sp3, clk, erp, bia, dcb, snx, ionex, tro or att")
     d.add_argument("date", help="day, e.g. 2024-04-09 or '2024 100'")
     d.add_argument("-s", "--station", nargs="+", help="station id(s) for 'obs'")
     d.add_argument("--systems", default="G", help="constellations the products must cover")
     d.add_argument("--nav-version", type=int, default=3, choices=(2, 3, 4))
+    d.add_argument("--ar", action="store_true",
+                   help="'products': also fetch what ambiguity resolution needs (attitude, ANTEX of the time)")
+    d.add_argument("--archived", action="store_true",
+                   help="'antex': the file version that was in use at the date instead of the current one")
     product_opts(d)
     common(d)
     d.set_defaults(func=cmd_download)
@@ -309,6 +318,10 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--antex", help="ANTEX file")
     q.add_argument("--bias", nargs="+", help="bias file(s)")
     q.add_argument("--erp", nargs="+", help="Earth rotation parameter file(s)")
+    q.add_argument("--ar", action="store_true",
+                   help="resolve the integer ambiguities (needs satellite phase biases, e.g. CODE final products)")
+    q.add_argument("--attitude", nargs="+", help="satellite attitude file(s) (ORBEX)")
+    q.add_argument("--sat-antex", help="ANTEX file for the satellite antennas (the version the products refer to)")
     q.add_argument("--blq", help="ocean loading coefficients (BLQ)")
     q.add_argument("--troposphere", default="gpt2w", choices=("gpt2w", "niell"),
                    help="a priori model and mapping function (default: GPT2w + VMF1)")

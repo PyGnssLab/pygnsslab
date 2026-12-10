@@ -12,6 +12,7 @@ RINEX meteorological   :func:`read_rinex_met`                      :class:`MetDa
 RINEX clock            :func:`read_rinex_clk`                      :class:`ClockData`
 SP3 a/b/c/d            :func:`read_sp3`                            :class:`SP3`
 ANTEX                  :func:`read_antex`                          :class:`Antex`
+ORBEX (attitude)       :func:`read_orbex`                          :class:`Orbex`
 SINEX                  :func:`read_sinex`                          :class:`SinexSolution`
 SINEX_TRO              :func:`read_sinex_tro`                      :class:`TropoSolution`
 SINEX-BIAS, CODE DCB   :func:`read_bias`                           :class:`BiasData`
@@ -27,13 +28,14 @@ compressed files; the compression is detected from the content.
 
 from __future__ import annotations
 
-from .antex import Antenna, Antex, read_antex
+from .antex import Antenna, Antex, CombinedAntex, read_antex
 from .bias import BiasData, read_bias
 from .blq import read_blq
 from .common import FormatError, decompress_file, read_lines, read_text
 from .erp import ERP, read_erp, read_leap_seconds
 from .hatanaka import crx_to_rnx, crx_to_rnx_lines
 from .ionex import Ionex, read_ionex
+from .orbex import Orbex, read_orbex
 from .rinex_clk import ClockData, read_rinex_clk
 from .rinex_met import MetData, read_rinex_met
 from .rinex_nav import EphemerisTable, NavData, read_rinex_nav
@@ -43,7 +45,8 @@ from .sinex import SinexSolution, TropoSolution, read_sinex, read_sinex_blocks, 
 from .sp3 import SP3, read_sp3
 
 __all__ = [
-    "Antenna", "Antex", "BiasData", "ClockData", "ERP", "EphemerisTable", "FormatError", "Ionex",
+    "Antenna", "Antex", "BiasData", "ClockData", "CombinedAntex", "ERP", "EphemerisTable", "FormatError",
+    "Ionex", "Orbex", "read_orbex",
     "MetData", "NavData", "ObsData", "ObsHeader", "SP3", "SinexSolution", "TropoSolution",
     "crx_to_rnx", "crx_to_rnx_lines", "decompress_file", "detect_format", "read", "read_antex",
     "merge_obs", "read_bias", "read_blq", "read_erp", "read_ionex", "read_leap_seconds", "read_lines",
@@ -57,7 +60,7 @@ def detect_format(path) -> str:
 
     Returns one of ``"rinex_obs"``, ``"rinex_nav"``, ``"rinex_met"``,
     ``"rinex_clk"``, ``"sp3"``, ``"antex"``, ``"sinex"``, ``"sinex_tro"``,
-    ``"bias"``, ``"ionex"``, ``"erp"``, ``"blq"`` or ``"unknown"``.
+    ``"bias"``, ``"ionex"``, ``"erp"``, ``"blq"``, ``"orbex"`` or ``"unknown"``.
     """
     import gzip
 
@@ -97,6 +100,8 @@ def detect_format(path) -> str:
         return "sinex_tro"
     if first.startswith("%=BIA"):
         return "bias"
+    if first.startswith("%=ORBEX"):
+        return "orbex"
     if first.startswith("#") and len(first) > 2 and first[1] in "abcd" and first[2] in "PV":
         return "sp3"
     if first.startswith("$$"):
@@ -116,6 +121,7 @@ _READERS = {
     "rinex_clk": read_rinex_clk,
     "sp3": read_sp3,
     "antex": read_antex,
+    "orbex": read_orbex,
     "sinex": read_sinex,
     "sinex_tro": read_sinex_tro,
     "bias": read_bias,
