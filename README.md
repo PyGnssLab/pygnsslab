@@ -26,6 +26,9 @@ PPP-STATIC solution: 2880 of 2880 epochs solved
 That position is 3.8 mm (3D) from the CODE daily SINEX coordinates of the
 station; see [Validation](#validation).
 
+The [user guide](docs/guide.md) goes through every part with runnable
+examples.
+
 ## Installation
 
 ```bash
@@ -87,8 +90,9 @@ dl.product("sp3", "2010-04-10", ac="IGS")    # legacy name: igs15786.sp3.Z
 ### Positioning (`pygnsslab.positioning`)
 
 **SPP** — epoch-wise weighted least squares on pseudoranges, broadcast or
-precise orbits, ionosphere-free or Klobuchar, Saastamoinen troposphere,
-one clock per constellation, outlier rejection, PDOP limit.
+precise orbits; ionosphere-free, Klobuchar or a global ionosphere map (IONEX)
+on one frequency; Saastamoinen troposphere, one clock per constellation,
+outlier rejection, PDOP limit.
 
 **PPP** — extended Kalman filter on undifferenced ionosphere-free code and
 phase observations:
@@ -117,7 +121,7 @@ phase observations:
   satellite; millisecond clock jumps
 * `pygnsslab.io.write_rinex_obs` — write observations as RINEX 3; with
   `ObsData.select()` this decimates, cuts and filters files and converts
-  RINEX 2 / Hatanaka input
+  RINEX 2 / Hatanaka input; `merge_obs` joins hourly or 15-minute files
 * `pygnsslab.plot` (needs matplotlib) — position time series, residuals
   against elevation, sky plots, zenith delay and a one-page report:
 
@@ -133,6 +137,7 @@ pygnsslab qc WTZR00DEU_R_20241000000_01D_30S_MO.crx.gz --satellites
 pygnsslab crx2rnx file.crx.gz
 pygnsslab convert file.crx.gz -o file_5min_GE.rnx --interval 300 --systems GE
 pygnsslab spp WTZR --date 2024-04-09
+pygnsslab spp WTZR --date 2024-04-09 --systems G --ionosphere ionex
 pygnsslab ppp WTZR --date 2024-04-09 --systems GE --compare --out wtzr.csv --plot wtzr.png
 pygnsslab ppp myfile.rnx --mode kinematic            # products are downloaded for the file's date
 pygnsslab ppp myfile.rnx --mode kinematic --no-smoothing --troposphere niell
@@ -261,7 +266,7 @@ values.
 ## Tests
 
 ```bash
-pytest                 # 79 tests, about 30 s, no network needed
+pytest                 # 82 tests, about 30 s, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
@@ -283,6 +288,7 @@ src/pygnsslab/
   plot.py        figures of the results (optional, matplotlib)
   cli.py         the pygnsslab command
 examples/        validation script
+docs/            user guide (its code blocks are run by docs/check_guide.py)
 tests/           pytest suite and sample data
 ```
 
