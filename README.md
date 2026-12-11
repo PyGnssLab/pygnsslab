@@ -7,7 +7,10 @@ data and products from public archives, **reads** the common GNSS file
 formats, and **computes positions** with single point positioning (SPP),
 precise point positioning (PPP) with float or integer-fixed ambiguities
 (PPP-AR) and relative (baseline) positioning with double-difference
-ambiguity resolution, each static or kinematic, multi-GNSS.
+ambiguity resolution, each static or kinematic, multi-GNSS. Network RTK
+corrections (VRS, FKP, MAC) of a reference station network and an
+uncombined multi-frequency PPP-AR engine with an optional ionosphere-map
+constraint complete it.
 
 ```python
 from pygnsslab import pipeline
@@ -538,12 +541,13 @@ src/pygnsslab/
   orbits/        broadcast and precise ephemerides, Sun and Moon
   models/        troposphere, ionosphere, tides, satellite and antenna models
   preprocess/    cycle slip and clock jump detection, quality check
-  positioning/   observable selection, SPP, PPP, relative positioning, ambiguity resolution (LAMBDA),
-                 solution container
+  positioning/   observable selection, SPP, PPP (ionosphere-free and uncombined), relative positioning,
+                 network RTK corrections, ambiguity resolution (LAMBDA), solution container
   pipeline.py    high-level "download and process" functions
   plot.py        figures of the results (optional, matplotlib)
   cli.py         the pygnsslab command
 examples/        validation scripts (stations, sessions, a car drive from Zenodo)
+studies/         comparison studies with their scripts, results and reports
 docs/            user guide (its code blocks are run by docs/check_guide.py)
 tests/           pytest suite and sample data
 ```
