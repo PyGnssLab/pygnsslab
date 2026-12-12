@@ -33,7 +33,9 @@ resolved, which brings a 30-minute session to the 5 mm level horizontally;
 see [Validation](#validation).
 
 The [user guide](docs/guide.md) goes through every part with runnable
-examples.
+examples; [uncombined PPP](docs/guide.md#8-uncombined-ppp) and
+[network RTK](docs/guide.md#9-network-rtk) have their own sections. Changes
+between versions are listed in the [changelog](CHANGELOG.md).
 
 ## Installation
 
@@ -78,7 +80,7 @@ short names before), fetches the files into a local cache (`~/.pygnsslab` or
 
 | archive | content | login |
 |---|---|---|
-| BKG GNSS Data Center | daily observations (IGS, EUREF, MGEX), merged broadcast navigation, IGS combined products | no |
+| BKG GNSS Data Center | daily observations (IGS, EUREF, MGEX), merged broadcast navigation, IGS combined products, EPN daily combined coordinates (`euref_sinex`) | no |
 | CODE (AIUB) | final / rapid orbits, clocks, code and phase biases, attitude, ERP, daily SINEX, IONEX, troposphere; operational and MGEX solutions | no |
 | files.igs.org | ANTEX (current file and the archived versions), reference frame | no |
 | IERS | Earth orientation series, leap seconds | no |
@@ -157,6 +159,40 @@ code and phase observations:
   or standard atmosphere), solid Earth tides, cycle slip and outlier handling
   as in PPP
 
+**Uncombined PPP** (`positioning.ppp_uc`, `pipeline.ppp_uc_auto`,
+`pygnsslab ppp-uc`) — a second PPP engine on the undifferenced code and
+phase observations of two or three frequencies, without forming the
+ionosphere-free combination:
+
+* the slant ionospheric delay of every satellite is a filter state; a
+  global ionosphere map (IONEX) can constrain it
+* GPS, Galileo, BeiDou-3, QZSS on up to three frequencies (GPS L1/L2/L5,
+  Galileo E1/E5a/E5b, BeiDou B1I/B3I/B2a by default); receiver code bias of
+  the third frequency estimated
+* integer ambiguities of every frequency resolved at every epoch with the
+  all-frequency phase biases of the Wuhan products (LAMBDA, partial
+  fixing); one signal per band and constellation is chosen automatically
+  so that the satellites share their receiver biases
+* static or kinematic, forward filter; in our tests it converges more
+  slowly than the ionosphere-free engine (see Validation), it is the basis
+  for experiments with ionosphere corrections
+
+**Network RTK** (`positioning.network`, `pipeline.network_rtk_auto`,
+`pygnsslab nrtk`) — corrections of a network of reference stations with
+known coordinates for a rover inside it:
+
+* the ambiguities between the master and each auxiliary station are fixed
+  and held over the arcs; the remaining phase errors (ionosphere,
+  troposphere, orbits) per satellite are referred to a pivot satellite
+* three ways of providing them: **VRS** (observations of a virtual
+  reference station next to the rover, linear combination model),
+  **FKP** (area correction parameters: gradients of a plane through the
+  master) and **MAC** (master-auxiliary concept: interpolation in the
+  enclosing triangle)
+* the rover processes an ordinary baseline against the corrected base;
+  station coordinates are taken from the EPN daily solution, CODE or IGS20,
+  the signals are matched across receivers of different makers
+
 ### Quality check, editing and plots
 
 * `pygnsslab.preprocess.quality.quality_check` — data completeness, cycle
@@ -185,13 +221,19 @@ pygnsslab ppp WTZR --date 2024-04-09 --systems GE --compare --out wtzr.csv --plo
 pygnsslab ppp WTZR --date 2024-04-09 --systems GE --ar --compare    # integer ambiguities
 pygnsslab relative WTZZ WTZR --date 2024-04-09 --systems GE --compare   # baseline rover - base
 pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --out track.csv
+pygnsslab ppp-uc WTZR --date 2024-04-09 --systems GE --compare           # uncombined, three frequencies
+pygnsslab ppp-uc WTZR --date 2024-04-09 --mode kinematic --gim --start 2024-04-09T06:00:00 --end 2024-04-09T07:59:30
+pygnsslab nrtk MOPS --master BOLG --aux CIMO MSEL PRAT VLFR ENZA GARI --date 2025-11-27 \
+    --method fkp --start 2025-11-27T00:00:00 --end 2025-11-27T01:59:30 --compare   # network RTK
+pygnsslab nrtk rover.rnx --master BOLG --aux CIMO MSEL PRAT --date 2025-11-27 --method vrs --out track.csv
 pygnsslab ppp myfile.rnx --mode kinematic            # products are downloaded for the file's date
 pygnsslab ppp myfile.rnx --mode kinematic --no-smoothing --troposphere niell
 pygnsslab ppp myfile.rnx --sp3 a.sp3 --clk a.clk --antex igs20.atx   # or use your own files
 ```
 
 `--compare` prints the difference to the station's coordinates in the CODE
-daily SINEX solution (or the IGS20 frame), where available. With `--ar`:
+daily SINEX solution (or the EPN daily solution, or the IGS20 frame), where
+available. `pygnsslab <command> --help` lists all options. With `--ar`:
 
 ```
 products: COD OPS FIN   constellations: GE   troposphere: GPT2w + VMF1
@@ -505,17 +547,58 @@ interpolation reproduces withheld 5-minute nodes from 15-minute data to
 0.6 mm (median); the GPT2w implementation reproduces the published example
 values.
 
+**Uncombined PPP and network RTK.** Both were compared with the other
+methods in a study of 36 two-hour kinematic cold starts of the EPN station
+MOPS (Modena) in a network of seven EPN stations 23-136 km apart, 25-27
+November 2025 (report, scripts and data:
+[studies/po_valley_rtk_ppp](studies/po_valley_rtk_ppp/README.md)):
+
+| solution | time to first fix, median | converged (5 cm H, 10 cm U), median / 90 % | H / U RMS after convergence [cm] |
+|---|---|---|---|
+| RTK to the nearest station (35 km) | 12.8 min | 12.0 / 15.0 min | 0.8 / 1.6 |
+| network RTK, FKP (best of VRS, FKP, MAC) | **2.5 min** | 4.5 min / not within 2 h in 8 % | 1.0 / 1.9 |
+| PPP-AR, ionosphere-free | 8.8 min | **8.8 / 14.0 min** | 0.7 / 1.7 |
+| uncombined PPP-AR, 3 frequencies + GIM | 15.8 min | 15.3 / 21.0 min | 1.0 / 2.5 |
+
+Network RTK is the fastest in quiet hours and fails around midday, when the
+interpolated ionosphere of this sparse network is off by about 5 cm; the
+ionosphere-free PPP-AR is the most robust. The third frequency and the
+global ionosphere map did not shorten the convergence of the uncombined
+engine. A 24-hour static uncombined solution of WTZR (2024-04-09, GPS and
+Galileo on three frequencies, Wuhan products,
+`pygnsslab ppp-uc WTZR --date 2024-04-09 --systems GE --compare`) fixes
+98 % of the epochs and its final (float) position is 1.9 / -1.3 / 11.4 mm
+(E / N / U) from the CODE coordinates, against 1.6 / 1.1 / 3.3 mm with the
+ionosphere-free engine. In the car drive the uncombined engine fixes 2 % of
+the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
+9 % forward and 34 % smoothed
+(`python examples/kinematic_zenodo.py --no-ppp --uc`).
+
 ## Known limitations
 
 * Ambiguity resolution needs satellite phase biases that are consistent
   with the clocks (tested with the CODE final products, operational and
   MGEX, and the Wuhan all-frequency rapid products) and works for GPS,
   Galileo and, with the Wuhan products, BeiDou-3; GLONASS ambiguities stay
-  float. Only two frequencies per constellation are used (ionosphere-free),
-  not all frequencies the products support. It improves the horizontal components, in particular of short
-  sessions; the height of a 24 h solution is not improved (see Validation).
-  PPP uses the ionosphere-free combination of two frequencies; uncombined
-  or triple-frequency PPP is not implemented.
+  float. The ionosphere-free engine uses two frequencies per constellation;
+  three frequencies need the uncombined engine. Ambiguity resolution
+  improves the horizontal components, in particular of short sessions; the
+  height of a 24 h solution is not improved (see Validation).
+* Uncombined PPP (`ppp_uc`) has no smoother, no tropospheric gradients and
+  no ocean tide loading, and in static mode its final position is the float
+  state of the last epoch (the epoch-wise series is fixed). It converges
+  more slowly than the ionosphere-free engine in our tests; the global
+  ionosphere map is too coarse to help. GLONASS is not processed. Code
+  biases of all frequencies used are needed, so a third frequency without
+  biases in the products stays float.
+* Network RTK interpolates the corrections for one rover position per run
+  and does not extrapolate (the rover must be inside the network);
+  dual-frequency GPS, Galileo (BeiDou with `--bands`), no GLONASS;
+  corrections exist at the master's epochs only. It has been tested with
+  one network of EPN stations 23-136 km apart, where it is unreliable when
+  the ionosphere is active (around midday); the network processing is a
+  post-processing of daily files, not a real-time service, and the
+  corrections are not written as RTCM messages.
 * In static mode the epoch-wise fixed series uses the current arcs only; the
   final position uses all arcs of the session.
 * The smoother keeps the filter states of all epochs in memory (about 20 MB
@@ -531,7 +614,8 @@ values.
   estimating inter-frequency biases.
 * Relative positioning uses the original frequencies of a dual-frequency
   pair; it is validated up to 42 km. There is no ionosphere-free
-  long-baseline mode, no network adjustment and no moving base. GLONASS
+  long-baseline mode, no network adjustment (network RTK corrections, see
+  above, are something else) and no moving base. GLONASS
   double differences stay float. Baselines of more than a few kilometres in
   a city, with frequent signal blockages, are fixed only now and then.
 * Moving receivers were tested with one public data set (a car, see
@@ -557,7 +641,7 @@ values.
 ## Tests
 
 ```bash
-pytest                 # 119 tests, about 1 min, no network needed
+pytest                 # 144 tests, about 1 min, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 

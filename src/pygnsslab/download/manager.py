@@ -416,6 +416,30 @@ class Downloader:
         """Daily station coordinate solution (SINEX)."""
         return self.product("snx", date, ac, "OPS", "FIN")
 
+    def euref_sinex(self, date) -> Path:
+        """EPN (EUREF Permanent GNSS Network) daily combined coordinate
+        solution of a day (SINEX), from the BKG archive.
+
+        It holds the coordinates of the EPN stations, also of the many that
+        are not in the global solutions of CODE or the IGS, and is the
+        natural source of known coordinates for a reference station network
+        in Europe (:func:`pygnsslab.pipeline.station_coordinates`).  The
+        file name changed over the years (``EUR0OPSSNX``, ``EUR0OPSRAP``,
+        ``EUR0E03SNX`` ...); the final solution is preferred.
+        """
+        year, doy, week, _ = _date_parts(date)
+        pattern = rf"EUR0\w{{6}}_{year:04d}{doy:03d}0000_01D_01D_SOL\.SNX\.gz"
+
+        def rank(n: str):
+            order = ("OPSSNX", "OPSFIN", "OPSRAP")
+            key = n[4:10].upper()
+            return order.index(key) if key in order else len(order)
+
+        hit = self._from_listing([f"{BKG}/EUREF/products/{week:04d}/"], pattern, f"products/{week:04d}", rank)
+        if hit is None:
+            raise DownloadError(f"no EPN daily SINEX solution for {year} {doy:03d} at BKG")
+        return hit
+
     def ionex(self, date, ac="COD") -> Path:
         """Global ionosphere map (IONEX)."""
         return self.product("ionex", date, ac, "OPS", "FIN")

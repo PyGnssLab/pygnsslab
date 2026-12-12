@@ -8,7 +8,10 @@ Commands
 ``convert``   write an observation file as RINEX 3 (decimate, cut, select)
 ``crx2rnx``   decompress a Hatanaka (Compact RINEX) file
 ``spp``       single point positioning
-``ppp``       precise point positioning
+``ppp``       precise point positioning (ionosphere-free combination)
+``ppp-uc``    uncombined multi-frequency PPP(-AR), optionally with a global ionosphere map
+``relative``  baseline between two receivers (RTK in post-processing)
+``nrtk``      network RTK (VRS, FKP or MAC) from a reference station network
 """
 
 from __future__ import annotations
@@ -270,6 +273,167 @@ def cmd_relative(args) -> int:
     return _finish(sol, args, station, date)
 
 
+def _bands(items) -> dict:
+    """``["G125", "E157"]`` -> ``{"G": ("1", "2", "5"), "E": ("1", "5", "7")}``."""
+    out = {}
+    for it in items or ():
+        it = it.replace(":", "").replace("=", "").replace(",", "")
+        if len(it) < 3 or not it[0].isalpha() or not it[1:].isdigit():
+            raise ValueError(f"bands {it!r}: write the constellation letter and the band digits, e.g. G125")
+        out[it[0].upper()] = tuple(it[1:])
+    return out
+
+
+def cmd_ppp_uc(args) -> int:
+    from .pipeline import ppp_uc_auto, ppp_uc_files
+    from .positioning.ambiguity import ARConfig
+    from .positioning.ppp_uc import UCPPPConfig
+
+    kw = dict(systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
+              frequencies=args.frequencies, bands=_bands(args.bands), ambiguity_resolution=not args.float,
+              map_sigma_tecu=args.map_sigma, map_every_epoch=args.map_every_epoch)
+    if args.min_arc is not None:
+        kw["ar"] = ARConfig(min_arc_time=args.min_arc)
+    cfg = UCPPPConfig(**kw)
+    use_map = args.ionex or bool(args.gim)
+    target = args.target
+    window = args.start is not None or args.end is not None
+    if not Path(target).exists() and window:
+        if not args.date:
+            print("error: give an observation file, or a station id together with --date", file=sys.stderr)
+            return 2
+        target = str(_downloader(args).obs(target, args.date))
+    if Path(target).exists():
+        if window:
+            from .io.rinex_obs import read_rinex_obs
+
+            target = read_rinex_obs(target).select(start=args.start, end=args.end)
+            if target.n_epochs == 0:
+                print("error: no epochs between --start and --end", file=sys.stderr)
+                return 1
+        if args.sp3:
+            gpt = args.gpt
+            if gpt is None and args.troposphere == "gpt2w":
+                from .download import DownloadError
+
+                try:
+                    gpt = _downloader(args).gpt_grid()
+                except DownloadError:
+                    gpt = None
+            ionex = args.ionex
+            if args.gim and not ionex:
+                from .io.rinex_obs import read_rinex_obs
+
+                first = target.epochs[0] if not isinstance(target, str) else read_rinex_obs(target).epochs[0]
+                ionex = _downloader(args).ionex(first)
+            sol = ppp_uc_files(
+                target, args.sp3, args.clk, args.antex, args.bias, args.erp, cfg, gpt=gpt, attitude=args.attitude,
+                satellite_antex=args.sat_antex, ionex=ionex, uniform_signals=not args.any_signal,
+            )
+        else:
+            from .io.rinex_obs import read_rinex_obs
+
+            obs = target if not isinstance(target, str) else read_rinex_obs(target)
+            sol = ppp_uc_auto(
+                obs.header.station, obs.epochs[0], ac=args.ac, campaign=args.campaign, solution=args.solution,
+                config=cfg, downloader=_downloader(args), obs=obs, ionosphere_map=use_map,
+                troposphere=args.troposphere, uniform_signals=not args.any_signal,
+            )
+        station = sol.info.get("station")
+        date = sol.epochs[0] if sol.epochs.size else None
+    else:
+        if not args.date:
+            print("error: give an observation file, or a station id together with --date", file=sys.stderr)
+            return 2
+        sol = ppp_uc_auto(
+            target, args.date, ac=args.ac, campaign=args.campaign, solution=args.solution, config=cfg,
+            downloader=_downloader(args), ionosphere_map=use_map, troposphere=args.troposphere,
+            uniform_signals=not args.any_signal,
+        )
+        station, date = target, args.date
+    freqs = " ".join(f"{k}:{''.join(v)}" for k, v in sol.info.get("frequencies", {}).items())
+    print(f"products: {sol.info.get('products', 'user files')}   constellations: {sol.info.get('systems')}"
+          f"   bands: {freqs}   ionosphere map: {'yes' if sol.info.get('ionosphere_map') else 'no'}")
+    ar = sol.info.get("ambiguity_resolution")
+    if ar:
+        print(f"ambiguity groups: {' '.join(ar['groups'])}")
+    return _finish(sol, args, station, date)
+
+
+def cmd_nrtk(args) -> int:
+    from .pipeline import network_rtk_auto, network_rtk_files, station_coordinates
+    from .positioning.network import NetworkConfig, rover_config
+
+    bands = _bands(args.bands) or {"G": ("1", "2"), "E": ("1", "5")}
+    missing = [s for s in args.systems if s not in bands]
+    if missing:
+        print(f"error: no band pair for constellation(s) {''.join(missing)}; give e.g. --bands C26", file=sys.stderr)
+        return 2
+    cfg = NetworkConfig(systems=args.systems, bands=bands, elevation_mask=args.elevation, interval=args.interval)
+    rcfg = rover_config(systems=args.systems, mode=args.mode, elevation_mask=args.elevation, bands=bands,
+                        iono_sigma=args.iono_sigma, ambiguity_resolution=not args.float, interval=args.interval)
+    rpos = np.array(args.rover_position, dtype=float) if args.rover_position else None
+    files = [args.rover, args.master, *args.aux]
+    if all(Path(f).exists() for f in files):
+        from .io.rinex_obs import read_rinex_obs
+
+        rov = read_rinex_obs(args.rover)
+        date = rov.epochs[0] if rov.n_epochs else None
+        dl = None
+        nav = args.nav
+        if not nav and not args.sp3:
+            dl = _downloader(args)
+            nav = [dl.nav(date)]
+        antex = args.antex
+        if antex is None:
+            from .download import DownloadError
+
+            try:
+                antex = (dl or _downloader(args)).antex(date)
+            except DownloadError:
+                antex = None
+        master = read_rinex_obs(args.master)
+        aux = [read_rinex_obs(a) for a in args.aux]
+        names = [master.header.station] + [a.header.station for a in aux]
+        coords = args.coordinates or station_coordinates(names, date, _downloader(args))
+        sol = network_rtk_files(
+            rov, master, aux, coords, args.method, nav=nav, sp3=args.sp3, clk=args.clk, antex=antex, gpt=args.gpt,
+            config=cfg, rover_config=rcfg, rover_position=rpos, start=args.start, end=args.end,
+        )
+        station = sol.info.get("station")
+    else:
+        if not args.date:
+            print("error: give observation files, or station ids together with --date", file=sys.stderr)
+            return 2
+        rover_obs = args.rover if Path(args.rover).exists() else None
+        sol = network_rtk_auto(
+            args.rover, args.master, args.aux, args.date, args.method, config=cfg, rover_config=rcfg,
+            downloader=_downloader(args), coordinates=args.coordinates,
+            orbits="precise" if args.precise else "broadcast", troposphere=args.troposphere,
+            rover_obs=rover_obs, start=args.start, end=args.end, rover_position=rpos,
+        )
+        station, date = (None, sol.epochs[0] if sol.epochs.size else None) if rover_obs else (args.rover, args.date)
+    net = sol.info["network"]
+    print(f"network: master {net['master']}, auxiliaries {' '.join(net['auxiliaries'])}   method {args.method.upper()}"
+          f"   rover {net['distance_to_master_km']:.1f} km from the master")
+    if net.get("signals"):
+        groups = {}
+        per = dict(net["signals"])
+        if net.get("rover_signals") is not None:
+            per["rover"] = net["rover_signals"]
+        for name, sig in per.items():
+            text = "  ".join(f"{k}: {' '.join(v)}" for k, v in sig.items())
+            groups.setdefault(text, []).append(name)
+        for text, names in groups.items():
+            print(f"signals {' '.join(names)}: {text}")
+    for name, st in net["baselines"].items():
+        print(f"  {net['master']} - {name}: {st['length_km']:6.1f} km, ambiguities fixed "
+              f"{100.0 * st['fixed_fraction']:5.1f} %, position error {st['position_error_m'] * 1e3:6.1f} mm")
+    if net.get("mac_cell"):
+        print(f"MAC cell: {' - '.join(net['mac_cell'])}")
+    return _finish(sol, args, station, date)
+
+
 # ---------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
     from . import __version__
@@ -383,6 +547,45 @@ def build_parser() -> argparse.ArgumentParser:
     common(q)
     q.set_defaults(func=cmd_ppp)
 
+    u = sub.add_parser("ppp-uc", help="uncombined multi-frequency PPP with ambiguity resolution")
+    u.add_argument("target", help="RINEX observation file, or a station id (with --date)")
+    u.add_argument("--date", help="day to process when a station id is given")
+    u.add_argument("--systems", default="GE", help="constellations: G, E, C (BeiDou-3), J; default GE")
+    u.add_argument("--mode", default="static", choices=("static", "kinematic"))
+    u.add_argument("--frequencies", type=int, default=3, choices=(2, 3),
+                   help="frequencies per constellation (default 3 where the receiver tracks them)")
+    u.add_argument("--bands", nargs="+", metavar="SYS+BANDS",
+                   help="bands per constellation, e.g. G125 E157 C265 (default: these)")
+    u.add_argument("--elevation", type=float, default=7.0, help="elevation mask [deg]")
+    u.add_argument("--interval", type=float, default=None, help="decimate the observations to this interval [s]")
+    u.add_argument("--start", default=None, help="first epoch, e.g. 2024-04-09T06:00:00 (a cold start there)")
+    u.add_argument("--end", default=None, help="last epoch")
+    u.add_argument("--float", action="store_true", help="do not resolve the integer ambiguities")
+    u.add_argument("--min-arc", type=float, default=None,
+                   help="use an ambiguity for fixing after this many seconds (default 120)")
+    u.add_argument("--gim", action="store_true",
+                   help="constrain the slant ionospheric delays with the CODE global ionosphere map")
+    u.add_argument("--ionex", help="IONEX file to use as ionosphere constraint (implies --gim)")
+    u.add_argument("--map-sigma", type=float, default=3.0,
+                   help="minimum standard deviation of the map's vertical TEC [TECU] (default 3)")
+    u.add_argument("--map-every-epoch", action="store_true",
+                   help="apply the map constraint at every epoch, not only when a delay is set up")
+    u.add_argument("--any-signal", action="store_true",
+                   help="let the engine choose the signal per satellite instead of one per band and constellation")
+    u.add_argument("--sp3", nargs="+", help="orbit file(s); products are downloaded if omitted")
+    u.add_argument("--clk", nargs="+", help="clock file(s)")
+    u.add_argument("--antex", help="ANTEX file")
+    u.add_argument("--bias", nargs="+", help="bias file(s) with code and phase OSB of all frequencies used")
+    u.add_argument("--erp", nargs="+", help="Earth rotation parameter file(s)")
+    u.add_argument("--attitude", nargs="+", help="satellite attitude file(s) (ORBEX)")
+    u.add_argument("--sat-antex", help="ANTEX file for the satellite antennas (the version the products refer to)")
+    u.add_argument("--troposphere", default="gpt2w", choices=("gpt2w", "niell"))
+    u.add_argument("--gpt", help="GPT2w grid file (downloaded if omitted)")
+    product_opts(u)
+    output_opts(u)
+    common(u)
+    u.set_defaults(func=cmd_ppp_uc)
+
     r = sub.add_parser("relative", help="baseline between two receivers (double differences)")
     r.add_argument("rover", help="RINEX observation file of the rover, or a station id (with --date)")
     r.add_argument("base", help="RINEX observation file of the base station, or a station id")
@@ -404,6 +607,39 @@ def build_parser() -> argparse.ArgumentParser:
     output_opts(r)
     common(r)
     r.set_defaults(func=cmd_relative)
+
+    n = sub.add_parser("nrtk", help="network RTK (VRS, FKP or MAC) from a reference station network")
+    n.add_argument("rover", help="RINEX observation file of the rover, or a station id (with --date)")
+    n.add_argument("--master", required=True, help="master station: observation file or station id")
+    n.add_argument("--aux", nargs="+", required=True, help="auxiliary stations: observation files or station ids")
+    n.add_argument("--date", help="day to process when station ids are given")
+    n.add_argument("--method", default="vrs", choices=("vrs", "fkp", "mac"),
+                   help="vrs: virtual reference station; fkp: area correction parameters; "
+                        "mac: master-auxiliary concept (default vrs)")
+    n.add_argument("--systems", default="GE", help="constellations (default GE; GLONASS is not supported)")
+    n.add_argument("--bands", nargs="+", metavar="SYS+BANDS", help="band pair per constellation (default G12 E15)")
+    n.add_argument("--mode", default="kinematic", choices=("static", "kinematic"), help="motion of the rover")
+    n.add_argument("--elevation", type=float, default=10.0, help="elevation mask [deg]")
+    n.add_argument("--interval", type=float, default=None, help="decimate the observations to this interval [s]")
+    n.add_argument("--start", default=None, help="first epoch, e.g. 2025-11-27T08:00:00")
+    n.add_argument("--end", default=None, help="last epoch")
+    n.add_argument("--coordinates", help="SINEX file with the coordinates of the network stations "
+                                         "(default: EPN daily solution, CODE daily solution, IGS20)")
+    n.add_argument("--rover-position", nargs=3, type=float, metavar=("X", "Y", "Z"),
+                   help="approximate rover position for the corrections (default: single point position)")
+    n.add_argument("--iono-sigma", type=float, default=0.02,
+                   help="standard deviation of the ionosphere left after the corrections [m] (default 0.02)")
+    n.add_argument("--float", action="store_true", help="do not resolve the rover's integer ambiguities")
+    n.add_argument("--nav", nargs="+", help="broadcast navigation file(s); downloaded if omitted")
+    n.add_argument("--sp3", nargs="+", help="precise orbit file(s) instead of broadcast ephemerides")
+    n.add_argument("--clk", nargs="+", help="clock file(s) for --sp3")
+    n.add_argument("--precise", action="store_true", help="station mode: use CODE final orbits")
+    n.add_argument("--antex", help="ANTEX file (downloaded if omitted)")
+    n.add_argument("--troposphere", default="gpt2w", choices=("gpt2w", "niell"))
+    n.add_argument("--gpt", help="GPT2w grid file")
+    output_opts(n)
+    common(n)
+    n.set_defaults(func=cmd_nrtk)
     return p
 
 
