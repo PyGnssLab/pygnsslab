@@ -145,9 +145,28 @@ def test_station_coordinates_from_sinex(data, tmp_path):
         pipeline.station_coordinates(["ZIMM", "XXXX"], "2024-04-09", dl, sinex=data / "IGS20_sample.ssc.gz")
 
 
-def test_euref_sinex_names(tmp_path):
-    from tests.test_cli_download import FakeHttp
+class _Listing:
+    """Stands in for the HTTP client: serves directory listings."""
 
+    has_earthdata_login = False
+
+    def __init__(self, listings):
+        self.listings = listings
+
+    def list_dir(self, url):
+        return self.listings.get(url, [])
+
+    def fetch(self, url, dest, overwrite=False):
+        directory, name = url.rsplit("/", 1)
+        if name not in self.listings.get(directory + "/", []):
+            raise DownloadError(f"HTTP 404 for {url}")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(b"x")
+        return dest
+
+
+def test_euref_sinex_names(tmp_path):
+    FakeHttp = _Listing
     d = f"{mgr.BKG}/EUREF/products/2394/"
     names = ["EUR0OPSRAP_20253310000_01D_01D_SOL.SNX.gz", "EUR0OPSSNX_20253310000_01D_01D_SOL.SNX.gz",
              "EUR0OPSSNX_20253300000_01D_01D_SOL.SNX.gz", "EUR0OPSSNX_20253310000_07D_07D_SOL.SNX.gz"]
