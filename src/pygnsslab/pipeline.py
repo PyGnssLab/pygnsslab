@@ -260,6 +260,7 @@ def ppp_auto(
     blq=None,
     troposphere: str = "vmf3",
     ambiguity_resolution: Optional[bool] = None,
+    glonass_biases: Union[PathLike, Sequence[PathLike], None] = None,
 ) -> PositionSolution:
     """Download everything needed and run PPP for one station and day.
 
@@ -287,6 +288,12 @@ def ppp_auto(
         such as the Wuhan all-frequency or the CODE final ones.  The
         satellite attitude file and the ANTEX version of the time are
         downloaded in addition.
+    glonass_biases : SINEX-BIAS file(s) with GLONASS satellite phase biases
+        (:func:`glonass_biases`, estimated for the same day and product
+        line); they are read together with the biases of the product, so
+        that GLONASS ambiguities are fixed too (``config.glonass_ar``).
+        The GLONASS channel numbers missing in the observation header are
+        taken from the broadcast navigation file of the day.
     """
     dl = downloader or Downloader()
     cfg = config or PPPConfig(systems=systems, mode=mode)
@@ -298,13 +305,139 @@ def ppp_auto(
         date, cfg.systems, cfg.ambiguity_resolution, ac, campaign, solution, dl
     )
     obs_path = obs if obs is not None else dl.obs(station, date)
+    bias_files = _as_list(files.get("bias"))
+    if glonass_biases is not None:
+        bias_files = bias_files + _as_list(glonass_biases)
+    if "R" in cfg.systems:
+        obs_path = obs_path if isinstance(obs_path, ObsData) else read_rinex_obs(obs_path)
+        _fill_glonass_channels(obs_path, date, dl)
     gpt = troposphere_model(troposphere, date, dl)
     sol = ppp_files(
-        obs_path, files["sp3"], files.get("clk"), files.get("antex"), files.get("bias"), files.get("erp"),
+        obs_path, files["sp3"], files.get("clk"), files.get("antex"), bias_files or None, files.get("erp"),
         blq=blq, config=cfg, gpt=gpt, attitude=files.get("attitude"), satellite_antex=files.get("satellite_antex"),
     )
     sol.info["products"] = f"{ac} {campaign} {solution}"
     return sol
+
+
+def _fill_glonass_channels(obs: ObsData, date, dl: Downloader) -> None:
+    """Complete the GLONASS channel numbers of an observation header from
+    the broadcast navigation file of the day (headers often list only the
+    satellites tracked at the start of the file)."""
+    from .positioning.glonass import channel_table
+
+    try:
+        nav = read_rinex_nav(dl.nav(date))
+    except (DownloadError, OSError) as exc:
+        warnings.warn(f"no broadcast navigation file for the GLONASS channel numbers ({exc})")
+        return
+    obs.header.glonass_slots = channel_table(obs.header, nav)
+
+
+def _network_station(args):
+    """One station of :func:`glonass_biases` (module level for multiprocessing)."""
+    from .positioning.glonass_bias import station_arcs
+
+    station, date, files, channels, cfg, troposphere, cache = args
+    dl = Downloader(cache) if cache else Downloader()
+    try:
+        obs = read_rinex_obs(dl.obs(station, date))
+        obs.header.glonass_slots = {**channels, **obs.header.glonass_slots}
+        gpt = troposphere_model(troposphere, date, dl)
+        sol = ppp_files(
+            obs, files["sp3"], files.get("clk"), files.get("antex"), files.get("bias"), files.get("erp"), config=cfg,
+            gpt=gpt, attitude=files.get("attitude"), satellite_antex=files.get("satellite_antex"),
+        )
+    except Exception as exc:  # one bad station must not stop the network
+        return station, None, f"{type(exc).__name__}: {exc}"
+    arcs = station_arcs(sol, obs.header.station or station, obs.header.receiver_type)
+    if arcs is None:
+        return station, None, "no GLONASS arcs (or the GPS/Galileo fix failed)"
+    return station, arcs, None
+
+
+def glonass_biases(
+    date,
+    stations: Sequence[str],
+    ac: str = "WUM",
+    campaign: str = "MGX",
+    solution: str = "RAP",
+    step: float = 3600.0,
+    jobs: int = 1,
+    output: Optional[PathLike] = None,
+    window: float = 300.0,
+    downloader: Optional[Downloader] = None,
+    troposphere: str = "vmf3",
+    progress=None,
+):
+    """Estimate GLONASS satellite phase biases for PPP ambiguity resolution
+    from a network of stations (:mod:`pygnsslab.positioning.glonass_bias`).
+
+    Every station is processed with static 24 h PPP (GPS, GLONASS, Galileo;
+    GPS and Galileo fixed) with the product line ``ac, campaign, solution``,
+    which must have phase biases for GPS and Galileo; the GLONASS arcs of
+    all stations then give the satellite biases.  About 30 stations with
+    Septentrio, Leica or Javad receivers spread over a continent are
+    enough; 70 EPN stations were used in the validation
+    (``docs/glonass.md``).
+
+    Parameters
+    ----------
+    date : day to process
+    stations : station ids (``"WTZR"`` or ``"WTZR00DEU"``)
+    step : spacing of the narrow-lane bias knots [s]
+    jobs : stations processed in parallel (processes; on macOS and Windows
+        call this from under ``if __name__ == "__main__":``)
+    output : write the biases to this SINEX-BIAS file (``.gz`` compressed)
+    window : length of the bias windows in that file [s]
+    troposphere : a priori troposphere model (see :func:`troposphere_model`)
+    progress : called as ``progress(station, error_or_None)`` after each
+        station
+
+    Returns
+    -------
+    :class:`~pygnsslab.positioning.glonass_bias.GlonassBiases`; the
+    stations that failed are listed in ``info["failed"]``.
+    """
+    from .positioning.ambiguity import ARConfig
+    from .positioning.glonass import channel_table
+    from .positioning.glonass_bias import estimate_glonass_biases
+
+    dl = downloader or Downloader()
+    files = dl.ppp_products(date, ac, campaign, solution, ambiguity_resolution=True)
+    if files.get("bias") is None or files.get("clk") is None:
+        raise DownloadError(f"{ac} {campaign} {solution}: clock or bias file missing for {date}")
+    channels = channel_table(read_rinex_nav(dl.nav(date)))
+    # GLONASS float, GPS and Galileo fixed; a nearly constant inter-system
+    # bias ties the GLONASS arcs of different hours together
+    cfg = PPPConfig(systems="GER", mode="static", ambiguity_resolution=True, record_arcs=True, glonass_ar=False,
+                    isb_noise=1e-5, ar=ARConfig(min_arc_time=600.0))
+    cache = str(dl.cache_dir)
+    tasks = [(st, date, files, channels, cfg, troposphere, cache) for st in stations]
+    results = []
+    if jobs > 1:
+        import multiprocessing as mp
+
+        # the platform's default start method: "fork" on Linux works from
+        # any script; with "spawn" (macOS, Windows) the calling script needs
+        # an ``if __name__ == "__main__":`` guard
+        with mp.get_context().Pool(jobs) as pool:
+            for r in pool.imap_unordered(_network_station, tasks):
+                results.append(r)
+                if progress is not None:
+                    progress(r[0], r[2])
+    else:
+        for t in tasks:
+            r = _network_station(t)
+            results.append(r)
+            if progress is not None:
+                progress(r[0], r[2])
+    arcs = [r[1] for r in sorted(results, key=lambda r: r[0]) if r[1] is not None]
+    gb = estimate_glonass_biases(arcs, step=step, products=f"{ac.upper()}0{campaign.upper()}{solution.upper()}")
+    gb.info["failed"] = {r[0]: r[2] for r in results if r[1] is None}
+    if output is not None:
+        gb.write_sinex_bias(output, window=window)
+    return gb
 
 
 def spp_files(

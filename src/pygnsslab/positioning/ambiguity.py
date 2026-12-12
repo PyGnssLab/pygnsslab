@@ -95,11 +95,14 @@ class WidelaneArcs:
         #: statistics (mean, sigma, duration) of the arcs, current ones
         #: included after :meth:`close`
         self.finished: Dict[Tuple[int, int], Tuple[float, float, float]] = {}
+        #: first and last epoch [ns] of the arcs in :attr:`finished`
+        self.times: Dict[Tuple[int, int], Tuple[int, int]] = {}
 
     def restart(self, i: int) -> None:
         """A new ambiguity was set up for slot ``i``."""
         if self.count[i] > 0:
             self.finished[(int(i), int(self.arc[i]))] = self._one(i)
+            self.times[(int(i), int(self.arc[i]))] = (int(self._t0[i]), int(self._t1[i]))
         self.arc[i] += 1
         self.count[i] = 0
         self._s1[i] = self._s2[i] = 0.0
@@ -141,6 +144,7 @@ class WidelaneArcs:
         """Make the statistics of the current arcs available in ``finished``."""
         for i in np.where(self.count > 0)[0]:
             self.finished[(int(i), int(self.arc[i]))] = self._one(int(i))
+            self.times[(int(i), int(self.arc[i]))] = (int(self._t0[i]), int(self._t1[i]))
 
     def lookup(self, idx: np.ndarray, arcs: np.ndarray):
         """Statistics of whole arcs (after :meth:`close`)."""
@@ -268,6 +272,7 @@ class Resolver:
         duration: np.ndarray,
         lam_nl: np.ndarray,
         beta: np.ndarray,
+        fdma: Optional[Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = None,
     ) -> Optional[FixResult]:
         """Resolve the ambiguities of one epoch.
 
@@ -282,14 +287,26 @@ class Resolver:
             combination of each arc [cycles, cycles, s]
         lam_nl, beta : narrow-lane wavelength and wide-lane factor of each
             candidate, ``B = lam_nl * N1 + beta * N_WL``
+        fdma : GLONASS (PPP with :mod:`.glonass_bias`): per candidate the
+            channel number (NaN for the CDMA systems), the wide-lane integer
+            (resolved by the caller, with the receiver's channel-dependent
+            wide-lane bias), the datum integer and the narrow-lane
+            inter-frequency bias rate of its group [m per channel].  The
+            difference of two GLONASS candidates, reduced by
+            ``beta * N_WL`` and by :func:`.glonass.datum_offsets`, is an
+            integer multiple of the narrow-lane wavelength of the first.
         """
         cfg = self.cfg
         self.n_calls += 1
         ok = np.isfinite(wl_mean) & (wl_sigma <= cfg.wl_max_sigma) & (duration >= cfg.min_arc_time)
         var = p[ia, ia]
         ok &= var > 0.0
+        fd = np.zeros(ia.size, dtype=bool)
+        if fdma is not None:
+            channel, nwl_f, n0_f, rate_f = (np.asarray(v, dtype=float) for v in fdma)
+            fd = np.isfinite(channel)
         rows_i, rows_r, dnwl = [], [], []
-        for g in np.unique(group[ok]):
+        for g in np.unique(group[ok & ~fd]):
             m = np.where(ok & (group == g))[0]
             if m.size < 2:
                 continue
@@ -306,11 +323,36 @@ class Resolver:
                     rows_i.append(m[j])
                     rows_r.append(m[r])
                     dnwl.append(nwl[j] - nwl[r])
+        n_cdma = len(rows_i)
+        if fd.any():
+            okf = ok & fd & np.isfinite(nwl_f)
+            for g in np.unique(group[okf]):
+                m = np.where(okf & (group == g))[0]
+                if m.size < 2:
+                    continue
+                r = self._reference(int(g), ids[m], arcs[m], var[m])
+                for j in range(m.size):
+                    if j != r:
+                        rows_i.append(m[j])
+                        rows_r.append(m[r])
         if len(rows_i) < cfg.min_fixed:
             return None
-        rows_i = np.array(rows_i)
-        dnwl = np.array(dnwl)
-        return self._solve(x, p, ia, ids, arcs, rows_i, np.array(rows_r), lam_nl[rows_i], beta[rows_i] * dnwl, dnwl)
+        rows_i = np.array(rows_i, dtype=int)
+        rows_r = np.array(rows_r, dtype=int)
+        dnwl = np.array(dnwl, dtype=float)
+        offset = np.zeros(rows_i.size)
+        tag = np.zeros(rows_i.size)
+        offset[:n_cdma] = beta[rows_i[:n_cdma]] * dnwl
+        tag[:n_cdma] = dnwl
+        if rows_i.size > n_cdma:
+            from .glonass import datum_offsets
+
+            fi, fr = rows_i[n_cdma:], rows_r[n_cdma:]
+            offset[n_cdma:] = (beta[fi] * nwl_f[fi] - beta[fr] * nwl_f[fr]
+                               + datum_offsets(x[ia], lam_nl, n0_f, channel, fi, fr, rate_f))
+            # integers found with other wide lanes, datum or rate are not reused
+            tag[n_cdma:] = np.round(1e3 * (nwl_f[fi] - nwl_f[fr]) + rate_f[fi] * 1e4 + n0_f[fr] * 1e-3, 3)
+        return self._solve(x, p, ia, ids, arcs, rows_i, rows_r, lam_nl[rows_i], offset, tag)
 
     def fix_direct(
         self,

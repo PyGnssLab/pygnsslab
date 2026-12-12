@@ -1,9 +1,11 @@
 # GLONASS ambiguity resolution
 
 This page explains how pygnsslab fixes the integer ambiguities of GLONASS
-in relative positioning (baselines, RTK in post-processing), why GLONASS
-needs a treatment of its own, what each option does, and how well it works
-on real data. It also explains why GLONASS ambiguities stay float in PPP.
+in relative positioning (baselines, RTK in post-processing) and in PPP,
+why GLONASS needs a treatment of its own, what each option does, and how
+well it works on real data. For PPP, which needs GLONASS satellite phase
+biases that no analysis centre publishes, it also explains how pygnsslab
+estimates them from a network of stations.
 
 Contents
 
@@ -16,7 +18,7 @@ Contents
 7. [Results](#7-results)
 8. [Measured rates of receiver makes](#8-measured-rates-of-receiver-makes)
 9. [Recommendations](#9-recommendations)
-10. [PPP: why GLONASS stays float](#10-ppp-why-glonass-stays-float)
+10. [PPP: GLONASS ambiguities with network satellite biases](#10-ppp-glonass-ambiguities-with-network-satellite-biases)
 11. [Limitations](#11-limitations)
 12. [References](#12-references)
 
@@ -47,9 +49,21 @@ Contents
   within 0.3 mm per channel (Septentrio-Leica, Leica-Trimble,
   Trimble-Septentrio).
 * **PPP**: no analysis centre publishes GLONASS satellite phase biases
-  (checked on CDDIS: WUM, COD, GRG, GFZ, JAX, EMR, JGX, IGS), so GLONASS
-  ambiguities stay float in both PPP engines. See
-  [section 10](#10-ppp-why-glonass-stays-float).
+  (checked on CDDIS: WUM, COD, GRG, GFZ, JAX, EMR, JGX, IGS). pygnsslab
+  estimates them from a network of reference stations
+  (`pipeline.glonass_biases`, `pygnsslab glonass-biases`): wide-lane biases
+  constant over the day, narrow-lane biases as an hourly time series
+  (the GLONASS clocks of the products drift against integer clocks), and
+  writes them as a SINEX-BIAS file. With that file `ppp()` fixes GLONASS
+  too (`pygnsslab ppp --glonass-biases`), estimating the receiver's
+  wide-lane and narrow-lane inter-frequency bias rates on the way. On
+  stations that were not part of the network, Septentrio, Leica and Javad
+  receivers fix GLONASS in 92-99 % of the epochs (static, 24 h); Trimble
+  and Topcon mostly do not (their code biases are not linear in the
+  channel number). **But GLONASS integers do not improve PPP** over GLONASS
+  float ambiguities: same fix rate, time to first fix and accuracy in
+  kinematic 3 h sessions on two days, with and without Galileo, at 7° and
+  30° masks. See [section 10](#10-ppp-glonass-ambiguities-with-network-satellite-biases).
 
 ## 2. GLONASS frequencies
 
@@ -388,33 +402,320 @@ but a firmware update can change them.
 * Use `"zero"` only for receivers of the same make and firmware, and
   `"header"` only when the header records are known to be right (Leica,
   Septentrio and Javad in our tests, not Trimble).
+* **PPP**: process GLONASS (`systems="GER"`), it raises the fix rate and
+  shortens the time to the first fix; fixing its ambiguities with network
+  biases (section 10) is possible but brought no improvement in our tests,
+  so it is worth the extra network step only for experiments or where GPS
+  and Galileo alone are too few to fix.
 
-## 10. PPP: why GLONASS stays float
+## 10. PPP: GLONASS ambiguities with network satellite biases
+
+### 10.1 Why PPP needs biases of its own
 
 PPP fixes undifferenced ambiguities with satellite phase biases from an
-analysis centre: the phase biases make the satellite part of the
-ambiguities integer, consistent with the satellite clocks. For GLONASS no
-centre provides them. On CDDIS (checked for 2025-11-27 and 2026-10-12) the
-OSB files of WUM0MGXRAP (Wuhan, all-frequency rapid), COD0OPSFIN and
-COD0MGXFIN (CODE), EMR0MGXFIN (NRCan) and IGS0DEMFIN (IGS demonstration
-combination) contain GLONASS **code** biases only (`C1C`, `C1P`, `C2C`,
-`C2P`, Wuhan also `C3Q`, `C3X`), no `L1`/`L2` phase biases; those of
-GRG (CNES), GFZ0MGXRAP, JAX0MGXFIN and JGX0OPSFIN have no GLONASS records
-at all.
-Without them the GLONASS PPP ambiguities have no integer property and stay
-float (they still improve the float solution).
+analysis centre: they make the satellite part of the ambiguities integer,
+consistent with the satellite clocks. For GLONASS no centre provides them.
+On CDDIS (checked for 2025-11-27 and 2026-10-12) the OSB files of
+WUM0MGXRAP (Wuhan, all-frequency rapid), COD0OPSFIN and COD0MGXFIN (CODE),
+EMR0MGXFIN (NRCan) and IGS0DEMFIN (IGS demonstration combination) contain
+GLONASS **code** biases only (`C1C`, `C1P`, `C2C`, `C2P`, Wuhan also
+`C3Q`, `C3X`), no `L1`/`L2` phase biases; those of GRG (CNES), GFZ0MGXRAP,
+JAX0MGXFIN and JGX0OPSFIN have no GLONASS records at all. Without phase
+biases the GLONASS PPP ambiguities have no integer property and stay float.
 
-Making GLONASS PPP-AR possible would need GLONASS satellite phase biases
-of our own: estimated from a network of reference stations on top of the
-clock product used, together with an inter-frequency bias rate per station
-(the receiver-side problem of section 4 exists in PPP as well, and the
-wavelength problem of section 3 too, with the narrow-lane ambiguity). This
-is a product generation step of its own and not part of this version.
+pygnsslab therefore **estimates the GLONASS satellite phase biases itself**
+from a network of reference stations, on top of the product line used for
+PPP (by default the Wuhan rapid products, which also give the GPS, Galileo
+and BeiDou-3 biases), and writes them as a SINEX-BIAS file. PPP reads that
+file together with the biases of the product
+(`pipeline.ppp_auto(..., glonass_biases=...)`,
+`pygnsslab ppp --glonass-biases ...`) and then fixes GLONASS as well.
+
+### 10.2 The network estimate (`positioning.glonass_bias`)
+
+Every network station is processed with static 24 h PPP (GPS, GLONASS,
+Galileo) with GPS and Galileo fixed. For every GLONASS ambiguity arc this
+gives the mean Melbourne-Wübbena value `MW` (wide-lane cycles, product code
+biases applied) and the ionosphere-free float ambiguity `B` (m),
+conditioned on the fixed GPS/Galileo integers (a few millimetres). With
+`k` the channel number of the satellite:
+
+```
+MW                      = N_w + w_s    + a_r + c_r k              (1)
+(B - beta N_w) / lam_nl = N_1 + d_s(t) + o_r + e_r k / lam_nl     (2)
+```
+
+* `w_s`: wide-lane bias of satellite `s` (cycles), constant over the day;
+* `d_s(t)`: narrow-lane bias (narrow-lane cycles, about 10.6 cm). **It is
+  not constant**: the GLONASS clocks of the products are estimated with
+  float ambiguities, so their offset from an "integer" clock drifts by a
+  few hundredths of a cycle per hour. Stations that track a satellite at
+  the same time see the same fractional values (pairs of overlapping arcs
+  differ by 0.13 cycles RMS), stations that track it hours apart do not
+  (0.25 cycles, close to random). A daily constant per satellite leaves
+  0.16-0.17 cycles RMS, too much. `d_s(t)` is therefore modelled as
+  piecewise linear with knots every hour, and an arc measures its mean
+  over the arc;
+* `a_r, o_r`: receiver biases; `c_r` (wide-lane cycles per channel) and
+  `e_r` (m per channel): the receiver's inter-frequency bias rates
+  (section 4), estimated per station.
+
+(1) is solved first by alternating circular means (per receiver a grid
+search of the rate, then the offset; per satellite the bias), (2) then by
+least squares for the knots, offsets and rates, alternating with the
+choice of the nearest integers; arcs more than 0.25 cycles from an integer
+are dropped. The free directions (a common offset, a common rate, an
+integer per satellite) are fixed by the median rate of the Septentrio
+receivers (their GLONASS phase biases are nearly zero) and a zero mean of
+the knots. Two details matter:
+
+* the network PPP uses a nearly constant GLONASS inter-system bias
+  (`isb_noise=1e-5`); with the default random walk the GLONASS arcs of
+  different hours are not tied together (their differences 7-25 mm);
+* `w_s` is kept as fitted, not reduced to (-0.5, 0.5]: an integer added to
+  it shifts the narrow lane by `f2 / (f1 - f2)` = 3.5 cycles.
+
+The biases are written as phase OSBs of `L1C`, `L1P`, `L2C` and `L2P`
+(RINEX 3 aligns C and P phases), in windows of 5 minutes (the value at the
+middle of each window). With `c1 = d_s - beta w_s / lam_nl` and
+`c2 = c1 - w_s` (cycles), subtracting `c1 lam_1` and `c2 lam_2` from the
+phases removes `w_s` from (1) and `lam_nl d_s` from the ionosphere-free
+ambiguity. **The file is only valid with the clocks, orbits and code
+biases of the product line it was estimated with** (written in its
+header), and only for its day.
+
+```python
+from pygnsslab import pipeline
+
+# network: ~50 EPN/IGS stations, Septentrio/Leica/Javad receivers preferred
+gb = pipeline.glonass_biases("2026-10-13", stations, jobs=4,
+                             output="GLO_20262860.BIA.gz")
+print(gb.summary())        # residuals, receiver rates per station
+```
+
+```
+pygnsslab glonass-biases 2026-10-13 --station-file stations.txt -o GLO_20262860.BIA.gz --jobs 4
+```
+
+```
+GLONASS satellite biases: 20 satellites, 56 stations, 2307 of 2587 arcs
+  wide lane   residual RMS 0.121 cycles
+  narrow lane residual RMS 0.065 cycles (knots every 3600 s)
+  AQUI      LEICA GR30           WL rate -0.156 cyc/ch  NL rate  +22.4 mm/ch  arcs  38  NL rms 0.045
+  BFO1      SEPT POLARX5         WL rate -0.008 cyc/ch  NL rate   -0.1 mm/ch  arcs  27  NL rms 0.033
+  ...
+```
+
+A network run takes about 30 s of CPU per station (24 h, 30 s data) plus
+the downloads; with `jobs=4` the 56 stations of the validation took about
+10 minutes. Stations whose data or GPS/Galileo fix fail are skipped and
+listed in `gb.info["failed"]`. The input arcs are kept in `gb.arcs`, so
+`positioning.glonass_bias.estimate_glonass_biases(gb.arcs, step=1800)`
+estimates again with other options without processing the stations again.
+
+### 10.3 The user side (`ppp`, `PPPConfig.glonass_ar`)
+
+With GLONASS phase biases in the bias data, `ppp()` puts the GLONASS
+ambiguities into ambiguity resolution (`glonass_ar=True`, the default;
+without such biases nothing changes). Per epoch:
+
+1. GPS, Galileo and BeiDou are fixed as before.
+2. **Wide lane.** The receiver's wide-lane bias `offset + rate * k` is
+   estimated from the Melbourne-Wübbena means of all GLONASS arcs seen so
+   far (`glonass.widelane_rate`: grid search over one period of the rate,
+   accepted with at least 8 arcs on 4 channel numbers, RMS ≤ 0.15 cycles
+   and a clear minimum) and kept once accepted. It gives the wide-lane
+   integers.
+3. **Narrow lane.** The GLONASS ambiguities, conditioned on the fixed CDMA
+   integers, feed the `IFBCalibrator` of section 5 (datum integer per
+   arc); once its rate is accepted, all ambiguities are fixed together
+   (`Resolver.fix(..., fdma=...)`).
+4. The joint solution replaces the CDMA one only if it fixes more and its
+   position agrees with it (`glonass_consistency`, as in section 5).
+
+With **known receiver rates** (`glonass_wl_rate`, `glonass_ifb_rate`)
+steps 2 and 3 are skipped and GLONASS can be fixed from the first epochs,
+also before GPS/Galileo (the joint solution then stands on its own ratio
+test). The narrow-lane rate is still estimated; if the estimate differs
+from the given one by more than 3 mm per channel it replaces it (a bias
+file with another datum, a firmware change). Rates refer to the datum of
+the bias files (Septentrio ≈ 0), so they carry over from day to day as
+long as the network has Septentrio receivers.
+
+| `PPPConfig` field | default | meaning |
+|---|---|---|
+| `glonass_ar` | `True` | fix GLONASS when the bias data have GLONASS phase biases |
+| `glonass_wl_rate` | `None` | receiver wide-lane rate [cycles per channel]; `None`: estimated |
+| `glonass_ifb_rate` | `None` | receiver narrow-lane rate [m per channel]; `None`: estimated |
+| `glonass_calibration_sigma` | `0.02` | precision [m] a GLONASS ambiguity difference needs for the rate estimation |
+| `glonass_consistency` | `4.0` | largest normalised distance between the positions with and without GLONASS integers |
+| `record_arcs` | `False` | static mode: return all ambiguity arcs (`extra["arcs"]`), the input of the network estimate |
+
+Results: `info["glonass"]` (per group: wide-lane rate/offset/RMS/contrast,
+narrow-lane rate and its source, calibrator statistics),
+`extra["glonass_fixed"]` (epochs whose fixed solution includes GLONASS),
+`info["glonass_rejected_epochs"]`.
+
+```python
+from pygnsslab import pipeline
+from pygnsslab.positioning.ppp import PPPConfig
+
+cfg = PPPConfig(systems="GER", mode="kinematic", ambiguity_resolution=True)
+sol = pipeline.ppp_auto("VIS0", "2026-10-13", config=cfg, ac="WUM", campaign="MGX", solution="RAP",
+                        glonass_biases="GLO_20262860.BIA.gz")
+sol.info["glonass"]
+# {'R:C1P/C2P/L1P/L2P': {'wl_rate': -0.016, 'wl_offset': ..., 'wl_accepted': True,
+#                         'rate': 0.0001, 'source': 'estimate', 'estimate': ..., 'rms': ...,
+#                         'contrast': ..., 'epochs': ..., 'accepted': True, ...}}
+```
+
+```
+pygnsslab ppp VIS0 --date 2026-10-13 --systems GER --mode kinematic --ar --ac WUM --campaign MGX --solution RAP \
+    --glonass-biases GLO_20262860.BIA.gz          # optional: --glonass-wl-rate CYC --glonass-ifb-rate M
+products: WUM MGX RAP   constellations: GER   troposphere: VMF3 grid 1x1 + GRAD gradients
+satellite attitude: product quaternions
+GLONASS R:C1P/C2P/L1P/L2P: receiver wide-lane rate -0.016 cycles per channel, narrow-lane rate +0.1 mm per channel (estimate), GLONASS fixed in 99.3 % of the epochs
+PPP-KINEMATIC solution: 2880 of 2880 epochs solved
+  ...
+  ambiguity resolution: 2880 epochs fixed (100.0 %)
+```
+
+`ppp_auto` completes the GLONASS channel numbers of the observation header
+from the broadcast navigation file of the day (`pygnsslab ppp` with
+`--sp3`: give `--nav`). The uncombined engine (`ppp_uc`) does not process
+GLONASS.
+
+### 10.4 Validation
+
+Data: EPN, 2026-10-12 and 2026-10-13, 30 s, Wuhan rapid products
+(WUM0MGXRAP). 70 stations in all; **14 were never part of the network**
+(BADH, CHIO, ENIS, HOFJ, KIR0, MATE, OBE4, PAT0, SPRN, TRDS, VIS0, WSRT,
+WTZL, ZIM3: Septentrio, Leica, Javad, Trimble, Topcon), the network
+estimate used the other 56. The biases of 2026-10-13 were produced with
+`pygnsslab glonass-biases` as above.
+
+**Network fit.**
+
+| day | stations | arcs used | wide-lane residual RMS | narrow-lane residual RMS |
+|---|---:|---:|---:|---:|
+| 2026-10-12 (all 70) | 70 | 2 732 of 3 064 | 0.118 cycles | 0.053 cycles |
+| 2026-10-12 (network of 56) | 56 | 2 282 of 2 495 | 0.120 cycles | 0.069 cycles |
+| 2026-10-13 (network of 56) | 56 | 2 307 of 2 587 | 0.121 cycles | 0.065 cycles |
+
+With one constant narrow-lane bias per satellite and day instead of the
+hourly knots, the residual is 0.16-0.17 cycles (only 69-74 % of the arcs
+within 0.15 cycles); on the held-out stations of 2026-10-12 the hourly
+model leaves 0.086 cycles RMS (Septentrio, Javad and Leica 0.03-0.05,
+Trimble Alloy 0.15).
+
+**Static 24 h, held-out stations** (GER, all arcs fixed together at the
+end; "GLONASS fixed" is the share of epochs whose epoch-wise solution
+includes GLONASS integers):
+
+| station | receiver | WL rate 10-12 / 10-13 [cyc/ch] | NL rate 10-12 / 10-13 [mm/ch] | GLONASS fixed 10-12 / 10-13 |
+|---|---|---:|---:|---:|
+| CHIO | Septentrio PolaRx5 | -0.06 / -0.08 | -0.6 / -0.3 | 98 / 98 % |
+| KIR0 | Septentrio PolaRx5 | -0.02 / -0.01 | -0.9 / -0.2 | 92 / 98 % |
+| OBE4 | Septentrio AsteRx4 | +0.02 / +0.03 | 0.0 / -0.2 | 91 / 97 % |
+| VIS0 | Septentrio PolaRx5 | -0.01 / 0.00 | -0.5 / -0.2 | 98 / 99 % |
+| WSRT | Septentrio PolaRx5 | -0.03 / -0.01 | 0.0 / -0.3 | 97 / 96 % |
+| MATE | Leica GR30 | -0.18 / -0.18 | +22.3 / +22.5 | 92 / 96 % |
+| TRDS | Leica GR50 | -0.16 / -0.16 | +21.9 / +22.2 | 98 / 99 % |
+| WTZL | Leica GR50 | -0.18 / -0.18 | +22.3 / +22.3 | 97 / 93 % |
+| BADH | Leica GR50 | -0.21 / -0.22 | +22.0 / +22.2 | 50 / 45 % |
+| SPRN | Leica GRX1200GGPRO | -0.24 / -0.22 | -1.9 / -2.0 | 98 / 94 % |
+| HOFJ | Javad TRE_3S Delta | +0.08 / +0.48 | +6.9 / +30.6 | 78 / 94 % |
+| ZIM3 | Trimble Alloy | -0.27 / -0.26 | – / -5.9 | 0 / 89 % |
+| ENIS | Trimble Alloy | not accepted | – | 0 / 0 % |
+| PAT0 | Topcon NET-G5 | not accepted | – | 0 / 0 % |
+
+* Septentrio, Leica and Javad receivers fix GLONASS in 92-99 % of the
+  epochs (BADH: half, it tracks GLONASS only part of the day). The
+  narrow-lane rates are those of section 8 again, now relative to the
+  network: Septentrio ≈ 0, Leica GR ≈ +22 mm per channel (the older
+  GRX1200 ≈ 0).
+* A rate can come out on another branch (HOFJ on 10-13: wide lane +0.48
+  instead of +0.08, narrow lane shifted accordingly); the integers are the
+  same, only the bookkeeping differs.
+* **Trimble and Topcon** mostly fail (ZIM3 fixed on 10-13, at the rate of
+  the Trimble Alloys of the network, -5.9 mm per channel; ENIS and PAT0
+  never): the wide lane of these receivers is
+  not linear in the channel number. In the network their wide-lane
+  residuals per channel are systematic and the same at every station of
+  the model (Trimble Alloy: -0.41 cycles at channel -2 and +0.15 at +5 with
+  a scatter of 0.05; NetR9: +0.28 at -2, +0.33 at +3), so with the wrong
+  wide-lane integer the narrow lane fails. These are receiver code
+  inter-frequency biases that the product's satellite code biases (an
+  average over the analysis centre's network) do not remove.
+
+**Kinematic, 3 h sessions** (00-03, 08-11 and 16-19 h, forward filter
+only, the held-out stations, a new position every 30 s; "TTFF" is the
+time to the first fixed epoch; accuracy of the fixed epochs against the
+static solution of the day):
+
+| day, mask | constellations | GLONASS ambiguities | fixed epochs | TTFF median / 90 % | GLONASS in the fixed solution | H / U RMS (fixed) | epochs > 10 cm off |
+|---|---|---|---:|---:|---:|---:|---:|
+| 10-12, 7° | GE | (no GLONASS) | 90.8 % | 9.5 / 27.5 min | – | 1.1 / 0.9 cm | 10 |
+| | GER | float | 92.2 % | 9.0 / 26.0 min | – | 1.0 / 0.8 cm | 4 |
+| | GER | fixed, rates estimated | 92.2 % | 8.5 / 26.0 min | 41 % | 1.1 / 0.8 cm | 4 |
+| | GER | fixed, rates known | 92.2 % | 8.5 / 26.0 min | 67 % | 1.1 / 0.8 cm | 4 |
+| | G | (no GLONASS) | 83.8 % | 24.0 / 41.0 min | – | 1.5 / 1.0 cm | 13 |
+| | GR | float | 88.4 % | 18.5 / 26.5 min | – | 1.4 / 1.0 cm | 3 |
+| | GR | fixed, rates estimated | 88.4 % | 18.5 / 26.5 min | 38 % | 1.5 / 1.0 cm | 3 |
+| | GR | fixed, rates known | 88.7 % | 18.5 / 26.5 min | 64 % | 1.5 / 0.9 cm | 3 |
+| 10-12, 30° | GE | (no GLONASS) | 79.9 % | 23.2 / 60.6 min | – | 2.9 / 2.5 cm | 148 |
+| | GER | float | 86.0 % | 15.8 / 36.4 min | – | 2.3 / 2.0 cm | 33 |
+| | GER | fixed, rates estimated | 86.0 % | 15.8 / 36.7 min | 6 % | 2.4 / 2.1 cm | 38 |
+| | GER | fixed, rates known | 86.0 % | 15.8 / 36.7 min | 61 % | 2.4 / 1.9 cm | 37 |
+| 10-13, 7° | GER | float | 93.2 % | 9.8 / 19.4 min | – | 1.2 / 1.1 cm | 0 |
+| | GER | fixed, rates estimated | 93.2 % | 9.8 / 19.4 min | 43 % | 1.2 / 1.1 cm | 0 |
+| | GER | fixed, rates of 10-12 | 93.2 % | 9.8 / 19.4 min | 67 % | 1.3 / 1.1 cm | 0 |
+| | GR | float | 88.1 % | 19.5 / 28.3 min | – | 1.3 / 1.1 cm | 1 |
+| | GR | fixed, rates estimated | 88.1 % | 19.5 / 28.0 min | 39 % | 1.4 / 1.1 cm | 1 |
+| | GR | fixed, rates of 10-12 | 88.2 % | 19.5 / 28.0 min | 66 % | 1.4 / 1.1 cm | 0 |
+
+42 sessions per line (14 stations, 3 sessions; 34 at 30°, where some
+sessions never fix), 360 epochs each. "Rates known" on 10-12 are the
+estimates of the static 24 h runs of the same day; on 10-13 those of the
+day before, i.e. how a user would calibrate a receiver once.
+
+* **GLONASS gets fixed** (about 40 % of the epochs with the rates
+  estimated in the session, about 65 % with known rates; at 30° the
+  estimation rarely gets that far), and it causes **practically no
+  additional wrong fixes** (at 30°: 37-38 instead of 33 of 12 240 epochs
+  more than 10 cm off; none at 7°).
+* But it changes **neither the fix rate, nor the time to the first fix,
+  nor the accuracy** compared with GLONASS as float ambiguities. The gain
+  of GLONASS in PPP-AR comes from its observations (more satellites in the
+  float solution: GE → GER +1.4 points of fix rate at 7°, +6 at 30°; G →
+  GR +4.6 points and 5.5 minutes faster first fix), not from its integers.
+  Once GPS and Galileo are fixed the position is already at the 1 cm
+  level; before that, the GLONASS narrow lanes are no better determined
+  than those of GPS and Galileo, so fixing them does not come earlier.
+* Known receiver rates (from a previous day) make GLONASS fixed in more
+  epochs (61-67 % instead of 38-43 %) but, again, do not change the
+  position. The rates are stable: on the two days the narrow-lane rates
+  of the held-out stations agree within 0.7 mm per channel (Leica +21.9 to
+  +22.5, Septentrio -0.9 to 0), the wide-lane rates within 0.02 cycles.
+
+So with today's products GLONASS ambiguity resolution in PPP works, but it
+is not worth the network step for positioning: process GLONASS, keep its
+ambiguities float. It may matter where GPS and Galileo alone are too few
+to fix (deep urban canyons, receivers without Galileo); this was not part
+of the validation (the Zenodo car data have no GLONASS).
 
 ## 11. Limitations
 
-* Only the relative engine fixes GLONASS. The network RTK corrections
-  (`positioning.network`) and both PPP engines leave GLONASS out or float.
+* The relative engine and the ionosphere-free PPP engine (with network
+  biases, section 10) fix GLONASS. The network RTK corrections
+  (`positioning.network`) and the uncombined PPP engine (`ppp_uc`) leave
+  GLONASS out or float.
+* PPP: the GLONASS biases are those of one day and one product line; a
+  network has to be processed for every day (about 10 minutes with 4
+  processes for 56 stations). The wide lane of Trimble and Topcon
+  receivers is not linear in the channel number, so they rarely fix
+  GLONASS in PPP; per-make wide-lane corrections per channel, estimated in
+  the network, would be the remedy and are not implemented.
 * The code inter-frequency biases of mixed receivers (up to metres) are not
   estimated; GLONASS code is down-weighted instead (`code_factor` 3), as
   before.
@@ -443,3 +744,9 @@ is a product generation step of its own and not part of this version.
   mixed receiver types without external calibration. GPS Solut
   17:275-282, doi:10.1007/s10291-012-0277-5
 * RINEX 3.02 and later: header record `GLONASS COD/PHS/BIS`
+* Ge M, Gendt G, Rothacher M, Shi C, Liu J (2008) Resolution of GPS
+  carrier-phase ambiguities in Precise Point Positioning (PPP) with daily
+  observations. J Geod 82:389-399, doi:10.1007/s00190-007-0187-4
+* Geng J, Bock Y (2016) GLONASS fractional-cycle bias estimation across
+  inhomogeneous receivers for PPP ambiguity resolution. J Geod 90:379-396,
+  doi:10.1007/s00190-015-0879-0

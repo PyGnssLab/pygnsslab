@@ -380,11 +380,40 @@ float.
 
 What to expect is shown in the validation section of the README: the east
 component gains most, short sessions gain most (30 minutes fixed are as good
-as many hours float), heights hardly change. GLONASS ambiguities stay
-float in PPP: no analysis centre publishes GLONASS satellite phase biases
-(see [GLONASS ambiguity resolution](glonass.md#10-ppp-why-glonass-stays-float));
-they still contribute to the solution. In relative positioning they are
-fixed (section 7).
+as many hours float), heights hardly change.
+
+**GLONASS in PPP-AR.** No analysis centre publishes GLONASS satellite phase
+biases, so by default GLONASS ambiguities stay float in PPP (they still
+contribute to the solution). pygnsslab can estimate the biases for a day
+from a network of stations and then fix GLONASS as well:
+
+```python
+from pygnsslab import pipeline
+from pygnsslab.positioning.ppp import PPPConfig
+
+# 1. network: GLONASS satellite biases on top of the Wuhan rapid products
+stations = ["WTZR", "WTZS", "ONSA", "GOP6", "KIRU", "SPT0", "BRUX", "EIJS"]   # better: 30-60 stations
+gb = pipeline.glonass_biases("2026-10-13", stations, jobs=4, output="GLO_20262860.BIA.gz")
+print(gb.summary())
+
+# 2. PPP with them (same day, same product line)
+cfg = PPPConfig(systems="GER", mode="kinematic", ambiguity_resolution=True)
+sol = pipeline.ppp_auto("VIS0", "2026-10-13", config=cfg, ac="WUM", campaign="MGX", solution="RAP",
+                        glonass_biases="GLO_20262860.BIA.gz")
+print(sol.info["glonass"])                        # receiver rates found
+print(sol.extra["glonass_fixed"][sol.valid].mean())  # share of epochs with GLONASS integers
+```
+
+With the 8 stations above the network step takes about 3 minutes (4
+processes, 24 h of 30 s data each) and VIS0, which is not part of it, has
+GLONASS integers in 99 % of its epochs. The receiver's GLONASS wide-lane
+and narrow-lane inter-frequency bias rates are estimated on the way (or given: `glonass_wl_rate`,
+`glonass_ifb_rate`). In our validation GLONASS integers did not improve the
+PPP solution over GLONASS float ambiguities, and Trimble and Topcon
+receivers rarely fix; read
+[GLONASS ambiguity resolution, section 10](glonass.md#10-ppp-glonass-ambiguities-with-network-satellite-biases)
+before relying on it. In relative positioning GLONASS ambiguities are fixed
+without any of this (section 7).
 
 ### Signal matching: when the product lacks the tracked signal
 

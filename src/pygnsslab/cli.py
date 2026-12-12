@@ -221,18 +221,25 @@ def cmd_ppp(args) -> int:
     cfg = PPPConfig(
         systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
         estimate_gradients=args.gradients, smoothing=args.smoothing, ambiguity_resolution=args.ar,
-        osb_matching=args.osb_matching,
+        osb_matching=args.osb_matching, glonass_ar=not args.no_glonass_ar,
+        glonass_wl_rate=args.glonass_wl_rate, glonass_ifb_rate=args.glonass_ifb_rate,
     )
     target = args.target
+    gbias = args.glonass_biases
     if Path(target).exists():
         if args.sp3:
             from .io.rinex_obs import read_rinex_obs
 
             target = read_rinex_obs(target)
             gpt = _troposphere(args, target.epochs[0])
+            if "R" in cfg.systems and args.nav:
+                from .io.rinex_nav import read_rinex_nav
+                from .positioning.glonass import channel_table
+
+                target.header.glonass_slots = channel_table(target.header, read_rinex_nav(*args.nav))
             sol = ppp_files(
-                target, args.sp3, args.clk, args.antex, args.bias, args.erp, args.blq, cfg, gpt=gpt,
-                attitude=args.attitude, satellite_antex=args.sat_antex,
+                target, args.sp3, args.clk, args.antex, (args.bias or []) + (gbias or []) or None, args.erp, args.blq,
+                cfg, gpt=gpt, attitude=args.attitude, satellite_antex=args.sat_antex,
             )
         else:
             from .io.rinex_obs import read_rinex_obs
@@ -241,6 +248,7 @@ def cmd_ppp(args) -> int:
             sol = ppp_auto(
                 obs.header.station, obs.epochs[0], ac=args.ac, campaign=args.campaign, solution=args.solution,
                 config=cfg, downloader=_downloader(args), obs=obs, blq=args.blq, troposphere=_tropo_auto(args, obs.epochs[0]),
+                glonass_biases=gbias,
             )
         station = sol.info.get("station")
         date = sol.epochs[0] if sol.epochs.size else None
@@ -251,13 +259,47 @@ def cmd_ppp(args) -> int:
         sol = ppp_auto(
             target, args.date, ac=args.ac, campaign=args.campaign, solution=args.solution, config=cfg,
             downloader=_downloader(args), blq=args.blq, troposphere=_tropo_auto(args, args.date),
+            glonass_biases=gbias,
         )
         station, date = target, args.date
     print(f"products: {sol.info.get('products', 'user files')}   constellations: {sol.info.get('systems')}"
           f"   troposphere: {sol.info.get('troposphere')}")
     if args.ar:
         print(f"satellite attitude: {sol.info.get('attitude')}")
+        for name, g in (sol.info.get("glonass") or {}).items():
+            wl = "not resolved" if not g.get("wl_accepted") else f"{g['wl_rate']:+.3f} cycles per channel"
+            nl = "not estimated" if g.get("rate") is None else f"{1000 * g['rate']:+.1f} mm per channel ({g['source']})"
+            fixed = sol.extra.get("glonass_fixed")
+            share = ""
+            if fixed is not None and sol.valid.any():
+                share = f", GLONASS fixed in {100 * fixed[sol.valid].mean():.1f} % of the epochs"
+            print(f"GLONASS {name}: receiver wide-lane rate {wl}, narrow-lane rate {nl}{share}")
     return _finish(sol, args, station, date)
+
+
+def cmd_glonass_biases(args) -> int:
+    from .pipeline import glonass_biases
+
+    stations = list(args.stations)
+    if args.station_file:
+        stations += [w for line in Path(args.station_file).read_text().splitlines()
+                     for w in line.split("#", 1)[0].split()]
+    if len(stations) < 2:
+        print("error: give at least two stations", file=sys.stderr)
+        return 2
+
+    def progress(st, err):
+        if not args.quiet:
+            print(f"  {st:9s} {'ok' if err is None else 'skipped: ' + err}", flush=True)
+
+    gb = glonass_biases(
+        args.date, stations, ac=args.ac, campaign=args.campaign, solution=args.solution, step=args.step,
+        jobs=args.jobs, output=args.output, window=args.window, downloader=_downloader(args),
+        troposphere=args.troposphere, progress=progress,
+    )
+    print(gb.summary())
+    print(f"biases written to {args.output}")
+    return 0
 
 
 def cmd_relative(args) -> int:
@@ -592,11 +634,39 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--attitude", nargs="+", help="satellite attitude file(s) (ORBEX)")
     q.add_argument("--sat-antex", help="ANTEX file for the satellite antennas (the version the products refer to)")
     q.add_argument("--blq", help="ocean loading coefficients (BLQ)")
+    g = q.add_argument_group("GLONASS ambiguity resolution (with --ar)")
+    g.add_argument("--glonass-biases", nargs="+", metavar="FILE",
+                   help="SINEX-BIAS file(s) with GLONASS satellite phase biases (pygnsslab glonass-biases) "
+                        "for the same day and product line")
+    g.add_argument("--no-glonass-ar", action="store_true", help="keep the GLONASS ambiguities float")
+    g.add_argument("--glonass-wl-rate", type=float, default=None, metavar="CYC",
+                   help="receiver wide-lane bias rate [cycles per channel] (default: estimated)")
+    g.add_argument("--glonass-ifb-rate", type=float, default=None, metavar="M",
+                   help="receiver narrow-lane bias rate [m per channel] (default: estimated)")
+    g.add_argument("--nav", nargs="+", help="broadcast navigation file(s) for the GLONASS channel numbers "
+                                            "(with --sp3; otherwise downloaded)")
     tropo_opts(q)
     product_opts(q)
     output_opts(q)
     common(q)
     q.set_defaults(func=cmd_ppp)
+
+    gb = sub.add_parser("glonass-biases",
+                        help="estimate GLONASS satellite phase biases for PPP ambiguity resolution from a network")
+    gb.add_argument("date", help="day, e.g. 2026-10-12")
+    gb.add_argument("stations", nargs="*", help="network station ids (e.g. WTZR VIS0 ONSA ...)")
+    gb.add_argument("--station-file", help="text file with station ids (whitespace separated, # comments)")
+    gb.add_argument("-o", "--output", required=True, help="SINEX-BIAS output file (.gz is compressed)")
+    gb.add_argument("--ac", default="WUM", help="analysis centre of the products (default WUM)")
+    gb.add_argument("--campaign", default="MGX", help="campaign (default MGX)")
+    gb.add_argument("--solution", default="RAP", help="solution type (default RAP)")
+    gb.add_argument("--step", type=float, default=3600.0, help="spacing of the narrow-lane bias knots [s]")
+    gb.add_argument("--window", type=float, default=300.0, help="length of the bias windows in the file [s]")
+    gb.add_argument("--jobs", type=int, default=1, help="stations processed in parallel")
+    gb.add_argument("--troposphere", default="vmf3", choices=("vmf3", "gpt3", "gpt2w", "niell"),
+                    help="a priori troposphere model (default vmf3)")
+    common(gb)
+    gb.set_defaults(func=cmd_glonass_biases)
 
     u = sub.add_parser("ppp-uc", help="uncombined multi-frequency PPP with ambiguity resolution")
     u.add_argument("target", help="RINEX observation file, or a station id (with --date)")
