@@ -52,6 +52,7 @@ from ..models.gpt import GPT2w, askne_nordius_zwd, vmf1_mapping
 from ..models.satellite import sagnac_rotate
 from ..orbits.sunmoon import sun_moon_ecef
 from ..preprocess.cycle_slip import SlipConfig, detect_clock_jumps, detect_cycle_slips, repair_clock_jumps
+from . import glonass as glo
 from .ambiguity import ARConfig, Resolver
 from .observables import SystemSignals, select_signals
 from .ppp import _append_copy, _reset, _thin
@@ -119,6 +120,39 @@ class RelativeConfig:
     # ---- ambiguity resolution ---------------------------------------------
     ambiguity_resolution: bool = True
     ar: ARConfig = field(default_factory=ARConfig)
+    #: resolve the GLONASS ambiguities too (frequency division: per
+    #: satellite wavelengths and inter-frequency phase biases, see
+    #: :mod:`.glonass` and ``docs/glonass.md``)
+    glonass_ar: bool = True
+    #: how the GLONASS inter-frequency phase bias rate between the two
+    #: receivers is obtained:
+    #:
+    #: * ``"auto"``: from the ``GLONASS COD/PHS/BIS`` header records of the
+    #:   two receivers (zero for two receivers of the same make without
+    #:   records), so that GLONASS is fixed from the first epoch on, and
+    #:   replaced by the estimate from the data once that is accepted;
+    #:   without header values and of different makes: estimated only
+    #: * ``"estimate"``: from the data only, once the other constellations
+    #:   are fixed (GLONASS helps from then on)
+    #: * ``"header"``: from the header records only (estimated if a
+    #:   receiver has none)
+    #: * ``"zero"``: receivers of the same make and firmware
+    glonass_ifb: str = "auto"
+    #: known rate [m per channel number, rover minus base], one value for
+    #: both bands or one per band; overrides ``glonass_ifb``.  The rate of
+    #: a receiver pair is stable, the estimate of an earlier session
+    #: (``info["glonass"]``) can be used
+    glonass_ifb_rate: Optional[object] = None
+    #: largest standard deviation [m] of a GLONASS single-difference
+    #: ambiguity, conditioned on the fixed integers of the other
+    #: constellations, for it to be used in the estimation of the rate
+    glonass_calibration_sigma: float = 0.02
+    #: the solution with the GLONASS integers is accepted only if its
+    #: position agrees with the one of the other constellations alone (when
+    #: those are fixed): largest normalised distance (square root of the
+    #: chi-square value with the covariance of the latter) - a wrong
+    #: inter-frequency bias rate shifts the position by centimetres
+    glonass_consistency: float = 4.0
     #: keep, for every epoch, the observed minus computed phase differences
     #: and the fixed ambiguities (``extra["phase_omc"]``,
     #: ``extra["ambiguities"]``); used to derive the corrections of a
@@ -168,9 +202,11 @@ def _subset(sig: SystemSignals, keep: np.ndarray) -> SystemSignals:
 def _common_signals(rover: ObsData, base: ObsData, system: str, bands, ephemeris) -> Optional[tuple]:
     """Signals of one constellation on a band pair both receivers track."""
     trials = [tuple(bands)] if bands else [tuple(p) for p in DEFAULT_BAND_PAIRS.get(system, [])]
+    # GLONASS channel numbers: the headers may list only some satellites
+    channels = glo.channel_table(rover.header, base.header, ephemeris) if system == "R" else None
     for pair in trials:
-        a = select_signals(rover, system, pair, require_phase=True)
-        b = select_signals(base, system, pair, require_phase=True)
+        a = select_signals(rover, system, pair, require_phase=True, glonass_channels=channels)
+        b = select_signals(base, system, pair, require_phase=True, glonass_channels=channels)
         if a is None or b is None or len(a.bands) < 2 or len(b.bands) < 2:
             continue
         common = np.array([s for s in a.sats if s in set(b.sats) and ephemeris.has(str(s))])
@@ -383,26 +419,122 @@ def relative(
     # groups of ambiguities with common receiver biases, and their wavelengths
     amb_group = np.full(2 * n_sat_total, -1)
     amb_lam = np.zeros(2 * n_sat_total)
+    # GLONASS: channel number (NaN for the CDMA systems) and datum integer
+    amb_k = np.full(2 * n_sat_total, np.nan)
+    amb_n0 = np.zeros(2 * n_sat_total)
     group_names: List[str] = []
+    fdma_groups: Dict[int, dict] = {}              # group -> band, signals, wavelength
+    if cfg.glonass_ifb not in glo.IFB_MODES:
+        raise ValueError(f"glonass_ifb must be one of {glo.IFB_MODES}")
     for pr in pairs:
         keys: Dict[tuple, int] = {}
         for j in range(pr.n_sats):
-            if pr.system == "R":
-                continue                           # FDMA: no common wavelength
+            fdma = [glo.is_fdma(pr.system, b_) for b_ in pr.bands]
+            if pr.system == "R" and (not cfg.glonass_ar or not all(fdma)):
+                continue
             for b in (0, 1):
                 # receiver biases cancel between two satellites if both
                 # receivers track them with the same pair of signals
                 key = (b, str(pr.rov.phase_names[j, b]), str(pr.bas.phase_names[j, b]))
+                if not key[1] or not key[2]:
+                    continue                       # no phase on this band
                 if key not in keys:
                     keys[key] = len(group_names)
                     group_names.append(f"{pr.system}:{key[1]}" + ("" if key[1] == key[2] else f"-{key[2]}"))
+                    if fdma[b]:
+                        fdma_groups[keys[key]] = {"band": pr.bands[b], "rover": key[1], "base": key[2]}
                 amb_group[2 * (pr.offset + j) + b] = keys[key]
                 amb_lam[2 * (pr.offset + j) + b] = pr.lam[j, b]
+                if fdma[b]:
+                    amb_k[2 * (pr.offset + j) + b] = glo.channel_numbers(pr.freq[j, b], pr.bands[b])
+    is_fdma = np.isfinite(amb_k)
+    # inter-frequency bias rate of each GLONASS group: known from the start
+    # (given, header, zero) or estimated (calibrator)
+    ifb_rate = np.full(len(group_names), np.nan)
+    # a rate from the header records of "auto" (or zero for the same make)
+    # is a guess until the data confirm it (:meth:`.IFBCalibrator.confirms`,
+    # usually after a few epochs); GLONASS is not fixed with a guess
+    confirmed = np.ones(len(group_names), dtype=bool)
+    calibrators: Dict[int, glo.IFBCalibrator] = {}
+    same_make = glo.same_make(rover.header.receiver_type, base.header.receiver_type)
+    for g, info in fdma_groups.items():
+        rate, source = None, cfg.glonass_ifb
+        estimate = cfg.glonass_ifb in ("auto", "estimate")
+        if cfg.glonass_ifb_rate is not None:
+            vals = np.atleast_1d(np.asarray(cfg.glonass_ifb_rate, dtype=float))
+            rate = float(vals[0] if vals.size == 1 or info["band"] == "1" else vals[1])
+            source, estimate = "given", False
+        elif cfg.glonass_ifb == "zero":
+            rate = 0.0
+        elif cfg.glonass_ifb in ("auto", "header"):
+            rate = glo.header_ifb_rate(rover.header.glonass_code_phase_bias, base.header.glonass_code_phase_bias,
+                                       info["rover"], info["base"])
+            source = "header"
+            if rate is None and cfg.glonass_ifb == "auto" and same_make:
+                rate, source = 0.0, "same receiver make"
+            if rate is None:
+                source, estimate = "estimate (no header values)", True
+        if rate is not None:
+            ifb_rate[g] = rate
+        if estimate:
+            if cfg.glonass_ifb == "auto" and rate is not None:
+                source += ", replaced by the estimate once accepted"
+                confirmed[g] = False
+            lam_g = float(np.median(amb_lam[amb_group == g]))
+            calibrators[g] = glo.IFBCalibrator(lam_g)
+        info["source"] = source
+        info["a_priori"] = rate
     ar_on = bool(cfg.ambiguity_resolution and (amb_group >= 0).sum() > cfg.ar.min_fixed)
     resolver = Resolver(cfg.ar, static=cfg.mode == "static")
+    # GLONASS: the CDMA ambiguities are fixed first (by ``resolver``), then
+    # all together (by ``resolver_all``) once the rates are known
+    resolver_all = Resolver(cfg.ar, static=cfg.mode == "static")
+
+    def rates_known(slots) -> np.ndarray:
+        """Mask of the slots whose ambiguities can be resolved now."""
+        g = amb_group[slots]
+        ok = g >= 0
+        f = ok & is_fdma[slots]
+        ok[f] = np.isfinite(ifb_rate[g[f]]) & confirmed[g[f]]
+        return ok
+
+    def fdma_args(slots, n0):
+        return amb_k[slots], n0, ifb_rate[np.maximum(amb_group[slots], 0)]
+
+    def calibrate(res, slots, t_ns) -> None:
+        """Feed the GLONASS ambiguities, conditioned on the fixed integers
+        of the other constellations, to the rate estimation."""
+        for g, cal in calibrators.items():
+            m = slots[amb_group[slots] == g]
+            if m.size < 3:
+                continue
+            ia = n_fixed + m
+            q = res.cov(ia)
+            # reference: the ambiguity whose differences are best determined
+            dv = np.diag(q)[:, None] + np.diag(q)[None, :] - 2.0 * q
+            r = int(np.argmin(np.median(dv, axis=1)))
+            sd = np.sqrt(np.maximum(dv[r], 0.0))
+            keep = sd <= cfg.glonass_calibration_sigma
+            keep[r] = True
+            m, ia = m[keep], ia[keep]
+            r = int(np.sum(keep[:r]))
+            if m.size < 3:
+                continue
+            others = np.arange(m.size) != r
+            lam_i, lam_r = amb_lam[m[others]], amb_lam[m[r]]
+            v = res.x[ia]
+            a0 = ((v[others] - lam_i * amb_n0[m[others]]) - (v[r] - lam_r * amb_n0[m[r]])) / lam_i
+            cal.add(a0, amb_k[m[others]] - amb_k[m[r]], lam_i, t_ns)
+            est = cal.estimate()
+            if est is not None and est.accepted:
+                ifb_rate[g] = round(est.rate, 4)
+                confirmed[g] = True
+            elif not confirmed[g] and cal.confirms(ifb_rate[g]):
+                confirmed[g] = True             # the a priori rate fits the data
     keep_arcs = ar_on and cfg.mode == "static"
     done_slot: List[int] = []
     done_arc: List[int] = []
+    done_n0: List[float] = []
 
     res_code = np.full((n_ep, n_sat_total), np.nan)
     res_phase = np.full((n_ep, n_sat_total), np.nan)
@@ -412,6 +544,8 @@ def relative(
     fix_cov = np.full((n_ep, 3, 3), np.nan)
     ar_n = np.zeros(n_ep, dtype=np.int16)
     ar_ratio = np.full(n_ep, np.nan)
+    n_glo_fixed = np.zeros(n_ep, dtype=bool)          # GLONASS part of the fixed solution
+    n_glo_rejected = 0                                # joint solutions that disagreed with the CDMA one
     if cfg.record_ambiguities:
         rec_omc = np.full((n_ep, n_sat_total, 2), np.nan)
         rec_amb = np.full((n_ep, n_sat_total, 2), np.nan)
@@ -431,7 +565,11 @@ def relative(
                 xs, ps = _append_copy(xs, ps, n_fixed + slot)
                 done_slot.append(slot)
                 done_arc.append(int(arc[slot]))
+                done_n0.append(float(amb_n0[slot]))
             _reset(xs, ps, n_fixed + slot, values[b], cfg.ambiguity_sigma ** 2)
+            if is_fdma[slot]:
+                # datum integer of the new arc (see :mod:`.glonass`)
+                amb_n0[slot] = np.round(values[b] / amb_lam[slot])
             amb_init[slot] = True
             arc[slot] += 1
         return xs, ps
@@ -445,7 +583,7 @@ def relative(
         for grp in np.unique(amb_group[slots]):
             m = slots[amb_group[slots] == grp]
             ref = resolver._refs.get(int(grp))
-            if ref is None or ref[0] not in m:
+            if ref is None or ref[0] not in m or grp in fdma_groups:
                 continue
             lam_g = amb_lam[m]
             d = (x_fix[n_fixed + m] - x_fix[n_fixed + ref[0]]) / lam_g
@@ -712,8 +850,22 @@ def relative(
             slots = np.sort(np.concatenate([2 * used, 2 * used + 1]))
             slots = slots[amb_group[slots] >= 0]
             res = None
-            if slots.size > cfg.ar.min_fixed:
-                res = resolver.fix_direct(x, p, n_fixed + slots, slots, arc[slots], amb_group[slots], amb_lam[slots])
+            cdma = slots[~is_fdma[slots]]
+            if cdma.size > cfg.ar.min_fixed:
+                res = resolver.fix_direct(x, p, n_fixed + cdma, cdma, arc[cdma], amb_group[cdma], amb_lam[cdma])
+            if fdma_groups and slots.size > cdma.size:
+                if res is not None and calibrators:
+                    calibrate(res, slots[is_fdma[slots]], int(t.astype("datetime64[ns]").astype(np.int64)))
+                sl = slots[rates_known(slots)]
+                if sl.size > cdma.size and sl.size > cfg.ar.min_fixed:
+                    res_all = resolver_all.fix_direct(x, p, n_fixed + sl, sl, arc[sl], amb_group[sl], amb_lam[sl],
+                                                      fdma=fdma_args(sl, amb_n0[sl]))
+                    if res_all is not None and (res is None or res_all.n_fixed > res.n_fixed):
+                        if res is None or _consistent(res_all, res, cfg.glonass_consistency):
+                            res = res_all
+                            n_glo_fixed[k] = 1
+                        else:
+                            n_glo_rejected += 1
             if res is not None:
                 fix_xyz[k] = res.x[:3]
                 fix_cov[k] = res.cov_position
@@ -732,8 +884,17 @@ def relative(
         cur = np.where(amb_init & (amb_group >= 0))[0]
         slots = np.concatenate([cur, np.array(done_slot, dtype=int)])
         arcs = np.concatenate([arc[cur], np.array(done_arc, dtype=int)])
+        n0 = np.concatenate([amb_n0[cur], np.array(done_n0, dtype=float)])
         ia = np.concatenate([n_fixed + cur, n_state + np.arange(len(done_slot))])
-        res = resolver.fix_direct(x, p, ia, slots, arcs, amb_group[slots], amb_lam[slots])
+        c = ~is_fdma[slots]
+        res = resolver.fix_direct(x, p, ia[c], slots[c], arcs[c], amb_group[slots[c]], amb_lam[slots[c]])
+        ok = rates_known(slots)
+        if fdma_groups and ok.sum() > c.sum():
+            slots, arcs, n0, ia = slots[ok], arcs[ok], n0[ok], ia[ok]
+            res_all = resolver_all.fix_direct(x, p, ia, slots, arcs, amb_group[slots], amb_lam[slots],
+                                              fdma=fdma_args(slots, n0))
+            if res_all is not None and (res is None or _consistent(res_all, res, cfg.glonass_consistency)):
+                res = res_all
         if res is not None:
             fix_last = (res.x[:3].copy(), res.cov_position.copy())
             sol.info["final_ambiguities"] = {"fixed": res.n_fixed, "candidates": res.n_candidates, "ratio": res.ratio}
@@ -763,13 +924,28 @@ def relative(
             "fixed_epochs": int(fixed.sum()),
             "fix_rate": float(fixed.sum() / n_valid) if n_valid else 0.0,
             "groups": group_names,
-            "searches": resolver.n_searches,
+            "searches": resolver.n_searches + resolver_all.n_searches,
         }
+        sol.extra["glonass_fixed"] = n_glo_fixed & fixed
     elif cfg.ambiguity_resolution:
         sol.info["ambiguity_resolution"] = {
             "fixed_epochs": 0, "fix_rate": 0.0, "groups": group_names,
             "note": "the receivers have no common phase signals with integer double differences",
         }
+    if fdma_groups:
+        gl = {}
+        for g, info in fdma_groups.items():
+            entry = {"band": info["band"], "signals": (info["rover"], info["base"]), "source": info["source"],
+                     "a_priori": info["a_priori"], "confirmed": bool(confirmed[g]),
+                     "rate": None if not np.isfinite(ifb_rate[g]) else float(ifb_rate[g])}
+            if g in calibrators:
+                est = calibrators[g].estimate()
+                if est is not None:
+                    entry.update({"estimate": float(est.rate), "rms": float(est.rms), "contrast": float(est.contrast),
+                                  "epochs": est.epochs, "span": est.span, "accepted": est.accepted})
+            gl[group_names[g]] = entry
+        sol.info["glonass"] = gl
+        sol.info["glonass_rejected_epochs"] = n_glo_rejected
     if float_final is not None:
         if cfg.mode == "static":
             sol.final_xyz, sol.final_cov = float_final
@@ -782,6 +958,16 @@ def relative(
         sol.info["baseline"] = best - xb
         sol.info["baseline_length"] = float(np.linalg.norm(best - xb))
     return sol
+
+
+def _consistent(res_all, res, limit: float) -> bool:
+    """Whether the fixed position with GLONASS agrees with the one without."""
+    d = res_all.x[:3] - res.x[:3]
+    try:
+        q = float(d @ np.linalg.solve(res.cov_position + np.eye(3) * 1e-8, d))
+    except np.linalg.LinAlgError:
+        return False
+    return q <= limit * limit
 
 
 def _code_step(xr, v, e, idx, code_sig):

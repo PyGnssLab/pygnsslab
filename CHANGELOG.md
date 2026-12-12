@@ -8,6 +8,33 @@ change between minor versions).
 
 ### Added
 
+- **GLONASS ambiguity resolution in relative positioning** (`relative`,
+  `pygnsslab relative`, see `docs/glonass.md`). GLONASS double differences
+  are fixed together with those of the other constellations: the
+  integers of each GLONASS group are resolved relative to a datum integer
+  of its reference satellite (frequency division: every satellite has its
+  own wavelength), and the inter-frequency phase bias rate between the two
+  receivers [m per channel number] is taken into account. New module
+  `positioning.glonass` (channel numbers, rate from the RINEX
+  `GLONASS COD/PHS/BIS` records, `IFBCalibrator` that estimates the rate
+  from the GLONASS ambiguities conditioned on the fixed GPS/Galileo/BeiDou
+  ones). New `RelativeConfig` fields `glonass_ar` (default on),
+  `glonass_ifb` (`"auto"` default: header records once the data confirm
+  them, then the estimate; `"estimate"`, `"header"`, `"zero"`),
+  `glonass_ifb_rate` (known rate), `glonass_calibration_sigma`,
+  `glonass_consistency` (a solution with GLONASS integers must agree with
+  the one without). Results: `info["glonass"]` (rate, source, estimate
+  statistics per group), `info["glonass_rejected_epochs"]`,
+  `extra["glonass_fixed"]`. Command line: `--glonass-ifb`,
+  `--glonass-ifb-rate`, `--no-glonass-ar`; the rates used are printed.
+  `Resolver.fix_direct(..., fdma=...)` and `FixResult.cov()` support it.
+  Validated on 12 zero and short baselines between Septentrio, Leica,
+  Javad and Trimble receivers (`examples/glonass_rtk_validation.py`).
+- GLONASS channel numbers of the relative engine are merged from both
+  observation headers and the broadcast navigation data
+  (`positioning.glonass.channel_table`); headers often list only some
+  satellites, which were dropped before.
+
 - **Network RTK** (`positioning.network`): corrections of a reference
   station network with the integer ambiguities held over the arcs, provided
   as VRS (virtual reference station), FKP (area correction parameters) or
@@ -58,6 +85,9 @@ change between minor versions).
 
 ### Changed
 
+- `relative` with GLONASS among the constellations now fixes the GLONASS
+  ambiguities by default; `RelativeConfig(glonass_ar=False)` (command line
+  `--no-glonass-ar`) keeps them float as before.
 - PPP ambiguity resolution uses the Wuhan University all-frequency rapid
   products (`WUM0MGXRAP`, CDDIS) by default and falls back to the CODE
   final products without an Earthdata login (`pipeline.resolve_products`).

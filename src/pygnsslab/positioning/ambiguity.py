@@ -226,6 +226,15 @@ class FixResult:
     n_candidates: int             # number of single-difference ambiguities tried
     ratio: float                  # of the integer least-squares part (10 if there was none)
     success_rate: float
+    #: float covariance, gain and cross-covariance of the conditioning
+    #: (for :meth:`cov`)
+    _parts: Optional[tuple] = None
+
+    def cov(self, idx: np.ndarray) -> np.ndarray:
+        """Covariance of the elements ``idx`` of the conditioned state."""
+        p, gain, pc = self._parts
+        idx = np.asarray(idx)
+        return p[np.ix_(idx, idx)] - gain[idx] @ pc[idx].T
 
 
 class Resolver:
@@ -312,6 +321,7 @@ class Resolver:
         arcs: np.ndarray,
         group: np.ndarray,
         wavelength: np.ndarray,
+        fdma: Optional[Tuple[np.ndarray, np.ndarray, np.ndarray]] = None,
     ) -> Optional[FixResult]:
         """Resolve ambiguities that are integer multiples of a wavelength
         once differenced between satellites (relative positioning with the
@@ -320,6 +330,13 @@ class Resolver:
         Parameters are those of :meth:`fix`; ``wavelength`` [m] is given per
         candidate and ``group`` separates constellations, frequencies and
         signal types.
+
+        ``fdma`` handles GLONASS (frequency division, :mod:`.glonass`): per
+        candidate the channel number (NaN for the CDMA systems), the datum
+        integer and the inter-frequency bias rate of its group [m per
+        channel number].  The difference of two FDMA ambiguities is made an
+        integer multiple of the wavelength of the first one by
+        :func:`.glonass.datum_offsets`.
         """
         self.n_calls += 1
         var = p[ia, ia]
@@ -337,8 +354,20 @@ class Resolver:
         if len(rows_i) < self.cfg.min_fixed:
             return None
         rows_i = np.array(rows_i)
-        zero = np.zeros(rows_i.size)
-        return self._solve(x, p, ia, ids, arcs, rows_i, np.array(rows_r), wavelength[rows_i], zero, zero)
+        rows_r = np.array(rows_r)
+        offset = np.zeros(rows_i.size)
+        tag = offset
+        if fdma is not None:
+            channel, n0, rate = (np.asarray(v, dtype=float) for v in fdma)
+            fm = np.isfinite(channel[rows_i])
+            if fm.any():
+                from .glonass import datum_offsets
+                offset[fm] = datum_offsets(x[ia], wavelength, n0, channel, rows_i[fm], rows_r[fm],
+                                           np.nan_to_num(rate))
+                # the datum and the rate are part of the identification of
+                # the set: integers found with another rate are not reused
+                tag = np.round(np.where(fm, rate[rows_i] * 1e4, 0.0) + np.where(fm, n0[rows_r], 0.0) * 1e-3, 3)
+        return self._solve(x, p, ia, ids, arcs, rows_i, rows_r, wavelength[rows_i], offset, tag)
 
     def _reference(self, group: int, ids: np.ndarray, arcs: np.ndarray, var: np.ndarray) -> int:
         """Index of the reference ambiguity of a group: the best determined
@@ -452,7 +481,7 @@ class Resolver:
                 return None
             if np.trace(cov) > self.max_sigma_factor ** 2 * max(np.trace(ideal), 0.0):
                 return None
-        return FixResult(x_fix, cov, n_fix, n_cand, ratio, success)
+        return FixResult(x_fix, cov, n_fix, n_cand, ratio, success, (p, gain, pc))
 
 
 def zt_dot(cm: np.ndarray, xa: np.ndarray) -> np.ndarray:
