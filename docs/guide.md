@@ -1,6 +1,7 @@
 # pygnsslab user guide
 
-This guide walks through the library from the data files to PPP and baseline solutions.
+This guide walks through the library from the data files to PPP, baseline
+and network RTK solutions.
 All code blocks are run against real data when the documentation is checked
 (`python docs/check_guide.py`), so they show working calls.
 
@@ -13,8 +14,10 @@ Contents
 5. [Single point positioning](#5-single-point-positioning)
 6. [Precise point positioning](#6-precise-point-positioning)
 7. [Relative positioning](#7-relative-positioning)
-8. [Quality check, editing, plots](#8-quality-check-editing-plots)
-9. [Extending the library](#9-extending-the-library)
+8. [Uncombined PPP](#8-uncombined-ppp)
+9. [Network RTK](#9-network-rtk)
+10. [Quality check, editing, plots](#10-quality-check-editing-plots)
+11. [Extending the library](#11-extending-the-library)
 
 ## 1. Conventions
 
@@ -58,6 +61,7 @@ nav_file = dl.nav(day)                         # merged multi-GNSS broadcast eph
 products = dl.ppp_products(day, ac="COD")      # dict: sp3 (list), clk, erp, bias, antex
 ionex_file = dl.ionex(day)                     # CODE global ionosphere map
 gpt_file = dl.gpt_grid()                       # GPT2w troposphere grid
+epn_file = dl.euref_sinex(day)                 # EPN daily combined coordinates (European stations)
 ```
 
 Product lines are selected with `ac` (analysis centre, e.g. `"COD"`,
@@ -420,7 +424,9 @@ Things to keep in mind:
   receivers track with the same pair of signals; GLONASS stays float.
 * Beyond some tens of kilometres use precise orbits
   (`relative_auto(..., orbits="precise")`) and expect a float-like
-  convergence; very long baselines are better processed with PPP.
+  convergence; very long baselines are better processed with PPP, and a
+  rover inside a network of reference stations with network RTK
+  (section 9).
 
 On the command line:
 
@@ -444,7 +450,465 @@ kin.interpolate(times)                         # (3, 3) ECEF positions [m]
 kin.reception_epochs()[:2] - kin.epochs[:2]    # receiver clock offset per epoch
 ```
 
-## 8. Quality check, editing, plots
+## 8. Uncombined PPP
+
+`positioning.ppp_uc` is a second PPP engine. Where `ppp` (section 6) forms
+the ionosphere-free combination of two frequencies, `ppp_uc` processes the
+code and phase observations of **two or three frequencies as they are**,
+with the slant ionospheric delay of every satellite as a filter state. This
+is what makes two things possible that the ionosphere-free engine cannot
+do:
+
+* a **third frequency** (GPS L5, Galileo E5b, BeiDou B2a): the integer
+  ambiguities of each frequency are resolved together, the extra-wide lane
+  of the third frequency almost at once;
+* **external ionosphere information**: here a global ionosphere map
+  (IONEX) constrains the slant delays when they are set up. Better
+  ionosphere information (regional maps, the corrections of a network as in
+  PPP-RTK) can enter the same way.
+
+The shortest way, for two hours of WTZR with GPS and Galileo on three
+frequencies, constrained by the CODE map:
+
+```python
+window = obs.select(start="2024-04-09T06:00:00", end="2024-04-09T07:59:30")
+uc = pipeline.ppp_uc_auto("WTZR", day, systems="GE", mode="kinematic", obs=window,
+                          ionosphere_map=True, downloader=dl)
+print(uc.summary(snx.coordinates("WTZR")))
+uc.info["frequencies"]                         # bands used per constellation, e.g. {"G": ("1", "2", "5"), ...}
+uc.info["ambiguity_resolution"]["groups"]      # one ambiguity group per constellation and signal
+uc.extra["fixed"].mean()                       # share of fixed epochs
+uc.info["float_xyz"]                           # the float solution of the same run
+```
+
+`ppp_uc_auto` downloads the same products as PPP with ambiguity resolution
+(`pipeline.resolve_products`: the Wuhan all-frequency rapid products with an
+Earthdata login, else the CODE final ones), the observation file (unless
+`obs` is given), the GPT2w grid and, with `ionosphere_map=True`, the CODE
+final ionosphere map of the day (or pass the path of any IONEX file).
+Products with observable-specific code biases of **all** frequencies used
+are needed even for a float solution: the code of each frequency enters
+the filter on its own, and its satellite bias does not cancel as in the
+ionosphere-free combination. The Wuhan products have code and phase biases
+of GPS L1/L2/L5, Galileo E1/E5a/E5b/E6 and BeiDou-3 B1I/B3I/B1C/B2a; the
+CODE final products only of GPS L1/L2 and Galileo E1/E5a (a third frequency
+then stays without code observations and with float ambiguities). A bias is
+looked up by the exact signal name (`L5X` does not serve `L5P`); a signal
+without a phase bias keeps float ambiguities.
+
+With your own files (here the products of the ambiguity resolution example
+of section 6):
+
+```python
+from pygnsslab.positioning.ppp_uc import UCPPPConfig, ppp_uc
+
+cfg = UCPPPConfig(systems="GE", mode="kinematic", frequencies=3)
+uc_files = pipeline.ppp_uc_files(
+    window, products["sp3"], products["clk"], products["antex"], products["bias"], products["erp"], cfg,
+    gpt=gpt_file, attitude=products["attitude"], satellite_antex=products["satellite_antex"], ionex=ionex_file,
+)
+```
+
+`ppp_uc_files` restricts every band of a constellation to one signal for
+all satellites (`uniform_signals=True`, see "Signals" below) and then calls
+the engine itself, `ppp_uc(obs, ephemeris, antex, bias, erp, config,
+initial_position, gpt, attitude=..., ionex=...)`, which takes loaded objects
+like `ppp`.
+
+### Model
+
+For satellite `s` on frequency `f`, with `mu_f = (f_1 / f_f)^2`:
+
+```
+P_f = rho + dt + isb + T + mu_f * I + ifb_f + e
+L_f = rho + dt + isb + T - mu_f * I + lambda_f * w + A_f + e
+```
+
+| parameter | model |
+|---|---|
+| position | constant (static); new at every epoch from the code, or random walk with `kinematic_noise` (kinematic) |
+| receiver clock `dt` | white noise; defined by the ionosphere-free code of the first two frequencies |
+| inter-system biases `isb` | random walk (`isb_noise`) |
+| zenith wet delay (in `T`) | random walk (`zwd_noise`); a priori from GPT2w |
+| slant ionospheric delay `I` per satellite, on the first frequency | random walk (`iono_noise`, 4 mm/√s); set up from the geometry-free code, and constrained by the map if one is given; set up again after a gap of 10 minutes |
+| receiver code bias of the third frequency `ifb_3`, per constellation | constant |
+| receiver bias absorbed by the mapped delays (a DCB), per constellation | constant, only with a map |
+| ambiguity `A_f` per satellite and frequency [m] | constant per arc; includes the receiver phase bias |
+
+The models are those of section 6 (satellite and receiver antenna offsets
+and variations per frequency, attitude, phase wind-up, Shapiro, Sagnac,
+GPT2w/VMF1 or Niell, solid Earth and pole tide) with three differences: no
+tropospheric gradients, no ocean tide loading, and no smoother.
+
+**Ionosphere constraint.** When a slant delay is set up, the map gives a
+pseudo-observation `I - dcb = K / f1^2 * VTEC(pierce point) * M(elevation)`
+(single-layer mapping at the height of the map). Its standard deviation is
+the vertical TEC sigma `map_sigma_tecu` (3 TECU), or the RMS map of the file
+where that is larger (`use_map_rms`), times the same factors. With
+`map_every_epoch=True` the constraint is applied at every epoch, which ties
+the solution to the map more tightly than its accuracy deserves; the default
+uses it only to start each delay.
+
+**Ambiguity resolution.** The satellite phase biases (OSB) of the products
+make the differences between satellites of one constellation and signal
+integer. They are resolved at every epoch on the original frequencies with
+the machinery of section 6 (LAMBDA with partial fixing, ratio test,
+`ARConfig`; arcs are used from 2 minutes on instead of 10). As in the other
+engines the fixed solution is derived from the float state without feedback
+into the filter.
+
+### Options
+
+The fields of `UCPPPConfig` with their defaults:
+
+| field | default | meaning |
+|---|---|---|
+| `systems` | `"GE"` | constellations: G, E, C (BeiDou-3; BeiDou-2 with `beidou2=True`), J; GLONASS is not supported |
+| `mode` | `"kinematic"` | or `"static"` (`ppp_uc_auto` and the command line default to static) |
+| `elevation_mask`, `interval` | 7.0, None | degrees; decimation [s] |
+| `frequencies` | 3 | 2 or 3 per constellation |
+| `bands` | {} | bands per constellation, default G 1/2/5, E 1/5/7, C 2/6/5, J 1/2/5; the first two define the clock and must be present |
+| `exclude_satellites` | () | satellites not to use |
+| `code_sigma`, `phase_sigma` | 0.30, 0.003 | metres at zenith, elevation dependent |
+| `code_factor`, `phase_factor` | C: 1.5 / 1.5 | extra factors per constellation |
+| `kinematic_noise` | None | position random walk [m/√s]; None = new position at every epoch |
+| `zwd_noise`, `isb_noise` | 1e-4, 1e-3 | m/√s |
+| `iono_sigma`, `iono_noise` | 30.0, 4e-3 | initial sigma of a slant delay without a map [m], its random walk [m/√s] |
+| `rcv_bias_sigma` | 30.0 | initial sigma of the receiver code biases [m] |
+| `map_sigma_tecu`, `use_map_rms`, `map_every_epoch` | 3.0, True, False | ionosphere constraint (above) |
+| `solid_tides`, `pole_tide`, `windup`, `satellite_antenna`, `receiver_antenna` | True | model switches |
+| `ambiguity_resolution` | True | resolve the integer ambiguities |
+| `ar` | `ARConfig(min_arc_time=120)` | thresholds of the ambiguity resolution |
+| `repair_clock_jumps`, `slip`, `outlier_sigma`, `phase_floor`, `code_floor` | as in `PPPConfig` | quality control |
+
+What the solution holds besides the usual fields: `info["frequencies"]`
+(bands per constellation), `info["signals"]` (phase signals per
+constellation), `info["ionosphere_map"]`, `info["ambiguity_resolution"]`
+(fixed epochs, fix rate, ambiguity groups), `info["float_xyz"]`,
+`info["float_sigma"]`, `extra["fixed"]`, `extra["n_fixed"]`,
+`extra["ratio"]`, `extra["ztd"]`, `residuals`.
+
+### Signals
+
+Ambiguities can be fixed only between satellites that share the receiver
+biases, that is between satellites tracked with the same code and phase
+signals. Receivers often track a band in several ways (GPS L2 with `W` for
+every satellite and `L` or `S` for the modernised ones; Galileo E1 with `C`
+or `X`); chosen per satellite, the satellites fall into several groups that
+are each too small. `pipeline.ppp_uc_files` and `ppp_uc_auto` therefore keep
+one signal per band and constellation, the one with the most observations
+(`positioning.network.common_signals` and `restrict_signals`;
+`uniform_signals=False` turns this off). The groups used are listed in
+`info["ambiguity_resolution"]["groups"]`, e.g. `G:L1C G:L2W G:L5Q E:L1C E:L5Q
+E:L7Q`.
+
+### When to use which engine
+
+The uncombined engine is the newer and slower one, and in our tests it does
+not converge faster than the ionosphere-free one (study in
+[studies/po_valley_rtk_ppp](../studies/po_valley_rtk_ppp/README.md), 36
+two-hour kinematic cold starts of an EPN station, Wuhan products):
+
+| solution | time to first fix, median | converged (5 cm H, 10 cm U), median / 90 % | H / U RMS after convergence |
+|---|---|---|---|
+| PPP-AR, ionosphere-free (`ppp`) | 8.8 min | 8.8 / 14.0 min | 0.7 / 1.7 cm |
+| uncombined, 2 frequencies | 12.8 min | 13.5 / 17.8 min | 1.0 / 2.6 cm |
+| uncombined, 3 frequencies | 15.3 min | 15.3 / 21.3 min | 1.0 / 2.5 cm |
+| uncombined, 3 frequencies + GIM | 15.8 min | 15.3 / 21.0 min | 1.0 / 2.5 cm |
+
+The global map (2-5 TECU, i.e. 30-80 cm of delay on L1) is far too coarse
+to help ambiguity resolution, and GPS L5 slowed the convergence. In the car
+drive of the README (forward filter, 1 Hz, Wuhan products, GPS+Galileo+BeiDou-3)
+the uncombined engine fixes 2 % of the epochs, the ionosphere-free one 9 %
+without and 34 % with its smoother (`python examples/kinematic_zenodo.py
+--no-ppp --uc`).
+
+Use `ppp` for positions. Use `ppp_uc` to study the frequencies and the
+ionosphere: it estimates the slant delays (`ppp_uc` keeps them in the
+filter state), takes a third frequency, and is the starting point for
+precise ionosphere corrections (PPP-RTK), which is where an uncombined
+engine pays off.
+
+### Command line
+
+```
+pygnsslab ppp-uc WTZR --date 2024-04-09 --systems GE --compare                # static, 3 frequencies, Wuhan products
+pygnsslab ppp-uc WTZR --date 2024-04-09 --mode kinematic --gim --start 2024-04-09T06:00:00 --end 2024-04-09T07:59:30 --compare
+pygnsslab ppp-uc WTZR --date 2024-04-09 --frequencies 2 --bands G12 E15 --float
+pygnsslab ppp-uc rover.rnx --mode kinematic --systems GEC --out uc.csv --plot uc.png
+pygnsslab ppp-uc rover.rnx --sp3 a.sp3 --clk a.clk --bias a.bia --antex igs20.atx --ionex gim.inx
+```
+
+Options beyond those of `pygnsslab ppp`: `--frequencies 2|3`, `--bands`
+(constellation letter followed by the band digits, e.g. `G125 E157 C265`),
+`--float`, `--min-arc` (seconds before an arc is used for fixing), `--gim`
+(CODE map of the day) or `--ionex FILE`, `--map-sigma` (TECU),
+`--map-every-epoch`, `--any-signal` (no restriction to one signal per band),
+`--start` / `--end` (a cold start inside a file). The output names the
+products, bands, whether a map was used and the ambiguity groups:
+
+```
+products: WUM MGX RAP   constellations: GE   bands: G:125 E:157   ionosphere map: no
+ambiguity groups: G:L1C G:L2W G:L5Q E:L1C E:L5Q E:L7Q
+PPP-UC-STATIC solution: 2880 of 2880 epochs solved
+  ...
+  ambiguity resolution: 2826 epochs fixed (98.1 %)
+  difference to reference: E      1.9  N     -1.3  U     11.4 mm  (3D 11.6 mm)
+```
+
+Things to keep in mind:
+
+* In static mode `final_xyz` is the **float** state after the last epoch
+  (the ionosphere-free engine fixes all arcs of the session together; this
+  one does not). The fixed positions are the epoch-wise ones in `xyz` where
+  `extra["fixed"]` is True. The 24-hour static WTZR solution above is 11 mm
+  off in height, against 3-4 mm with `ppp`.
+* There is no smoother, so a kinematic solution is a forward (real-time
+  like) solution throughout.
+* No tropospheric gradients and no ocean tide loading are modelled.
+* GLONASS is not processed (frequency division: no common ambiguity
+  groups); BeiDou-2 only with `beidou2=True`.
+* A full day at 30 s with two constellations on three frequencies takes
+  about a minute.
+
+## 9. Network RTK
+
+With a single base, relative positioning (section 7) degrades with the
+distance to the base: the ionosphere, the troposphere and the orbit errors
+no longer cancel, and beyond some tens of kilometres the ambiguities take
+many minutes to fix. A **network** of reference stations with known
+coordinates observes these errors. `positioning.network` computes them and
+hands them to the rover in the three established ways:
+
+| method | the rover receives | interpolation |
+|---|---|---|
+| **VRS** (virtual reference station) | observations of a station that does not exist, a few metres from the rover | linear combination model (Han & Rizos 1996): minimum-norm weights that sum to one and reproduce the rover's horizontal position, over the master and all auxiliary stations |
+| **FKP** (Flächenkorrekturparameter, area correction parameters) | the master's observations plus east and north gradients of the errors of each satellite | a plane through the master, fitted to all auxiliary stations |
+| **MAC** (master-auxiliary concept, RTCM 3 network messages) | the master's observations plus the corrections of the auxiliary stations | linear interpolation in the smallest triangle master - auxiliary - auxiliary that contains the rover |
+
+In post-processing with one network solution the three differ only in the
+interpolation and in which base the rover processes against (the virtual
+station or the master).
+
+### How the corrections are made
+
+1. Every auxiliary station is processed against the master as a static
+   baseline with both coordinates known (`relative` with
+   `position_sigma=1e-4`, ionosphere and troposphere estimated, ambiguities
+   fixed at every epoch, `record_ambiguities=True`).
+2. *Holding the integers.* The epoch-wise fixes give the ambiguities of some
+   satellites at some epochs. Their differences are integers and constant
+   while the arcs continue, so once known they stay known: arcs are linked
+   when the epoch-wise solution gave the same integer difference at 10
+   epochs and never another one (a wrong integer of one frequency would put
+   centimetres into the interpolated corrections). Only the past is used, as
+   a network processor working in real time would.
+3. The remaining phase differences, observed minus computed minus the held
+   ambiguity, are the errors of the baseline master - auxiliary per epoch,
+   satellite and frequency (`NetworkCorrections.values`).
+4. *Pivot satellite.* Each station's values contain a receiver term (clock,
+   float part of the reference ambiguity). They are referred to a pivot
+   satellite that most stations have, so that the receiver terms vanish
+   exactly before the values of different stations are combined.
+5. The corrections are interpolated to the rover position, split into the
+   dispersive part (ionosphere, opposite sign on code and phase) and the
+   non-dispersive part, and added to the master observations (FKP, MAC) or
+   to the master observations moved to the virtual position (VRS: the
+   difference of the computed ranges, satellite clocks, troposphere model and
+   solid Earth tides between the two points is added).
+6. The rover processes an ordinary baseline against this corrected base,
+   with `network.rover_config`: no relative zenith delay (the corrections
+   contain the troposphere) and the between-receiver ionosphere estimated
+   with a constant 2 cm standard deviation (what is left is the
+   interpolation error, which does not depend on the distance to the base).
+
+### In Python
+
+The shortest way: a network of EPN stations in the Po Valley (Italy),
+master BOLG with six auxiliary stations 23-136 km away, and the EPN station
+MOPS as the rover, one hour of 2025-11-27:
+
+```python
+nday = "2025-11-27"
+aux_names = ["CIMO", "MSEL", "PRAT", "VLFR", "ENZA", "GARI"]
+nrtk = pipeline.network_rtk_auto("MOPS", "BOLG", aux_names, nday, method="fkp", downloader=dl,
+                                 start="2025-11-27T00:00:00", end="2025-11-27T00:59:30")
+print(nrtk.summary(pipeline.reference_position("MOPS", nday, dl)))
+nrtk.info["network"]["baselines"]              # per auxiliary station: length, share fixed, position error
+nrtk.extra["fixed"].mean()                     # share of fixed rover epochs
+```
+
+`network_rtk_auto` downloads the daily observation files (BKG), the
+broadcast ephemerides (`orbits="precise"` for the CODE final ones), the
+ANTEX file and the GPT2w grid, and takes the station coordinates from
+`pipeline.station_coordinates`: the EPN daily combined solution of the day
+(`Downloader.euref_sinex`), then the CODE daily solution, then the IGS20
+frame; `coordinates=` overrides them with a dictionary or a SINEX file.
+`rover_obs=` processes your own rover file (a moving receiver) against the
+downloaded network.
+
+Step by step, computing the network once and using it for all three methods:
+
+```python
+names = ["BOLG"] + aux_names
+crd = pipeline.station_coordinates(names + ["MOPS"], nday, dl)
+crd.sources                                    # where each coordinate came from, e.g. "EPN daily"
+po_files = {s: dl.obs(s, nday) for s in names + ["MOPS"]}
+po_nav, po_atx = dl.nav(nday), dl.antex(nday)
+hour = dict(start="2025-11-27T00:00:00", end="2025-11-27T00:59:30")
+
+net = pipeline.network_files(po_files["BOLG"], {s: po_files[s] for s in aux_names}, crd,
+                             nav=po_nav, antex=po_atx, gpt=gpt_file, **hour)
+net.info["signals"]                            # signals used at each station
+net.info["baselines"]["MSEL"]                  # length_km, fixed_fraction, position_error_m
+
+for method in ("vrs", "fkp", "mac"):
+    s = pipeline.network_rtk_files(po_files["MOPS"], po_files["BOLG"], None, crd, method, nav=po_nav,
+                                   antex=po_atx, gpt=gpt_file, corrections=net, **hour)
+    print(method, f"{s.extra['fixed'].mean():.0%} fixed",
+          np.round(s.statistics(crd["MOPS"])["rms"] * 100, 1), "cm RMS (E, N, U)")
+```
+
+The corrections themselves:
+
+```python
+mops = crd["MOPS"]
+corr = net.at(mops, "vrs")                     # (epochs, satellites, 2) rover minus master [m], NaN = none
+nondisp, iono = net.split(corr)                # non-dispersive part, ionosphere on the first frequency
+code_corr = net.code_corrections(corr)         # matching code corrections
+fkp = net.gradients()                          # FKP: (epochs, satellites, 2 bands, east/north) [m/m]
+net.triangle(mops)                             # MAC cell: indices of the two auxiliary stations
+net.offset(mops)                               # east, north, up of the rover from the master [m]
+net.sats, net.epochs, net.stations, net.enu    # axes of the values and the station offsets
+```
+
+and the corrected bases, for a rover processed with `relative`:
+
+```python
+from pygnsslab.positioning.network import corrected_master, restrict_signals, rover_config, virtual_station
+from pygnsslab.positioning.relative import relative
+
+master_obs = net.info["master_observations"]   # the master as used by the network (window, signals)
+brd_po = BroadcastEphemeris(io.read_rinex_nav(po_nav))
+vrs = virtual_station(master_obs, net, mops + 5.0, brd_po, io.read_antex(po_atx), None)
+fkp_base = corrected_master(master_obs, net, mops, "fkp")   # base position = the master
+rover_obs = restrict_signals(io.read_rinex_obs(po_files["MOPS"]).select(**hour), net.info["signals"]["BOLG"])
+fkp_sol = relative(rover_obs, fkp_base, brd_po, net.master_xyz, io.read_antex(po_atx),
+                   rover_config(systems="GE", mode="kinematic"), None)
+```
+
+`io.write_rinex_obs(vrs, "vrs.rnx")` writes the virtual station as RINEX 3,
+to process it with other software.
+
+| `NetworkConfig` field | default | meaning |
+|---|---|---|
+| `systems` | `"GE"` | constellations of the network (not GLONASS) |
+| `bands` | G 1/2, E 1/5 | band pair per constellation, the same at all stations |
+| `elevation_mask` | 10.0 | degrees |
+| `interval` | None | decimate the observations [s] |
+| `baseline` | None | `RelativeConfig` of the baselines master - auxiliary (None: static, both ends known, ionosphere and troposphere estimated, `record_ambiguities`) |
+
+`rover_config(systems, mode, elevation_mask, bands, iono_sigma=0.02,
+**kwargs)` returns the `RelativeConfig` of the rover; further keywords go to
+`RelativeConfig` (e.g. `ambiguity_resolution=False`, `ar=ARConfig(...)`).
+
+**Signals.** The network needs one tracking mode per band at each station
+(`pipeline.network_files(..., uniform_signals=True)`, the default). The same
+attribute is taken at all stations where they have one in common; receivers
+of other makers keep their own (in the Po Valley network the Topcon receiver
+at GARI tracks Galileo as `X`, the Leica receivers as `C`). The phases of the
+tracking modes of one band are aligned in RINEX 3, so the double differences
+stay integer.
+
+### Command line
+
+```
+pygnsslab nrtk MOPS --master BOLG --aux CIMO MSEL PRAT VLFR ENZA GARI --date 2025-11-27 \
+    --method fkp --start 2025-11-27T00:00:00 --end 2025-11-27T01:59:30 --compare
+pygnsslab nrtk rover.rnx --master BOLG --aux CIMO MSEL PRAT --date 2025-11-27 --method vrs --out track.csv
+pygnsslab nrtk rover.rnx --master master.rnx --aux a1.rnx a2.rnx a3.rnx --coordinates network.snx --method mac
+```
+
+The rover and the stations are files or station ids (with `--date`); a
+rover file can be combined with station ids. Further options: `--systems`,
+`--bands` (e.g. `G12 E15`), `--mode`, `--elevation`, `--interval`,
+`--coordinates` (SINEX file), `--rover-position X Y Z` (position for the
+corrections), `--iono-sigma` (remaining ionosphere [m]), `--float`,
+`--nav`, `--sp3`/`--clk` or `--precise`, `--antex`, `--troposphere`,
+`--gpt`, and the output options of the other commands. The output describes
+the network first:
+
+```
+network: master BOLG, auxiliaries CIMO MSEL PRAT VLFR ENZA GARI   method FKP   rover 35.4 km from the master
+signals BOLG CIMO MSEL PRAT VLFR ENZA rover: G: C1C L1C C2W L2W  E: C1C L1C C5Q L5Q
+signals GARI: G: C1C L1C C2W L2W  E: C1X L1X C5X L5X
+  BOLG - CIMO:   62.5 km, ambiguities fixed  52.3 %, position error    0.0 mm
+  BOLG - MSEL:   23.1 km, ambiguities fixed  84.4 %, position error    0.0 mm
+  BOLG - PRAT:   71.3 km, ambiguities fixed  34.6 %, position error    0.0 mm
+  BOLG - VLFR:  106.2 km, ambiguities fixed  63.0 %, position error    0.0 mm
+  BOLG - ENZA:  136.1 km, ambiguities fixed  37.0 %, position error    0.0 mm
+  BOLG - GARI:   73.6 km, ambiguities fixed  68.8 %, position error    0.0 mm
+RELATIVE-KINEMATIC solution: 213 of 240 epochs solved
+  position  X   4463918.9940  Y    863591.2721  Z   4458194.2036 m
+            lat 44.629356834 deg  lon 10.949199818 deg  h 92.1522 m
+  satellites per epoch: mean 10.3, min 6
+  baseline from BOLG (FKP):  dX -3621.7361  dY -33716.4116  dZ 10218.7636 m
+            east -32343.0598  north 14430.9332  up -105.6725 m   length 35416.6135 m
+  ambiguity resolution: 201 epochs fixed (94.4 %)
+  difference to reference: E      0.7  N     -2.0  U      5.3 mm  (3D 5.7 mm)
+  epoch-wise RMS vs reference: E 0.017  N 0.014  U 0.166 m
+```
+
+The share of fixed network ambiguities is that of the epochs at which the
+integers of a satellite were held (step 2 above); it is low on the long
+baselines and in the first minutes. The position error of a network
+baseline is only a check (both ends are held at their known coordinates).
+Rover epochs without corrections (before the first integers are confirmed,
+or with fewer than four corrected satellites) are not solved: 27 of 240
+here. The solution is two hours of kinematic positions from a cold start;
+the "difference to reference" is that of their mean.
+
+### What to expect
+
+From the Po Valley study (36 two-hour kinematic cold starts of MOPS,
+network of seven EPN stations 23-136 km apart, broadcast orbits):
+
+| solution | time to first fix, median | converged, median / 90 % | wrong fixes | H / U RMS after convergence |
+|---|---|---|---|---|
+| RTK to the nearest station (35 km) | 12.8 min | 12.0 / 15.0 min | 0 % | 0.8 / 1.6 cm |
+| network RTK, VRS | 3.0 min | 21.5 min / not within 2 h in 8 % | 2.6 % | 1.0 / 2.0 cm |
+| network RTK, FKP | **2.5 min** | **4.5 min** / not within 2 h in 8 % | 2.1 % | 1.0 / 1.9 cm |
+| network RTK, MAC | 5.5 min | 9.0 min / not within 2 h in 3 % | 2.3 % | 1.0 / 2.0 cm |
+| PPP-AR (ionosphere-free) | 8.8 min | 8.8 / 14.0 min | 0 % | 0.7 / 1.7 cm |
+
+Network RTK is by far the fastest when the ionosphere is quiet (night and
+evening: 1-3 minutes) and fails around midday (10-16 UTC), when the
+interpolated ionosphere of this sparse network is off by about 5 cm (95 %).
+The study's report discusses this in detail.
+
+Things to keep in mind:
+
+* The rover must lie **inside** the network: nothing is extrapolated, and
+  `network_rtk_files` raises `ValueError` otherwise. VRS and FKP need at
+  least two auxiliary stations that, with the master, surround the rover;
+  MAC needs a triangle master - auxiliary - auxiliary containing it.
+* The corrections are interpolated for **one** rover position per run (the
+  mean single point position of the first five minutes, or
+  `rover_position`). For a rover that moves a long way, split the run into
+  pieces; a real network service would update the virtual station.
+* Corrections exist only at the epochs of the master (30 s for daily
+  files); a 1 Hz rover is processed at those epochs only.
+* Dual-frequency only; GLONASS is not supported (frequency division).
+* The network solution takes some seconds per baseline and hour of 30 s
+  data; process a window (`start`, `end`) rather than a whole day when you
+  try it out, and pass `corrections=` to reuse one network for several
+  rovers or methods.
+* The station spacing decides: with 23-136 km between the stations, the
+  ionosphere of a disturbed afternoon is not interpolated well enough. The
+  fixed share of each network baseline (`info["baselines"]`) is the first
+  thing to look at.
+
+## 10. Quality check, editing, plots
 
 ```python
 from pygnsslab.preprocess.quality import quality_check
@@ -469,9 +933,14 @@ The same from the command line:
 pygnsslab qc file.crx.gz --satellites
 pygnsslab convert file.crx.gz -o part.rnx --systems GE --interval 300
 pygnsslab ppp file.crx.gz --mode kinematic --plot report.png --out epochs.csv
+pygnsslab ppp-uc file.crx.gz --mode kinematic --plot report_uc.png
+pygnsslab nrtk rover.rnx --master BOLG --aux CIMO MSEL PRAT --date 2025-11-27 --plot report_nrtk.png
 ```
 
-## 9. Extending the library
+`plot.report` and the other figures take the solutions of every engine
+(SPP, PPP, uncombined PPP, baselines, network RTK).
+
+## 11. Extending the library
 
 The packages depend on each other in one direction only:
 
@@ -490,7 +959,16 @@ constants, gnss, gtime, coords
   function returning a small class or dataclass, export it in
   `io/__init__.py`, and add it to `detect_format` if it can be recognised.
 * **A new orbit source**: any object with `has(sat)`, `state(sats, t, dt,
-  velocity)`, `name` and `reference_point` can be passed to `spp` and `ppp`.
+  velocity)`, `name` and `reference_point` can be passed to `spp`, `ppp`,
+  `ppp_uc`, `relative` and the network functions.
+* **Other ionosphere information for uncombined PPP**: `ppp_uc` uses the
+  map through `ionex.vtec(t, lat, lon)`, `ionex.height`,
+  `ionex.base_radius` (and optionally `ionex.rms`); an object with these
+  attributes (a regional model, network corrections) can be passed as
+  `ionex`.
+* **Another network interpolation**: `NetworkCorrections.at` dispatches on
+  the method name; a new model needs weights per pattern of available
+  stations (see `_weights`) and an entry in `network.METHODS`.
 * **A new correction model**: write a function in `pygnsslab/models` and add
   its contribution where the engine builds the range corrections (the
   section "range corrections" in `positioning/ppp.py`), behind a

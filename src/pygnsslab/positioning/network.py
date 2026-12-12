@@ -96,6 +96,107 @@ def restrict_signals(obs: ObsData, codes: Dict[str, Sequence[str]]) -> ObsData:
     return ObsData(obs.header, obs.epochs, obs.epoch_flags, obs.clock_offsets, out, [], obs.path)
 
 
+def _band_counts(obs: ObsData, system: str, band: str) -> Dict[str, int]:
+    """Number of epochs with code *and* phase per attribute of one band."""
+    s = obs.systems.get(system)
+    have: Dict[str, int] = {}
+    if s is None:
+        return have
+    col = {c: j for j, c in enumerate(s.codes)}
+    for c in s.codes:
+        if len(c) != 3 or c[0] != "C" or c[1] != str(band) or "L" + c[1:] not in col:
+            continue
+        n = int((np.isfinite(s.values[:, col[c]]) & np.isfinite(s.values[:, col["L" + c[1:]]])).sum())
+        if n:
+            have[c[2]] = n
+    return have
+
+
+def common_signals(
+    observations: Sequence[ObsData],
+    bands: Dict[str, Sequence[str]],
+) -> List[Dict[str, List[str]]]:
+    """One tracking mode per band and receiver, the same at all receivers
+    where possible; for :func:`restrict_signals`.
+
+    Ambiguities can be fixed only between satellites that share the
+    receiver biases, that is between satellites tracked with the same code
+    and phase signals.  Receivers often track a band with several modes
+    (GPS L2 with ``W`` for all and ``S`` / ``L`` for the modernised
+    satellites, Galileo E1 with ``C`` or ``X``); left to choose per
+    satellite, the satellites fall into several small groups.
+
+    For every constellation and band of ``bands``:
+
+    * the attribute whose code *and* phase observations are present at
+      every receiver is taken (the one with the most observations at the
+      receiver that has the fewest);
+    * if there is none (receivers of different makers: Leica tracks Galileo
+      E1 as ``C``, Topcon as ``X``), each receiver keeps its own best
+      attribute.  The phases of the tracking modes of one band are aligned
+      in RINEX 3 (quarter-cycle shifts are corrected by the receiver or
+      the converter), so double differences between them stay integer.
+
+    A constellation is dropped at a receiver where one of its first two
+    bands has no data; a further (third) band is just left out there.
+
+    Returns one dictionary per receiver, in the order of ``observations``,
+    e.g. ``{"G": ["C1C", "L1C", "C2W", "L2W"], "E": [...]}``.
+    """
+    obs = list(observations)
+    out: List[Dict[str, List[str]]] = [{} for _ in obs]
+    for system, sys_bands in bands.items():
+        chosen: List[List[str]] = [[] for _ in obs]
+        dropped = [False] * len(obs)
+        for ib, band in enumerate(sys_bands):
+            counts = [_band_counts(o, system, str(band)) for o in obs]
+            common = set.intersection(*(set(c) for c in counts)) if counts else set()
+            if common:
+                a = max(sorted(common), key=lambda k: min(c[k] for c in counts))
+                picks = [a] * len(obs)
+            else:
+                picks = [max(sorted(c), key=lambda k: c[k]) if c else None for c in counts]
+            for i, a in enumerate(picks):
+                if a is None:
+                    if ib < 2:
+                        dropped[i] = True
+                    continue
+                chosen[i] += [f"C{band}{a}", f"L{band}{a}"]
+        for i in range(len(obs)):
+            if chosen[i] and not dropped[i]:
+                out[i][system] = chosen[i]
+    return out
+
+
+def rover_config(
+    systems: str = "GE",
+    mode: str = "kinematic",
+    elevation_mask: float = 10.0,
+    bands: Optional[Dict[str, Sequence[str]]] = None,
+    iono_sigma: float = 0.02,
+    **kwargs,
+) -> RelativeConfig:
+    """Baseline options of a rover that uses network corrections.
+
+    The corrected base (virtual station, or master corrected by FKP / MAC)
+    already contains the troposphere and the ionosphere of the rover's
+    surroundings.  What is left is the interpolation error of the network,
+    a few centimetres of ionospheric delay that do not depend on the
+    distance to the base.  So no relative zenith delay is estimated, and the
+    between-receiver ionospheric delays are estimated with a constant
+    standard deviation ``iono_sigma`` [m] instead of one proportional to
+    the baseline length (``iono_sigma_ppm=0``, ``iono_sigma_floor``).
+    Further keywords are passed to :class:`.relative.RelativeConfig`.
+    """
+    kw = dict(
+        systems=systems, mode=mode, elevation_mask=elevation_mask,
+        bands=dict(bands) if bands else {"G": ("1", "2"), "E": ("1", "5")},
+        estimate_troposphere=False, estimate_ionosphere=True, iono_sigma_ppm=0.0, iono_sigma_floor=iono_sigma,
+    )
+    kw.update(kwargs)
+    return RelativeConfig(**kw)
+
+
 class NetworkCorrections:
     """Phase errors of the baselines master - auxiliary station.
 

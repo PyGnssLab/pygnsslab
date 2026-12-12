@@ -14,6 +14,12 @@ and seconds) the fixed epochs are compared with it as well.
     python examples/kinematic_zenodo.py --systems G --iono-ppm 1 --rtklib rtk.pos
     python examples/kinematic_zenodo.py --no-ppp --map route.png
     python examples/kinematic_zenodo.py --ppp-plot ppp_minus_baseline.png
+    python examples/kinematic_zenodo.py --no-ppp --uc --uc-gim
+
+``--uc`` adds the uncombined PPP-AR engine (``pipeline.ppp_uc_files``,
+three frequencies where the receiver tracks them, optionally constrained by
+the CODE global ionosphere map with ``--uc-gim``) with the same products
+and compares it with the baseline solution as well.
 
 ``--map`` draws the route on OpenStreetMap tiles (needs matplotlib and access
 to tile.openstreetmap.org; the few tiles are cached).  Map data
@@ -328,6 +334,10 @@ def main() -> None:
     ap.add_argument("--ppp-ac", default=None,
                     help="products of the PPP-AR solution (default: WUM with an Earthdata login, else COD)")
     ap.add_argument("--ppp-plot", help="plot the PPP minus baseline differences into this image file")
+    ap.add_argument("--uc", action="store_true", help="also compute the uncombined PPP-AR solution")
+    ap.add_argument("--uc-systems", default="GEC", help="constellations of the uncombined solution")
+    ap.add_argument("--uc-frequencies", type=int, default=3, choices=(2, 3), help="frequencies of the uncombined solution")
+    ap.add_argument("--uc-gim", action="store_true", help="constrain the uncombined solution with the CODE GIM")
     ap.add_argument("--rtklib", help="RTKLIB .pos file (XYZ) of the same data to compare with")
     ap.add_argument("--map", help="draw the route on OpenStreetMap tiles into this image file")
     ap.add_argument("--map-zoom", type=int, default=13, help="zoom level of the map tiles")
@@ -385,6 +395,30 @@ def main() -> None:
         if args.ppp_plot:
             draw_ppp_differences(kin, rel, fixed, base_xyz, args.ppp_plot, products)
             print(f"plot written to {args.ppp_plot}")
+
+    if args.uc:
+        from pygnsslab.positioning.ppp_uc import UCPPPConfig
+
+        t0 = time.time()
+        prod_files, line = pipeline.resolve_products(DATE, args.uc_systems, True, args.ppp_ac, downloader=dl)
+        cfg = UCPPPConfig(systems=args.uc_systems, mode="kinematic", frequencies=args.uc_frequencies, ar=PPP_AR)
+        # one signal per band and constellation is chosen by the pipeline
+        uc = pipeline.ppp_uc_files(
+            io.read_rinex_obs(files[ROVER]), prod_files["sp3"], prod_files["clk"], prod_files["antex"],
+            prod_files["bias"], prod_files["erp"], cfg, gpt=gpt, attitude=prod_files.get("attitude"),
+            satellite_antex=prod_files.get("satellite_antex"), ionex=dl.ionex(DATE) if args.uc_gim else None,
+        )
+        uc_fixed = uc.extra.get("fixed", np.zeros(uc.epochs.size, bool)).astype(bool)
+        bands = " ".join(f"{k}:{''.join(v)}" for k, v in uc.info["frequencies"].items())
+        print(f"uncombined PPP ({time.time() - t0:.0f} s, {' '.join(line)}, bands {bands}, "
+              f"map {'yes' if args.uc_gim else 'no'}): {uc.valid.sum()} epochs, "
+              f"{100 * uc_fixed[uc.valid].mean():.0f} % with fixed ambiguities (forward filter, no smoother)")
+        print("  minus the fixed baseline solution, median/RMS [cm] (horizontal, 3D: median/95 %):")
+        both = fixed & uc.valid
+        difference_stats("float, all commonly valid epochs", enu_cm(uc.info["float_xyz"][both] - rel.xyz[both], base_xyz))
+        both = fixed & uc_fixed
+        if both.any():
+            difference_stats("fixed, epochs fixed in both", enu_cm(uc.xyz[both] - rel.xyz[both], base_xyz))
 
     if args.rtklib:
         rows = np.array([line.split()[:6] for line in open(args.rtklib) if not line.startswith("%")], dtype=float)
