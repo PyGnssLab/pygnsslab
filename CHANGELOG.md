@@ -1,0 +1,75 @@
+# Changelog
+
+All notable changes of pygnsslab. Versions follow
+[semantic versioning](https://semver.org/) (0.x: the interface may still
+change between minor versions).
+
+## 0.4.0 (unreleased)
+
+### Added
+
+- **Network RTK** (`positioning.network`): corrections of a reference
+  station network with the integer ambiguities held over the arcs, provided
+  as VRS (virtual reference station), FKP (area correction parameters) or
+  MAC (master-auxiliary concept); and the **uncombined multi-frequency
+  PPP-AR engine** (`positioning.ppp_uc`) with an optional constraint by a
+  global ionosphere map. Both came with the Po Valley comparison study
+  (`studies/po_valley_rtk_ppp`) of RTK, network RTK and PPP.
+- **Uncombined PPP from the pipeline and the command line.**
+  `pipeline.ppp_uc_files` and `pipeline.ppp_uc_auto` run the uncombined
+  engine with products given as files or downloaded (Wuhan all-frequency
+  products with an Earthdata login, else CODE), optionally constrained by
+  a global ionosphere map. New command `pygnsslab ppp-uc` with `--frequencies`,
+  `--bands`, `--gim` / `--ionex`, `--float`, `--start` / `--end` and the
+  usual product and output options.
+- **Network RTK from the pipeline and the command line.**
+  `pipeline.network_files` (corrections of a reference network from
+  observation files), `pipeline.network_rtk_files` and
+  `pipeline.network_rtk_auto` (VRS, FKP or MAC solution of a rover, with
+  all data downloaded) and the command `pygnsslab nrtk`. The rover must be
+  inside the network; a clear error is raised otherwise.
+- `pipeline.station_coordinates`: known coordinates of network stations
+  from a given SINEX file, the EPN daily combined solution, the CODE daily
+  solution or the IGS20 frame (the source of each is recorded).
+- `Downloader.euref_sinex(date)`: EPN daily combined coordinate solution
+  from BKG (all naming generations since 2020).
+- `positioning.network.common_signals`: one tracking mode per band and
+  receiver, the same at all receivers where they have one in common (the
+  basis of ambiguity groups across receivers of different makers).
+  `positioning.network.rover_config`: baseline options of a rover that
+  uses network corrections.
+- `examples/kinematic_zenodo.py --uc`: uncombined PPP-AR of the car drive,
+  compared with the baseline solution.
+- User guide: new sections "Uncombined PPP" (model, options, signals, when
+  to use which engine, command line) and "Network RTK" (methods, how the
+  corrections are made, Python and command line use, what to expect);
+  README: both engines in the overview, the command line, the validation
+  and the known limitations.
+- **BeiDou-2 in PPP** (`ppp` and `ppp_uc`, see `docs/beidou.md`): with
+  `beidou2=True` BeiDou-2 gets its own inter-system bias (`beidou2_isb`,
+  clock group `"C2"`; absorbs the ~15 m code-datum offset of the Wuhan
+  BeiDou-2 clocks) and the Wanninger & Beer correction of the
+  satellite-induced code variations of its IGSO/MEO satellites
+  (`beidou2_code_correction`); `exclude_geo` leaves out the BeiDou GEO
+  satellites; `beidou2_ambiguity_resolution` (PPP). New module
+  `models.beidou` classifies BeiDou satellites by their ANTEX type.
+  `examples/beidou2_comparison.py` reproduces the validation. BeiDou-2
+  stays off by default.
+
+### Changed
+
+- PPP ambiguity resolution uses the Wuhan University all-frequency rapid
+  products (`WUM0MGXRAP`, CDDIS) by default and falls back to the CODE
+  final products without an Earthdata login (`pipeline.resolve_products`).
+- Relative positioning of moving receivers: code weighted with 1 m in
+  kinematic mode and the ionosphere constraint computed from the current
+  baseline length (found with the car drive from Zenodo 19347614, which is
+  now part of the validation and of `examples/kinematic_zenodo.py`, with a
+  map of the route and the kinematic PPP-AR comparison).
+- `pipeline.reference_position` (used by `--compare`) also looks in the EPN
+  daily solution before falling back to the IGS20 frame.
+- The command line help lists `relative`, `ppp-uc` and `nrtk`.
+
+## 0.3.0 and earlier
+
+See the git history.

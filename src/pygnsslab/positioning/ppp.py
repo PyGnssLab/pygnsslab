@@ -37,7 +37,7 @@ from .. import gtime
 from ..constants import C
 from ..coords import azimuth_elevation, ecef_to_geodetic, enu_to_ecef
 from ..io.antex import Antex
-from ..io.bias import BiasData
+from ..io.bias import MATCHING_MODES, BiasData
 from ..io.erp import ERP
 from ..io.rinex_obs import ObsData
 from ..models import beidou
@@ -52,7 +52,7 @@ from ..preprocess.cycle_slip import (
     SlipConfig, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
 )
 from .ambiguity import ARConfig, Resolver, WidelaneArcs
-from .observables import SystemSignals, select_signals
+from .observables import SubstitutionLog, SystemSignals, bias_priority, select_signals
 from .solution import PositionSolution
 from .spp import SPPConfig, spp
 
@@ -152,6 +152,13 @@ class PPPConfig:
     #: that are consistent with the clock product (e.g. CODE OSB files)
     ambiguity_resolution: bool = False
     ar: ARConfig = field(default_factory=ARConfig)
+    #: how the observed signals are matched to the satellite biases of the
+    #: product (:mod:`pygnsslab.io.bias`): ``"lenient"`` prefers the tracking
+    #: modes the product has biases for and falls back to the phase bias of
+    #: another tracking mode of the same band, or to the code bias of another
+    #: component of the same signal, when the exact one is missing;
+    #: ``"strict"`` uses exact observation codes only (version 0.3)
+    osb_matching: str = "lenient"
 
     # ---- quality control --------------------------------------------------
     #: repair millisecond receiver clock jumps that affect code and phase differently
@@ -270,7 +277,10 @@ def ppp(
     ephemeris : :class:`~pygnsslab.orbits.precise.PreciseEphemeris`
     antex : antenna calibrations (satellites and receiver); strongly
         recommended, without it the solution is biased by decimetres
-    bias : satellite code biases (SINEX-BIAS OSB or DSB)
+    bias : satellite code biases (SINEX-BIAS OSB or DSB) and, for ambiguity
+        resolution, phase biases (OSB); how the observed signals are matched
+        to them is set by ``config.osb_matching``, the substitutions made
+        are listed in ``info["bias_substitutions"]``
     erp : Earth rotation parameters (pole tide, UT1)
     blq : ocean loading coefficients of the station, a mapping with the keys
         ``"amplitude"`` and ``"phase"`` (arrays 3 x 11) as returned by
@@ -304,6 +314,7 @@ def ppp(
     sol.info["systems"] = ""
     sol.info["troposphere"] = "GPT2w + VMF1" if gpt is not None else "standard atmosphere + Niell"
     sol.info["attitude"] = "product quaternions" if attitude is not None else "nominal yaw steering"
+    sol.info["osb_matching"] = cfg.osb_matching
     if n_ep == 0:
         return sol
     t_first = obs.epochs[0]
@@ -311,8 +322,11 @@ def ppp(
     # ---- observables --------------------------------------------------------
     systems: List[_Sys] = []
     offset = 0
+    if cfg.osb_matching not in MATCHING_MODES:
+        raise ValueError(f"osb_matching must be one of {MATCHING_MODES}")
     for system in cfg.systems:
-        sig = select_signals(obs, system, cfg.bands.get(system), require_phase=True)
+        sig = select_signals(obs, system, cfg.bands.get(system), require_phase=True,
+                             priority=bias_priority(bias, system, cfg.osb_matching))
         if sig is None or len(sig.bands) < 2:
             continue
         bds = [beidou.classify(str(s_), antex, t_first) if system == "C" else None for s_ in sig.sats]
@@ -365,21 +379,24 @@ def ppp(
 
     # ---- satellite code and phase biases -----------------------------------
     if bias is not None:
+        subst = SubstitutionLog()
         for sy in systems:
             ref = _REFERENCE_CODES.get(sy.system, {})
             for j, sat in enumerate(sy.sig.sats):
                 n_osb = 0
                 for ib, band in enumerate(sy.sig.bands):
                     pname = str(sy.sig.phase_names[j, ib])
-                    posb = bias.phase_osb(str(sat), pname, t_first) if pname else None
+                    posb, pused = bias.find_phase_osb(str(sat), pname, t_first, cfg.osb_matching) if pname else (None, None)
                     if posb is not None:
                         sy.phase_bias[j, ib] = posb
                         n_osb += 1
+                        subst.add(str(sat), pname, pused)
                     name = str(sy.sig.code_names[j, ib])
                     if not name:
                         continue
-                    osb = bias.code_osb(str(sat), name, t_first)
+                    osb, cused = bias.find_code_osb(str(sat), name, t_first, cfg.osb_matching)
                     if osb is not None:
+                        subst.add(str(sat), name, cused)
                         sy.code_bias[j, ib] = osb
                         n_osb += 1
                         continue
@@ -390,6 +407,7 @@ def ppp(
                             sy.code_bias[j, ib] = d
                 # "no phase bias, no ambiguity resolution"
                 sy.ar_ok[j] = n_osb == 4 and (cfg.beidou2_ambiguity_resolution or not sy.bds2[j])
+        sol.info["bias_substitutions"] = subst.summary()
 
     # ---- antennas -----------------------------------------------------------
     rcv_ant = None

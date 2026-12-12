@@ -4,6 +4,37 @@ legacy CODE monthly DCB files.
 Biases are returned in metres (code) or cycles (phase, as stored).  The sign
 convention is the one of the SINEX-BIAS format: an *observable-specific*
 bias (OSB) is **subtracted** from the observation to correct it.
+
+Signal matching
+---------------
+An OSB is published for one RINEX observation code, e.g. ``L1C`` or
+``C5Q``.  Analysis centres do not publish every tracking mode a receiver
+may report: some give GPS biases for ``L1W``/``L2W`` only, others for
+``L1C``/``L5Q`` only, some give Galileo ``C1C`` but not ``C1X``.  With an
+exact match a satellite whose tracked signal is missing from the product
+gets no bias, and therefore no ambiguity resolution.
+
+The lookups accept a ``matching`` argument:
+
+``"strict"``
+    exact observation code only (the behaviour of version 0.3).
+``"lenient"``
+    exact code first; otherwise
+
+    * **phase**: any other tracking mode of the same frequency band.  By
+      convention (RINEX 3 phase alignment, IGS PPP-AR conventions) the
+      carrier phases of all tracking modes of one band are aligned, and the
+      analysis centres publish identical phase OSBs for them;
+    * **code**: only another component of the *same signal*: data, pilot
+      and combined channels (``B``/``C``/``X`` of Galileo E1, ``I``/``Q``/``X``
+      of GPS L5, ``P``/``W``/``Y`` of the GPS P(Y) code ...), see
+      :data:`CODE_EQUIVALENTS`.  Code biases of different signals on the
+      same band (GPS ``C1C`` and ``C1W``) differ by up to a few nanoseconds
+      and are never substituted for each other.
+
+:meth:`BiasData.find_code_osb` and :meth:`BiasData.find_phase_osb` also
+return the observation code whose value was used, so that the
+substitutions can be reported.
 """
 
 from __future__ import annotations
@@ -14,9 +45,80 @@ import numpy as np
 
 from .. import gtime
 from ..constants import C
+from ..gnss import ATTRIBUTE_PRIORITY
 from .common import FormatError, PathLike, read_lines
 
 _NS = C * 1e-9
+
+#: Signal-matching modes of the OSB lookups.
+MATCHING_MODES = ("strict", "lenient")
+
+#: Groups of tracking-mode attributes that denote components of the *same*
+#: signal (data, pilot and combined channels; encrypted-code variants).
+#: Within a group the code OSBs are interchangeable for the lenient lookup.
+#: The first attribute of a group is the preferred substitute.
+CODE_EQUIVALENTS: Dict[str, Dict[str, Tuple[str, ...]]] = {
+    # GPS: C/A; L1C (D, P, D+P); P(Y) (P, semi-codeless Z/W, Y); L2C (M, L,
+    # M+L); L5 (I, Q, I+Q)
+    "G": {"1": ("C", "SLX", "WPY"), "2": ("C", "SLX", "WPY"), "5": ("QIX",)},
+    # GLONASS FDMA C/A and P; CDMA L3OC, L1OC, L2OC
+    "R": {"1": ("C", "P"), "2": ("C", "P"), "3": ("QIX",), "4": ("ABX",), "6": ("ABX",)},
+    # Galileo E1 B/C, E5a/E5b/E5 I/Q, E6 B/C; the PRS (A) is separate
+    "E": {"1": ("CBX", "A"), "5": ("QIX",), "7": ("QIX",), "8": ("QIX",), "6": ("CBX", "A")},
+    # BeiDou B1I (2), B1C (1), B2a (5), B2I/B2b (7), B2a+b (8), B3I (6)
+    "C": {"2": ("IQX",), "1": ("PDX",), "5": ("PDX",), "7": ("IQX", "PDZ"), "8": ("PDX",), "6": ("IQX", "PDZ")},
+    # QZSS: as GPS, plus L6 D/P/E
+    "J": {"1": ("C", "SLX", "Z", "BE"), "2": ("SLX",), "5": ("QIX", "PDZ"), "6": ("SLX", "EZ")},
+    "I": {"5": ("ABCX",), "9": ("ABCX",), "1": ("PDX",)},
+    "S": {"1": ("C",), "5": ("QIX",)},
+}
+
+
+def _check_matching(matching: str) -> None:
+    if matching not in MATCHING_MODES:
+        raise ValueError(f"matching must be one of {MATCHING_MODES}, not {matching!r}")
+
+
+def code_substitutes(system: str, obs: str) -> List[str]:
+    """Observation codes whose code OSB may stand in for ``obs`` under
+    lenient matching (``obs`` itself excluded), in order of preference.
+
+    >>> code_substitutes("E", "C1X")
+    ['C1C', 'C1B']
+    >>> code_substitutes("G", "C1C")
+    []
+    """
+    if len(obs) != 3:
+        return []
+    band, attr = obs[1], obs[2]
+    for group in CODE_EQUIVALENTS.get(system, {}).get(band, ()):
+        if attr in group:
+            return [f"{obs[:2]}{a}" for a in group if a != attr]
+    return []
+
+
+def phase_substitutes(system: str, obs: str) -> List[str]:
+    """Observation codes whose phase OSB may stand in for ``obs`` under
+    lenient matching (``obs`` itself excluded), in order of preference:
+    first the other components of the same signal, then every other
+    tracking mode of the band (in the attribute priority order of
+    :data:`pygnsslab.gnss.ATTRIBUTE_PRIORITY`, then alphabetically).
+
+    >>> phase_substitutes("G", "L1C")[:3]
+    ['L1W', 'L1P', 'L1Y']
+    """
+    from ..gnss import ATTRIBUTE_PRIORITY
+
+    if len(obs) != 3:
+        return []
+    band = obs[1]
+    out = [f"L{band}{c[2]}" for c in code_substitutes(system, "C" + obs[1:])]
+    order = ATTRIBUTE_PRIORITY.get(system, {}).get(band, "") + "ABCDEILMNPQSWXYZ"
+    for a in order:
+        name = f"L{band}{a}"
+        if name != obs and name not in out:
+            out.append(name)
+    return out
 
 
 def _snx_epoch(text: str) -> Optional[np.datetime64]:
@@ -78,23 +180,107 @@ class BiasData:
     def _metres(e) -> float:
         return e[2] * _NS if e[3] == "ns" else e[2]
 
-    def code_osb(self, sat: str, obs: str, t=None) -> Optional[float]:
-        """Code OSB of a satellite in metres (None if not available)."""
+    def _code_exact(self, sat: str, obs: str, t) -> Optional[float]:
         e = self._pick(self.osb.get((sat, obs)), t)
         if e is None or e[3] != "ns":
             return None
         return e[2] * _NS
 
-    def phase_osb(self, sat: str, obs: str, t=None) -> Optional[float]:
-        """Phase OSB of a satellite in metres (None if not available).
-
-        Phase biases given in cycles are returned as is and flagged by the
-        unit; analysis centres publish them in nanoseconds in practice.
-        """
+    def _phase_exact(self, sat: str, obs: str, t) -> Optional[float]:
         e = self._pick(self.osb.get((sat, obs)), t)
         if e is None:
             return None
         return self._metres(e)
+
+    def find_code_osb(
+        self, sat: str, obs: str, t=None, matching: str = "strict"
+    ) -> Tuple[Optional[float], Optional[str]]:
+        """Code OSB of a satellite in metres together with the observation
+        code it was published for.
+
+        With ``matching="lenient"`` the OSB of another component of the same
+        signal (see :func:`code_substitutes`) is returned when ``obs`` itself
+        is missing.  ``(None, None)`` if nothing matches.
+        """
+        _check_matching(matching)
+        v = self._code_exact(sat, obs, t)
+        if v is not None:
+            return v, obs
+        if matching == "lenient":
+            for alt in code_substitutes(sat[:1], obs):
+                v = self._code_exact(sat, alt, t)
+                if v is not None:
+                    return v, alt
+        return None, None
+
+    def find_phase_osb(
+        self, sat: str, obs: str, t=None, matching: str = "strict"
+    ) -> Tuple[Optional[float], Optional[str]]:
+        """Phase OSB of a satellite in metres together with the observation
+        code it was published for.
+
+        With ``matching="lenient"`` the OSB of another tracking mode of the
+        same band (see :func:`phase_substitutes`) is returned when ``obs``
+        itself is missing.  ``(None, None)`` if nothing matches.
+        """
+        _check_matching(matching)
+        v = self._phase_exact(sat, obs, t)
+        if v is not None:
+            return v, obs
+        if matching == "lenient":
+            for alt in phase_substitutes(sat[:1], obs):
+                v = self._phase_exact(sat, alt, t)
+                if v is not None:
+                    return v, alt
+        return None, None
+
+    def code_osb(self, sat: str, obs: str, t=None, matching: str = "strict") -> Optional[float]:
+        """Code OSB of a satellite in metres (None if not available).
+
+        ``matching`` as for :meth:`find_code_osb`.
+        """
+        return self.find_code_osb(sat, obs, t, matching)[0]
+
+    def phase_osb(self, sat: str, obs: str, t=None, matching: str = "strict") -> Optional[float]:
+        """Phase OSB of a satellite in metres (None if not available).
+
+        Phase biases given in cycles are returned as is and flagged by the
+        unit; analysis centres publish them in nanoseconds in practice.
+        ``matching`` as for :meth:`find_phase_osb`.
+        """
+        return self.find_phase_osb(sat, obs, t, matching)[0]
+
+    def code_attributes(self, system: str, band: str) -> str:
+        """Tracking-mode attributes on one band for which the product holds
+        satellite code OSBs (e.g. ``"CW"`` for GPS band 1 of a CODE file),
+        sorted alphabetically."""
+        return "".join(sorted({
+            k[1][2] for k in self.osb
+            if k[0][:1] == system and len(k[1]) == 3 and k[1][0] == "C" and k[1][1] == band
+        }))
+
+    def signal_priority(self, system: str, bands, matching: str = "lenient") -> Dict[str, str]:
+        """Tracking-mode priority per band that puts first the attributes
+        the product can correct: the exact ones, then (lenient matching)
+        those whose code OSB can be substituted.  Intended as the
+        ``priority`` argument of
+        :func:`pygnsslab.positioning.observables.select_signals`; the order
+        within each tier is the default attribute priority.  Bands without
+        any code OSB are left out (default priority)."""
+        _check_matching(matching)
+        out: Dict[str, str] = {}
+        for b in bands:
+            have = self.code_attributes(system, str(b))
+            if not have:
+                continue
+            ok = set(have)
+            if matching == "lenient":
+                for a in have:
+                    ok |= {c[2] for c in code_substitutes(system, f"C{b}{a}")}
+            default = ATTRIBUTE_PRIORITY.get(system, {}).get(str(b), "")
+            order = [a for a in default if a in ok] + sorted(ok - set(default))
+            out[str(b)] = "".join(order)
+        return out
 
     def code_dsb(self, sat: str, obs1: str, obs2: str, t=None) -> Optional[float]:
         """Differential code bias obs1 - obs2 of a satellite in metres.

@@ -63,6 +63,7 @@ def load_products(
     erp: Union[PathLike, Sequence[PathLike], None] = None,
     attitude: Union[PathLike, Sequence[PathLike], None] = None,
     satellite_antex: Optional[PathLike] = None,
+    check_attitude: bool = True,
 ) -> Products:
     """Read precise products from files.
 
@@ -71,6 +72,13 @@ def load_products(
     file from which the satellite antennas are taken instead of ``antex``
     (the version the products were computed with, see
     :meth:`pygnsslab.download.Downloader.antex`).
+
+    With ``check_attitude`` the attitude quaternions are compared with the
+    orbit (:meth:`pygnsslab.io.orbex.Orbex.nadir_misalignment`): if the
+    body +z axis does not point to the Earth (median misalignment above
+    10 degrees) the file was misread, a warning is issued and the nominal
+    attitude is used instead (``files["attitude_rejected"]`` holds the
+    angle).
     """
     orbit = read_sp3(*_as_list(sp3))
     clock = read_rinex_clk(*_as_list(clk)) if _as_list(clk) else None
@@ -83,6 +91,16 @@ def load_products(
         from .io.orbex import read_orbex
 
         att = read_orbex(*_as_list(attitude))
+    rejected = None
+    if att is not None and check_attitude:
+        angle = att.nadir_misalignment(orbit)
+        if np.isfinite(angle) and angle > 10.0:
+            warnings.warn(
+                f"attitude quaternions do not point the satellites to the Earth "
+                f"(median misalignment {angle:.1f} deg); using the nominal attitude",
+                stacklevel=2,
+            )
+            att, rejected = None, angle
     return Products(
         ephemeris=PreciseEphemeris(orbit, clock),
         antex=atx,
@@ -92,6 +110,7 @@ def load_products(
         files={
             "sp3": _as_list(sp3), "clk": _as_list(clk), "antex": antex, "bias": _as_list(bias),
             "erp": _as_list(erp), "attitude": _as_list(attitude), "satellite_antex": satellite_antex,
+            **({"attitude_rejected": rejected} if rejected is not None else {}),
         },
     )
 
@@ -413,9 +432,11 @@ def relative_auto(
 def reference_position(station: str, date, downloader: Optional[Downloader] = None) -> Optional[np.ndarray]:
     """Reference coordinates of a station for comparison purposes.
 
-    Tries the CODE daily SINEX solution of the day first and falls back to
-    the IGS20 reference frame propagated to the date.  Returns ``None`` if
-    the station is in neither.
+    Tries the CODE daily SINEX solution of the day first, then the EPN
+    daily combined solution (European stations, see
+    :meth:`Downloader.euref_sinex`), and falls back to the IGS20 reference
+    frame propagated to the date.  Returns ``None`` if the station is in
+    none of them.
     """
     from .io.sinex import read_sinex
 
@@ -428,6 +449,539 @@ def reference_position(station: str, date, downloader: Optional[Downloader] = No
     except (DownloadError, ValueError):
         pass
     try:
+        xyz = read_sinex(dl.euref_sinex(date)).coordinates(sta)
+        if xyz is not None:
+            return xyz
+    except (DownloadError, ValueError):
+        pass
+    try:
         return read_sinex(dl.reference_frame()).coordinates(sta, date)
     except (DownloadError, ValueError):
         return None
+
+
+# ---------------------------------------------------------------------------
+# uncombined PPP
+# ---------------------------------------------------------------------------
+
+def _uc_bands(cfg) -> Dict[str, tuple]:
+    """Bands per constellation that the uncombined engine will look for."""
+    from .positioning.ppp_uc import DEFAULT_BANDS
+
+    out = {}
+    for system in cfg.systems:
+        bands = tuple(cfg.bands.get(system, DEFAULT_BANDS.get(system, ())))[: max(2, cfg.frequencies)]
+        if len(bands) >= 2:
+            out[system] = bands
+    return out
+
+
+def ppp_uc_files(
+    obs: Union[PathLike, ObsData],
+    sp3,
+    clk=None,
+    antex=None,
+    bias=None,
+    erp=None,
+    config=None,
+    gpt=None,
+    attitude=None,
+    satellite_antex=None,
+    ionex=None,
+    initial_position=None,
+    uniform_signals: bool = True,
+) -> PositionSolution:
+    """Uncombined multi-frequency PPP(-AR) of one observation file with
+    products given as file paths.
+
+    Parameters
+    ----------
+    obs : observation file or :class:`~pygnsslab.io.rinex_obs.ObsData`
+    sp3, clk, antex, bias, erp, attitude, satellite_antex : product files
+        as in :func:`ppp_files`.  ``bias`` must contain the
+        observable-specific code biases of *all* frequencies used and, for
+        ambiguity resolution, the phase biases (e.g. the Wuhan
+        all-frequency ``WUM0MGXRAP`` products)
+    config : :class:`~pygnsslab.positioning.ppp_uc.UCPPPConfig`
+    gpt : GPT2w grid file or loaded grid; without it Niell mapping
+    ionex : global ionosphere map (file path or loaded
+        :class:`~pygnsslab.io.ionex.Ionex`) that constrains the slant
+        ionospheric delays when they are set up
+    uniform_signals : track every band of a constellation with one signal
+        for all satellites (:func:`~pygnsslab.positioning.network.common_signals`),
+        so that all ambiguities of a band fall into one group; otherwise the
+        engine chooses the signal per satellite
+    """
+    from .positioning.network import common_signals, restrict_signals
+    from .positioning.ppp_uc import UCPPPConfig, ppp_uc
+
+    cfg = config or UCPPPConfig()
+    data = obs if isinstance(obs, ObsData) else read_rinex_obs(obs)
+    if uniform_signals:
+        data = restrict_signals(data, common_signals([data], _uc_bands(cfg))[0])
+    prod = load_products(sp3, clk, antex, bias, erp, attitude, satellite_antex)
+    if isinstance(gpt, (str, Path)):
+        gpt = _load_gpt(gpt)
+    if isinstance(ionex, (str, Path)):
+        from .io.ionex import read_ionex
+
+        ionex = read_ionex(ionex)
+    sol = ppp_uc(data, prod.ephemeris, prod.antex, prod.bias, prod.erp, cfg, initial_position, gpt,
+                 attitude=prod.attitude, ionex=ionex)
+    sol.info["station"] = data.header.station
+    sol.info["files"] = prod.files
+    return sol
+
+
+def ppp_uc_auto(
+    station: str,
+    date,
+    systems: str = "GE",
+    mode: str = "static",
+    frequencies: int = 3,
+    ac: Optional[str] = None,
+    campaign: Optional[str] = None,
+    solution: Optional[str] = None,
+    config=None,
+    downloader: Optional[Downloader] = None,
+    obs: Union[PathLike, ObsData, None] = None,
+    ionosphere_map: Union[bool, PathLike] = False,
+    troposphere: str = "gpt2w",
+    ambiguity_resolution: Optional[bool] = None,
+    uniform_signals: bool = True,
+) -> PositionSolution:
+    """Download everything needed and run uncombined PPP(-AR) for one
+    station and day.
+
+    Parameters
+    ----------
+    station, date : station id and day (as in :func:`ppp_auto`)
+    systems, mode, frequencies : shortcuts for the
+        :class:`~pygnsslab.positioning.ppp_uc.UCPPPConfig` fields (ignored
+        if ``config`` is given)
+    ac, campaign, solution : product line; by default the Wuhan
+        all-frequency rapid products (CDDIS, Earthdata login), else the
+        CODE final ones, see :func:`resolve_products`.  Products with
+        observable-specific biases of all frequencies are needed even
+        without ambiguity resolution.
+    obs : use this observation file instead of downloading one
+    ionosphere_map : constrain the slant ionospheric delays with the CODE
+        final global ionosphere map of the day (``True``) or with the given
+        IONEX file
+    troposphere : ``"gpt2w"`` or ``"niell"`` as in :func:`ppp_auto`
+    ambiguity_resolution : overrides the field of ``config``
+    uniform_signals : see :func:`ppp_uc_files`
+    """
+    from dataclasses import replace
+
+    from .positioning.ppp_uc import UCPPPConfig
+
+    dl = downloader or Downloader()
+    cfg = config or UCPPPConfig(systems=systems, mode=mode, frequencies=frequencies)
+    if ambiguity_resolution is not None and ambiguity_resolution != cfg.ambiguity_resolution:
+        cfg = replace(cfg, ambiguity_resolution=bool(ambiguity_resolution))
+    files, (ac, campaign, solution) = resolve_products(date, cfg.systems, True, ac, campaign, solution, dl)
+    obs_path = obs if obs is not None else dl.obs(station, date)
+    gpt = _gpt_or_none(troposphere, dl)
+    if isinstance(ionosphere_map, (str, Path)):
+        ionex = ionosphere_map
+    else:
+        ionex = dl.ionex(date) if ionosphere_map else None
+    sol = ppp_uc_files(
+        obs_path, files["sp3"], files.get("clk"), files.get("antex"), files.get("bias"), files.get("erp"),
+        config=cfg, gpt=gpt, attitude=files.get("attitude"), satellite_antex=files.get("satellite_antex"),
+        ionex=ionex, uniform_signals=uniform_signals,
+    )
+    sol.info["products"] = f"{ac} {campaign} {solution}"
+    sol.info["troposphere"] = "GPT2w + VMF1" if gpt is not None else "standard atmosphere + Niell"
+    return sol
+
+
+def _gpt_or_none(troposphere: str, dl: Downloader):
+    if troposphere == "niell":
+        return None
+    if troposphere != "gpt2w":
+        raise ValueError("troposphere must be 'gpt2w' or 'niell'")
+    try:
+        return dl.gpt_grid()
+    except DownloadError:
+        return None          # fall back to the Niell mapping functions
+
+
+# ---------------------------------------------------------------------------
+# network RTK
+# ---------------------------------------------------------------------------
+
+def station_coordinates(
+    stations: Sequence[str],
+    date,
+    downloader: Optional[Downloader] = None,
+    sinex: Union[PathLike, Sequence[PathLike], None] = None,
+) -> Dict[str, np.ndarray]:
+    """Known coordinates of the stations of a reference network.
+
+    The sources are tried in this order, each for the stations still
+    missing: the SINEX file(s) given by ``sinex``, the EPN daily combined
+    solution of the day (:meth:`Downloader.euref_sinex`), the CODE daily
+    solution and the IGS20 frame propagated to the date.  Taking all
+    stations from one solution keeps the network consistent; the EPN one
+    covers most European stations.
+
+    Returns a dictionary by four-character station name; raises
+    ``ValueError`` naming the stations that were found nowhere.  The
+    source of each station is in the attribute ``sources`` of the
+    returned dictionary.
+    """
+    from .io.sinex import read_sinex
+
+    dl = downloader or Downloader()
+    names = [s.upper()[:4] for s in stations]
+    out = _Coordinates()
+
+    def take(sx, label, epoch=None):
+        for n in names:
+            if n in out:
+                continue
+            try:
+                xyz = sx.coordinates(n, epoch) if epoch is not None else sx.coordinates(n)
+            except (KeyError, ValueError):
+                xyz = None
+            if xyz is not None and np.all(np.isfinite(xyz)):
+                out[n] = np.asarray(xyz, dtype=float)
+                out.sources[n] = label
+
+    for path in _as_list(sinex):
+        take(read_sinex(path), str(Path(path).name), date)
+    for label, getter, epoch in (
+        ("EPN daily", lambda: dl.euref_sinex(date), None),
+        ("CODE daily", lambda: dl.sinex(date), None),
+        ("IGS20", lambda: dl.reference_frame(), date),
+    ):
+        if all(n in out for n in names):
+            break
+        try:
+            take(read_sinex(getter()), label, epoch)
+        except (DownloadError, ValueError):
+            continue
+    missing = [n for n in names if n not in out]
+    if missing:
+        raise ValueError(f"no known coordinates for {' '.join(missing)}; give them with a SINEX file")
+    return out
+
+
+class _Coordinates(dict):
+    """Coordinates by station, with the source of each."""
+
+    def __init__(self):
+        super().__init__()
+        self.sources: Dict[str, str] = {}
+
+
+def _coordinates_dict(coordinates) -> Dict[str, np.ndarray]:
+    if coordinates is None:
+        return {}
+    if isinstance(coordinates, (str, Path)):
+        from .io.sinex import read_sinex
+
+        sx = read_sinex(coordinates)
+        return _LazySinex(sx)
+    return {k.upper()[:4]: np.asarray(v, dtype=float) for k, v in coordinates.items()}
+
+
+class _LazySinex(dict):
+    def __init__(self, sx):
+        super().__init__()
+        self.sx = sx
+
+    def __missing__(self, key):
+        xyz = self.sx.coordinates(key.upper()[:4])
+        if xyz is None:
+            raise KeyError(key)
+        self[key] = np.asarray(xyz, dtype=float)
+        return self[key]
+
+
+def _ephemeris(nav=None, sp3=None, clk=None):
+    if _as_list(sp3):
+        return load_products(sp3, clk).ephemeris
+    if nav is not None:
+        return BroadcastEphemeris(nav if isinstance(nav, NavData) else read_rinex_nav(*_as_list(nav)))
+    raise ValueError("give broadcast ephemerides (nav) or precise orbits (sp3)")
+
+
+def _read(obs) -> ObsData:
+    return obs if isinstance(obs, ObsData) else read_rinex_obs(obs)
+
+
+def _window(obs: ObsData, start, end) -> ObsData:
+    return obs.select(start=start, end=end) if (start is not None or end is not None) else obs
+
+
+def network_files(
+    master: Union[PathLike, ObsData],
+    auxiliaries: Union[Dict[str, Union[PathLike, ObsData]], Sequence[Union[PathLike, ObsData]]],
+    coordinates,
+    nav=None,
+    sp3=None,
+    clk=None,
+    antex=None,
+    gpt=None,
+    config=None,
+    uniform_signals: bool = True,
+    start=None,
+    end=None,
+    extra_observations: Sequence[ObsData] = (),
+):
+    """Corrections of a reference station network from observation files.
+
+    Parameters
+    ----------
+    master : observations of the master station (usually the one nearest
+        to the users)
+    auxiliaries : observations of the auxiliary stations, as a list or a
+        dictionary by station name (the names of the RINEX headers are used
+        for a list)
+    coordinates : known ECEF coordinates of all stations including the
+        master, as a dictionary by station name or a SINEX file
+    nav, sp3, clk : broadcast navigation file(s), or precise orbits and
+        clocks
+    antex : ANTEX file (or loaded) with the receiver antenna calibrations
+    gpt : GPT2w grid (file or loaded) for the troposphere model
+    config : :class:`~pygnsslab.positioning.network.NetworkConfig`
+    uniform_signals : restrict all stations to one common tracking mode
+        per band (:func:`~pygnsslab.positioning.network.common_signals`);
+        needed whenever the receivers track a band with several signals
+    start, end : process only this time window
+    extra_observations : further receivers (the rover) that must track
+        the chosen signals too
+
+    Returns a :class:`~pygnsslab.positioning.network.NetworkCorrections`;
+    ``info["baselines"]`` holds, per auxiliary station, the length, the
+    share of fixed ambiguities and the position error of the baseline
+    solution, ``info["signals"]`` the signals used at each station.
+    """
+    from .positioning.network import NetworkConfig, common_signals, network_corrections, restrict_signals
+
+    cfg = config or NetworkConfig()
+    m = _window(_read(master), start, end)
+    if isinstance(auxiliaries, dict):
+        aux = {k.upper()[:4]: _window(_read(v), start, end) for k, v in auxiliaries.items()}
+    else:
+        aux = {}
+        for a in auxiliaries:
+            o = _window(_read(a), start, end)
+            aux[o.header.station.upper()[:4]] = o
+    if not aux:
+        raise ValueError("a network needs at least one auxiliary station (two for interpolation)")
+    signals = None
+    if uniform_signals:
+        bands = {s: tuple(cfg.bands[s]) for s in cfg.systems if s in cfg.bands}
+        names = [m.header.station.upper()[:4], *aux]
+        picks = common_signals([m, *aux.values(), *extra_observations], bands)
+        signals = dict(zip(names, picks))
+        if not picks[0]:
+            raise ValueError("the master station has no signals in the bands of the configuration")
+        m = restrict_signals(m, picks[0])
+        aux = {k: restrict_signals(v, signals[k]) for k, v in aux.items()}
+    crd = _coordinates_dict(coordinates)
+    if isinstance(gpt, (str, Path)):
+        gpt = _load_gpt(gpt)
+    atx = read_antex(antex) if isinstance(antex, (str, Path)) else antex
+    net = network_corrections(m, aux, crd, _ephemeris(nav, sp3, clk), atx, gpt, cfg)
+    net.info["signals"] = signals
+    net.info["master_observations"] = m
+    return net
+
+
+def network_rtk_files(
+    rover: Union[PathLike, ObsData],
+    master: Union[PathLike, ObsData],
+    auxiliaries,
+    coordinates,
+    method: str = "vrs",
+    nav=None,
+    sp3=None,
+    clk=None,
+    antex=None,
+    gpt=None,
+    config=None,
+    rover_config=None,
+    rover_position=None,
+    corrections=None,
+    uniform_signals: bool = True,
+    start=None,
+    end=None,
+) -> PositionSolution:
+    """Network RTK of a rover from observation files: the corrections of
+    the reference network, then the baseline of the rover to the
+    corrected base.
+
+    Parameters
+    ----------
+    rover : observations of the rover
+    master, auxiliaries, coordinates, nav, sp3, clk, antex, gpt, config,
+    uniform_signals, start, end : as in :func:`network_files`
+    method : ``"vrs"`` (virtual reference station at the rover),
+        ``"fkp"`` (area correction parameters) or ``"mac"``
+        (master-auxiliary concept)
+    rover_config : baseline options of the rover, a
+        :class:`~pygnsslab.positioning.relative.RelativeConfig`; default
+        :func:`~pygnsslab.positioning.network.rover_config` (kinematic,
+        no troposphere, ionosphere with a 2 cm constraint) with the
+        constellations and bands of ``config``
+    rover_position : approximate rover position for which the corrections
+        are interpolated (and where the virtual station is placed); default
+        the mean single point position of the first five minutes
+    corrections : a :class:`~pygnsslab.positioning.network.NetworkCorrections`
+        computed before (e.g. by :func:`network_files` for several rovers
+        or methods); the network is then not processed again
+
+    The rover must lie inside the network (the corrections are not
+    extrapolated); otherwise ``ValueError`` is raised.  The solution's
+    ``info["network"]`` describes the network and the method.
+    """
+    from .positioning.network import (
+        METHODS, NetworkConfig, corrected_master, restrict_signals, rover_config as default_rover_config,
+        virtual_station,
+    )
+
+    method = method.lower()
+    if method not in METHODS:
+        raise ValueError(f"method must be one of {', '.join(METHODS)}")
+    cfg = config or NetworkConfig()
+    rov = _window(_read(rover), start, end)
+    eph = _ephemeris(nav, sp3, clk)
+    atx = read_antex(antex) if isinstance(antex, (str, Path)) else antex
+    if isinstance(gpt, (str, Path)):
+        gpt = _load_gpt(gpt)
+    net = corrections
+    if net is None:
+        net = network_files(master, auxiliaries, coordinates, nav, sp3, clk, atx, gpt, cfg, uniform_signals,
+                            start, end, extra_observations=(rov,))
+    m = net.info.get("master_observations")
+    if m is None:
+        m = _window(_read(master), start, end)
+        if net.info.get("signals"):
+            m = restrict_signals(m, net.info["signals"][net.master])
+    if uniform_signals:
+        from .positioning.network import common_signals
+
+        bands = {s: tuple(cfg.bands[s]) for s in cfg.systems if s in cfg.bands}
+        rov_signals = common_signals([m, rov], bands)[1]
+        rov = restrict_signals(rov, rov_signals)
+    else:
+        rov_signals = None
+    if rover_position is None:
+        first = rov.select(end=rov.epochs[0] + np.timedelta64(300, "s"))
+        rover_position = spp(first, eph, config=SPPConfig(systems=cfg.systems)).mean_position()
+    xr = np.asarray(rover_position, dtype=float)
+    if not np.all(np.isfinite(xr)):
+        raise ValueError("no approximate rover position (single point positioning failed)")
+    if not np.isfinite(net.at(xr, method)).any():
+        raise ValueError(
+            f"the rover is outside the network: {method.upper()} corrections cannot be interpolated at its "
+            "position (stations must surround the rover; MAC needs a triangle of master and two auxiliaries)"
+        )
+    rcfg = rover_config or default_rover_config(
+        systems=cfg.systems, elevation_mask=cfg.elevation_mask, bands={s: cfg.bands[s] for s in cfg.systems if s in cfg.bands}
+    )
+    if method == "vrs":
+        base = virtual_station(m, net, xr, eph, atx, gpt)
+        base_xyz = xr
+    else:
+        base = corrected_master(m, net, xr, method)
+        base_xyz = net.master_xyz
+    sol = relative(rov, base, eph, base_xyz, atx, rcfg, gpt)
+    sol.info["station"] = rov.header.station
+    sol.info["base_station"] = "VRS" if method == "vrs" else f"{net.master} ({method.upper()})"
+    enu = net.offset(xr)
+    sol.info["network"] = {
+        "method": method,
+        "master": net.master,
+        "auxiliaries": list(net.stations),
+        "baselines": net.info.get("baselines", {}),
+        "signals": net.info.get("signals"),
+        "rover_signals": rov_signals,
+        "correction_position": xr,
+        "distance_to_master_km": float(np.hypot(enu[0], enu[1]) / 1e3),
+        "mac_cell": net.info.get("mac_triangle") if method == "mac" else None,
+    }
+    sol.info["network_corrections"] = net
+    return sol
+
+
+def network_rtk_auto(
+    rover: str,
+    master: str,
+    auxiliaries: Sequence[str],
+    date,
+    method: str = "vrs",
+    systems: str = "GE",
+    mode: str = "kinematic",
+    config=None,
+    rover_config=None,
+    downloader: Optional[Downloader] = None,
+    coordinates=None,
+    orbits: str = "broadcast",
+    troposphere: str = "gpt2w",
+    rover_obs: Union[PathLike, ObsData, None] = None,
+    start=None,
+    end=None,
+    rover_position=None,
+) -> PositionSolution:
+    """Download the data of a reference network and a rover and compute
+    the network RTK solution of the rover.
+
+    Parameters
+    ----------
+    rover, master, auxiliaries : station ids (daily 30 s files from BKG)
+    date : day to process
+    method : ``"vrs"``, ``"fkp"`` or ``"mac"``
+    systems : constellations (GPS and Galileo by default; GLONASS is not
+        supported by the network corrections)
+    mode : motion of the rover (``"kinematic"`` or ``"static"``)
+    config, rover_config : :class:`~pygnsslab.positioning.network.NetworkConfig`
+        and the rover's :class:`~pygnsslab.positioning.relative.RelativeConfig`
+    coordinates : known coordinates of the network stations (dictionary or
+        SINEX file); by default :func:`station_coordinates` (EPN daily
+        solution, CODE, IGS20)
+    orbits : ``"broadcast"`` (as in real time) or ``"precise"`` (CODE final)
+    troposphere : ``"gpt2w"`` or ``"niell"``
+    rover_obs : use this observation file for the rover instead of
+        downloading one (a moving receiver, for instance)
+    start, end : process only this time window, e.g. a two-hour session;
+        a full day of a network takes some minutes
+    rover_position : see :func:`network_rtk_files`
+    """
+    from .positioning.network import NetworkConfig, rover_config as default_rover_config
+
+    dl = downloader or Downloader()
+    cfg = config or NetworkConfig(systems=systems)
+    names = [master] + list(auxiliaries)
+    if coordinates is None:
+        coordinates = station_coordinates(names, date, dl)
+    if orbits == "precise":
+        files = dl.ppp_products(date, "COD", default_campaign(cfg.systems), "FIN")
+        eph = dict(sp3=files["sp3"], clk=files.get("clk"))
+    elif orbits == "broadcast":
+        eph = dict(nav=dl.nav(date))
+    else:
+        raise ValueError("orbits must be 'broadcast' or 'precise'")
+    gpt = _gpt_or_none(troposphere, dl)
+    try:
+        antex = dl.antex(date)
+    except DownloadError:
+        antex = None
+    rcfg = rover_config or default_rover_config(
+        systems=cfg.systems, mode=mode, elevation_mask=cfg.elevation_mask,
+        bands={s: cfg.bands[s] for s in cfg.systems if s in cfg.bands},
+    )
+    aux = {a.upper()[:4]: dl.obs(a, date) for a in auxiliaries}
+    sol = network_rtk_files(
+        rover_obs if rover_obs is not None else dl.obs(rover, date), dl.obs(master, date), aux, coordinates,
+        method, antex=antex, gpt=gpt, config=cfg, rover_config=rcfg, start=start, end=end,
+        rover_position=rover_position, **eph,
+    )
+    sol.info["orbits"] = orbits
+    sol.info["coordinate_sources"] = dict(getattr(coordinates, "sources", {}))
+    return sol
