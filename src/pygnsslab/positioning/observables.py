@@ -17,6 +17,11 @@ from ..constants import C
 from ..gnss import ATTRIBUTE_PRIORITY, DEFAULT_BAND_PAIRS, frequency
 from ..io.rinex_obs import ObsData
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..io.bias import BiasData
+
 
 @dataclass
 class SystemSignals:
@@ -184,3 +189,41 @@ def select_signals(
         system, s.sats[keep], bands, freq[keep], code_names[keep], phase_names[keep],
         code[:, keep], phase[:, keep], lli[:, keep], snr[:, keep],
     )
+
+
+def bias_priority(bias: "Optional[BiasData]", system: str, matching: str = "lenient") -> Optional[Dict[str, str]]:
+    """Tracking-mode priority of one constellation that prefers the signals
+    the bias product can correct (``priority`` of :func:`select_signals`).
+
+    Many receivers track several modes on one band (GPS ``C1C`` and ``C1W``,
+    Galileo ``C1C`` and ``C1X`` ...).  The default choice follows
+    :data:`pygnsslab.gnss.ATTRIBUTE_PRIORITY`, which may pick a mode the
+    analysis centre publishes no code OSB for; the satellite then gets no
+    ambiguity resolution although an equally good mode with biases was
+    tracked.  With ``matching="lenient"`` the modes with (exact or
+    substitutable) code OSBs come first; ``None`` (default priority) for
+    strict matching or without a product.
+    """
+    if bias is None or matching != "lenient":
+        return None
+    return bias.signal_priority(system, ATTRIBUTE_PRIORITY.get(system, {}).keys(), matching) or None
+
+
+class SubstitutionLog:
+    """Collects which observation code's bias was applied to which observed
+    signal, for the solution report (``info["bias_substitutions"]``)."""
+
+    def __init__(self):
+        self._sats: Dict[Tuple[str, str, str], set] = {}
+
+    def add(self, sat: str, observed: str, used: Optional[str]) -> None:
+        if used and used != observed:
+            self._sats.setdefault((sat[:1], observed, used), set()).add(sat)
+
+    def summary(self) -> Dict[str, List[Tuple[str, str, int]]]:
+        """``{system: [(observed, used, n_satellites), ...]}``; empty if every
+        bias matched exactly."""
+        out: Dict[str, List[Tuple[str, str, int]]] = {}
+        for (sys_, observed, used), sats in sorted(self._sats.items()):
+            out.setdefault(sys_, []).append((observed, used, len(sats)))
+        return out

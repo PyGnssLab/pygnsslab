@@ -347,6 +347,124 @@ component gains most, short sessions gain most (30 minutes fixed are as good
 as many hours float), heights hardly change. GLONASS (FDMA) and BeiDou
 ambiguities stay float; they still contribute to the solution.
 
+### Signal matching: when the product lacks the tracked signal
+
+A satellite bias (OSB) in a SINEX-BIAS file belongs to one RINEX
+observation code, e.g. `L1C`, `L1W` or `C5Q`. The analysis centres do not
+all publish the same set:
+
+| product (examples) | GPS phase OSBs | GPS code OSBs | Galileo |
+|---|---|---|---|
+| CODE final (`COD0OPSFIN`) | every tracking mode of L1/L2 | `C1C`, `C1W`, `C2W`, `C2L`, ... | `C1C`/`C1X`, `C5Q`/`C5X`, ... |
+| NRCan (`EMR0OPSFIN`) | `L1W`, `L2W` only | `C1W`, `C2W` (+ `C1C`) | – |
+| JAXA (`JAX0MGXFIN`), GFZ (`GFZ0MGXRAP`) | a subset (`L1W`, ...) | a subset | `C1C`, `C5Q` only, no `X` |
+
+A receiver reports whatever it tracks: many give `C1C`/`L1C` and `C2W`/`L2W`
+for GPS, some only the combined data+pilot channels `C1X`/`C5X` for
+Galileo. Up to version 0.3 the engines looked biases up by the exact
+observation code; a missing one meant no bias for that satellite and band,
+and so no integer ambiguity for it. With the NRCan products *no* GPS
+satellite could be fixed at a receiver that tracks `L1C`.
+
+`PPPConfig(osb_matching=...)` (and the same field of `UCPPPConfig`) chooses
+the behaviour:
+
+* `"lenient"` (default since 0.4) does three things:
+  1. **Bias-aware signal choice.** When a receiver tracks several modes on a
+     band, the modes the product has code OSBs for are preferred
+     (`BiasData.signal_priority`, `observables.bias_priority`). With a JAXA
+     product (`C1C` biases, no `C1W`) a receiver with both `C1C` and `C1W`
+     then uses `C1C`; with CODE, which has both, nothing changes.
+  2. **Phase OSB of another tracking mode of the same band.** All tracking
+     modes of one carrier are phase-aligned (RINEX 3 quarter-cycle
+     convention), and the analysis centres publish identical phase OSBs for
+     them; the CODE file shows it (`L1C`, `L1W`, `L1L`, `L1X` agree to the
+     last digit). So `L1C` may take the `L1W` value, Galileo `L1X` the `L1C`
+     one, and so on. Other components of the same signal come first, then the
+     remaining modes of the band (`io.bias.phase_substitutes`).
+  3. **Code OSB of another component of the same signal only.** Data,
+     pilot and combined channels of one signal share their code bias:
+     Galileo E1 `B`/`C`/`X`, E5a/E5b `I`/`Q`/`X`, GPS L2C `S`/`L`/`X`, L5
+     `I`/`Q`/`X`, the P(Y) code `P`/`W`/`Y`, BeiDou B1I `I`/`Q`/`X`, B1C/B2a
+     `D`/`P`/`X`, ... (table `io.bias.CODE_EQUIVALENTS`). Different signals on
+     one band are *never* mixed: GPS `C1C` (C/A) and `C1W` (P(Y)) differ by
+     the P1-C1 bias, up to a few nanoseconds (metres), so a `C1C`
+     observation without a `C1C` OSB stays uncorrected (and is not used for
+     ambiguity resolution) even if `C1W` is there.
+* `"strict"`: exact observation codes only, the behaviour of 0.3. Use it to
+  reproduce old results or to check that a substitution is not the cause of
+  a problem.
+
+An exact match always wins; substitutes are only looked for when the exact
+code is missing. Every substitution is reported:
+
+```python
+from pygnsslab.io.bias import code_substitutes, phase_substitutes
+
+print(code_substitutes("E", "C1X"), code_substitutes("G", "C1C"))   # ['C1C', 'C1B'] []
+print(phase_substitutes("G", "L1C")[:3])                             # ['L1W', 'L1P', 'L1Y']
+
+b = io.read_bias(products["bias"])
+value, used = b.find_phase_osb("G05", "L1P", matching="lenient")    # metres, and the code it came from
+print(used, b.signal_priority("G", ["1", "2"]))
+
+print(kin_fix.info["osb_matching"])           # "lenient"
+print(kin_fix.info["bias_substitutions"])     # {system: [(observed, used, n_satellites), ...]}, {} = all exact
+```
+
+`summary()` prints them as well, e.g.
+`bias substitutions (lenient matching): G L1C <- L1W (23 sat)`. From the
+command line: `pygnsslab ppp ... --ar --osb-matching strict`.
+
+What it changes (2026-10-12, WTZR, ALIC and UNB3, two 6 h kinematic
+sessions each, forward filter only, 2-minute arcs; fixed epochs of the
+second half of each session against the IGS daily SINEX solution; script
+and logs in the project files under `pppar/lenient_validation/`):
+
+| product | constellations | strict: fix rate | lenient: fix rate | sessions without any fix (strict → lenient) | fixed H / U RMS, lenient [cm] |
+|---|---|---:|---:|---|---|
+| CODE `COD0OPSFIN` | GE | 96.6 % | 96.6 % (identical) | 0 → 0 | 1.0 / 2.2 |
+| NRCan `EMR0OPSFIN` | G | 0.0 % | 88.9 % | 6 → 0 | 1.2 / 2.5 |
+| JAXA `JAX0MGXFIN` | GE | 61.2 % | 96.0 % | 2 → 0 | 1.1 / 2.4 |
+| GFZ `GFZ0MGXRAP` | GE | 60.8 % | 91.0 % | 2 → 0 | 1.0 / 2.2 |
+
+With CODE every bias matches exactly and the result is bit-for-bit the same.
+The sessions without any fix were UNB3 (Galileo `C1X`/`C5X` only, which JAXA
+and GFZ do not publish) and every NRCan session (`L1C` tracked, `L1W`
+published). Where both modes fixed, the coordinates agree within the noise:
+lenient matching only adds satellites, it does not move the solution.
+
+### Attitude files (ORBEX) without a frame type
+
+ORBEX files declare in `FRAME_TYPE` whether the quaternions are Earth-fixed
+(`ECEF`) or inertial (`ECI`). The GFZ files (`GFZ0MGXRAP_..._ATT.OBX`)
+leave that keyword empty and give only `COORD_SYSTEM IGc20`; version 0.3
+rejected them ("only Earth-fixed attitude records are supported") and fell
+back to the nominal attitude. `read_orbex` now infers the frame from
+`COORD_SYSTEM` (a terrestrial frame such as IGS20, IGc20, IGb14 or ITRF2020,
+or none at all, means Earth-fixed) and records that in the header:
+
+```python
+from pygnsslab.io.orbex import frame_type
+
+print(frame_type({"FRAME_TYPE": "", "COORD_SYSTEM": "IGc20"}))   # ('ECEF', True): inferred
+att = io.read_orbex(products["attitude"])
+print(att.header["FRAME_TYPE"], att.header.get("FRAME_TYPE_INFERRED"))
+print(att.nadir_misalignment(io.read_sp3(*products["sp3"])))    # degrees, ~0 for a correct reading
+```
+
+An inference can be wrong, so `pipeline.load_products` (and everything that
+uses it: `ppp_files`, `ppp_auto`, the command line) checks every attitude
+file against the orbit: the body +z axis of a GNSS satellite points to the
+Earth's centre. If the median angle between the two exceeds 10° the file
+is dropped with a warning, the nominal attitude is used, and
+`Products.files["attitude_rejected"]` holds the angle
+(`load_products(..., check_attitude=False)` turns this off). For the GFZ
+file of 2026-10-12 the angle is 0.002°: the quaternions are Earth-fixed, as
+for CODE. Files that really are inertial (`FRAME_TYPE ECI`, `J2000`,
+`ICRF`, ...) are still refused with a clear message; rotating them to the
+Earth-fixed frame is not implemented.
+
 ## 7. Relative positioning
 
 Two receivers observing the same satellites: the differences of their
