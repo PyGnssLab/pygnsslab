@@ -224,7 +224,7 @@ ORBEX file passed as `attitude`); receiver antenna offsets and variations (type-
 ANTEX calibration) and the antenna height from the RINEX header; phase
 wind-up; relativistic clock and Shapiro delays; the Sagnac effect;
 hydrostatic troposphere and mapping functions from the chosen troposphere
-model (VMF3 with a priori gradients, GPT3, GPT2w with VMF1 — the default —
+model (VMF3 with a priori gradients — the default —, GPT3, GPT2w with VMF1
 or Niell with a standard atmosphere; see [Troposphere models](troposphere.md)
 and the next section); solid Earth tides; pole tide;
 ocean tide loading; satellite code and phase biases.
@@ -236,7 +236,8 @@ pole tide (up to about 2 cm) is skipped.
 
 `ppp_auto` (and `ppp_uc_auto`, `relative_auto`, `network_rtk_auto`) take
 `troposphere="vmf3" | "vmf3-site" | "gpt3" | "gpt2w" | "niell"`; the
-default is `"gpt2w"`. VMF3 (Vienna Mapping Functions 3 with the GRAD a
+default is `"vmf3"` (GPT3 when the files of the day are not published yet;
+`"gpt2w"` reproduces versions up to 0.3). VMF3 (Vienna Mapping Functions 3 with the GRAD a
 priori gradients, from the ECMWF weather model every six hours) is the most
 accurate choice for data older than about a day; GPT3 is its empirical
 counterpart without daily files. `pipeline.troposphere_model` returns the

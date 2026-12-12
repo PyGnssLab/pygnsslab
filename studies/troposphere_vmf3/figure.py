@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 RES = os.environ.get("TROPO_RESULTS", os.path.join(os.path.dirname(os.path.abspath(__file__)), "results"))
 NAMES = {"vmf3": "VMF3 grid\n+ GRAD", "vmf3-site": "VMF3 site-wise\n+ GRAD", "gpt3": "GPT3",
-         "gpt2w": "GPT2w + VMF1\n(default)", "niell": "Std. atm.\n+ Niell"}
+         "gpt2w": "GPT2w + VMF1\n(default ≤ 0.3)", "niell": "Std. atm.\n+ Niell"}
 M = list(NAMES)
 INK, INK2, GRID, C1, C2 = "#191919", "#666666", "#e6e6e6", "#257de0", "#f47230"
 

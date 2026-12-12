@@ -132,9 +132,9 @@ phase observations:
   centre offsets and variations, nominal yaw attitude or the attitude
   quaternions of the product line (ORBEX), phase wind-up,
   relativistic clock and Shapiro corrections, Sagnac effect, troposphere
-  from **VMF3** (Vienna Mapping Functions 3 from the ECMWF weather model,
+  from **VMF3** (default; Vienna Mapping Functions 3 from the ECMWF weather model,
   grid- or site-wise, with the GRAD a priori gradients), the empirical
-  GPT3 or GPT2w models (GPT2w with VMF1 is the default) or a standard
+  GPT3 or GPT2w models or a standard
   atmosphere with Niell mapping, see [Troposphere models](docs/troposphere.md); solid
   Earth tides, pole tide, ocean tide loading (from a BLQ file), satellite code
   biases (OSB or DSB) and phase biases (OSB)
@@ -232,7 +232,7 @@ pygnsslab nrtk MOPS --master BOLG --aux CIMO MSEL PRAT VLFR ENZA GARI --date 202
 pygnsslab nrtk rover.rnx --master BOLG --aux CIMO MSEL PRAT --date 2025-11-27 --method vrs --out track.csv
 pygnsslab ppp myfile.rnx --mode kinematic            # products are downloaded for the file's date
 pygnsslab ppp myfile.rnx --mode kinematic --no-smoothing --troposphere niell
-pygnsslab ppp WTZR --date 2025-11-27 --troposphere vmf3 --compare    # VMF3 + a priori gradients
+pygnsslab ppp WTZR --date 2025-11-27 --troposphere gpt2w --compare   # troposphere of versions <= 0.3 (default: VMF3)
 pygnsslab ppp myfile.rnx --sp3 a.sp3 --clk a.clk --antex igs20.atx   # or use your own files
 ```
 
@@ -241,16 +241,16 @@ daily SINEX solution (or the EPN daily solution, or the IGS20 frame), where
 available. `pygnsslab <command> --help` lists all options. With `--ar`:
 
 ```
-products: COD OPS FIN   constellations: GE   troposphere: GPT2w + VMF1
+products: COD OPS FIN   constellations: GE   troposphere: VMF3 grid 1x1 + GRAD gradients
 satellite attitude: product quaternions
 PPP-STATIC solution: 2880 of 2880 epochs solved
-  position  X   4075580.2429  Y    931854.1267  Z   4801568.3271 m
-            lat 49.144201140 deg  lon 12.878915110 deg  h 666.0228 m
+  position  X   4075580.2399  Y    931854.1260  Z   4801568.3237 m
+            lat 49.144201141 deg  lon 12.878915110 deg  h 666.0182 m
   formal sigma  0.0006 0.0002 0.0007 m
   satellites per epoch: mean 17.0, min 13
-  ambiguity resolution: 2851 epochs fixed (99.0 %), final position fixed
-  difference to reference: E      0.2  N      1.1  U      4.2 mm  (3D 4.4 mm)
-  epoch-wise RMS vs reference: E 0.007  N 0.012  U 0.025 m
+  ambiguity resolution: 2852 epochs fixed (99.0 %), final position fixed
+  difference to reference: E      0.3  N      1.2  U     -0.4 mm  (3D 1.3 mm)
+  epoch-wise RMS vs reference: E 0.007  N 0.011  U 0.023 m
 ```
 
 ## Using the building blocks
@@ -621,8 +621,8 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   above a configurable limit, e.g. for a full day of 1 Hz data.
 * Troposphere: VMF3 needs the operational files of TU Wien, which appear
   about one day after the observations (GPT3 is used meanwhile); VMF1
-  grids and ray-traced slant delays are not used. The default is still
-  GPT2w + VMF1 so that earlier results are reproduced.
+  grids and ray-traced slant delays are not used. VMF3 is the default since
+  0.4.0 (GPT2w + VMF1 before; `--troposphere gpt2w` reproduces it).
 * Solid Earth tides use the IERS step-1 model plus the K1 term (the omitted
   terms are at the 1–2 mm level). Ocean loading uses the 11 main constituents
   without nodal corrections, and needs a BLQ file from the user.

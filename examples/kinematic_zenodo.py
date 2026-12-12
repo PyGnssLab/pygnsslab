@@ -342,7 +342,7 @@ def main() -> None:
     ap.add_argument("--rtklib", help="RTKLIB .pos file (XYZ) of the same data to compare with")
     ap.add_argument("--map", help="draw the route on OpenStreetMap tiles into this image file")
     ap.add_argument("--map-zoom", type=int, default=13, help="zoom level of the map tiles")
-    ap.add_argument("--troposphere", default="gpt2w", choices=pipeline.TROPOSPHERE_MODELS,
+    ap.add_argument("--troposphere", default="vmf3", choices=pipeline.TROPOSPHERE_MODELS,
                     help="a priori troposphere of all solutions (see docs/troposphere.md)")
     ap.add_argument("--cache", default=None)
     args = ap.parse_args()

@@ -34,10 +34,12 @@ Contents
   `network_rtk_auto` and `--troposphere` on the command line;
   `pipeline.troposphere_model(...)` returns the model object for the
   lower-level functions (their `gpt` argument).
-* The default is unchanged (`"gpt2w"`), so existing results do not move.
-  VMF3 needs the files of the day, which TU Wien publishes on the evening
-  of the following day; when they are missing the next simpler model is
-  used with a warning.
+* **The default is now `"vmf3"`** (it was GPT2w + VMF1 up to version 0.3;
+  pass `troposphere="gpt2w"` to reproduce earlier results). VMF3 needs the
+  files of the day, which TU Wien publishes on the evening of the
+  following day; when they are missing (data of today or yesterday, no
+  network) GPT3 is used with a warning, and the solution's
+  `info["troposphere"]` says which model was used.
 * What it brings (section 8): the a priori zenith total delay of VMF3 is
   **12-15 mm** RMS from the CODE final estimates at ~300 stations, against
   **40-42 mm** for GPT3/GPT2w and **100-130 mm** for the standard
@@ -274,7 +276,7 @@ Options (same for `ppp`, `ppp-uc`, `relative`, `nrtk`):
 
 | option | meaning |
 |---|---|
-| `--troposphere vmf3\|vmf3-site\|gpt3\|gpt2w\|niell` | model to download and use (default `gpt2w`) |
+| `--troposphere vmf3\|vmf3-site\|gpt3\|gpt2w\|niell` | model to download and use (default `vmf3`, GPT3 when the files of the day are not published yet) |
 | `--vmf3 FILE ...` | use these VMF3 files: grid files (`V3GR_*`, `VMF3_*`, `GRAD_*`) and/or site-wise files (`*.v3gr_g`, `*.vmf3_g`) |
 | `--orography FILE` | grid heights for `--vmf3` grids (downloaded if omitted) |
 | `--vmf3-stations FILE` | `gnss.ell` for site-wise files (downloaded if omitted) |
@@ -285,7 +287,7 @@ The first output line names the model in use (`troposphere: ...`).
 
 ## 7. Which model to use
 
-* **Post-processing of data older than about one day: `vmf3`.** It is the
+* **Post-processing of data older than about one day: `vmf3` (the default).** It is the
   best a priori model for every receiver, static or moving, and costs a few
   seconds of download per day.
 * **`vmf3-site`** for stations of the TU Wien list: its a priori zenith
@@ -295,8 +297,8 @@ The first output line names the model in use (`troposphere: ...`).
   consistency with other software that uses the site-wise files.
 * **Real time or today's data: `gpt3`** (no daily files). It is as good as
   GPT2w in the zenith and adds VMF3 mapping and empirical gradients.
-* **`gpt2w`** stays the default so that results of earlier versions are
-  reproduced.
+* **`gpt2w`** reproduces the results of earlier versions (it was the
+  default up to 0.3).
 * **`niell`** only when no file at all can be obtained.
 
 The choice matters most for **low elevation masks** (3-5°), for
@@ -362,7 +364,7 @@ station-days have a reference and all ten solutions.
 | VMF3 grid | **3.9** | **3.8** | 6.5 | 6.4 |
 | VMF3 site-wise | 4.2 | 4.1 | 6.4 | 6.2 |
 | GPT3 | 5.3 | 4.5 | 10.0 | 9.9 |
-| GPT2w (default) | 5.3 | 4.6 | 10.0 | 9.9 |
+| GPT2w (default up to 0.3) | 5.3 | 4.6 | 10.0 | 9.9 |
 | standard atmosphere + Niell | 5.0 | 4.4 | 19.8 | 19.9 |
 
 East and north do not change (3 mm and 2 mm RMS for all models: the

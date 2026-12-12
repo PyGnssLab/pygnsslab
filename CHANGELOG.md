@@ -86,6 +86,16 @@ change between minor versions).
 
 ### Changed
 
+- **The default troposphere model is VMF3** (grid, with the GRAD a priori
+  gradients) in `ppp_auto`, `ppp_uc_auto`, `relative_auto`,
+  `network_rtk_auto`, `pipeline.troposphere_model` and on the command line;
+  GPT3 is used when the files of the day are not published yet. It was
+  GPT2w + VMF1; `troposphere="gpt2w"` / `--troposphere gpt2w` reproduces
+  earlier results. In the validation the static PPP height error dropped
+  from 5.3 to 3.9 mm RMS (3° mask), see `docs/troposphere.md`. With
+  product files given on the command line (`--sp3`), `relative` and
+  `nrtk` now also use the `--troposphere` model (before: the Niell
+  model unless `--gpt` was given).
 - PPP ambiguity resolution uses the Wuhan University all-frequency rapid
   products (`WUM0MGXRAP`, CDDIS) by default and falls back to the CODE
   final products without an Earthdata login (`pipeline.resolve_products`).

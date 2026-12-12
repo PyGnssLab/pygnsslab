@@ -478,10 +478,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     def tropo_opts(sp):
         g = sp.add_argument_group("troposphere")
-        g.add_argument("--troposphere", default="gpt2w", choices=("vmf3", "vmf3-site", "gpt3", "gpt2w", "niell"),
-                       help="a priori model: vmf3 = VMF3 grid + GRAD gradients (TU Wien, files of the day), "
+        g.add_argument("--troposphere", default="vmf3", choices=("vmf3", "vmf3-site", "gpt3", "gpt2w", "niell"),
+                       help="a priori model (default vmf3; falls back to gpt3 when the files of the day are not yet published): vmf3 = VMF3 grid + GRAD gradients (TU Wien, files of the day), "
                             "vmf3-site = site-wise VMF3 of listed stations (grid for others), gpt3 = empirical "
-                            "GPT3 + VMF3 mapping + gradients, gpt2w = empirical GPT2w + VMF1 (default), "
+                            "GPT3 + VMF3 mapping + gradients, gpt2w = empirical GPT2w + VMF1, "
                             "niell = standard atmosphere + Niell")
         g.add_argument("--gpt", help="GPT2w or GPT3 grid file (instead of downloading one)")
         g.add_argument("--vmf3", nargs="+", metavar="FILE",

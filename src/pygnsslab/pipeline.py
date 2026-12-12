@@ -258,7 +258,7 @@ def ppp_auto(
     downloader: Optional[Downloader] = None,
     obs: Union[PathLike, ObsData, None] = None,
     blq=None,
-    troposphere: str = "gpt2w",
+    troposphere: str = "vmf3",
     ambiguity_resolution: Optional[bool] = None,
 ) -> PositionSolution:
     """Download everything needed and run PPP for one station and day.
@@ -383,7 +383,7 @@ def relative_auto(
     downloader: Optional[Downloader] = None,
     base_position=None,
     orbits: str = "broadcast",
-    troposphere: str = "gpt2w",
+    troposphere: str = "vmf3",
 ) -> PositionSolution:
     """Download the data of two stations and compute the baseline.
 
@@ -543,7 +543,7 @@ def ppp_uc_auto(
     downloader: Optional[Downloader] = None,
     obs: Union[PathLike, ObsData, None] = None,
     ionosphere_map: Union[bool, PathLike] = False,
-    troposphere: str = "gpt2w",
+    troposphere: str = "vmf3",
     ambiguity_resolution: Optional[bool] = None,
     uniform_signals: bool = True,
 ) -> PositionSolution:
@@ -598,7 +598,7 @@ TROPOSPHERE_MODELS = ("vmf3", "vmf3-site", "gpt3", "gpt2w", "niell")
 
 
 def troposphere_model(
-    kind: str = "gpt2w",
+    kind: str = "vmf3",
     date=None,
     downloader: Optional[Downloader] = None,
     start=None,
@@ -622,7 +622,7 @@ def troposphere_model(
         * ``"gpt3"``: empirical GPT3 (5° grid) with VMF3 mapping and
           empirical gradients, no daily files;
         * ``"gpt2w"``: empirical GPT2w (5° grid) with VMF1 mapping (the
-          default of the package so far);
+          default up to version 0.3);
         * ``"niell"``: standard atmosphere + Niell, nothing to download.
     date : processing day; the VMF3 files are fetched for it
     start, end : time span to cover instead of the whole day of ``date``
@@ -1025,7 +1025,7 @@ def network_rtk_auto(
     downloader: Optional[Downloader] = None,
     coordinates=None,
     orbits: str = "broadcast",
-    troposphere: str = "gpt2w",
+    troposphere: str = "vmf3",
     rover_obs: Union[PathLike, ObsData, None] = None,
     start=None,
     end=None,
