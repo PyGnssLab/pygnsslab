@@ -330,3 +330,21 @@ def test_cli_with_vmf3_files(tmp_path, capsys):
     text = capsys.readouterr().out
     assert "VMF3 grid 1x1 + GRAD gradients" in text
     assert out.exists()
+
+
+def test_downloader_vmf3_names_and_span(tmp_path):
+    from pygnsslab.download import Downloader, DownloadError
+
+    dl = Downloader(tmp_path, offline=True)
+    sub = tmp_path / "vmf3" / "grid1x1_V3GR_OP"
+    sub.mkdir(parents=True)
+    for name in ("V3GR_20251127.H06", "V3GR_20251127.H12", "V3GR_20251127.H18", "V3GR_20251128.H00"):
+        (sub / name).write_text("x")
+    files = dl.vmf3_grids("2025-11-27T07:30:00", "2025-11-27T23:59:30")
+    assert [f.name for f in files] == ["V3GR_20251127.H06", "V3GR_20251127.H12", "V3GR_20251127.H18", "V3GR_20251128.H00"]
+    with pytest.raises(DownloadError, match="V3GR_20251127.H00"):
+        dl.vmf3_grids("2025-11-27")
+    with pytest.raises(ValueError):
+        dl.vmf3_grid("2025-11-27T03:00:00")
+    with pytest.raises(DownloadError, match="2025331.v3gr_g"):
+        dl.vmf3_sites("2025-11-27")

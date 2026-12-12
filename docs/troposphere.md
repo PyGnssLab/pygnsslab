@@ -41,11 +41,12 @@ Contents
 * What it brings (section 8): the a priori zenith total delay of VMF3 is
   **12-15 mm** RMS from the CODE final estimates at ~300 stations, against
   **40-42 mm** for GPT3/GPT2w and **100-130 mm** for the standard
-  atmosphere. In daily static PPP the **height** scatter drops from
-  RESULT_B_GPT to RESULT_B_VMF3 mm with a 3° elevation mask and the estimated
-  zenith delay agrees better with CODE (RESULT_B_ZTD). Horizontal
-  positions do not change. Details and the kinematic results are in
-  section 8.
+  atmosphere. In daily static PPP (158 station-days) the **height** error
+  drops from **5.3 to 3.9 mm** RMS with a 3° elevation mask and from 4.6 to
+  3.8 mm with 7°, and the estimated zenith delay agrees better with CODE
+  (6.5 instead of 10.0 mm RMS). Horizontal static positions do not change.
+  In kinematic PPP the gain is about 1 mm, mostly from the a priori
+  gradients; on the 50-minute car drive it is below 2 mm.
 
 ## 2. The delay model
 
@@ -198,8 +199,8 @@ transcription of `vmf3.m` to 2e-14 for 200 random places, times and
 elevations. GPT3 reproduces the published verification series of TU Wien
 (`codes/Verification/gpt3_5_fast_series.txt`, station GRAZ, 41 epochs) to
 the printed digits for all 13 quantities; GPT2w still reproduces its own
-series. Grid- and site-wise VMF3 agree to about 1 mm in ZHD and a few mm in
-ZWD at stations in flat terrain (more on isolated mountains such as Mauna
+series. Grid- and site-wise VMF3 agree to 1-4 mm in ZHD and a few mm in
+ZWD at stations in moderate terrain (more on isolated mountains such as Mauna
 Kea, where the 1° grid cannot represent the terrain); `tests/test_vmf3.py`
 checks these properties on regional extracts of real files.
 
@@ -287,9 +288,11 @@ The first output line names the model in use (`troposphere: ...`).
 * **Post-processing of data older than about one day: `vmf3`.** It is the
   best a priori model for every receiver, static or moving, and costs a few
   seconds of download per day.
-* **`vmf3-site`** for stations of the TU Wien list: slightly closer to the
-  ray-traced values than the grid, especially in mountains; other
-  receivers fall back to the grid automatically.
+* **`vmf3-site`** for stations of the TU Wien list: its a priori zenith
+  delays are slightly closer to the GNSS estimates than the grid's, but in
+  the static PPP test the heights were not better (section 8.2); other
+  receivers fall back to the grid automatically. Use it mainly for
+  consistency with other software that uses the site-wise files.
 * **Real time or today's data: `gpt3`** (no daily files). It is as good as
   GPT2w in the zenith and adds VMF3 mapping and empirical gradients.
 * **`gpt2w`** stays the default so that results of earlier versions are
@@ -304,7 +307,151 @@ wet delay has not yet converged. For long static sessions with the default
 
 ## 8. Validation
 
-RESULTS
+Three experiments with real data of 2025, one week in November and one in
+July (humid northern summer). Scripts and CSV tables:
+[studies/troposphere_vmf3](../studies/troposphere_vmf3/README.md).
+
+![Troposphere models against CODE](images/troposphere_validation.png)
+
+### 8.1 A priori zenith delays and gradients (no positioning)
+
+At every station of the CODE final troposphere file (`COD0OPSFIN_*_TRO`,
+hourly zenith total delays and gradients estimated from GNSS) that is also
+in the TU Wien station list, the a priori ZTD = ZHD + ZWD of each model was
+compared with the CODE estimate every hour. The station coordinates are
+those of `gnss.ell`.
+
+| model | November: RMS [mm] | July: RMS [mm] | November: bias [mm] | July: bias [mm] |
+|---|---|---|---|---|
+| VMF3 grid | **12.3** | **15.3** | +1.2 | +1.2 |
+| VMF3 site-wise | **10.8** | **12.8** | +2.2 | +1.5 |
+| GPT3 | 40.3 | 41.9 | +3.0 | −7.8 |
+| GPT2w | 40.3 | 42.0 | +3.1 | −7.9 |
+| standard atmosphere | 103.4 | 129.1 | −41.9 | −92.7 |
+
+(320 stations / 51 592 epochs in November, 301 / 50 156 in July; the
+95th percentile of |difference| is 25 mm for VMF3 and 78-86 mm for GPT3 and
+GPT2w.) The numerical weather model reduces the a priori error by a factor
+of three. GPT3 and GPT2w are the same in the zenith: they differ only in
+the mapping functions and the gradients. The empirical models are biased in
+July by −8 mm (the summer is wetter than their climatology); VMF3 is not.
+
+Gradients (hydrostatic + wet north and east components against the CODE
+estimates, all epochs and stations):
+
+| model | correlation Nov / Jul | RMS difference [mm] Nov / Jul |
+|---|---|---|
+| GRAD (VMF3) | 0.69 / 0.66 | 0.45 / 0.52 |
+| GPT3 (empirical) | 0.44 / 0.30 | 0.56 / 0.65 |
+| zero (GPT2w, Niell) | — | 0.62 / 0.68 (the CODE gradients themselves) |
+
+The ray-traced gradients capture two thirds of the gradient signal; the
+empirical ones mostly the permanent north-south component.
+
+### 8.2 Static PPP
+
+Daily static PPP of 12 globally distributed IGS stations (WTZR, JOZE, GRAZ,
+ZIMM, UNB3, URUM, ALIC, NKLG, MKEA, CHPI, TSK2, SUTM) on the 14 days, GPS +
+Galileo, CODE final products, float ambiguities, 5-minute sampling,
+estimated zenith wet delay and gradients; reference coordinates from the
+CODE daily solution (else EPN/IGS20, `pipeline.reference_position`). 158
+station-days have a reference and all ten solutions.
+
+| model | height RMS 3° mask [mm] | height RMS 7° mask [mm] | ZTD − CODE RMS 3° [mm] | ZTD − CODE RMS 7° [mm] |
+|---|---|---|---|---|
+| VMF3 grid | **3.9** | **3.8** | 6.5 | 6.4 |
+| VMF3 site-wise | 4.2 | 4.1 | 6.4 | 6.2 |
+| GPT3 | 5.3 | 4.5 | 10.0 | 9.9 |
+| GPT2w (default) | 5.3 | 4.6 | 10.0 | 9.9 |
+| standard atmosphere + Niell | 5.0 | 4.4 | 19.8 | 19.9 |
+
+East and north do not change (3 mm and 2 mm RMS for all models: the
+estimated gradients absorb the azimuthal part). Per station, VMF3 is better
+than or equal to GPT2w in height at every one of the 12 stations:
+
+| station | days | VMF3 3° | GPT2w 3° | VMF3 7° | GPT2w 7° |
+|---|---|---|---|---|---|
+| ALIC | 14 | 3.7 | 3.9 | 4.2 | 4.3 |
+| CHPI | 14 | 4.3 | 6.3 | 3.0 | 3.7 |
+| GRAZ | 14 | 2.0 | 4.6 | 2.1 | 3.2 |
+| JOZE | 14 | 2.3 | 3.4 | 2.6 | 3.5 |
+| MKEA | 14 | 3.4 | 4.9 | 3.5 | 4.6 |
+| NKLG | 14 | 3.8 | 3.8 | 3.5 | 3.6 |
+| SUTM | 14 | 4.4 | 5.2 | 3.5 | 4.2 |
+| TSK2 | 5 | 6.0 | 6.6 | 5.5 | 6.0 |
+| UNB3 | 14 | 1.9 | 5.8 | 1.9 | 3.4 |
+| URUM | 14 | 5.2 | 5.9 | 5.3 | 5.6 |
+| WTZR | 13 | 5.3 | 7.1 | 5.8 | 6.8 |
+| ZIMM | 14 | 3.7 | 6.0 | 4.2 | 6.1 |
+
+(height minus reference, RMS over the days, mm.) Day by day VMF3 is
+closer in height than GPT2w in 65 % (3°) and 70 % (7°) of the sessions.
+The estimated zenith delays agree better with CODE because the filter
+starts from, and is pulled towards, a better a priori value.
+
+Observations:
+
+* With the empirical models the 3° mask is *worse* than 7° (5.3 vs 4.6 mm):
+  their mapping errors at low elevation do more harm than the extra
+  observations help. With VMF3 the low observations no longer hurt (3.9 vs
+  3.8 mm).
+* GPT3 is not better than GPT2w in static PPP: the gain comes from the
+  weather of the day (zenith delays and "a" coefficients), not from the
+  form of the mapping function.
+* Site-wise VMF3 is closer to the CODE delays a priori (section 8.1) but
+  slightly worse in height than the grid (4.1-4.2 vs 3.8-3.9 mm). The
+  difference is small (1 mm RMS session to session) and may come from the
+  site-wise "a" coefficients referring to the `gnss.ell` coordinates; it
+  was not investigated further. Both are clearly better than GPT2w.
+* The standard atmosphere is far off in the zenith but its height results
+  are close to GPT2w: in a 24-hour static solution the estimated wet delay
+  absorbs almost any zenith error; what remains is the mapping error.
+
+### 8.3 Kinematic PPP
+
+Daily kinematic PPP (30 s, positions new at every epoch, forward filter
+only, GPS + Galileo, CODE final, float) of the same stations on 2025-11-27
+and 2025-07-16 (7° mask, 21 station-days) and 2025-11-27 (3° mask, 11),
+RMS of the epoch-wise positions after the first hour:
+
+| model | E / N / U [mm], 7° | E / N / U [mm], 3° |
+|---|---|---|
+| VMF3 grid + GRAD | **14.7 / 10.1 / 28.6** | **12.6 / 9.1 / 23.5** |
+| VMF3 grid, gradients off | 15.0 / 10.4 / 29.5 | 13.6 / 9.8 / 24.5 |
+| GPT3 (empirical gradients) | 14.8 / 10.4 / 29.4 | 13.1 / 9.6 / 24.2 |
+| GPT2w | 15.0 / 10.4 / 29.6 | 13.6 / 9.8 / 24.5 |
+| standard atmosphere + Niell | 15.0 / 10.4 / 29.5 | 13.6 / 9.8 / 24.6 |
+
+The improvement is about 1 mm (3-7 %) and comes almost entirely from the
+**a priori gradients**: kinematic PPP does not estimate gradients, so a
+good a priori value is the only gradient information it has. VMF3 without
+gradients equals GPT2w. The zenith part matters little here because the
+wet delay is estimated continuously.
+
+**Car drive** (`examples/kinematic_zenodo.py`, Warsaw, 50 minutes at 1 Hz,
+kinematic PPP-AR with the Wuhan products minus the fixed baseline solution
+to JOZE, both computed with the same troposphere model):
+
+| model | float, 1018 epochs: E / N / U median [cm] | fixed in both, E / N / U RMS [cm] |
+|---|---|---|
+| GPT2w | −1.5 / −17.8 / −7.3 | 0.7 / 1.3 / 4.6 |
+| VMF3 | −1.6 / −17.8 / −7.2 | 0.7 / 1.3 / 4.5 |
+| GPT3 | −1.5 / −17.9 / −7.1 | 0.7 / 1.3 / 4.6 |
+
+No meaningful change: in 50 minutes the solution is dominated by the
+ambiguities and the urban multipath, and the baseline solution (≤13 km)
+cancels most of the troposphere. The fix rates are identical.
+
+### 8.4 Summary
+
+| question | answer |
+|---|---|
+| better a priori zenith delay? | yes, 3x (12-15 vs 40-42 mm RMS) |
+| better static heights? | yes, 5.3 → 3.9 mm (3° mask), 4.6 → 3.8 mm (7°); better at all 12 stations |
+| better estimated ZTD? | yes, 10.0 → 6.5 mm RMS against CODE |
+| better kinematic positions? | slightly, ~1 mm, from the a priori gradients |
+| better short urban kinematic / RTK? | no measurable change |
+| lower elevation masks usable? | with VMF3 yes (3° as good as 7°), with GPT2w no |
 
 ## 9. Limitations
 
