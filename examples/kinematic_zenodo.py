@@ -15,6 +15,7 @@ and seconds) the fixed epochs are compared with it as well.
     python examples/kinematic_zenodo.py --no-ppp --map route.png
     python examples/kinematic_zenodo.py --ppp-plot ppp_minus_baseline.png
     python examples/kinematic_zenodo.py --no-ppp --uc --uc-gim
+    python examples/kinematic_zenodo.py --troposphere vmf3
 
 ``--uc`` adds the uncombined PPP-AR engine (``pipeline.ppp_uc_files``,
 three frequencies where the receiver tracks them, optionally constrained by
@@ -40,7 +41,7 @@ import numpy as np
 from pygnsslab import io, pipeline
 from pygnsslab.coords import ecef_to_enu, ecef_to_geodetic
 from pygnsslab.download import Downloader
-from pygnsslab.models.gpt import GPT2w
+from pygnsslab.models.troposphere import model_name
 from pygnsslab.orbits.broadcast import BroadcastEphemeris
 from pygnsslab.positioning.ambiguity import ARConfig
 from pygnsslab.positioning.ppp import PPPConfig, ppp
@@ -341,6 +342,8 @@ def main() -> None:
     ap.add_argument("--rtklib", help="RTKLIB .pos file (XYZ) of the same data to compare with")
     ap.add_argument("--map", help="draw the route on OpenStreetMap tiles into this image file")
     ap.add_argument("--map-zoom", type=int, default=13, help="zoom level of the map tiles")
+    ap.add_argument("--troposphere", default="vmf3", choices=pipeline.TROPOSPHERE_MODELS,
+                    help="a priori troposphere of all solutions (see docs/troposphere.md)")
     ap.add_argument("--cache", default=None)
     args = ap.parse_args()
 
@@ -350,7 +353,8 @@ def main() -> None:
     nav = io.read_rinex_nav(files[NAV])
     base_xyz = pipeline.reference_position("JOZE", DATE, dl)
     antex = io.read_antex(dl.antex(DATE))
-    gpt = GPT2w.read(dl.gpt_grid())
+    gpt = pipeline.troposphere_model(args.troposphere, DATE, dl)
+    print(f"troposphere: {model_name(gpt)}")
 
     t0 = time.time()
     cfg = RelativeConfig(systems=args.systems, mode="kinematic", iono_sigma_ppm=args.iono_ppm)

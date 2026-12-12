@@ -14,7 +14,8 @@ key         content                                                login
             the multi-GNSS (MGEX) solution
 ``igs``     files.igs.org: ANTEX, reference frame, station logs    no
 ``iers``    IERS Earth orientation series and leap seconds         no
-``vmf``     TU Wien: grid of the GPT2w troposphere model           no
+``vmf``     TU Wien VMF Data Server: GPT2w / GPT3 grids, VMF3     no
+            and GRAD troposphere products (grid- and site-wise)
 ``cddis``   NASA CDDIS: everything                                 Earthdata
 ==========  =====================================================  =========
 """
@@ -548,12 +549,91 @@ class Downloader:
         """IERS leap second list."""
         return self.fetch("https://hpiers.obspm.fr/iers/bul/bulc/Leap_Second.dat", "eop")
 
-    def gpt_grid(self, resolution: int = 5) -> Path:
-        """Grid file of the GPT2w troposphere model (TU Wien), with a
-        resolution of 5 or 1 degrees."""
+    def gpt_grid(self, resolution: int = 5, model: str = "gpt2w") -> Path:
+        """Grid file of the empirical troposphere model GPT2w (default) or
+        GPT3 (TU Wien), with a resolution of 5 or 1 degrees.  The 1° GPT3
+        grid is 29 MB, the 5° one 1 MB."""
         if resolution not in (1, 5):
             raise ValueError("resolution must be 1 or 5")
-        return self.fetch(f"{VMF}/codes/gpt2_{resolution}w.grd", "models")
+        model = model.lower()
+        if model == "gpt2w":
+            return self.fetch(f"{VMF}/codes/gpt2_{resolution}w.grd", "models")
+        if model == "gpt3":
+            return self.fetch(f"{VMF}/codes/gpt3_{resolution}.grd", "models")
+        raise ValueError("model must be 'gpt2w' or 'gpt3'")
+
+    # ------------------------------------------------------------------
+    # VMF3 (TU Wien VMF Data Server)
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _vmf3_check(resolution: int, product: str, version: str) -> Tuple[str, str]:
+        product, version = product.upper(), version.upper()
+        if resolution not in (1, 5):
+            raise ValueError("VMF3 grids have a resolution of 1 or 5 degrees")
+        if product not in ("VMF3", "V3GR", "GRAD"):
+            raise ValueError("product must be 'VMF3', 'V3GR' (VMF3 + gradients) or 'GRAD'")
+        if version not in ("OP", "EI", "FC"):
+            raise ValueError("version must be 'OP' (operational), 'EI' (ERA-Interim) or 'FC' (forecast)")
+        return product, version
+
+    def vmf3_grid(self, epoch, resolution: int = 1, product: str = "V3GR", version: str = "OP") -> Path:
+        """One six-hourly VMF3 grid file (epoch 00, 06, 12 or 18 UT).
+
+        ``product``: ``"V3GR"`` (VMF3 + GRAD gradients, default), ``"VMF3"``
+        or ``"GRAD"``; ``version``: ``"OP"`` (operational ECMWF analysis,
+        available about 18 UT of the following day), ``"EI"`` (ERA-Interim,
+        delayed) or ``"FC"`` (forecast; recent files need a password from
+        TU Wien and cannot be fetched here).
+        """
+        product, version = self._vmf3_check(resolution, product, version)
+        t = gtime.to_datetime64(epoch)
+        hour = int((t - t.astype("datetime64[D]")) / np.timedelta64(1, "h"))
+        if hour % 6 or (t - t.astype("datetime64[h]")) != np.timedelta64(0, "ns"):
+            raise ValueError("VMF3 grid epochs are 00, 06, 12 and 18 UT")
+        day = str(t.astype("datetime64[D]")).replace("-", "")
+        name = f"{product}_{day}.H{hour:02d}"
+        url = f"{VMF}/trop_products/GRID/{resolution}x{resolution}/{product}/{product}_{version}/{day[:4]}/{name}"
+        return self.fetch(url, f"vmf3/grid{resolution}x{resolution}_{product}_{version}")
+
+    def vmf3_grids(self, start, end=None, resolution: int = 1, product: str = "V3GR", version: str = "OP") -> List[Path]:
+        """All six-hourly grid files needed to interpolate between ``start``
+        and ``end`` (default: the end of the day of ``start``), i.e. from the
+        epoch at or before ``start`` to the epoch at or after ``end``."""
+        t0 = gtime.to_datetime64(start)
+        t1 = gtime.to_datetime64(end) if end is not None else t0.astype("datetime64[D]") + np.timedelta64(1, "D")
+        six = np.timedelta64(6, "h")
+        e = t0.astype("datetime64[h]")
+        e = e - np.timedelta64(int(e.astype("int64") % 6), "h")
+        out = []
+        while True:
+            out.append(self.vmf3_grid(e, resolution, product, version))
+            if e >= t1:
+                break
+            e = e + six
+        return out
+
+    def vmf3_sites(self, date, product: str = "V3GR", version: str = "OP") -> Path:
+        """Daily site-wise VMF3 file of the GNSS stations
+        (``YYYYDDD.v3gr_g`` or ``YYYYDDD.vmf3_g``)."""
+        product, version = self._vmf3_check(1, product, version)
+        if product == "GRAD":
+            raise ValueError("site-wise gradients come with product 'V3GR'")
+        year, doy, _, _ = _date_parts(date)
+        name = f"{year}{doy:03d}.{product.lower()}_g"
+        url = f"{VMF}/trop_products/GNSS/{product}/{product}_{version}/daily/{year}/{name}"
+        return self.fetch(url, f"vmf3/sites_{product}_{version}")
+
+    def vmf3_orography(self, resolution: int = 1) -> Path:
+        """Ellipsoidal heights of the VMF3 grid points (``orography_ell_1x1``
+        or ``orography_ell_5x5``)."""
+        if resolution not in (1, 5):
+            raise ValueError("resolution must be 1 or 5")
+        return self.fetch(f"{VMF}/station_coord_files/orography_ell_{resolution}x{resolution}", "vmf3")
+
+    def vmf3_stations(self) -> Path:
+        """Coordinates of the GNSS stations of the site-wise VMF3 files
+        (``gnss.ell``)."""
+        return self.fetch(f"{VMF}/station_coord_files/gnss.ell", "vmf3")
 
     def ppp_products(
         self, date, ac: str = "COD", campaign: str = "OPS", solution: str = "FIN",
