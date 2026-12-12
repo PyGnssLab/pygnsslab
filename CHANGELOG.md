@@ -56,6 +56,34 @@ change between minor versions).
   `examples/beidou2_comparison.py` reproduces the validation. BeiDou-2
   stays off by default.
 
+- **VMF3 troposphere** (`models.vmf3`): Vienna Mapping Functions 3 with
+  the GRAD a priori horizontal gradients of TU Wien, grid-wise
+  (`VMF3Grid`, 1° or 5°, any receiver including moving ones, interpolated
+  in time and space with the height reduction of Kouba 2008) and site-wise
+  (`VMF3Sites`, the stations of `gnss.ell`, with a fallback model for
+  other receivers); readers for the grid, site-wise, orography and station
+  files. The a priori gradients are applied in all engines (as a priori
+  values; static PPP still estimates corrections to them).
+- **GPT3** (`models.gpt.GPT3`): the empirical model with VMF3 mapping and
+  empirical gradients; `GPT2w.read` recognises GPT3 grids.
+- A common troposphere interface (`models.troposphere.TroposphereDelay`,
+  `model_delay`, `NiellModel`): every model has
+  `delay(t, lat, lon, h, elevation, azimuth)`, and the PPP, uncombined PPP,
+  relative and network engines accept any such model as their `gpt`
+  argument. `info["troposphere"]` names the model in all engines.
+- `pipeline.troposphere_model` and `troposphere="vmf3" | "vmf3-site" |
+  "gpt3" | "gpt2w" | "niell"` in `ppp_auto`, `ppp_uc_auto`, `relative_auto`
+  and `network_rtk_auto`, with a fallback to the next simpler model when
+  files are missing. Command line: `--troposphere` with the new choices,
+  `--vmf3 FILES`, `--orography`, `--vmf3-stations`, `--no-tropo-gradients`
+  for `ppp`, `ppp-uc`, `relative` and `nrtk`.
+- `Downloader.vmf3_grid`, `vmf3_grids`, `vmf3_sites`, `vmf3_orography`,
+  `vmf3_stations`, and `gpt_grid(resolution, model="gpt3")`.
+- Documentation of the troposphere models with a validation against the
+  CODE troposphere products and static/kinematic PPP:
+  [docs/troposphere.md](docs/troposphere.md);
+  `examples/kinematic_zenodo.py --troposphere`.
+
 ### Changed
 
 - PPP ambiguity resolution uses the Wuhan University all-frequency rapid

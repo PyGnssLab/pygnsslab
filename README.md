@@ -84,7 +84,7 @@ short names before), fetches the files into a local cache (`~/.pygnsslab` or
 | CODE (AIUB) | final / rapid orbits, clocks, code and phase biases, attitude, ERP, daily SINEX, IONEX, troposphere; operational and MGEX solutions | no |
 | files.igs.org | ANTEX (current file and the archived versions), reference frame | no |
 | IERS | Earth orientation series, leap seconds | no |
-| TU Wien | grid of the GPT2w troposphere model | no |
+| TU Wien | VMF3 and GRAD troposphere products (grid- and site-wise), GPT2w and GPT3 model grids | no |
 | Zenodo | files of published data sets (`Downloader.zenodo(record)`) | no |
 | NASA CDDIS | products of the other analysis centres, e.g. the Wuhan all-frequency ones (Earthdata login in `~/.netrc` or `EARTHDATA_USERNAME` / `EARTHDATA_PASSWORD`) | yes |
 
@@ -132,8 +132,10 @@ phase observations:
   centre offsets and variations, nominal yaw attitude or the attitude
   quaternions of the product line (ORBEX), phase wind-up,
   relativistic clock and Shapiro corrections, Sagnac effect, troposphere
-  from the GPT2w model with the VMF1 mapping function (or a standard
-  atmosphere with Niell mapping when the GPT2w grid is not available), solid
+  from **VMF3** (Vienna Mapping Functions 3 from the ECMWF weather model,
+  grid- or site-wise, with the GRAD a priori gradients), the empirical
+  GPT3 or GPT2w models (GPT2w with VMF1 is the default) or a standard
+  atmosphere with Niell mapping, see [Troposphere models](docs/troposphere.md); solid
   Earth tides, pole tide, ocean tide loading (from a BLQ file), satellite code
   biases (OSB or DSB) and phase biases (OSB)
 * **lenient signal matching** (default): when the bias product lacks the
@@ -157,8 +159,8 @@ code and phase observations:
   ionospheric delay of each satellite is estimated with a constraint
   proportional to the baseline length, a relative zenith delay on longer or
   steeper baselines
-* receiver antenna calibrations at both ends, troposphere model (GPT2w/VMF1
-  or standard atmosphere), solid Earth tides, cycle slip and outlier handling
+* receiver antenna calibrations at both ends, troposphere model (VMF3,
+  GPT3, GPT2w/VMF1 or standard atmosphere), solid Earth tides, cycle slip and outlier handling
   as in PPP
 
 **Uncombined PPP** (`positioning.ppp_uc`, `pipeline.ppp_uc_auto`,
@@ -230,6 +232,7 @@ pygnsslab nrtk MOPS --master BOLG --aux CIMO MSEL PRAT VLFR ENZA GARI --date 202
 pygnsslab nrtk rover.rnx --master BOLG --aux CIMO MSEL PRAT --date 2025-11-27 --method vrs --out track.csv
 pygnsslab ppp myfile.rnx --mode kinematic            # products are downloaded for the file's date
 pygnsslab ppp myfile.rnx --mode kinematic --no-smoothing --troposphere niell
+pygnsslab ppp WTZR --date 2025-11-27 --troposphere vmf3 --compare    # VMF3 + a priori gradients
 pygnsslab ppp myfile.rnx --sp3 a.sp3 --clk a.clk --antex igs20.atx   # or use your own files
 ```
 
@@ -549,8 +552,15 @@ Other checks made during development: the Hatanaka decompression reproduces
 the output of the reference `CRX2RNX` tool on ten daily files; broadcast and
 precise orbits agree to 0.9–2.8 m (median, per constellation); the SP3
 interpolation reproduces withheld 5-minute nodes from 15-minute data to
-0.6 mm (median); the GPT2w implementation reproduces the published example
-values.
+0.6 mm (median); the GPT2w and GPT3 implementations reproduce the published
+verification series of TU Wien, and the VMF3 mapping functions agree with
+the reference code to 1e-14.
+
+**Troposphere models.** The a priori zenith total delay of VMF3 differs
+from the CODE final estimates by 12-15 mm RMS (about 300 stations, one week
+in November and one in July 2025), against 40-42 mm for GPT3/GPT2w; details,
+the effect on static and kinematic PPP and a figure in
+[docs/troposphere.md](docs/troposphere.md#8-validation).
 
 **Uncombined PPP and network RTK.** Both were compared with the other
 methods in a study of 36 two-hour kinematic cold starts of the EPN station
@@ -609,8 +619,10 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 * The smoother keeps the filter states of all epochs in memory (about 20 MB
   for a day of 30 s GPS data, more with four constellations); it is skipped
   above a configurable limit, e.g. for a full day of 1 Hz data.
-* Troposphere: empirical GPT2w/VMF1 only; the VMF1/VMF3 products based on
-  numerical weather models are not used.
+* Troposphere: VMF3 needs the operational files of TU Wien, which appear
+  about one day after the observations (GPT3 is used meanwhile); VMF1
+  grids and ray-traced slant delays are not used. The default is still
+  GPT2w + VMF1 so that earlier results are reproduced.
 * Solid Earth tides use the IERS step-1 model plus the K1 term (the omitted
   terms are at the 1–2 mm level). Ocean loading uses the 11 main constituents
   without nodal corrections, and needs a BLQ file from the user.

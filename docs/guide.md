@@ -60,7 +60,8 @@ obs_file = dl.obs("WTZR", day)                 # daily 30 s observation file
 nav_file = dl.nav(day)                         # merged multi-GNSS broadcast ephemerides
 products = dl.ppp_products(day, ac="COD")      # dict: sp3 (list), clk, erp, bias, antex
 ionex_file = dl.ionex(day)                     # CODE global ionosphere map
-gpt_file = dl.gpt_grid()                       # GPT2w troposphere grid
+gpt_file = dl.gpt_grid()                       # GPT2w troposphere grid (gpt_grid(5, "gpt3") for GPT3)
+vmf3_files = dl.vmf3_grids(day)                # VMF3 + gradient grids of the day (00 UT .. next 00 UT)
 epn_file = dl.euref_sinex(day)                 # EPN daily combined coordinates (European stations)
 ```
 
@@ -222,12 +223,38 @@ nominal yaw attitude (or the attitude quaternions of the product line, an
 ORBEX file passed as `attitude`); receiver antenna offsets and variations (type-mean
 ANTEX calibration) and the antenna height from the RINEX header; phase
 wind-up; relativistic clock and Shapiro delays; the Sagnac effect;
-hydrostatic troposphere from GPT2w with the VMF1 mapping function (Niell and
-a standard atmosphere without the GPT2w grid); solid Earth tides; pole tide;
+hydrostatic troposphere and mapping functions from the chosen troposphere
+model (VMF3 with a priori gradients, GPT3, GPT2w with VMF1 — the default —
+or Niell with a standard atmosphere; see [Troposphere models](troposphere.md)
+and the next section); solid Earth tides; pole tide;
 ocean tide loading; satellite code and phase biases.
 
 Without an ANTEX file the solution is biased by decimetres; without ERP the
 pole tide (up to about 2 cm) is skipped.
+
+### Troposphere model
+
+`ppp_auto` (and `ppp_uc_auto`, `relative_auto`, `network_rtk_auto`) take
+`troposphere="vmf3" | "vmf3-site" | "gpt3" | "gpt2w" | "niell"`; the
+default is `"gpt2w"`. VMF3 (Vienna Mapping Functions 3 with the GRAD a
+priori gradients, from the ECMWF weather model every six hours) is the most
+accurate choice for data older than about a day; GPT3 is its empirical
+counterpart without daily files. `pipeline.troposphere_model` returns the
+model object for the low-level engines (`gpt=` argument):
+
+```python
+sol_vmf3 = pipeline.ppp_auto("WTZR", day, systems="GE", troposphere="vmf3", downloader=dl)
+sol_vmf3.info["troposphere"]                   # 'VMF3 grid 1x1 + GRAD gradients'
+vmf3 = pipeline.troposphere_model("vmf3", day, dl)
+d = vmf3.delay(np.datetime64("2024-04-09T12:00"), np.radians(49.14), np.radians(12.88), 666.0,
+               np.radians([5.0, 30.0]), np.radians([0.0, 90.0]))
+d.zhd, d.zwd, d.mh, d.gradient                 # zenith delays [m], mapping factors, a priori gradient delay [m]
+```
+
+On the command line: `--troposphere vmf3`, or `--vmf3 FILES` with your own
+grid or site-wise files. Models, data sources, interpolation, options and
+a validation on ~300 stations are described in
+[docs/troposphere.md](troposphere.md).
 
 ### Ocean tide loading
 
@@ -651,7 +678,7 @@ L_f = rho + dt + isb + T - mu_f * I + lambda_f * w + A_f + e
 | position | constant (static); new at every epoch from the code, or random walk with `kinematic_noise` (kinematic) |
 | receiver clock `dt` | white noise; defined by the ionosphere-free code of the first two frequencies |
 | inter-system biases `isb` | random walk (`isb_noise`) |
-| zenith wet delay (in `T`) | random walk (`zwd_noise`); a priori from GPT2w |
+| zenith wet delay (in `T`) | random walk (`zwd_noise`); a priori from the troposphere model (VMF3, GPT3 or GPT2w) |
 | slant ionospheric delay `I` per satellite, on the first frequency | random walk (`iono_noise`, 4 mm/√s); set up from the geometry-free code, and constrained by the map if one is given; set up again after a gap of 10 minutes |
 | receiver code bias of the third frequency `ifb_3`, per constellation | constant |
 | receiver bias absorbed by the mapped delays (a DCB), per constellation | constant, only with a map |
@@ -659,8 +686,9 @@ L_f = rho + dt + isb + T - mu_f * I + lambda_f * w + A_f + e
 
 The models are those of section 6 (satellite and receiver antenna offsets
 and variations per frequency, attitude, phase wind-up, Shapiro, Sagnac,
-GPT2w/VMF1 or Niell, solid Earth and pole tide) with three differences: no
-tropospheric gradients, no ocean tide loading, and no smoother.
+VMF3/GPT3/GPT2w or Niell, solid Earth and pole tide) with three differences: no
+estimated tropospheric gradients (the a priori gradients of VMF3/GPT3 are
+applied), no ocean tide loading, and no smoother.
 
 **Ionosphere constraint.** When a slant delay is set up, the map gives a
 pseudo-observation `I - dcb = K / f1^2 * VTEC(pierce point) * M(elevation)`
@@ -787,7 +815,8 @@ Things to keep in mind:
   off in height, against 3-4 mm with `ppp`.
 * There is no smoother, so a kinematic solution is a forward (real-time
   like) solution throughout.
-* No tropospheric gradients and no ocean tide loading are modelled.
+* No tropospheric gradients are estimated (the a priori ones of VMF3/GPT3
+  are applied) and no ocean tide loading is modelled.
 * GLONASS is not processed (frequency division: no common ambiguity
   groups); BeiDou-2 only with `beidou2=True`.
 * A full day at 30 s with two constellations on three frequencies takes
