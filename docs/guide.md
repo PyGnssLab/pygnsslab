@@ -352,8 +352,11 @@ float.
 
 What to expect is shown in the validation section of the README: the east
 component gains most, short sessions gain most (30 minutes fixed are as good
-as many hours float), heights hardly change. GLONASS (FDMA) and BeiDou
-ambiguities stay float; they still contribute to the solution.
+as many hours float), heights hardly change. GLONASS ambiguities stay
+float in PPP: no analysis centre publishes GLONASS satellite phase biases
+(see [GLONASS ambiguity resolution](glonass.md#10-ppp-why-glonass-stays-float));
+they still contribute to the solution. In relative positioning they are
+fixed (section 7).
 
 ### Signal matching: when the product lacks the tracked signal
 
@@ -530,7 +533,9 @@ integers passed the ratio test (see the README, "Moving receivers").
 
 Other fields of `RelativeConfig`: `systems`, `mode`, `elevation_mask` (10°),
 `interval`, `bands`, `phase_sigma`, `kinematic_noise`,
-`ambiguity_resolution`, `ar` (an `ARConfig`), `slip`, `outlier_sigma`.
+`ambiguity_resolution`, `ar` (an `ARConfig`), `slip`, `outlier_sigma`, and
+for GLONASS `glonass_ar`, `glonass_ifb`, `glonass_ifb_rate`,
+`glonass_calibration_sigma`, `glonass_consistency` (see below).
 
 Things to keep in mind:
 
@@ -543,7 +548,8 @@ Things to keep in mind:
   applied at both ends.
 * The two receivers must have common epochs and track the same two
   frequency bands. Ambiguities are fixed between satellites that both
-  receivers track with the same pair of signals; GLONASS stays float.
+  receivers track with the same pair of signals; GLONASS is fixed as well
+  (see below).
 * Beyond some tens of kilometres use precise orbits
   (`relative_auto(..., orbits="precise")`) and expect a float-like
   convergence; very long baselines are better processed with PPP, and a
@@ -555,7 +561,35 @@ On the command line:
 ```
 pygnsslab relative WTZZ WTZR --date 2024-04-09 --systems GE --compare
 pygnsslab relative rover.rnx base.rnx --base-position 4075580.33 931853.98 4801568.33 --mode kinematic --out track.csv
+pygnsslab relative WTZS WTZ2 --date 2026-10-12 --systems GER --mode kinematic --glonass-ifb-rate -0.0242 -0.0250
 ```
+
+### GLONASS
+
+GLONASS ambiguities are fixed together with the others when `"R"` is in
+`systems`. Two things make GLONASS special: every satellite has its own
+wavelength (frequency division), and receivers of different makes have
+different inter-frequency phase biases, a few centimetres per frequency
+channel. The engine resolves the integers relative to a datum integer of
+one satellite and determines the bias *rate* between the two receivers:
+from the RINEX header records `GLONASS COD/PHS/BIS` once the data confirm
+them, otherwise estimated from the data after GPS/Galileo are fixed
+(`glonass_ifb="auto"`). The details, options and the validation on 12
+mixed-receiver baselines are in [GLONASS ambiguity resolution](glonass.md).
+
+```python
+t0 = rover.epochs[0]
+part = dict(start=t0, end=t0 + np.timedelta64(3, "h"))
+cfg = RelativeConfig(systems="GER", mode="kinematic")
+glo_rel = relative(rover.select(**part), obs.select(**part), brd, base_position=base_xyz, antex=atx, config=cfg)
+glo_rel.extra["glonass_fixed"].mean()                  # share of epochs fixed with GLONASS
+{name: g["rate"] for name, g in glo_rel.info["glonass"].items()}   # m per channel, rover minus base
+```
+
+A known rate (from an earlier session of the same receiver pair) is given
+as `RelativeConfig(glonass_ifb_rate=-0.0245)` (or one value per band) and
+fixes GLONASS from the first epoch on. `glonass_ar=False` keeps GLONASS
+float as in earlier versions.
 
 ### Positions at other times (cameras, sensors)
 

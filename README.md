@@ -153,6 +153,11 @@ code and phase observations:
 * integer double-difference ambiguities at every epoch, on short baselines
   from the first epoch on; in static mode all arcs are fixed together for the
   final coordinates
+* **GLONASS ambiguities fixed** as well (frequency division: per-satellite
+  wavelengths with a datum integer; the inter-frequency phase bias rate
+  between receivers of different makes taken from the RINEX header once the
+  data confirm it, or estimated from the data), see
+  [GLONASS ambiguity resolution](docs/glonass.md)
 * one code path from metres to tens of kilometres: the between-receiver
   ionospheric delay of each satellite is estimated with a constraint
   proportional to the baseline length, a relative zenith delay on longer or
@@ -223,6 +228,7 @@ pygnsslab ppp WTZR --date 2024-04-09 --systems GE --compare --out wtzr.csv --plo
 pygnsslab ppp WTZR --date 2024-04-09 --systems GE --ar --compare    # integer ambiguities
 pygnsslab relative WTZZ WTZR --date 2024-04-09 --systems GE --compare   # baseline rover - base
 pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --out track.csv
+pygnsslab relative WTZS WTZ2 --date 2026-10-12 --systems GER --mode kinematic   # GLONASS ambiguities fixed too
 pygnsslab ppp-uc WTZR --date 2024-04-09 --systems GE --compare           # uncombined, three frequencies
 pygnsslab ppp-uc WTZR --date 2024-04-09 --mode kinematic --gim --start 2024-04-09T06:00:00 --end 2024-04-09T07:59:30
 pygnsslab nrtk MOPS --master BOLG --aux CIMO MSEL PRAT VLFR ENZA GARI --date 2025-11-27 \
@@ -438,6 +444,29 @@ Zero baseline (ZIM3 and ZIM2 share an antenna): 0.1 / 0.1 / 0.2 mm static,
 two longest baselines came out 19 and 62 mm (2 and 1.5 ppm) too short on
 this day near the solar maximum.
 
+**GLONASS ambiguities in baselines.** 12 zero and short baselines (up to
+59 m) between Septentrio, Leica, Javad and Trimble receivers of the EPN,
+2026-10-12, four 6-hour windows each in kinematic mode
+(`python examples/glonass_rtk_validation.py`). The GLONASS inter-frequency
+bias rate between the receivers (up to 30 mm per frequency channel) is
+confirmed from the RINEX header or estimated from the data; GLONASS is then
+fixed in 97-100 % of the epochs. With an obstructed sky (30° elevation
+mask), fixed epochs and fixed epochs more than 5 cm wrong over all 12
+baselines:
+
+| constellations | fixed | wrong fixes |
+|---|---:|---:|
+| GPS | 97.6 % | 588 (1.7 %) |
+| GPS + GLONASS | 99.6 % | 33 (0.1 %) |
+| GPS + Galileo | 99.9 % | 36 |
+| GPS + Galileo + GLONASS | 100.0 % | 0 |
+
+At 10° there is no wrong fix with any combination. The estimated rates of
+different sites close within 0.3 mm per channel; the header records of the
+Trimble receivers are 6 mm per channel off and are therefore only used
+once the data confirm them. Details: [GLONASS ambiguity
+resolution](docs/glonass.md).
+
 **Moving receivers (open data from Zenodo).** The tests above use antennas
 that do not move. A public car drive was processed as well
 ([Zenodo 19347614](https://doi.org/10.5281/zenodo.19347614), CC BY 4.0):
@@ -585,7 +614,8 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   with the clocks (tested with the CODE final products, operational and
   MGEX, and the Wuhan all-frequency rapid products) and works for GPS,
   Galileo and, with the Wuhan products, BeiDou-3; GLONASS ambiguities stay
-  float. The ionosphere-free engine uses two frequencies per constellation;
+  float, because no analysis centre publishes GLONASS satellite phase
+  biases ([details](docs/glonass.md#10-ppp-why-glonass-stays-float)). The ionosphere-free engine uses two frequencies per constellation;
   three frequencies need the uncombined engine. Ambiguity resolution
   improves the horizontal components, in particular of short sessions; the
   height of a 24 h solution is not improved (see Validation).
@@ -620,8 +650,10 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 * Relative positioning uses the original frequencies of a dual-frequency
   pair; it is validated up to 42 km. There is no ionosphere-free
   long-baseline mode, no network adjustment (network RTK corrections, see
-  above, are something else) and no moving base. GLONASS
-  double differences stay float. Baselines of more than a few kilometres in
+  above, are something else) and no moving base. GLONASS double
+  differences are fixed (validated on baselines up to 59 m, static
+  receivers processed kinematically); network RTK leaves GLONASS out.
+  Baselines of more than a few kilometres in
   a city, with frequent signal blockages, are fixed only now and then.
 * Moving receivers were tested with one public data set (a car, see
   Validation) that has no independent reference trajectory, only an RTKLIB
@@ -664,13 +696,15 @@ src/pygnsslab/
   models/        troposphere, ionosphere, tides, satellite and antenna models
   preprocess/    cycle slip and clock jump detection, quality check
   positioning/   observable selection, SPP, PPP (ionosphere-free and uncombined), relative positioning,
-                 network RTK corrections, ambiguity resolution (LAMBDA), solution container
+                 network RTK corrections, ambiguity resolution (LAMBDA), GLONASS FDMA handling,
+                 solution container
   pipeline.py    high-level "download and process" functions
   plot.py        figures of the results (optional, matplotlib)
   cli.py         the pygnsslab command
 examples/        validation scripts (stations, sessions, a car drive from Zenodo)
 studies/         comparison studies with their scripts, results and reports
-docs/            user guide (its code blocks are run by docs/check_guide.py)
+docs/            user guide (its code blocks are run by docs/check_guide.py), BeiDou-2 and
+                 GLONASS ambiguity resolution notes
 tests/           pytest suite and sample data
 ```
 

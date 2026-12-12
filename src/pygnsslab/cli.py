@@ -233,7 +233,8 @@ def cmd_relative(args) -> int:
 
     cfg = RelativeConfig(
         systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
-        ambiguity_resolution=not args.float,
+        ambiguity_resolution=not args.float, glonass_ar=not args.no_glonass_ar, glonass_ifb=args.glonass_ifb,
+        glonass_ifb_rate=tuple(args.glonass_ifb_rate) if args.glonass_ifb_rate else None,
     )
     base_pos = np.array(args.base_position, dtype=float) if args.base_position else None
     if Path(args.rover).exists() and Path(args.base).exists():
@@ -270,6 +271,10 @@ def cmd_relative(args) -> int:
     print(f"rover {sol.info.get('station')}   base {sol.info.get('base_station')}   constellations: {sol.info.get('systems')}"
           f"   ionosphere {'estimated' if sol.info.get('estimate_ionosphere') else 'neglected'}"
           f"   troposphere {'estimated' if sol.info.get('estimate_troposphere') else 'model'}")
+    for name, g in (sol.info.get("glonass") or {}).items():
+        rate = g.get("rate")
+        text = "not determined" if rate is None else f"{1000.0 * rate:+.1f} mm per channel"
+        print(f"GLONASS {name}: inter-frequency bias rate {text} ({g.get('source')})")
     return _finish(sol, args, station, date)
 
 
@@ -597,6 +602,14 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--base-position", nargs=3, type=float, metavar=("X", "Y", "Z"),
                    help="ECEF coordinates of the base marker [m] (default: reference coordinates or RINEX header)")
     r.add_argument("--float", action="store_true", help="do not resolve the integer ambiguities")
+    r.add_argument("--no-glonass-ar", action="store_true", help="keep the GLONASS ambiguities float")
+    r.add_argument("--glonass-ifb", default="auto", choices=("auto", "estimate", "header", "zero"),
+                   help="GLONASS inter-frequency phase bias rate between the receivers: auto (default: header "
+                        "records, then the estimate from the data), estimate (data only), header (header records "
+                        "only) or zero (same receiver make); see docs/glonass.md")
+    r.add_argument("--glonass-ifb-rate", nargs="+", type=float, metavar="RATE",
+                   help="known GLONASS inter-frequency bias rate [m per channel number, rover minus base], "
+                        "one value or one per band (G1 G2)")
     r.add_argument("--nav", nargs="+", help="broadcast navigation file(s); downloaded if omitted")
     r.add_argument("--sp3", nargs="+", help="precise orbit file(s) instead of broadcast ephemerides")
     r.add_argument("--clk", nargs="+", help="clock file(s) for --sp3")
