@@ -17,6 +17,7 @@ from typing import Dict, List, Optional, Sequence, Union
 
 import numpy as np
 
+from . import gtime
 from .download import Downloader, DownloadError
 from .io.antex import Antex, CombinedAntex, read_antex
 from .io.bias import BiasData, read_bias
@@ -131,9 +132,13 @@ def ppp_files(
 ) -> PositionSolution:
     """PPP of one observation file with products given as file paths.
 
-    ``gpt`` is the GPT2w grid file (or a loaded
-    :class:`~pygnsslab.models.gpt.GPT2w`); without it the Niell mapping
-    functions and a standard atmosphere are used.  ``attitude`` (ORBEX) and
+    ``gpt`` is the troposphere model: a GPT2w or GPT3 grid file, or a loaded
+    model (:class:`~pygnsslab.models.gpt.GPT2w`,
+    :class:`~pygnsslab.models.gpt.GPT3`,
+    :class:`~pygnsslab.models.vmf3.VMF3Grid`,
+    :class:`~pygnsslab.models.vmf3.VMF3Sites`, or the result of
+    :func:`troposphere_model`); without it the Niell mapping functions and a
+    standard atmosphere are used.  ``attitude`` (ORBEX) and
     ``satellite_antex`` are optional and matter for ambiguity resolution,
     see :func:`load_products`.
     """
@@ -155,7 +160,8 @@ _GPT_CACHE: Dict[str, object] = {}
 
 
 def _load_gpt(path):
-    """Read a GPT2w grid once per process."""
+    """Read a GPT2w or GPT3 grid once per process (the type is recognised
+    from the number of columns)."""
     from .models.gpt import GPT2w
 
     key = str(path)
@@ -270,8 +276,12 @@ def ppp_auto(
         all-frequency products for ambiguity resolution, see
         :func:`resolve_products`
     obs : use this observation file instead of downloading one
-    troposphere : ``"gpt2w"`` (GPT2w + VMF1; the grid is downloaded once) or
-        ``"niell"`` (standard atmosphere + Niell mapping, no extra file)
+    troposphere : a priori troposphere model, see :func:`troposphere_model`:
+        ``"vmf3"`` (VMF3 grid + GRAD gradients, files of the day from TU
+        Wien), ``"vmf3-site"`` (site-wise VMF3 for listed stations),
+        ``"gpt3"`` (empirical, VMF3 mapping + gradients), ``"gpt2w"``
+        (empirical, VMF1 mapping; default) or ``"niell"`` (standard
+        atmosphere + Niell, no file)
     ambiguity_resolution : resolve the integer ambiguities (overrides the
         field of ``config``); needs products with satellite phase biases
         such as the Wuhan all-frequency or the CODE final ones.  The
@@ -288,14 +298,7 @@ def ppp_auto(
         date, cfg.systems, cfg.ambiguity_resolution, ac, campaign, solution, dl
     )
     obs_path = obs if obs is not None else dl.obs(station, date)
-    gpt = None
-    if troposphere == "gpt2w":
-        try:
-            gpt = dl.gpt_grid()
-        except DownloadError:
-            gpt = None   # fall back to the Niell mapping functions
-    elif troposphere != "niell":
-        raise ValueError("troposphere must be 'gpt2w' or 'niell'")
+    gpt = troposphere_model(troposphere, date, dl)
     sol = ppp_files(
         obs_path, files["sp3"], files.get("clk"), files.get("antex"), files.get("bias"), files.get("erp"),
         blq=blq, config=cfg, gpt=gpt, attitude=files.get("attitude"), satellite_antex=files.get("satellite_antex"),
@@ -393,7 +396,7 @@ def relative_auto(
         those of :func:`reference_position` (CODE daily solution or IGS20
         frame), else the RINEX header
     orbits : ``"broadcast"`` or ``"precise"`` (CODE final products)
-    troposphere : ``"gpt2w"`` or ``"niell"`` as in :func:`ppp_auto`
+    troposphere : one of :data:`TROPOSPHERE_MODELS` as in :func:`ppp_auto`
     """
     dl = downloader or Downloader()
     cfg = config or RelativeConfig(systems=systems, mode=mode)
@@ -404,14 +407,7 @@ def relative_auto(
         eph_args = dict(nav=dl.nav(date))
     else:
         raise ValueError("orbits must be 'broadcast' or 'precise'")
-    gpt = None
-    if troposphere == "gpt2w":
-        try:
-            gpt = dl.gpt_grid()
-        except DownloadError:
-            gpt = None
-    elif troposphere != "niell":
-        raise ValueError("troposphere must be 'gpt2w' or 'niell'")
+    gpt = troposphere_model(troposphere, date, dl)
     try:
         antex = dl.antex(date)
     except DownloadError:
@@ -503,7 +499,8 @@ def ppp_uc_files(
         ambiguity resolution, the phase biases (e.g. the Wuhan
         all-frequency ``WUM0MGXRAP`` products)
     config : :class:`~pygnsslab.positioning.ppp_uc.UCPPPConfig`
-    gpt : GPT2w grid file or loaded grid; without it Niell mapping
+    gpt : troposphere model or GPT grid file as in :func:`ppp_files`;
+        without it Niell mapping
     ionex : global ionosphere map (file path or loaded
         :class:`~pygnsslab.io.ionex.Ionex`) that constrains the slant
         ionospheric delays when they are set up
@@ -568,7 +565,7 @@ def ppp_uc_auto(
     ionosphere_map : constrain the slant ionospheric delays with the CODE
         final global ionosphere map of the day (``True``) or with the given
         IONEX file
-    troposphere : ``"gpt2w"`` or ``"niell"`` as in :func:`ppp_auto`
+    troposphere : one of :data:`TROPOSPHERE_MODELS` as in :func:`ppp_auto`
     ambiguity_resolution : overrides the field of ``config``
     uniform_signals : see :func:`ppp_uc_files`
     """
@@ -582,7 +579,7 @@ def ppp_uc_auto(
         cfg = replace(cfg, ambiguity_resolution=bool(ambiguity_resolution))
     files, (ac, campaign, solution) = resolve_products(date, cfg.systems, True, ac, campaign, solution, dl)
     obs_path = obs if obs is not None else dl.obs(station, date)
-    gpt = _gpt_or_none(troposphere, dl)
+    gpt = _gpt_or_none(troposphere, dl, date)
     if isinstance(ionosphere_map, (str, Path)):
         ionex = ionosphere_map
     else:
@@ -593,19 +590,124 @@ def ppp_uc_auto(
         ionex=ionex, uniform_signals=uniform_signals,
     )
     sol.info["products"] = f"{ac} {campaign} {solution}"
-    sol.info["troposphere"] = "GPT2w + VMF1" if gpt is not None else "standard atmosphere + Niell"
     return sol
 
 
-def _gpt_or_none(troposphere: str, dl: Downloader):
-    if troposphere == "niell":
+#: names accepted by the ``troposphere`` argument of the ``*_auto`` functions
+TROPOSPHERE_MODELS = ("vmf3", "vmf3-site", "gpt3", "gpt2w", "niell")
+
+
+def troposphere_model(
+    kind: str = "gpt2w",
+    date=None,
+    downloader: Optional[Downloader] = None,
+    start=None,
+    end=None,
+    resolution: Optional[int] = None,
+    version: str = "OP",
+    gradients: bool = True,
+):
+    """Download and load an a priori troposphere model.
+
+    Parameters
+    ----------
+    kind : one of :data:`TROPOSPHERE_MODELS`, or an already loaded model
+        object, which is returned as it is
+
+        * ``"vmf3"``: grid-wise VMF3 with GRAD gradients (``V3GR`` files of
+          TU Wien, 1°x1° by default) for any receiver, also moving ones;
+        * ``"vmf3-site"``: site-wise VMF3 + GRAD of the station list of TU
+          Wien (``gnss.ell``); receivers farther than 2 km from a listed
+          station (rovers) use the VMF3 grid;
+        * ``"gpt3"``: empirical GPT3 (5° grid) with VMF3 mapping and
+          empirical gradients, no daily files;
+        * ``"gpt2w"``: empirical GPT2w (5° grid) with VMF1 mapping (the
+          default of the package so far);
+        * ``"niell"``: standard atmosphere + Niell, nothing to download.
+    date : processing day; the VMF3 files are fetched for it
+    start, end : time span to cover instead of the whole day of ``date``
+    resolution : grid resolution in degrees (VMF3: 1 or 5, default 1;
+        GPT3/GPT2w: 5 or 1, default 5)
+    version : VMF3 product version ``"OP"`` (operational, default) or
+        ``"EI"``; see :meth:`Downloader.vmf3_grid`
+    gradients : apply the a priori gradients of VMF3/GPT3
+
+    If the files cannot be downloaded (e.g. VMF3 for today, which TU Wien
+    publishes in the evening of the following day), the next simpler model
+    is used: ``vmf3-site`` -> ``vmf3`` -> ``gpt3`` -> ``gpt2w`` -> Niell,
+    with a :class:`UserWarning`.  The returned model's ``name`` (and the
+    ``info["troposphere"]`` of the solutions) tells which one is in use.
+    Returns ``None`` for the Niell model.
+    """
+    import warnings
+
+    from .models.gpt import GPT3
+    from .models.vmf3 import VMF3Grid, VMF3Sites
+
+    if not isinstance(kind, str):
+        return kind                     # an already loaded model (or None)
+    kind = kind.lower()
+    if kind not in TROPOSPHERE_MODELS:
+        raise ValueError(f"troposphere must be one of {', '.join(TROPOSPHERE_MODELS)}")
+    if kind == "niell":
         return None
-    if troposphere != "gpt2w":
-        raise ValueError("troposphere must be 'gpt2w' or 'niell'")
+    dl = downloader or Downloader()
+    if kind in ("vmf3", "vmf3-site"):
+        if start is None and date is None:
+            raise ValueError("VMF3 needs the processing date or time span")
+        t0 = np.datetime64(gtime.to_datetime64(start if start is not None else date), "ns")
+        if start is None:
+            t0 = t0.astype("datetime64[D]").astype("datetime64[ns]")
+        t1 = gtime.to_datetime64(end) if end is not None else t0.astype("datetime64[D]") + np.timedelta64(1, "D")
+        res = resolution or 1
+        try:
+            key = ("grid", str(t0), str(t1), res, version, gradients)
+            grid = _TROPO_CACHE.get(key)
+            if grid is None:
+                files = dl.vmf3_grids(t0, t1, res, "V3GR", version)
+                grid = VMF3Grid.read(files, dl.vmf3_orography(res), apply_gradients=gradients)
+                _TROPO_CACHE[key] = grid
+        except (DownloadError, ValueError) as exc:
+            warnings.warn(f"VMF3 grid not available ({exc}); using GPT3 instead", stacklevel=2)
+            return troposphere_model("gpt3", date, dl, start, end, None, version, gradients)
+        if kind == "vmf3":
+            return grid
+        try:
+            days = np.arange(t0.astype("datetime64[D]"), np.datetime64(t1, "D") + np.timedelta64(1, "D"))
+            paths = [dl.vmf3_sites(d, "V3GR", version) for d in days[:-1]]
+            try:
+                paths.append(dl.vmf3_sites(days[-1], "V3GR", version))
+            except DownloadError:
+                pass                  # the epoch 00 UT of the next day is in its file only
+            return VMF3Sites.read(paths, dl.vmf3_stations(), fallback=grid, apply_gradients=gradients)
+        except (DownloadError, ValueError) as exc:
+            warnings.warn(f"site-wise VMF3 not available ({exc}); using the VMF3 grid", stacklevel=2)
+            return grid
     try:
-        return dl.gpt_grid()
-    except DownloadError:
-        return None          # fall back to the Niell mapping functions
+        path = dl.gpt_grid(resolution or 5, kind)
+    except DownloadError as exc:
+        if kind == "gpt3":
+            warnings.warn(f"GPT3 grid not available ({exc}); using GPT2w", stacklevel=2)
+            return troposphere_model("gpt2w", date, dl, start, end, resolution, version, gradients)
+        warnings.warn(f"GPT2w grid not available ({exc}); using the Niell mapping functions", stacklevel=2)
+        return None
+    model = _load_gpt(path)
+    if isinstance(model, GPT3) and not gradients:
+        import copy
+
+        model = copy.copy(model)          # the loaded grid is shared
+        model.apply_gradients = False
+        model.name = "GPT3 + VMF3"
+    return model
+
+
+_TROPO_CACHE: Dict[tuple, object] = {}
+
+
+def _gpt_or_none(troposphere: str, dl: Downloader, date=None, start=None, end=None):
+    """Troposphere model of the ``*_auto`` functions (see
+    :func:`troposphere_model`)."""
+    return troposphere_model(troposphere, date, dl, start, end)
 
 
 # ---------------------------------------------------------------------------
@@ -746,7 +848,7 @@ def network_files(
     nav, sp3, clk : broadcast navigation file(s), or precise orbits and
         clocks
     antex : ANTEX file (or loaded) with the receiver antenna calibrations
-    gpt : GPT2w grid (file or loaded) for the troposphere model
+    gpt : troposphere model or GPT grid file as in :func:`ppp_files`
     config : :class:`~pygnsslab.positioning.network.NetworkConfig`
     uniform_signals : restrict all stations to one common tracking mode
         per band (:func:`~pygnsslab.positioning.network.common_signals`);
@@ -946,7 +1048,7 @@ def network_rtk_auto(
         SINEX file); by default :func:`station_coordinates` (EPN daily
         solution, CODE, IGS20)
     orbits : ``"broadcast"`` (as in real time) or ``"precise"`` (CODE final)
-    troposphere : ``"gpt2w"`` or ``"niell"``
+    troposphere : one of :data:`TROPOSPHERE_MODELS` as in :func:`ppp_auto`
     rover_obs : use this observation file for the rover instead of
         downloading one (a moving receiver, for instance)
     start, end : process only this time window, e.g. a two-hour session;
@@ -967,7 +1069,7 @@ def network_rtk_auto(
         eph = dict(nav=dl.nav(date))
     else:
         raise ValueError("orbits must be 'broadcast' or 'precise'")
-    gpt = _gpt_or_none(troposphere, dl)
+    gpt = _gpt_or_none(troposphere, dl, date, start, end)
     try:
         antex = dl.antex(date)
     except DownloadError:

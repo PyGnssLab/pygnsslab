@@ -30,6 +30,43 @@ def _downloader(args):
     return Downloader(getattr(args, "cache", None), verbose=not getattr(args, "quiet", False))
 
 
+def _troposphere(args, date):
+    """Troposphere model for runs with the user's own product files:
+    ``--vmf3`` files, else ``--gpt``, else ``--troposphere`` (downloaded)."""
+    files = getattr(args, "vmf3", None)
+    if files:
+        import re
+
+        from .models.vmf3 import VMF3Grid, VMF3Sites, read_orography, read_vmf3_grid
+
+        site = [f for f in files if re.search(r"\.(v3gr|vmf3)_g(\.gz)?$", str(f), re.IGNORECASE)]
+        grid = [f for f in files if f not in site]
+        model = None
+        if grid:
+            eps = [read_vmf3_grid(f) for f in grid]
+            res = int(round(eps[0].resolution))
+            oro = read_orography(args.orography or _downloader(args).vmf3_orography(res))
+            model = VMF3Grid([e for e in eps if e.has_delays], oro, [e for e in eps if not e.has_delays] or None,
+                             apply_gradients=not args.no_tropo_gradients)
+        if site:
+            model = VMF3Sites.read(site, args.vmf3_stations or _downloader(args).vmf3_stations(), fallback=model,
+                                   apply_gradients=not args.no_tropo_gradients)
+        return model
+    if getattr(args, "gpt", None):
+        return args.gpt
+    from .pipeline import troposphere_model
+
+    return troposphere_model(args.troposphere, date, _downloader(args), gradients=not args.no_tropo_gradients)
+
+
+def _tropo_auto(args, date):
+    """``troposphere`` argument of the ``*_auto`` functions: the model name,
+    or a loaded model when files are given or gradients are switched off."""
+    if getattr(args, "vmf3", None) or getattr(args, "gpt", None) or getattr(args, "no_tropo_gradients", False):
+        return _troposphere(args, date)
+    return args.troposphere
+
+
 def _reference(args, station: Optional[str], date) -> Optional[np.ndarray]:
     if getattr(args, "ref", None):
         return np.array(args.ref, dtype=float)
@@ -189,14 +226,10 @@ def cmd_ppp(args) -> int:
     target = args.target
     if Path(target).exists():
         if args.sp3:
-            gpt = args.gpt
-            if gpt is None and args.troposphere == "gpt2w":
-                from .download import DownloadError
+            from .io.rinex_obs import read_rinex_obs
 
-                try:
-                    gpt = _downloader(args).gpt_grid()
-                except DownloadError:
-                    gpt = None
+            target = read_rinex_obs(target)
+            gpt = _troposphere(args, target.epochs[0])
             sol = ppp_files(
                 target, args.sp3, args.clk, args.antex, args.bias, args.erp, args.blq, cfg, gpt=gpt,
                 attitude=args.attitude, satellite_antex=args.sat_antex,
@@ -207,7 +240,7 @@ def cmd_ppp(args) -> int:
             obs = read_rinex_obs(target)
             sol = ppp_auto(
                 obs.header.station, obs.epochs[0], ac=args.ac, campaign=args.campaign, solution=args.solution,
-                config=cfg, downloader=_downloader(args), obs=obs, blq=args.blq, troposphere=args.troposphere,
+                config=cfg, downloader=_downloader(args), obs=obs, blq=args.blq, troposphere=_tropo_auto(args, obs.epochs[0]),
             )
         station = sol.info.get("station")
         date = sol.epochs[0] if sol.epochs.size else None
@@ -217,7 +250,7 @@ def cmd_ppp(args) -> int:
             return 2
         sol = ppp_auto(
             target, args.date, ac=args.ac, campaign=args.campaign, solution=args.solution, config=cfg,
-            downloader=_downloader(args), blq=args.blq, troposphere=args.troposphere,
+            downloader=_downloader(args), blq=args.blq, troposphere=_tropo_auto(args, args.date),
         )
         station, date = target, args.date
     print(f"products: {sol.info.get('products', 'user files')}   constellations: {sol.info.get('systems')}"
@@ -256,7 +289,7 @@ def cmd_relative(args) -> int:
                 antex = None
         if base_pos is None and args.compare:
             base_pos = reference_position(bas.header.station, date, _downloader(args))
-        sol = relative_files(rov, bas, nav, args.sp3, args.clk, base_pos, antex, cfg, gpt=args.gpt)
+        sol = relative_files(rov, bas, nav, args.sp3, args.clk, base_pos, antex, cfg, gpt=_troposphere(args, date))
         station = sol.info.get("station")
     else:
         if not args.date:
@@ -264,7 +297,7 @@ def cmd_relative(args) -> int:
             return 2
         sol = relative_auto(
             args.rover, args.base, args.date, config=cfg, downloader=_downloader(args), base_position=base_pos,
-            orbits="precise" if args.precise else "broadcast", troposphere=args.troposphere,
+            orbits="precise" if args.precise else "broadcast", troposphere=_tropo_auto(args, args.date),
         )
         station, date = args.rover, args.date
     print(f"rover {sol.info.get('station')}   base {sol.info.get('base_station')}   constellations: {sol.info.get('systems')}"
@@ -312,14 +345,11 @@ def cmd_ppp_uc(args) -> int:
                 print("error: no epochs between --start and --end", file=sys.stderr)
                 return 1
         if args.sp3:
-            gpt = args.gpt
-            if gpt is None and args.troposphere == "gpt2w":
-                from .download import DownloadError
+            from .io.rinex_obs import read_rinex_obs
 
-                try:
-                    gpt = _downloader(args).gpt_grid()
-                except DownloadError:
-                    gpt = None
+            if isinstance(target, str):
+                target = read_rinex_obs(target)
+            gpt = _troposphere(args, target.epochs[0])
             ionex = args.ionex
             if args.gim and not ionex:
                 from .io.rinex_obs import read_rinex_obs
@@ -337,7 +367,7 @@ def cmd_ppp_uc(args) -> int:
             sol = ppp_uc_auto(
                 obs.header.station, obs.epochs[0], ac=args.ac, campaign=args.campaign, solution=args.solution,
                 config=cfg, downloader=_downloader(args), obs=obs, ionosphere_map=use_map,
-                troposphere=args.troposphere, uniform_signals=not args.any_signal,
+                troposphere=_tropo_auto(args, obs.epochs[0]), uniform_signals=not args.any_signal,
             )
         station = sol.info.get("station")
         date = sol.epochs[0] if sol.epochs.size else None
@@ -347,7 +377,7 @@ def cmd_ppp_uc(args) -> int:
             return 2
         sol = ppp_uc_auto(
             target, args.date, ac=args.ac, campaign=args.campaign, solution=args.solution, config=cfg,
-            downloader=_downloader(args), ionosphere_map=use_map, troposphere=args.troposphere,
+            downloader=_downloader(args), ionosphere_map=use_map, troposphere=_tropo_auto(args, args.date),
             uniform_signals=not args.any_signal,
         )
         station, date = target, args.date
@@ -397,7 +427,7 @@ def cmd_nrtk(args) -> int:
         names = [master.header.station] + [a.header.station for a in aux]
         coords = args.coordinates or station_coordinates(names, date, _downloader(args))
         sol = network_rtk_files(
-            rov, master, aux, coords, args.method, nav=nav, sp3=args.sp3, clk=args.clk, antex=antex, gpt=args.gpt,
+            rov, master, aux, coords, args.method, nav=nav, sp3=args.sp3, clk=args.clk, antex=antex, gpt=_troposphere(args, date),
             config=cfg, rover_config=rcfg, rover_position=rpos, start=args.start, end=args.end,
         )
         station = sol.info.get("station")
@@ -409,7 +439,7 @@ def cmd_nrtk(args) -> int:
         sol = network_rtk_auto(
             args.rover, args.master, args.aux, args.date, args.method, config=cfg, rover_config=rcfg,
             downloader=_downloader(args), coordinates=args.coordinates,
-            orbits="precise" if args.precise else "broadcast", troposphere=args.troposphere,
+            orbits="precise" if args.precise else "broadcast", troposphere=_tropo_auto(args, args.date),
             rover_obs=rover_obs, start=args.start, end=args.end, rover_position=rpos,
         )
         station, date = (None, sol.epochs[0] if sol.epochs.size else None) if rover_obs else (args.rover, args.date)
@@ -445,6 +475,24 @@ def build_parser() -> argparse.ArgumentParser:
     def common(sp):
         sp.add_argument("--cache", help="data cache directory (default: $PYGNSSLAB_DATA or ~/.pygnsslab)")
         sp.add_argument("-q", "--quiet", action="store_true", help="do not print downloads")
+
+    def tropo_opts(sp):
+        g = sp.add_argument_group("troposphere")
+        g.add_argument("--troposphere", default="gpt2w", choices=("vmf3", "vmf3-site", "gpt3", "gpt2w", "niell"),
+                       help="a priori model: vmf3 = VMF3 grid + GRAD gradients (TU Wien, files of the day), "
+                            "vmf3-site = site-wise VMF3 of listed stations (grid for others), gpt3 = empirical "
+                            "GPT3 + VMF3 mapping + gradients, gpt2w = empirical GPT2w + VMF1 (default), "
+                            "niell = standard atmosphere + Niell")
+        g.add_argument("--gpt", help="GPT2w or GPT3 grid file (instead of downloading one)")
+        g.add_argument("--vmf3", nargs="+", metavar="FILE",
+                       help="VMF3 files to use instead of downloading: grid files (V3GR_*/VMF3_*/GRAD_*.Hhh, "
+                            "six-hourly, covering the session) and/or site-wise files (*.v3gr_g, *.vmf3_g)")
+        g.add_argument("--orography", help="ellipsoidal heights of the VMF3 grid points (orography_ell_1x1 or "
+                                           "_5x5; downloaded if omitted)")
+        g.add_argument("--vmf3-stations", help="station coordinates of the site-wise VMF3 files (gnss.ell; "
+                                               "downloaded if omitted)")
+        g.add_argument("--no-tropo-gradients", action="store_true",
+                       help="do not apply the a priori gradients of VMF3 / GPT3")
 
     def product_opts(sp):
         sp.add_argument("--ac", default=None,
@@ -539,9 +587,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--attitude", nargs="+", help="satellite attitude file(s) (ORBEX)")
     q.add_argument("--sat-antex", help="ANTEX file for the satellite antennas (the version the products refer to)")
     q.add_argument("--blq", help="ocean loading coefficients (BLQ)")
-    q.add_argument("--troposphere", default="gpt2w", choices=("gpt2w", "niell"),
-                   help="a priori model and mapping function (default: GPT2w + VMF1)")
-    q.add_argument("--gpt", help="GPT2w grid file (downloaded if omitted)")
+    tropo_opts(q)
     product_opts(q)
     output_opts(q)
     common(q)
@@ -579,8 +625,7 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--erp", nargs="+", help="Earth rotation parameter file(s)")
     u.add_argument("--attitude", nargs="+", help="satellite attitude file(s) (ORBEX)")
     u.add_argument("--sat-antex", help="ANTEX file for the satellite antennas (the version the products refer to)")
-    u.add_argument("--troposphere", default="gpt2w", choices=("gpt2w", "niell"))
-    u.add_argument("--gpt", help="GPT2w grid file (downloaded if omitted)")
+    tropo_opts(u)
     product_opts(u)
     output_opts(u)
     common(u)
@@ -602,8 +647,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--clk", nargs="+", help="clock file(s) for --sp3")
     r.add_argument("--precise", action="store_true", help="station mode: use CODE final orbits")
     r.add_argument("--antex", help="ANTEX file (downloaded if omitted)")
-    r.add_argument("--troposphere", default="gpt2w", choices=("gpt2w", "niell"))
-    r.add_argument("--gpt", help="GPT2w grid file")
+    tropo_opts(r)
     output_opts(r)
     common(r)
     r.set_defaults(func=cmd_relative)
@@ -635,8 +679,7 @@ def build_parser() -> argparse.ArgumentParser:
     n.add_argument("--clk", nargs="+", help="clock file(s) for --sp3")
     n.add_argument("--precise", action="store_true", help="station mode: use CODE final orbits")
     n.add_argument("--antex", help="ANTEX file (downloaded if omitted)")
-    n.add_argument("--troposphere", default="gpt2w", choices=("gpt2w", "niell"))
-    n.add_argument("--gpt", help="GPT2w grid file")
+    tropo_opts(n)
     output_opts(n)
     common(n)
     n.set_defaults(func=cmd_nrtk)

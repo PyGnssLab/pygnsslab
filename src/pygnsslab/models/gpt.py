@@ -1,11 +1,15 @@
-"""Empirical troposphere model GPT2w and the Vienna Mapping Function 1.
+"""Empirical troposphere models GPT2w and GPT3, and the Vienna Mapping
+Function 1.
 
 GPT2w (Böhm et al. 2014, GPS Solutions, doi:10.1007/s10291-014-0403-7)
 provides pressure, temperature, water vapour pressure and the VMF1 mapping
 function coefficients anywhere on Earth from a global grid of mean values
-and annual / semi-annual amplitudes.  The grid file (``gpt2_5w.grd`` or
-``gpt2_1w.grd``) is published by TU Wien and is not part of this package;
-:meth:`pygnsslab.download.Downloader.gpt_grid` fetches it.
+and annual / semi-annual amplitudes.  GPT3 (Landskron & Böhm 2018, J Geod
+92:349-360, doi:10.1007/s00190-017-1066-2) has the same structure, gives the
+"a" coefficients of VMF3 instead of VMF1 and in addition empirical
+horizontal gradients.  The grid files (``gpt2_5w.grd``, ``gpt2_1w.grd``,
+``gpt3_5.grd``, ``gpt3_1.grd``) are published by TU Wien and are not part of
+this package; :meth:`pygnsslab.download.Downloader.gpt_grid` fetches them.
 
 VMF1: Böhm, Werl & Schuh (2006), J. Geophys. Res. 111, B02406.
 """
@@ -19,6 +23,7 @@ import numpy as np
 
 from .. import gtime
 from ..io.common import FormatError, PathLike, read_lines
+from . import troposphere as _tropo
 
 _GM = 9.80665            # mean gravity [m/s^2]
 _M_DRY = 28.965e-3       # molar mass of dry air [kg/mol]
@@ -38,15 +43,30 @@ class Meteo:
     aw: float                # wet VMF1 coefficient
     la: float                # water vapour decrease factor
     undulation: float        # geoid undulation [m]
+    # empirical horizontal gradients [m] (GPT3 only, zero for GPT2w)
+    gn_h: float = 0.0
+    ge_h: float = 0.0
+    gn_w: float = 0.0
+    ge_w: float = 0.0
 
 
 class GPT2w:
-    """The GPT2w model evaluated from its grid file."""
+    """The GPT2w model evaluated from its grid file.
+
+    The model implements the common troposphere interface (:meth:`delay`):
+    zenith hydrostatic delay from the GPT2w pressure (Saastamoinen), zenith
+    wet delay after Askne & Nordius, VMF1 mapping functions with the
+    empirical "a" coefficients, no gradients.
+    """
+
+    name = "GPT2w + VMF1"
+    zwd_is_informative = True
+    _NCOLS = 44
 
     def __init__(self, table: np.ndarray, path=None):
         table = np.asarray(table, dtype=float)
-        if table.ndim != 2 or table.shape[1] < 44:
-            raise FormatError("GPT2w grid must have 44 columns")
+        if table.ndim != 2 or table.shape[1] < self._NCOLS:
+            raise FormatError(f"{type(self).__name__} grid must have {self._NCOLS} columns")
         lats = np.unique(table[:, 0])
         lon_col = np.mod(table[:, 1], 360.0)   # the files give 180..360 as negative values
         lons = np.unique(lon_col)
@@ -68,17 +88,36 @@ class GPT2w:
         self._aw = g[:, :, 29:34] / 1000.0
         self._la = g[:, :, 34:39]
         self._tm = g[:, :, 39:44]
+        self._extra(g)
         self.path = path
         self._cache: Dict[tuple, Meteo] = {}
 
-    @classmethod
-    def read(cls, path: PathLike) -> "GPT2w":
+    def _extra(self, g: np.ndarray) -> None:
+        """Further grid columns of derived models."""
+
+    @staticmethod
+    def _table(path: PathLike) -> np.ndarray:
         rows = [line.split() for line in read_lines(path) if line.strip() and not line.lstrip().startswith("%")]
         try:
-            table = np.array(rows, dtype=float)
+            return np.array(rows, dtype=float)
         except ValueError as exc:
-            raise FormatError(f"cannot read GPT2w grid {path}") from exc
+            raise FormatError(f"cannot read GPT grid {path}") from exc
+
+    @classmethod
+    def read(cls, path: PathLike) -> "GPT2w":
+        """Read a grid file.  Called on :class:`GPT2w` it also accepts GPT3
+        grids (64 columns) and returns a :class:`GPT3` model then."""
+        table = cls._table(path)
+        if cls is GPT2w and table.ndim == 2 and table.shape[1] >= GPT3._NCOLS:
+            return GPT3(table, str(path))
         return cls(table, str(path))
+
+    def _season(self, mjd: float, time_variation: bool) -> np.ndarray:
+        """Factors of the mean value and the annual / semi-annual terms."""
+        if not time_variation:
+            return np.array([1.0, 0.0, 0.0, 0.0, 0.0])
+        ph = (mjd - 51544.5) / 365.25 * 2.0 * np.pi
+        return np.array([1.0, np.cos(ph), np.sin(ph), np.cos(2.0 * ph), np.sin(2.0 * ph)])
 
     def _node(self, i: int, j: int, season: np.ndarray, h_ell: float):
         """Quantities of one grid node reduced to the station height."""
@@ -97,7 +136,10 @@ class GPT2w:
         return np.array([
             p, temp, dt * 1000.0, float(self._tm[i, j] @ season), e,
             float(self._ah[i, j] @ season), float(self._aw[i, j] @ season), la, undu,
-        ])
+        ] + self._node_extra(i, j, season))
+
+    def _node_extra(self, i: int, j: int, season: np.ndarray) -> list:
+        return []
 
     def at(self, t_gpst, lat: float, lon: float, h_ell: float, time_variation: bool = True) -> Meteo:
         """Evaluate the model.
@@ -114,11 +156,7 @@ class GPT2w:
         hit = self._cache.get(key)
         if hit is not None:
             return hit
-        if time_variation:
-            ph = (mjd - 51544.5) / 365.25 * 2.0 * np.pi
-            season = np.array([1.0, np.cos(ph), np.sin(ph), np.cos(2.0 * ph), np.sin(2.0 * ph)])
-        else:
-            season = np.array([1.0, 0.0, 0.0, 0.0, 0.0])
+        season = self._season(mjd, time_variation)
         step = self.step
         ppod = 90.0 - np.degrees(lat)                 # polar distance
         plon = np.mod(np.degrees(lon), 360.0)
@@ -146,8 +184,87 @@ class GPT2w:
         self._cache[key] = out
         return out
 
+    def delay(self, t, lat: float, lon: float, h_ell: float, elevation, azimuth=None) -> "_tropo.TroposphereDelay":
+        """A priori troposphere (common interface, see
+        :func:`pygnsslab.models.troposphere.model_delay`)."""
+        met = self.at(t, lat, lon, h_ell)
+        zhd = float(_tropo.saastamoinen_zhd(met.pressure, lat, h_ell))
+        zwd = float(askne_nordius_zwd(met.e, met.tm, met.la))
+        mh, mw = vmf1_mapping(elevation, met.ah, met.aw, t, lat, h_ell)
+        return _tropo.TroposphereDelay(zhd, zwd, mh, mw, 0.0)
+
     def __repr__(self) -> str:
-        return f"<GPT2w grid {self.step:g} deg>"
+        return f"<{type(self).__name__} grid {self.step:g} deg>"
+
+
+class GPT3(GPT2w):
+    """The GPT3 model (Landskron & Böhm 2018) evaluated from its grid file.
+
+    Same quantities as :class:`GPT2w` plus empirical hydrostatic and wet
+    horizontal gradients; the "a" coefficients belong to VMF3.  Through
+    :meth:`delay` the model gives Saastamoinen zenith hydrostatic delay from
+    the GPT3 pressure, Askne & Nordius zenith wet delay, VMF3 mapping
+    functions (empirical b and c coefficients, height correction for
+    coefficients that refer to zero height, as in ``vmf3_ht.m``) and, if
+    ``apply_gradients`` is set, the slant delay of the empirical gradients
+    with the Chen & Herring mapping function (C = 0.0031 hydrostatic,
+    0.0007 wet).
+
+    The seasonal terms use the day of year as phase (``doy / 365.25``), as
+    the reference implementation ``gpt3_5.m`` / ``gpt3_1.m`` does; GPT2w
+    counts from J2000 instead.
+    """
+
+    name = "GPT3 + VMF3"
+    _NCOLS = 64
+
+    def __init__(self, table: np.ndarray, path=None, apply_gradients: bool = True):
+        super().__init__(table, path)
+        self.apply_gradients = apply_gradients
+        if apply_gradients:
+            self.name = "GPT3 + VMF3 + GPT3 gradients"
+
+    def _extra(self, g: np.ndarray) -> None:
+        self._gn_h = g[:, :, 44:49] / 1e5      # [m]
+        self._ge_h = g[:, :, 49:54] / 1e5
+        self._gn_w = g[:, :, 54:59] / 1e5
+        self._ge_w = g[:, :, 59:64] / 1e5
+
+    def _node_extra(self, i: int, j: int, season: np.ndarray) -> list:
+        return [float(self._gn_h[i, j] @ season), float(self._ge_h[i, j] @ season),
+                float(self._gn_w[i, j] @ season), float(self._ge_w[i, j] @ season)]
+
+    def _season(self, mjd: float, time_variation: bool) -> np.ndarray:
+        if not time_variation:
+            return np.array([1.0, 0.0, 0.0, 0.0, 0.0])
+        doy = _day_of_year(mjd)
+        ph = doy / 365.25 * 2.0 * np.pi
+        return np.array([1.0, np.cos(ph), np.sin(ph), np.cos(2.0 * ph), np.sin(2.0 * ph)])
+
+    @classmethod
+    def read(cls, path: PathLike, apply_gradients: bool = True) -> "GPT3":
+        return cls(cls._table(path), str(path), apply_gradients)
+
+    def delay(self, t, lat: float, lon: float, h_ell: float, elevation, azimuth=None) -> "_tropo.TroposphereDelay":
+        from .vmf3 import gradient_delay, vmf3_mapping
+
+        met = self.at(t, lat, lon, h_ell)
+        zhd = float(_tropo.saastamoinen_zhd(met.pressure, lat, h_ell))
+        zwd = float(askne_nordius_zwd(met.e, met.tm, met.la))
+        mh, mw = vmf3_mapping(elevation, met.ah, met.aw, t, lat, lon, h_ell)
+        grad = 0.0
+        if self.apply_gradients and azimuth is not None:
+            grad = gradient_delay(elevation, azimuth, met.gn_h, met.ge_h, met.gn_w, met.ge_w)
+        return _tropo.TroposphereDelay(zhd, zwd, mh, mw, grad)
+
+
+def _day_of_year(mjd: float) -> float:
+    """Day of year (1 on 1 January 0h) with the fraction of the day, as the
+    TU Wien reference codes compute it."""
+    day = int(np.floor(mjd))
+    d = np.datetime64("1858-11-17") + np.timedelta64(day, "D")
+    jan1 = d.astype("datetime64[Y]").astype("datetime64[D]")
+    return float((d - jan1).astype(int) + 1) + (mjd - day)
 
 
 def _fraction(sin_el, a, b, c):
