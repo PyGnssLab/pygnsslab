@@ -59,7 +59,7 @@ from ..io.rinex_obs import ObsData
 from ..models import beidou
 from ..models import tides
 from ..models import troposphere as tropo
-from ..models.gpt import GPT2w, askne_nordius_zwd, vmf1_mapping
+from ..models.gpt import GPT2w
 from ..models.ionosphere import pierce_point, slm_mapping
 from ..models.satellite import nadir_angle, nominal_attitude, phase_windup, sagnac_rotate, shapiro_delay
 from ..orbits.sunmoon import sun_moon_ecef
@@ -283,6 +283,7 @@ def ppp_uc(
             sy.slip3 = np.zeros_like(slip)
     all_sats = np.concatenate([s.sig.sats for s in systems])
     sol.info["systems"] = "".join(s.system for s in systems)
+    sol.info["troposphere"] = tropo.model_name(gpt)
     sol.info["satellites"] = all_sats
     sol.info["signals"] = {s.system: sorted({tuple(str(v) for v in row) for row in s.sig.phase_names}) for s in systems}
 
@@ -567,18 +568,12 @@ def ppp_uc(
         else:
             phw = np.zeros(n)
         p_if = a_if * code[:, 0] + b_if * code[:, 1]          # with the code corrections
-        if gpt is not None:
-            met = gpt.at(t, lat, lon, hgt)
-            zhd = float(tropo.saastamoinen_zhd(met.pressure, lat, hgt))
-            mh, mw = vmf1_mapping(el, met.ah, met.aw, t, lat, hgt)
-            if not zwd_set:
-                x[i_zwd] = askne_nordius_zwd(met.e, met.tm, met.la)
-                zwd_set = True
-        else:
-            zhd, _ = tropo.zenith_delays(lat, hgt)
-            doy = float(gtime.year_doy(t)[1]) + float(gtime.seconds_of_day(t)) / 86400.0
-            mh, mw = tropo.niell_mapping(el, lat, hgt, doy)
-        corr = corr + mh * zhd
+        trop = tropo.model_delay(gpt, t, lat, lon, hgt, el, az)
+        zhd, mw = trop.zhd, trop.mw
+        if not zwd_set and getattr(gpt, "zwd_is_informative", False):
+            x[i_zwd] = trop.zwd
+            zwd_set = True
+        corr = corr + trop.a_priori
 
         # ---- time update ------------------------------------------------------
         if t_prev is not None:

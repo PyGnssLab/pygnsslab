@@ -1,9 +1,25 @@
 """Tropospheric delay models: standard atmosphere, Saastamoinen zenith
-delays, Niell mapping functions and the gradient mapping function."""
+delays, Niell mapping functions, the gradient mapping function, and the
+common interface of all a priori troposphere models.
+
+Every troposphere model of the package (:class:`NiellModel` here,
+:class:`~pygnsslab.models.gpt.GPT2w`, :class:`~pygnsslab.models.gpt.GPT3`,
+:class:`~pygnsslab.models.vmf3.VMF3Grid` and
+:class:`~pygnsslab.models.vmf3.VMF3Sites`) has a method
+
+``delay(t, lat, lon, h_ell, elevation, azimuth=None) -> TroposphereDelay``
+
+that returns the zenith delays, the mapping factors and, where the model
+provides them, the a priori slant delay of the horizontal gradients.  The
+positioning engines only call :func:`model_delay`, so any object with this
+method can be passed where they take a troposphere model (their ``gpt``
+argument).  See ``docs/troposphere.md``.
+"""
 
 from __future__ import annotations
 
-from typing import Tuple
+from dataclasses import dataclass
+from typing import Tuple, Union
 
 import numpy as np
 
@@ -103,7 +119,98 @@ def gradient_mapping(elevation):
     return 1.0 / (np.sin(el) * np.tan(el) + 0.0032)
 
 
+def chen_herring_mapping(elevation, c: float):
+    """Chen & Herring (1997) gradient mapping function
+    ``1 / (sin(e) tan(e) + C)`` with a free constant ``C``."""
+    el = np.asarray(elevation, dtype=float)
+    return 1.0 / (np.sin(el) * np.tan(el) + c)
+
+
 def simple_mapping(elevation):
     """1/sin(el) with a small curvature term (rough, for single point use)."""
     el = np.asarray(elevation, dtype=float)
     return 1.001 / np.sqrt(0.002001 + np.sin(el) ** 2)
+
+
+# ---------------------------------------------------------------------------
+# common interface of the a priori models
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class TroposphereDelay:
+    """A priori troposphere of one receiver at one epoch.
+
+    Attributes
+    ----------
+    zhd, zwd : zenith hydrostatic and wet delay [m] at the receiver height
+    mh, mw : hydrostatic and wet mapping factors, one per elevation angle
+    gradient : slant delay of the a priori horizontal gradients [m] (zero
+        when the model has none or they are switched off)
+    """
+
+    zhd: float
+    zwd: float
+    mh: np.ndarray
+    mw: np.ndarray
+    gradient: Union[np.ndarray, float] = 0.0
+
+    @property
+    def a_priori(self) -> np.ndarray:
+        """Modelled slant delay without the wet zenith part, i.e.
+        ``mh * zhd + gradient``; the engines estimate the wet zenith delay
+        on top of it."""
+        return self.mh * self.zhd + self.gradient
+
+    @property
+    def total(self) -> np.ndarray:
+        """Full modelled slant delay ``mh * zhd + mw * zwd + gradient`` [m]."""
+        return self.mh * self.zhd + self.mw * self.zwd + self.gradient
+
+
+class NiellModel:
+    """Standard atmosphere (50 % humidity) with Saastamoinen zenith delays
+    and the Niell (1996) mapping functions; needs no file.  This is the model
+    the engines use when no other one is given."""
+
+    name = "standard atmosphere + Niell"
+    #: the wet zenith delay of the standard atmosphere is too crude to
+    #: initialise the estimated one; the engines keep their default then
+    zwd_is_informative = False
+
+    def delay(self, t, lat: float, lon: float, h_ell: float, elevation, azimuth=None) -> TroposphereDelay:
+        from .. import gtime
+
+        zhd, zwd = zenith_delays(lat, h_ell)
+        doy = float(gtime.year_doy(t)[1]) + float(gtime.seconds_of_day(t)) / 86400.0
+        mh, mw = niell_mapping(elevation, lat, h_ell, doy)
+        return TroposphereDelay(float(zhd), float(zwd), mh, mw, 0.0)
+
+    def __repr__(self) -> str:
+        return "<NiellModel>"
+
+
+_NIELL = NiellModel()
+
+
+def model_delay(model, t, lat: float, lon: float, h_ell: float, elevation, azimuth=None) -> TroposphereDelay:
+    """Evaluate any troposphere model (``None`` = :class:`NiellModel`).
+
+    Parameters
+    ----------
+    model : object with a ``delay`` method (GPT2w, GPT3, VMF3Grid,
+        VMF3Sites, NiellModel) or ``None``
+    t : epoch (datetime64, GPS time)
+    lat, lon : ellipsoidal latitude and longitude [rad]
+    h_ell : ellipsoidal height [m]
+    elevation, azimuth : angles of the satellites [rad]; the azimuth is
+        needed for the a priori gradients only
+    """
+    return (model if model is not None else _NIELL).delay(t, lat, lon, h_ell, elevation, azimuth)
+
+
+def model_name(model) -> str:
+    """Human readable name of a troposphere model for the solution info."""
+    if model is None:
+        return _NIELL.name
+    return str(getattr(model, "name", type(model).__name__))

@@ -16,9 +16,11 @@ phase centre offsets and variations, phase wind-up, relativistic clock and
 Shapiro corrections, Sagnac effect, hydrostatic troposphere, solid Earth
 tides, pole tide, ocean tide loading and satellite code and phase biases.
 
-The troposphere is modelled with the GPT2w empirical model and the Vienna
-Mapping Function 1 when a GPT2w grid is supplied, otherwise with a standard
-atmosphere and the Niell mapping functions.
+The a priori troposphere comes from any model of
+:mod:`pygnsslab.models.troposphere`: VMF3 (grid- or site-wise, with the GRAD
+a priori gradients), GPT3 + VMF3, GPT2w + VMF1, or, when none is supplied, a
+standard atmosphere with the Niell mapping functions.  The wet zenith delay
+(and in static mode two gradient corrections) are estimated on top of it.
 
 Optionally a Rauch-Tung-Striebel smoother is run over the filter states,
 and the integer ambiguities are resolved (:mod:`.ambiguity`): the fixed
@@ -43,7 +45,7 @@ from ..io.rinex_obs import ObsData
 from ..models import beidou
 from ..models import tides
 from ..models import troposphere as tropo
-from ..models.gpt import GPT2w, askne_nordius_zwd, vmf1_mapping
+from ..models.gpt import GPT2w
 from ..models.satellite import (
     in_eclipse, nadir_angle, nominal_attitude, phase_windup, sagnac_rotate, shapiro_delay,
 )
@@ -288,9 +290,12 @@ def ppp(
     config : processing options
     initial_position : a priori ECEF position of the marker; by default it
         is computed by single point positioning
-    gpt : GPT2w model for the a priori hydrostatic delay and the VMF1
-        mapping function; without it a standard atmosphere and the Niell
-        mapping functions are used
+    gpt : troposphere model for the a priori delays and mapping functions:
+        :class:`~pygnsslab.models.vmf3.VMF3Grid`,
+        :class:`~pygnsslab.models.vmf3.VMF3Sites`,
+        :class:`~pygnsslab.models.gpt.GPT3` or
+        :class:`~pygnsslab.models.gpt.GPT2w`; without it a standard
+        atmosphere and the Niell mapping functions are used
     attitude : satellite attitude quaternions
         (:class:`~pygnsslab.io.orbex.Orbex`) of the product line; without
         them the nominal yaw-steering attitude is used, which is wrong for
@@ -312,7 +317,7 @@ def ppp(
     sol = PositionSolution(obs.epochs, "ppp-" + cfg.mode)
     sol.info["mode"] = cfg.mode
     sol.info["systems"] = ""
-    sol.info["troposphere"] = "GPT2w + VMF1" if gpt is not None else "standard atmosphere + Niell"
+    sol.info["troposphere"] = tropo.model_name(gpt)
     sol.info["attitude"] = "product quaternions" if attitude is not None else "nominal yaw steering"
     sol.info["osb_matching"] = cfg.osb_matching
     if n_ep == 0:
@@ -705,18 +710,12 @@ def ppp(
             windup_prev[g_idx] = phw
         else:
             phw = np.zeros(len(sats))
-        if gpt is not None:
-            met = gpt.at(t, lat, lon, hgt)
-            zhd = float(tropo.saastamoinen_zhd(met.pressure, lat, hgt))
-            mh, mw = vmf1_mapping(el, met.ah, met.aw, t, lat, hgt)
-            if not zwd_set:
-                x[i_zwd] = askne_nordius_zwd(met.e, met.tm, met.la)
-                zwd_set = True
-        else:
-            zhd, _ = tropo.zenith_delays(lat, hgt)
-            doy = float(gtime.year_doy(t)[1]) + float(gtime.seconds_of_day(t)) / 86400.0
-            mh, mw = tropo.niell_mapping(el, lat, hgt, doy)
-        corr = corr + mh * zhd
+        trop = tropo.model_delay(gpt, t, lat, lon, hgt, el, az)
+        zhd, mw = trop.zhd, trop.mw
+        if not zwd_set and getattr(gpt, "zwd_is_informative", False):
+            x[i_zwd] = trop.zwd
+            zwd_set = True
+        corr = corr + trop.a_priori
         mg = tropo.gradient_mapping(el) if gradients else None
 
         # ---- time update ----------------------------------------------------

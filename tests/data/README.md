@@ -15,6 +15,9 @@ Small excerpts of real, publicly available GNSS files used by the test-suite.
 | `IGS20_sample.ssc.gz` | IGS20 reference frame, four stations |
 | `JOZE00POL_R_20253312000_02H_30S_CO.rnx.gz` | EPN/IGS station JOZE, 2025-11-27 20:00-22:00, BeiDou B1I/B3I only (`C2I L2I C6I L6I S2I S6I`), written with `pygnsslab.io.write_rinex_obs` from the daily file of the BKG GNSS Data Center; used by `test_beidou.py` |
 | `WUM0MGXRAP_20253310000_*_C_sample.*` | Wuhan University rapid MGEX products of 2025-11-27 (CDDIS), BeiDou satellites only: orbit 19:00-23:00, 30 s clocks 19:30-22:30, observable-specific biases. Their BeiDou-2 clocks have the ~15 m code-datum offset described in `docs/beidou.md` |
+| `V3GR_20240409.H00_sample.gz`, `V3GR_20240409.H06_sample.gz` | VMF3 + GRAD grid files (1°x1°, operational) of the VMF Data Server of TU Wien (vmf.geo.tuwien.ac.at, based on ECMWF data, CC BY 4.0), regional extract 40.5-54.5 N, 0.5-19.5 E; used by `test_vmf3.py` |
+| `orography_ell_1x1_sample.txt.gz` | ellipsoidal heights of the same grid points (TU Wien `orography_ell_1x1`), as `lat lon h_ell` |
+| `2024100.v3gr_g_sample.gz`, `gnss_ell_sample.gz` | site-wise VMF3 + GRAD values of ZIMM and WTZR for 2024-04-09 and the coordinates of ZIMM, WTZR and JOZE from `gnss.ell` (TU Wien) |
 | `igs20_2388_beidou_sample.atx.gz` | BeiDou satellite antennas of `igs20_2388.atx` valid on 2025-11-27, and the `SEPCHOKE_B3E6 NONE` receiver antenna of `igs20.atx` |
 
 The files are redistributed for testing only; please obtain complete and

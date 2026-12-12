@@ -48,7 +48,7 @@ from ..gnss import DEFAULT_BAND_PAIRS
 from ..io.rinex_obs import ObsData
 from ..models import tides
 from ..models import troposphere as tropo
-from ..models.gpt import GPT2w, askne_nordius_zwd, vmf1_mapping
+from ..models.gpt import GPT2w
 from ..models.satellite import sagnac_rotate
 from ..orbits.sunmoon import sun_moon_ecef
 from ..preprocess.cycle_slip import SlipConfig, detect_clock_jumps, detect_cycle_slips, repair_clock_jumps
@@ -203,19 +203,16 @@ class _Station:
         return rho, d / rho[:, None], az, el, (lat, lon, hgt)
 
 
-def _troposphere(gpt: Optional[GPT2w], t, llh, el):
-    """Slant delay of the model and the wet mapping function."""
+def _troposphere(gpt, t, llh, el, az=None):
+    """Slant delay of the troposphere model and the wet mapping function.
+
+    ``gpt`` is any troposphere model of :mod:`pygnsslab.models.troposphere`
+    (GPT2w, GPT3, VMF3Grid, VMF3Sites) or ``None`` (standard atmosphere +
+    Niell); the azimuth is needed for a priori gradients only.
+    """
     lat, lon, hgt = llh
-    if gpt is not None:
-        met = gpt.at(t, lat, lon, hgt)
-        zhd = float(tropo.saastamoinen_zhd(met.pressure, lat, hgt))
-        zwd = float(askne_nordius_zwd(met.e, met.tm, met.la))
-        mh, mw = vmf1_mapping(el, met.ah, met.aw, t, lat, hgt)
-    else:
-        zhd, zwd = tropo.zenith_delays(lat, hgt)
-        doy = float(gtime.year_doy(t)[1]) + float(gtime.seconds_of_day(t)) / 86400.0
-        mh, mw = tropo.niell_mapping(el, lat, hgt, doy)
-    return mh * zhd + mw * zwd, mw
+    trop = tropo.model_delay(gpt, t, lat, lon, hgt, el, az)
+    return trop.total, trop.mw
 
 
 def relative(
@@ -242,7 +239,9 @@ def relative(
         baseline.  Default: the approximate position of the RINEX header.
     antex : antenna calibrations; needed if the two antennas differ
     config : processing options
-    gpt : GPT2w model for the troposphere (default: standard atmosphere)
+    gpt : troposphere model (GPT2w, GPT3, VMF3Grid, VMF3Sites, see
+        :mod:`pygnsslab.models.troposphere`); default: standard atmosphere
+        and Niell mapping
     initial_position : a priori rover position (default: single point
         positioning)
 
@@ -530,8 +529,8 @@ def relative(
             base_part = (rho_r - C * sclk_r) - (rho_b - C * sclk_b)
             mw = np.zeros(n)
             if cfg.troposphere:
-                tr, mw = _troposphere(gpt, t, llh_r, el_r)
-                tb, _ = _troposphere(gpt, t, llh_b, el_b)
+                tr, mw = _troposphere(gpt, t, llh_r, el_r, az_r)
+                tb, _ = _troposphere(gpt, t, llh_b, el_b, az_b)
                 base_part = base_part + tr - tb
             model = np.repeat(base_part[:, None], 2, axis=1)
             for isys, pr in enumerate(pairs):
@@ -743,6 +742,7 @@ def relative(
         sol.extra["arcs"] = rec_arc
         sol.extra["frequencies"] = np.concatenate([pr.freq for pr in pairs])
     sol.info["estimate_troposphere"] = bool(est_zwd)
+    sol.info["troposphere"] = tropo.model_name(gpt) if cfg.troposphere else "off"
     sol.info["estimate_ionosphere"] = bool(est_ion)
     sol.info["rejected_observations"] = n_reject
     sol.info["ambiguity_resets"] = n_reset

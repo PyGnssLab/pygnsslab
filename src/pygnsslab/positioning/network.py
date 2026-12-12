@@ -700,7 +700,7 @@ def _geometric_shift(master: ObsData, net: NetworkCorrections, xv, ephemeris, an
             _, c0 = ephemeris.state(sk, t, -c / C)
             spos, sclk = ephemeris.state(sk, t, -c / C - np.nan_to_num(c0))
             rho, e, az, el, llh = st.geometry(x, spos, disp)
-            tr, _ = _troposphere(gpt, t, llh, el)
+            tr, _ = _troposphere(gpt, t, llh, el, az)
             model = np.repeat((rho - C * sclk + tr)[:, None], 2, axis=1)
             if st.antenna is not None:
                 e_enu = np.stack([np.cos(el) * np.sin(az), np.cos(el) * np.cos(az), np.sin(el)], axis=1)

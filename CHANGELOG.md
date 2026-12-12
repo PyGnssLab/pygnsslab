@@ -56,8 +56,46 @@ change between minor versions).
   `examples/beidou2_comparison.py` reproduces the validation. BeiDou-2
   stays off by default.
 
+- **VMF3 troposphere** (`models.vmf3`): Vienna Mapping Functions 3 with
+  the GRAD a priori horizontal gradients of TU Wien, grid-wise
+  (`VMF3Grid`, 1° or 5°, any receiver including moving ones, interpolated
+  in time and space with the height reduction of Kouba 2008) and site-wise
+  (`VMF3Sites`, the stations of `gnss.ell`, with a fallback model for
+  other receivers); readers for the grid, site-wise, orography and station
+  files. The a priori gradients are applied in all engines (as a priori
+  values; static PPP still estimates corrections to them).
+- **GPT3** (`models.gpt.GPT3`): the empirical model with VMF3 mapping and
+  empirical gradients; `GPT2w.read` recognises GPT3 grids.
+- A common troposphere interface (`models.troposphere.TroposphereDelay`,
+  `model_delay`, `NiellModel`): every model has
+  `delay(t, lat, lon, h, elevation, azimuth)`, and the PPP, uncombined PPP,
+  relative and network engines accept any such model as their `gpt`
+  argument. `info["troposphere"]` names the model in all engines.
+- `pipeline.troposphere_model` and `troposphere="vmf3" | "vmf3-site" |
+  "gpt3" | "gpt2w" | "niell"` in `ppp_auto`, `ppp_uc_auto`, `relative_auto`
+  and `network_rtk_auto`, with a fallback to the next simpler model when
+  files are missing. Command line: `--troposphere` with the new choices,
+  `--vmf3 FILES`, `--orography`, `--vmf3-stations`, `--no-tropo-gradients`
+  for `ppp`, `ppp-uc`, `relative` and `nrtk`.
+- `Downloader.vmf3_grid`, `vmf3_grids`, `vmf3_sites`, `vmf3_orography`,
+  `vmf3_stations`, and `gpt_grid(resolution, model="gpt3")`.
+- Documentation of the troposphere models with a validation against the
+  CODE troposphere products and static/kinematic PPP:
+  [docs/troposphere.md](docs/troposphere.md);
+  `examples/kinematic_zenodo.py --troposphere`.
+
 ### Changed
 
+- **The default troposphere model is VMF3** (grid, with the GRAD a priori
+  gradients) in `ppp_auto`, `ppp_uc_auto`, `relative_auto`,
+  `network_rtk_auto`, `pipeline.troposphere_model` and on the command line;
+  GPT3 is used when the files of the day are not published yet. It was
+  GPT2w + VMF1; `troposphere="gpt2w"` / `--troposphere gpt2w` reproduces
+  earlier results. In the validation the static PPP height error dropped
+  from 5.3 to 3.9 mm RMS (3° mask), see `docs/troposphere.md`. With
+  product files given on the command line (`--sp3`), `relative` and
+  `nrtk` now also use the `--troposphere` model (before: the Niell
+  model unless `--gpt` was given).
 - PPP ambiguity resolution uses the Wuhan University all-frequency rapid
   products (`WUM0MGXRAP`, CDDIS) by default and falls back to the CODE
   final products without an Earthdata login (`pipeline.resolve_products`).
