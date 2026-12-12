@@ -45,6 +45,16 @@ change between minor versions).
   corrections are made, Python and command line use, what to expect);
   README: both engines in the overview, the command line, the validation
   and the known limitations.
+- **BeiDou-2 in PPP** (`ppp` and `ppp_uc`, see `docs/beidou.md`): with
+  `beidou2=True` BeiDou-2 gets its own inter-system bias (`beidou2_isb`,
+  clock group `"C2"`; absorbs the ~15 m code-datum offset of the Wuhan
+  BeiDou-2 clocks) and the Wanninger & Beer correction of the
+  satellite-induced code variations of its IGSO/MEO satellites
+  (`beidou2_code_correction`); `exclude_geo` leaves out the BeiDou GEO
+  satellites; `beidou2_ambiguity_resolution` (PPP). New module
+  `models.beidou` classifies BeiDou satellites by their ANTEX type.
+  `examples/beidou2_comparison.py` reproduces the validation. BeiDou-2
+  stays off by default.
 
 ### Changed
 

@@ -110,7 +110,9 @@ phase observations:
 * static (constant position) or kinematic (position re-estimated every epoch,
   or random walk)
 * GPS, GLONASS, Galileo, BeiDou (BeiDou-3 only by default,
-  `PPPConfig(beidou2=True)` adds BeiDou-2); receiver clock plus inter-system biases
+  `PPPConfig(beidou2=True)` adds BeiDou-2 with its own inter-system bias and
+  the Wanninger & Beer code correction, see [BeiDou-2 in PPP](docs/beidou.md));
+  receiver clock plus inter-system biases
 * zenith wet delay as random walk, horizontal gradients (default in static mode)
 * Rauch-Tung-Striebel smoother after the forward filter (default in kinematic
   mode), so every epoch benefits from the whole data set
@@ -492,8 +494,11 @@ small) and arcs from 2 minutes on instead of 10. With the CODE products the
 Galileo ambiguities of that day are fixed to wrong integers (also at the
 base JOZE, not moving: 13 cm in height); with the Wuhan products JOZE is
 fixed at 94 % of the epochs of the forward filter, first fix after 167 s,
-height RMS 0.9 cm. BeiDou-2 satellites spoil the float solution by
-decimetres and are therefore not used by default. Not every fix is right:
+height RMS 0.9 cm. Sharing one receiver clock with BeiDou-3, the BeiDou-2
+satellites spoil the float solution by decimetres (the Wuhan BeiDou-2 clocks
+are 15 m off in the code datum); with their own inter-system bias they
+improve it slightly, but fewer epochs are fixed, so they are not used by
+default ([BeiDou-2 in PPP](docs/beidou.md)). Not every fix is right:
 the fixed stretch between minutes 4 and 8, where the baseline solution is
 float, drifts to 20 cm north of the float solution.
 
