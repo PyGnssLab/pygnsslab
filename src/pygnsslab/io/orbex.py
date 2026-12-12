@@ -5,6 +5,19 @@ to.  Around orbit noon and midnight, in particular inside the Earth's
 shadow, the satellites deviate from the nominal yaw-steering attitude; the
 phase wind-up and the antenna offsets computed with the nominal attitude
 are then wrong by centimetres, which matters for ambiguity resolution.
+
+Reference frame
+---------------
+The ``FRAME_TYPE`` keyword of the ``FILE/DESCRIPTION`` block says whether
+the quaternions refer to an Earth-fixed (``ECEF``) or an inertial (``ECI``)
+frame.  Only Earth-fixed quaternions are supported.  Some producers leave
+the keyword empty (the GFZ ``GFZ0MGXRAP`` files, which give
+``COORD_SYSTEM IGc20``); the frame is then inferred from ``COORD_SYSTEM``:
+a terrestrial reference frame name (IGS.., IGb.., IGc.., ITRF.., WGS84),
+or no name at all, means Earth-fixed.  The inferred value is stored in
+``header["FRAME_TYPE"]`` and ``header["FRAME_TYPE_INFERRED"]`` is set to
+``"yes"``.  :meth:`Orbex.nadir_misalignment` checks the result against an
+orbit: the body +z axis of a GNSS satellite points to the Earth's centre.
 """
 
 from __future__ import annotations
@@ -15,6 +28,41 @@ import numpy as np
 
 from .. import gtime
 from .common import FormatError, PathLike, read_lines
+
+#: ``FRAME_TYPE`` values meaning Earth-fixed / inertial quaternions
+EARTH_FIXED_FRAMES = ("ECEF", "ECF", "ITRF", "TRF", "EARTH-FIXED", "TERRESTRIAL")
+INERTIAL_FRAMES = ("ECI", "ICRF", "GCRF", "J2000", "EME2000", "CRF", "INERTIAL", "CELESTIAL")
+#: prefixes of ``COORD_SYSTEM`` names of terrestrial reference frames
+_TERRESTRIAL_PREFIXES = ("IGS", "IGB", "IGC", "ITRF", "ITR", "WGS", "ETRF", "GTRF", "PZ", "CGCS")
+
+
+def frame_type(header: Dict[str, str]) -> Tuple[str, bool]:
+    """Frame of the attitude quaternions from an ORBEX header:
+    ``("ECEF" | "ECI" | "UNKNOWN", inferred)``.
+
+    ``inferred`` is True when ``FRAME_TYPE`` is missing or empty and the
+    frame was deduced from ``COORD_SYSTEM``.
+
+    >>> frame_type({"FRAME_TYPE": "ECEF"})
+    ('ECEF', False)
+    >>> frame_type({"FRAME_TYPE": "", "COORD_SYSTEM": "IGc20"})
+    ('ECEF', True)
+    >>> frame_type({"FRAME_TYPE": "ECI"})
+    ('ECI', False)
+    """
+    ft = header.get("FRAME_TYPE", "").strip().upper()
+    if ft:
+        if ft in EARTH_FIXED_FRAMES:
+            return "ECEF", False
+        if ft in INERTIAL_FRAMES:
+            return "ECI", False
+        return "UNKNOWN", False
+    cs = header.get("COORD_SYSTEM", "").strip().upper()
+    if not cs or cs.startswith(_TERRESTRIAL_PREFIXES):
+        return "ECEF", True
+    if cs in INERTIAL_FRAMES:
+        return "ECI", True
+    return "UNKNOWN", True
 
 
 class Orbex:
@@ -88,6 +136,38 @@ class Orbex:
         out[ok] = res
         return out
 
+    def nadir_misalignment(self, orbit, n_epochs: int = 24) -> float:
+        """Median angle [deg] between the body +z axis and the direction from
+        the satellite to the Earth's centre, over up to ``n_epochs`` evenly
+        spread epochs and all satellites that ``orbit`` (an
+        :class:`~pygnsslab.io.sp3.SP3` with positions in metres, or anything
+        with ``epochs``, ``sats`` and ``pos`` attributes) also holds.
+
+        GNSS satellites keep +z towards the Earth, so a value of more than a
+        few degrees means the quaternions were read in the wrong frame or
+        convention.  NaN if no common epoch and satellite is found.
+        """
+        oep = np.asarray(orbit.epochs).astype("datetime64[ns]")
+        common_t = np.intersect1d(oep, self.epochs.astype("datetime64[ns]"))
+        if common_t.size == 0:
+            return float("nan")
+        pick = common_t[np.unique(np.linspace(0, common_t.size - 1, min(n_epochs, common_t.size)).astype(int))]
+        osat = {str(s): i for i, s in enumerate(orbit.sats)}
+        sats = [s for s in map(str, self.sats) if s in osat]
+        if not sats:
+            return float("nan")
+        cols = [osat[s] for s in sats]
+        angles = []
+        for t in pick:
+            k = int(np.searchsorted(oep, t))
+            r = np.asarray(orbit.pos[k, cols], dtype=float)
+            _, _, z = self.axes(sats, t)
+            nadir = -r / np.linalg.norm(r, axis=1)[:, None]
+            c = np.sum(z * nadir, axis=1)
+            angles.append(np.degrees(np.arccos(np.clip(c[np.isfinite(c)], -1.0, 1.0))))
+        a = np.concatenate(angles) if angles else np.empty(0)
+        return float(np.median(a)) if a.size else float("nan")
+
     def axes(self, sats: Sequence[str], t) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Unit vectors of the body axes x, y, z in the Earth-fixed frame,
         each (n, 3); NaN for satellites without attitude."""
@@ -153,8 +233,21 @@ def read_orbex(path: PathLike, *more: PathLike) -> Orbex:
                         cur[f[1]] = (float(f[3]), float(f[4]), float(f[5]), float(f[6]))
                     except (IndexError, ValueError):
                         continue
-    if header.get("FRAME_TYPE", "ECEF").upper() != "ECEF":
-        raise FormatError(f"{path}: only Earth-fixed attitude records are supported")
+    frame, inferred = frame_type(header)
+    if frame == "ECI":
+        raise FormatError(
+            f"{path}: the attitude quaternions refer to an inertial frame "
+            f"(FRAME_TYPE {header.get('FRAME_TYPE', '')!r}, COORD_SYSTEM {header.get('COORD_SYSTEM', '')!r}); "
+            "only Earth-fixed (ECEF) attitude records are supported"
+        )
+    if frame == "UNKNOWN":
+        raise FormatError(
+            f"{path}: unknown attitude frame (FRAME_TYPE {header.get('FRAME_TYPE', '')!r}, "
+            f"COORD_SYSTEM {header.get('COORD_SYSTEM', '')!r}); only Earth-fixed (ECEF) records are supported"
+        )
+    header["FRAME_TYPE"] = frame
+    if inferred:
+        header["FRAME_TYPE_INFERRED"] = "yes"
     if not epochs:
         return Orbex(np.array([], dtype="datetime64[ns]"), np.array([], dtype="U3"), np.zeros((0, 0, 4)), header, path)
     ep = np.array(epochs, dtype="datetime64[ns]")

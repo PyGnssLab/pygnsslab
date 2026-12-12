@@ -227,6 +227,10 @@ class PositionSolution:
             if ar.get("note"):
                 text += f" - {ar['note']}"
             lines.append(text)
+        subst = self.info.get("bias_substitutions")
+        if subst:
+            parts = [f"{sys_} {obs} <- {used} ({n} sat)" for sys_, items in subst.items() for obs, used, n in items]
+            lines.append("  bias substitutions (lenient matching): " + ", ".join(parts))
         if reference is not None:
             ref = np.asarray(reference, dtype=float)
             rl, ro, _ = ecef_to_geodetic(ref)

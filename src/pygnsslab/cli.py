@@ -181,6 +181,7 @@ def cmd_ppp(args) -> int:
     cfg = PPPConfig(
         systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
         estimate_gradients=args.gradients, smoothing=args.smoothing, ambiguity_resolution=args.ar,
+        osb_matching=args.osb_matching,
     )
     target = args.target
     if Path(target).exists():
@@ -368,6 +369,9 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--erp", nargs="+", help="Earth rotation parameter file(s)")
     q.add_argument("--ar", action="store_true",
                    help="resolve the integer ambiguities (needs satellite phase biases, e.g. CODE final products)")
+    q.add_argument("--osb-matching", default="lenient", choices=("lenient", "strict"),
+                   help="match observed signals to the satellite biases exactly (strict) or fall back to the bias "
+                        "of another tracking mode of the same band / signal (lenient, default)")
     q.add_argument("--attitude", nargs="+", help="satellite attitude file(s) (ORBEX)")
     q.add_argument("--sat-antex", help="ANTEX file for the satellite antennas (the version the products refer to)")
     q.add_argument("--blq", help="ocean loading coefficients (BLQ)")

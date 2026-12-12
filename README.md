@@ -132,6 +132,13 @@ phase observations:
   atmosphere with Niell mapping when the GPT2w grid is not available), solid
   Earth tides, pole tide, ocean tide loading (from a BLQ file), satellite code
   biases (OSB or DSB) and phase biases (OSB)
+* **lenient signal matching** (default): when the bias product lacks the
+  exact signal a receiver tracked, the phase bias of another tracking mode of
+  the same band, or the code bias of another component of the same signal
+  (data/pilot/combined), is used, and the tracking modes the product has
+  biases for are preferred; every substitution is reported
+  (`PPPConfig(osb_matching="strict")` restores exact matching, see the
+  [guide](docs/guide.md#signal-matching-when-the-product-lacks-the-tracked-signal))
 
 **Relative positioning** — baseline between a rover and a base station with
 known coordinates, from the between-receiver differences of dual-frequency
@@ -342,6 +349,24 @@ offsets of the ANTEX version the products were computed with (the offsets of
 G28 were changed by 27 mm in the meantime, a quarter of a narrow-lane cycle);
 and rejecting partial fixes that leave the position essentially float.
 
+**Products with incomplete biases (lenient signal matching).** Many
+analysis centres publish phase biases for a subset of the tracking modes
+(NRCan GPS `L1W`/`L2W` only; JAXA and GFZ no Galileo `C1X`/`C5X`), so with
+exact matching their products fix nothing at receivers that track other
+modes. 2026-10-12, WTZR, ALIC, UNB3, two 6 h kinematic sessions each,
+forward filter, 2-minute arcs:
+
+| product | constellations | fix rate, strict | fix rate, lenient | fixed H / U RMS [cm] |
+|---|---|---:|---:|---|
+| CODE `COD0OPSFIN` | GE | 96.6 % | 96.6 % (identical) | 1.0 / 2.2 |
+| NRCan `EMR0OPSFIN` | G | 0.0 % | 88.9 % | 1.2 / 2.5 |
+| JAXA `JAX0MGXFIN` | GE | 61.2 % | 96.0 % | 1.1 / 2.4 |
+| GFZ `GFZ0MGXRAP` | GE | 60.8 % | 91.0 % | 1.0 / 2.2 |
+
+The GFZ attitude files (ORBEX with an empty `FRAME_TYPE`) were rejected
+before; they are now read as Earth-fixed and checked against the orbit
+(details in the [guide](docs/guide.md#attitude-files-orbex-without-a-frame-type)).
+
 **Baselines.** Pairs of stations with coordinates in the CODE solution of
 2024-04-09, 24 hours at 30 s, broadcast ephemerides
 (`pygnsslab relative ROVER BASE --date 2024-04-09 --systems GE --compare`).
@@ -519,6 +544,14 @@ values.
   products (GPS+Galileo+BeiDou-3), 5 % with the CODE ones (GPS). With the
   CODE products of 2025-11-27 the Galileo ambiguities are fixed to wrong
   integers (13 cm in height at JOZE); with the Wuhan products they are not.
+* Lenient signal matching assumes, as the analysis centres' conventions
+  do, that all tracking modes of a band share the phase bias and that the
+  data, pilot and combined channels of a signal share the code bias; a
+  product that breaks this would make the substituted satellites fix wrongly
+  or not at all (`osb_matching="strict"` to check). A code observation
+  of a signal the product has no OSB for (e.g. GPS `C1C` with `C1W` biases
+  only) is never corrected with another signal's bias. ORBEX files with
+  inertial (ECI) quaternions are not supported.
 * NOAA/UNAVCO/other regional archives are not included.
 
 ## Tests

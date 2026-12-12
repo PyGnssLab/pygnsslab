@@ -63,7 +63,8 @@ from ..models.satellite import nadir_angle, nominal_attitude, phase_windup, sagn
 from ..orbits.sunmoon import sun_moon_ecef
 from ..preprocess.cycle_slip import SlipConfig, detect_clock_jumps, detect_cycle_slips, repair_clock_jumps
 from .ambiguity import ARConfig, Resolver
-from .observables import SystemSignals, select_signals
+from ..io.bias import MATCHING_MODES
+from .observables import SubstitutionLog, SystemSignals, bias_priority, select_signals
 from .ppp import _code_position, _reset, _thin
 from .solution import PositionSolution
 from .spp import SPPConfig, spp
@@ -131,6 +132,9 @@ class UCPPPConfig:
     # ---- ambiguity resolution ---------------------------------------------
     ambiguity_resolution: bool = True
     ar: ARConfig = field(default_factory=lambda: ARConfig(min_arc_time=120.0))
+    #: matching of the observed signals to the satellite biases, as
+    #: :attr:`pygnsslab.positioning.ppp.PPPConfig.osb_matching`
+    osb_matching: str = "lenient"
 
     # ---- quality control --------------------------------------------------
     repair_clock_jumps: bool = True
@@ -157,6 +161,7 @@ class _USys:
         self.code_ok = np.zeros((sig.n_sats, self.nb), dtype=bool)
         self.phase_ok = np.zeros((sig.n_sats, self.nb), dtype=bool)
         self.code_bias = np.zeros((sig.n_sats, self.nb))
+        self.phase_osb_name = np.full((sig.n_sats, self.nb), "", dtype="U3")   # code of the phase OSB used
         self.sat_pco = np.zeros((sig.n_sats, self.nb, 3))
         self.sat_ant: List[Optional[object]] = [None] * sig.n_sats
         self.rcv_pco_enu = np.zeros((self.nb, 3))
@@ -164,13 +169,13 @@ class _USys:
         self.usable = None                  # (n_ep, n_sats, nb)
 
 
-def _select(obs: ObsData, system: str, bands: Sequence[str]) -> Optional[SystemSignals]:
+def _select(obs: ObsData, system: str, bands: Sequence[str], priority=None) -> Optional[SystemSignals]:
     """Signals of up to three bands; bands without data are dropped (the
     first two are required)."""
     use = [b for b in bands if select_signals(obs, system, (b,), require_phase=True) is not None]
     if len(use) < 2 or use[0] != bands[0] or use[1] != bands[1]:
         return None
-    return select_signals(obs, system, tuple(use), require_phase=True)
+    return select_signals(obs, system, tuple(use), require_phase=True, priority=priority)
 
 
 def ppp_uc(
@@ -190,7 +195,8 @@ def ppp_uc(
     Parameters are those of :func:`.ppp.ppp`; ``ionex`` is a global
     ionosphere map (:class:`~pygnsslab.io.ionex.Ionex`) used to constrain
     the slant delays.  ``bias`` must hold observable-specific code and
-    phase biases of all frequencies used.
+    phase biases of all frequencies used; missing tracking modes are
+    substituted as set by ``config.osb_matching`` (``info["bias_substitutions"]``).
 
     Returns a :class:`~pygnsslab.positioning.solution.PositionSolution`;
     with ambiguity resolution ``extra["fixed"]`` marks the fixed epochs and
@@ -199,11 +205,14 @@ def ppp_uc(
     cfg = config or UCPPPConfig()
     if cfg.mode not in ("static", "kinematic"):
         raise ValueError("mode must be 'static' or 'kinematic'")
+    if cfg.osb_matching not in MATCHING_MODES:
+        raise ValueError(f"osb_matching must be one of {MATCHING_MODES}")
     if cfg.interval:
         obs = obs.select(interval=cfg.interval)
     n_ep = obs.n_epochs
     sol = PositionSolution(obs.epochs, "ppp-uc-" + cfg.mode)
-    sol.info.update({"mode": cfg.mode, "systems": "", "ionosphere_map": ionex is not None})
+    sol.info.update({"mode": cfg.mode, "systems": "", "ionosphere_map": ionex is not None,
+                     "osb_matching": cfg.osb_matching})
     if n_ep == 0:
         return sol
     t_first = obs.epochs[0]
@@ -215,7 +224,7 @@ def ppp_uc(
         bands = tuple(cfg.bands.get(system, DEFAULT_BANDS.get(system, ())))[: max(2, cfg.frequencies)]
         if len(bands) < 2:
             continue
-        sig = _select(obs, system, bands)
+        sig = _select(obs, system, bands, bias_priority(bias, system, cfg.osb_matching))
         if sig is None:
             continue
         keep = np.array([
@@ -261,6 +270,7 @@ def ppp_uc(
     sol.info["signals"] = {s.system: sorted({tuple(str(v) for v in row) for row in s.sig.phase_names}) for s in systems}
 
     # ---- satellite biases ------------------------------------------------------
+    subst = SubstitutionLog()
     for sy in systems:
         for j, sat in enumerate(sy.sig.sats):
             for b in range(sy.nb):
@@ -269,11 +279,18 @@ def ppp_uc(
                 if bias is None:
                     sy.code_ok[j, b] = bool(cname)
                     continue
-                cb = bias.code_osb(str(sat), cname, t_first) if cname else None
+                cb, cused = bias.find_code_osb(str(sat), cname, t_first, cfg.osb_matching) if cname else (None, None)
                 if cb is not None:
                     sy.code_bias[j, b] = cb
                     sy.code_ok[j, b] = True
-                sy.phase_ok[j, b] = bool(pname) and bias.phase_osb(str(sat), pname, t_first) is not None
+                    subst.add(str(sat), cname, cused)
+                pb, pused = bias.find_phase_osb(str(sat), pname, t_first, cfg.osb_matching) if pname else (None, None)
+                if pb is not None:
+                    sy.phase_ok[j, b] = True
+                    sy.phase_osb_name[j, b] = pused
+                    subst.add(str(sat), pname, pused)
+    if bias is not None:
+        sol.info["bias_substitutions"] = subst.summary()
 
     def phase_biases(sy: _USys, j: np.ndarray, t) -> np.ndarray:
         out = np.zeros((j.size, sy.nb))
@@ -282,7 +299,8 @@ def ppp_uc(
         for ii, jj in enumerate(j):
             for b in range(sy.nb):
                 if sy.phase_ok[jj, b]:
-                    v = bias.phase_osb(str(sy.sig.sats[jj]), str(sy.sig.phase_names[jj, b]), t)
+                    # the code resolved once at the start (exact or substitute)
+                    v = bias.phase_osb(str(sy.sig.sats[jj]), str(sy.phase_osb_name[jj, b]), t)
                     out[ii, b] = v if v is not None else 0.0
         return out
 

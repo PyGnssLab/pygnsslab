@@ -63,6 +63,7 @@ def load_products(
     erp: Union[PathLike, Sequence[PathLike], None] = None,
     attitude: Union[PathLike, Sequence[PathLike], None] = None,
     satellite_antex: Optional[PathLike] = None,
+    check_attitude: bool = True,
 ) -> Products:
     """Read precise products from files.
 
@@ -71,6 +72,13 @@ def load_products(
     file from which the satellite antennas are taken instead of ``antex``
     (the version the products were computed with, see
     :meth:`pygnsslab.download.Downloader.antex`).
+
+    With ``check_attitude`` the attitude quaternions are compared with the
+    orbit (:meth:`pygnsslab.io.orbex.Orbex.nadir_misalignment`): if the
+    body +z axis does not point to the Earth (median misalignment above
+    10 degrees) the file was misread, a warning is issued and the nominal
+    attitude is used instead (``files["attitude_rejected"]`` holds the
+    angle).
     """
     orbit = read_sp3(*_as_list(sp3))
     clock = read_rinex_clk(*_as_list(clk)) if _as_list(clk) else None
@@ -83,6 +91,16 @@ def load_products(
         from .io.orbex import read_orbex
 
         att = read_orbex(*_as_list(attitude))
+    rejected = None
+    if att is not None and check_attitude:
+        angle = att.nadir_misalignment(orbit)
+        if np.isfinite(angle) and angle > 10.0:
+            warnings.warn(
+                f"attitude quaternions do not point the satellites to the Earth "
+                f"(median misalignment {angle:.1f} deg); using the nominal attitude",
+                stacklevel=2,
+            )
+            att, rejected = None, angle
     return Products(
         ephemeris=PreciseEphemeris(orbit, clock),
         antex=atx,
@@ -92,6 +110,7 @@ def load_products(
         files={
             "sp3": _as_list(sp3), "clk": _as_list(clk), "antex": antex, "bias": _as_list(bias),
             "erp": _as_list(erp), "attitude": _as_list(attitude), "satellite_antex": satellite_antex,
+            **({"attitude_rejected": rejected} if rejected is not None else {}),
         },
     )
 
