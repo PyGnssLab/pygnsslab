@@ -251,7 +251,11 @@ The fields of `PPPConfig` with their defaults:
 | `interval` | None | decimate the observations [s] |
 | `bands` | {} | band pair per constellation, e.g. `{"E": ("1", "7")}` |
 | `exclude_satellites` | () | satellites not to use, e.g. `("C05",)` |
-| `beidou2` | False | also use BeiDou-2 (C01-C18); only BeiDou-3 by default |
+| `beidou2` | False | also use BeiDou-2; only BeiDou-3 by default (see [BeiDou-2 in PPP](beidou.md)) |
+| `beidou2_isb` | True | with `beidou2`: own inter-system bias for BeiDou-2 (clock group `"C2"`) |
+| `beidou2_code_correction` | True | with `beidou2`: Wanninger & Beer correction of the BeiDou-2 IGSO/MEO code |
+| `beidou2_ambiguity_resolution` | False | with `beidou2`: also fix the BeiDou-2 ambiguities |
+| `exclude_geo` | False | leave out the geostationary satellites (BeiDou-2 and BeiDou-3) |
 | `code_sigma`, `phase_sigma` | 0.30, 0.003 | metres, per frequency at zenith |
 | `code_factor`, `phase_factor` | R: 5 / 1.5, C: 1.5 / 1.5 | extra factors per constellation |
 | `kinematic_noise` | None | position random walk [m/√s]; None = no dynamics |

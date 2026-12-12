@@ -6,7 +6,8 @@ epoch by epoch in an extended Kalman filter.  Estimated parameters:
 * receiver position (constant in static mode, re-initialised every epoch
   or random walk in kinematic mode),
 * receiver clock (white noise) and one inter-system bias per additional
-  constellation (random walk),
+  constellation (random walk); BeiDou-2, when used, gets an inter-system
+  bias of its own (``beidou2_isb``, see :mod:`..models.beidou`),
 * zenith wet delay (random walk) and optionally horizontal gradients,
 * one float ambiguity per satellite arc.
 
@@ -39,6 +40,7 @@ from ..io.antex import Antex
 from ..io.bias import BiasData
 from ..io.erp import ERP
 from ..io.rinex_obs import ObsData
+from ..models import beidou
 from ..models import tides
 from ..models import troposphere as tropo
 from ..models.gpt import GPT2w, askne_nordius_zwd, vmf1_mapping
@@ -81,10 +83,28 @@ class PPPConfig:
     bands: Dict[str, Sequence[str]] = field(default_factory=dict)
     #: satellites not to use (e.g. ``("C05", "G18")``)
     exclude_satellites: Sequence[str] = ()
-    #: use the BeiDou-2 satellites (C01-C18); their orbits, clocks and code
-    #: biases (satellite-induced variations) are much weaker than those of
-    #: BeiDou-3 and degrade the solution, so only BeiDou-3 is used by default
+    #: use the BeiDou-2 satellites.  Off by default: their orbits and clocks
+    #: are less accurate than those of BeiDou-3, and the clocks of some
+    #: products have a different code datum (see ``beidou2_isb``).  The
+    #: generation of a satellite is taken from the ANTEX file
+    #: (:mod:`pygnsslab.models.beidou`), see ``docs/beidou.md``
     beidou2: bool = False
+    #: with ``beidou2``: estimate a separate inter-system bias for BeiDou-2,
+    #: i.e. treat BeiDou-2 and BeiDou-3 as two constellations for the
+    #: receiver clock (needed with the Wuhan ``WUM`` products, whose
+    #: BeiDou-2 clocks are ~15 m off in the code datum)
+    beidou2_isb: bool = True
+    #: with ``beidou2``: correct the satellite-induced code variations of
+    #: the BeiDou-2 IGSO and MEO satellites (Wanninger and Beer 2015)
+    beidou2_code_correction: bool = True
+    #: with ``beidou2`` and ``ambiguity_resolution``: also fix the BeiDou-2
+    #: ambiguities.  Off by default: BeiDou-2 then improves the float
+    #: solution only, which on the test data gave the higher fix rate
+    beidou2_ambiguity_resolution: bool = False
+    #: do not use geostationary satellites (BeiDou-2 and BeiDou-3 GEO); their
+    #: orbits are the least accurate and their multipath does not average
+    #: out because the geometry hardly changes
+    exclude_geo: bool = False
 
     # ---- stochastic model -------------------------------------------------
     #: standard deviation of an undifferenced code / phase observation [m];
@@ -173,6 +193,40 @@ class _Sys:
         self.sat_ant: List[Optional[object]] = [None] * sig.n_sats
         self.rcv_pco_enu = np.zeros((2, 3))               # receiver PCO per frequency (E, N, U)
         self.freq_codes = tuple(f"{sig.system}{int(b):02d}" for b in sig.bands)
+        # BeiDou-2 satellites: own clock group (inter-system bias) and orbit
+        # type for the satellite-induced code variations ("I", "M" or "")
+        self.bds2 = np.zeros(sig.n_sats, dtype=bool)
+        self.wb_orbit = np.full(sig.n_sats, "", dtype="<U1")
+
+
+def _beidou_wanted(b, use_bds2: bool, exclude_geo: bool) -> bool:
+    """Whether a satellite passes the BeiDou-2 and GEO selection."""
+    if b is None:
+        return True
+    if b.generation == 2 and not use_bds2:
+        return False
+    return not (exclude_geo and b.is_geo)
+
+
+def _clock_groups(systems, separate_bds2: bool):
+    """Receiver clock groups: one per constellation, plus BeiDou-2.
+
+    Returns the group names (``"G"``, ``"E"``, ``"C"``, ``"C2"`` ...) and the
+    group of every satellite (global satellite index).  Group 0 carries the
+    receiver clock, the others an inter-system bias relative to it.
+    """
+    names = [sy.system for sy in systems]
+    n_sat = sum(sy.sig.n_sats for sy in systems)
+    grp = np.zeros(n_sat, dtype=int)
+    for isys, sy in enumerate(systems):
+        grp[sy.offset: sy.offset + sy.sig.n_sats] = isys
+        if separate_bds2 and sy.bds2.any():
+            if sy.bds2.all():
+                names[isys] = sy.system + "2"
+            else:
+                names.append(sy.system + "2")
+                grp[sy.offset + np.where(sy.bds2)[0]] = len(names) - 1
+    return names, grp
 
 
 def _append_copy(x: np.ndarray, p: np.ndarray, i: int):
@@ -261,10 +315,11 @@ def ppp(
         sig = select_signals(obs, system, cfg.bands.get(system), require_phase=True)
         if sig is None or len(sig.bands) < 2:
             continue
+        bds = [beidou.classify(str(s_), antex, t_first) if system == "C" else None for s_ in sig.sats]
         keep = np.array([
             ephemeris.has(str(s)) and str(s) not in cfg.exclude_satellites
-            and (cfg.beidou2 or system != "C" or int(str(s)[1:]) > 18)
-            for s in sig.sats
+            and _beidou_wanted(b, cfg.beidou2, cfg.exclude_geo)
+            for s, b in zip(sig.sats, bds)
         ])
         if not keep.any():
             continue
@@ -273,7 +328,13 @@ def ppp(
                 sig.system, sig.sats[keep], sig.bands, sig.freq[keep], sig.code_names[keep],
                 sig.phase_names[keep], sig.code[:, keep], sig.phase[:, keep], sig.lli[:, keep], sig.snr[:, keep],
             )
-        systems.append(_Sys(sig, offset))
+        sy = _Sys(sig, offset)
+        if system == "C":
+            for j, b in enumerate(b_ for b_, k_ in zip(bds, keep) if k_):
+                sy.bds2[j] = b.generation == 2
+                if sy.bds2[j] and cfg.beidou2_code_correction and b.orbit in ("I", "M"):
+                    sy.wb_orbit[j] = b.orbit
+        systems.append(sy)
         offset += sig.n_sats
     # millisecond clock jumps applied to the codes or the phases only: found
     # from all satellites together, repaired on the phases
@@ -328,7 +389,7 @@ def ppp(
                         if d is not None:
                             sy.code_bias[j, ib] = d
                 # "no phase bias, no ambiguity resolution"
-                sy.ar_ok[j] = n_osb == 4
+                sy.ar_ok[j] = n_osb == 4 and (cfg.beidou2_ambiguity_resolution or not sy.bds2[j])
 
     # ---- antennas -----------------------------------------------------------
     rcv_ant = None
@@ -365,10 +426,13 @@ def ppp(
         raise ValueError("no a priori position available (SPP failed and the RINEX header has none)")
 
     # ---- state vector -------------------------------------------------------
-    nsys = len(systems)
+    # receiver clock groups: the constellations, BeiDou-2 separately if asked
+    grp_names, sat_grp = _clock_groups(systems, cfg.beidou2 and cfg.beidou2_isb)
+    ngrp = len(grp_names)
+    sol.info["clock_groups"] = grp_names
     i_clk = 3
-    i_isb = 4                       # nsys - 1 inter-system biases
-    i_zwd = 4 + (nsys - 1)
+    i_isb = 4                       # ngrp - 1 inter-system biases
+    i_zwd = 4 + (ngrp - 1)
     i_grad = i_zwd + 1
     n_fixed = i_grad + (2 if gradients else 0)
     n_state = n_fixed + n_sat_total
@@ -381,8 +445,8 @@ def ppp(
     p[i_zwd, i_zwd] = cfg.zwd_sigma ** 2
     if gradients:
         p[i_grad, i_grad] = p[i_grad + 1, i_grad + 1] = 0.01 ** 2
-    isb_init = np.zeros(nsys, dtype=bool)
-    isb_col = np.array([-1] + [i_isb + i for i in range(nsys - 1)])
+    isb_init = np.zeros(ngrp, dtype=bool)
+    isb_col = np.array([-1] + [i_isb + i for i in range(ngrp - 1)])
     amb_init = np.zeros(n_sat_total, dtype=bool)
     pending = np.ones(n_sat_total, dtype=bool)      # ambiguity must be (re)initialised
     windup_prev = np.full(n_sat_total, np.nan)
@@ -411,10 +475,12 @@ def ppp(
     for sy in systems:
         keys: Dict[tuple, int] = {}
         for j in np.where(sy.ar_ok)[0]:
-            key = tuple(sy.sig.code_names[j]) + tuple(sy.sig.phase_names[j])
+            # BeiDou-2 with its own clock group: also its own AR group
+            gname = grp_names[sat_grp[sy.offset + j]]
+            key = (gname,) + tuple(sy.sig.code_names[j]) + tuple(sy.sig.phase_names[j])
             if key not in keys:
                 keys[key] = len(group_names)
-                group_names.append(sy.system + ":" + "/".join(key))
+                group_names.append(gname + ":" + "/".join(key[1:]))
             amb_group[sy.offset + j] = keys[key]
             amb_lam[sy.offset + j] = sy.lam_nl[j]
             amb_beta[sy.offset + j] = sy.beta[j]
@@ -465,7 +531,7 @@ def ppp(
     elev = np.full((n_ep, n_sat_total), np.nan)
     azim = np.full((n_ep, n_sat_total), np.nan)
     ztd = np.full(n_ep, np.nan)
-    sol.clock = {s.system: np.full(n_ep, np.nan) for s in systems}
+    sol.clock = {name: np.full(n_ep, np.nan) for name in grp_names}
     n_reject = 0
     n_reset = 0
 
@@ -509,6 +575,7 @@ def ppp(
         mwc = np.concatenate(mwc_l) if ar_on else None
         sats = all_sats[g_idx].tolist()
         loc = g_idx - np.array([systems[i].offset for i in isys_a])   # index within the system
+        grp_a = sat_grp[g_idx]                                         # receiver clock group
 
         # ---- satellite states at emission time -----------------------------
         _, clk0 = ephemeris.state(sats, t, -p_if / C)
@@ -593,6 +660,20 @@ def ppp(
                     dant[:, f] -= e_enu[m] @ sy.rcv_pco_enu[f]
                     dant[:, f] += rcv_ant.pcv(sy.freq_codes[f], zen[m], az[m])
             corr[m] += sy.a[j] * dant[:, 0] + sy.b[j] * dant[:, 1]
+            wb = sy.wb_orbit[j] != ""
+            if wb.any():
+                # BeiDou-2 satellite-induced code variations (Wanninger and
+                # Beer 2015), added to the code observations of both bands
+                mi = np.where(m)[0][wb]
+                el_w = el[mi]
+                d1 = np.array([beidou.code_variation_correction(o, sy.sig.bands[0], v)
+                               for o, v in zip(sy.wb_orbit[j[wb]], el_w)])
+                d2 = np.array([beidou.code_variation_correction(o, sy.sig.bands[1], v)
+                               for o, v in zip(sy.wb_orbit[j[wb]], el_w)])
+                p_if[mi] += sy.a[j[wb]] * d1 + sy.b[j[wb]] * d2
+                if ar_on:
+                    f1, f2 = sy.sig.freq[j[wb], 0], sy.sig.freq[j[wb], 1]
+                    mwc[mi] -= (f1 * d1 + f2 * d2) / (f1 + f2)
             if ar_on:
                 # the antenna corrections do not cancel in the Melbourne-
                 # Wuebbena combination; wide-lane cycles from here on
@@ -624,7 +705,7 @@ def ppp(
         if t_prev is not None:
             dtk = float((t - t_prev).astype(np.int64)) / 1e9
             p[i_zwd, i_zwd] += cfg.zwd_noise ** 2 * dtk
-            for i in range(nsys - 1):
+            for i in range(ngrp - 1):
                 p[i_isb + i, i_isb + i] += cfg.isb_noise ** 2 * dtk
             if gradients:
                 p[i_grad, i_grad] += cfg.gradient_noise ** 2 * dtk
@@ -637,15 +718,16 @@ def ppp(
             base = base + mg * (x[i_grad] * np.cos(az) + x[i_grad + 1] * np.sin(az))
         # receiver clock and inter-system biases from the code observations
         pre_code = p_if - base
-        present = np.unique(isys_a[idx])
+        # (clock groups: constellations, BeiDou-2 separately if requested)
+        present = np.unique(grp_a[idx])
         ref_sys = int(present[0])
 
         def code_median(i):
-            return float(np.median(pre_code[idx][isys_a[idx] == i]))
+            return float(np.median(pre_code[idx][grp_a[idx] == i]))
 
         if cfg.mode == "kinematic" and cfg.kinematic_noise is None:
             # position from a code-only least squares around the previous value
-            xr = _code_position(xr, code_median(ref_sys), pre_code, e, idx, isys_a, code_sig)
+            xr = _code_position(xr, code_median(ref_sys), pre_code, e, idx, grp_a, code_sig)
             reset(0, xr[0], cfg.position_sigma ** 2)
             reset(1, xr[1], cfg.position_sigma ** 2)
             reset(2, xr[2], cfg.position_sigma ** 2)
@@ -669,7 +751,7 @@ def ppp(
             if isys != 0 and not isb_init[isys]:
                 reset(isb_col[isys], code_median(isys) - clk, cfg.isb_sigma ** 2)
                 isb_init[isys] = True
-        cols_all = isb_col[isys_a]
+        cols_all = isb_col[grp_a]
         clk_all = x[i_clk] + np.where(cols_all >= 0, x[np.maximum(cols_all, 0)], 0.0)
 
         # ambiguity (re)initialisation
@@ -705,7 +787,7 @@ def ppp(
             sel = np.concatenate([idx[rows_c], idx[rows_p]])
             h[:, 0:3] = -e[sel]
             h[:, i_clk] = 1.0
-            cols = isb_col[isys_a[sel]]
+            cols = isb_col[grp_a[sel]]
             has = cols >= 0
             h[np.where(has)[0], cols[has]] = 1.0
             h[:, i_zwd] = mw[sel]
@@ -796,10 +878,9 @@ def ppp(
             res = resolve(k, x, p, n_fixed + gi, gi, wl_arcs.arc[gi], wl_arcs.current(gi), zhd)
             fix_last = (res.x[:3].copy(), res.cov_position.copy()) if res is not None else None
         reset_now.clear()
-        for isys, sy in enumerate(systems):
-            if (isys_a[idx] == isys).any():
-                c = isb_col[isys]
-                sol.clock[sy.system][k] = x[i_clk] + (x[c] if c >= 0 else 0.0)
+        for ig in present:
+            c = isb_col[ig]
+            sol.clock[grp_names[ig]][k] = x[i_clk] + (x[c] if c >= 0 else 0.0)
         res_code[k, g_idx[sel[:nc]]] = post[:nc]
         res_phase[k, g_idx[sel[nc:]]] = post[nc:]
         elev[k, g_idx[idx]] = el[idx]
@@ -831,7 +912,7 @@ def ppp(
     if smoothed:
         sol.info["forward_xyz"] = sol.xyz.copy()
         wl_arcs.close()
-        names = [s_.system for s_ in systems]
+        names = grp_names
         for k, act, xs, ps, arcs in _rts_smooth(store):
             sol.xyz[k] = xs[:3]
             sol.cov[k] = ps[:3, :3]
