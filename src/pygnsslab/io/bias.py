@@ -234,6 +234,35 @@ class BiasData:
                     return v, alt
         return None, None
 
+    def phase_osb_series(self, sat: str, obs: str, epochs) -> Optional[np.ndarray]:
+        """Phase OSB [m] of ``obs`` (exact name) at each of ``epochs``, for
+        biases that change during the day (published in several time
+        windows, such as the GLONASS biases of
+        :mod:`pygnsslab.positioning.glonass_bias`).
+
+        Returns None if the bias has at most one window.  An epoch outside
+        all windows gets the value of the nearest one.
+        """
+        entries = self.osb.get((sat, obs))
+        if not entries or len(entries) < 2:
+            return None
+        e = sorted(entries, key=lambda v: (v[0] is not None, v[0] if v[0] is not None else 0))
+        t = gtime.to_datetime64(epochs).astype("datetime64[ns]").astype(np.int64)
+        lo = np.array([v[0].astype("datetime64[ns]").astype(np.int64) if v[0] is not None else np.iinfo(np.int64).min
+                       for v in e])
+        hi = np.array([v[1].astype("datetime64[ns]").astype(np.int64) if v[1] is not None else np.iinfo(np.int64).max
+                       for v in e])
+        val = np.array([self._metres(v) for v in e])
+        i = np.clip(np.searchsorted(lo, t, side="right") - 1, 0, len(e) - 1)
+        out = val[i]
+        # epochs in a gap or outside: nearest window
+        gap = (t < lo[i]) | (t >= hi[i])
+        if gap.any():
+            mid = 0.5 * (np.maximum(lo, t.min()).astype(float) + np.minimum(hi, t.max()).astype(float))
+            j = np.argmin(np.abs(t[gap][:, None].astype(float) - mid[None, :]), axis=1)
+            out[gap] = val[j]
+        return out
+
     def code_osb(self, sat: str, obs: str, t=None, matching: str = "strict") -> Optional[float]:
         """Code OSB of a satellite in metres (None if not available).
 

@@ -53,6 +53,7 @@ from ..orbits.sunmoon import sun_moon_ecef
 from ..preprocess.cycle_slip import (
     SlipConfig, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
 )
+from . import glonass as glo
 from .ambiguity import ARConfig, Resolver, WidelaneArcs
 from .observables import SubstitutionLog, SystemSignals, bias_priority, select_signals
 from .solution import PositionSolution
@@ -154,6 +155,36 @@ class PPPConfig:
     #: that are consistent with the clock product (e.g. CODE OSB files)
     ambiguity_resolution: bool = False
     ar: ARConfig = field(default_factory=ARConfig)
+    #: static mode with ambiguity resolution: keep every ambiguity arc
+    #: (GLONASS included) and return, in ``extra["arcs"]``, its float value,
+    #: its value conditioned on the integers fixed at the end of the session
+    #: and its Melbourne-Wuebbena statistics; the input of the estimation of
+    #: GLONASS satellite phase biases (:mod:`.glonass_bias`)
+    record_arcs: bool = False
+    #: with ``ambiguity_resolution``: also fix the GLONASS ambiguities when
+    #: the satellite biases include GLONASS phase biases (the analysis
+    #: centres publish none; :mod:`.glonass_bias` estimates them from a
+    #: network).  GLONASS is fixed after GPS/Galileo/BeiDou, with the
+    #: receiver's channel-dependent wide-lane and narrow-lane biases
+    #: estimated from the data, and the joint solution is only accepted if
+    #: it agrees with the one without GLONASS (``glonass_consistency``)
+    glonass_ar: bool = True
+    #: receiver wide-lane bias rate of GLONASS [wide-lane cycles per
+    #: channel]; ``None`` = estimated (:func:`.glonass.widelane_rate`)
+    glonass_wl_rate: Optional[float] = None
+    #: receiver narrow-lane (ionosphere-free) inter-frequency bias rate
+    #: [m per channel], relative to the reference receivers of the network
+    #: biases (Septentrio: about zero, Leica: about +22 mm); ``None`` =
+    #: estimated (:class:`.glonass.IFBCalibrator`).  A given rate is used
+    #: from the first epoch, and replaced by the estimate if that differs by
+    #: more than 3 mm per channel once accepted
+    glonass_ifb_rate: Optional[float] = None
+    #: GLONASS ambiguity differences used for the rate estimation must be
+    #: known to this standard deviation [m] once the other systems are fixed
+    glonass_calibration_sigma: float = 0.02
+    #: largest normalised distance between the fixed positions with and
+    #: without GLONASS for the former to be accepted
+    glonass_consistency: float = 4.0
     #: how the observed signals are matched to the satellite biases of the
     #: product (:mod:`pygnsslab.io.bias`): ``"lenient"`` prefers the tracking
     #: modes the product has biases for and falls back to the phase bias of
@@ -197,6 +228,7 @@ class _Sys:
         self.k_mw = 2.0 * f1 * f2 / g                     # effect of (d1 - d2) on the MW combination
         self.code_bias = np.zeros(sig.code.shape[1:])     # (n_sats, 2) [m]
         self.phase_bias = np.zeros(sig.code.shape[1:])    # (n_sats, 2) [m]
+        self.phase_bias_t: Optional[np.ndarray] = None    # (n_epochs, n_sats, 2) if time-dependent
         self.ar_ok = np.zeros(sig.n_sats, dtype=bool)     # all biases for integer ambiguities known
         self.sat_pco = np.zeros((sig.n_sats, 2, 3))       # body-frame PCO per frequency
         self.sat_ant: List[Optional[object]] = [None] * sig.n_sats
@@ -236,6 +268,216 @@ def _clock_groups(systems, separate_bds2: bool):
                 names.append(sy.system + "2")
                 grp[sy.offset + np.where(sy.bds2)[0]] = len(names) - 1
     return names, grp
+
+
+def _arc_records(systems, all_sats, gi, arcs, ia, x, res, wl_arcs, amb_lam, amb_beta) -> dict:
+    """Ambiguity arcs of a static session (``PPPConfig.record_arcs``)."""
+    mean, sigma, span = wl_arcs.lookup(gi, arcs)
+    freq = np.concatenate([sy.sig.freq[:, :2] for sy in systems])[gi]
+    sig = [(str(sy.sig.code_names[j, 0]), str(sy.sig.phase_names[j, 0]), str(sy.sig.code_names[j, 1]),
+            str(sy.sig.phase_names[j, 1])) for sy in systems for j in range(sy.sig.n_sats)]
+    out = {
+        "satellite": all_sats[gi].astype(str), "slot": gi, "arc": arcs, "float": x[ia],
+        "fixed": res.x[ia] if res is not None else np.full(gi.size, np.nan),
+        "mw_mean": mean, "mw_sigma": sigma, "mw_span": span, "freq": freq,
+        "signals": [sig[g] for g in gi],
+        "ar_fixed": res is not None,
+        "time": np.array([wl_arcs.times.get((int(i), int(a)), (0, 0)) for i, a in zip(gi, arcs)],
+                         dtype=np.int64).reshape(-1, 2),
+    }
+    # covariance of the GLONASS arcs, conditioned on the fixed integers
+    r = np.array([s.startswith("R") for s in out["satellite"]])
+    out["glonass_cov"] = res.cov(ia[r]) if res is not None and r.any() else None
+    out["glonass_index"] = np.where(r)[0]
+    return out
+
+
+class _GlonassAR:
+    """GLONASS part of PPP ambiguity resolution (``PPPConfig.glonass_ar``).
+
+    Needs satellite phase biases of GLONASS (:mod:`.glonass_bias`).  The
+    GPS/Galileo/BeiDou ambiguities are fixed first (with known receiver
+    rates GLONASS may also be fixed before that, then the joint solution
+    stands on its own ratio test); then, per GLONASS ambiguity group (same
+    signals):
+
+    1. the receiver's wide-lane bias ``offset + rate * k`` is estimated from
+       the Melbourne-Wuebbena means of all arcs seen so far
+       (:func:`.glonass.widelane_rate`) and kept once accepted; it gives the
+       wide-lane integers;
+    2. the narrow-lane inter-frequency bias rate is estimated from the
+       GLONASS ambiguities conditioned on the fixed CDMA integers
+       (:class:`.glonass.IFBCalibrator`, as in the baseline engine), with a
+       datum integer per arc;
+    3. all ambiguities are fixed together; the result replaces the CDMA-only
+       one if it fixes more and its position agrees with it
+       (:func:`.glonass.consistent`).
+    """
+
+    def __init__(self, cfg: "PPPConfig", amb_group, amb_k, amb_lam, amb_beta, wl_arcs: WidelaneArcs,
+                 group_names: List[str], n_ep: int):
+        self.cfg = cfg
+        self.amb_group, self.amb_k, self.amb_lam, self.amb_beta = amb_group, amb_k, amb_lam, amb_beta
+        self.wl_arcs = wl_arcs
+        self.is_fdma = np.isfinite(amb_k)
+        self.groups = sorted({int(g) for g in amb_group[self.is_fdma & (amb_group >= 0)]})
+        self.names = {g: group_names[g] for g in self.groups}
+        self.wl: Dict[int, Optional[glo.WidelaneRate]] = {g: None for g in self.groups}
+        self.wl_last: Dict[int, Optional[glo.WidelaneRate]] = {g: None for g in self.groups}
+        given = cfg.glonass_ifb_rate
+        self.rate = {g: (float(given) if given is not None else np.nan) for g in self.groups}
+        self.source = {g: ("given" if given is not None else "estimate") for g in self.groups}
+        # the rate is estimated also when one is given: a given rate that
+        # the data clearly contradict (another bias file datum, a firmware
+        # change) is replaced by the estimate
+        self.cal = {g: glo.IFBCalibrator(float(np.median(amb_lam[amb_group == g]))) for g in self.groups}
+        self.n0: Dict[tuple, float] = {}
+        self.resolver = Resolver(cfg.ar, static=cfg.mode == "static")
+        self.fixed_epochs = np.zeros(n_ep, dtype=bool)
+        self.final_fixed = False
+        self.rejected = 0
+
+    def _qualifies(self, sigma, duration) -> np.ndarray:
+        ar = self.cfg.ar
+        return (np.asarray(sigma) <= ar.wl_max_sigma) & (np.asarray(duration) >= ar.min_arc_time)
+
+    def _widelane(self, g: int, gi, arcs, stats) -> Optional[glo.WidelaneRate]:
+        """Receiver wide-lane bias of group ``g`` (kept once accepted)."""
+        if self.wl[g] is not None:
+            return self.wl[g]
+        mean, sig, ks = [], [], []
+        seen = set()
+        for (slot, a), (mu, sg, span) in self.wl_arcs.finished.items():
+            if self.amb_group[slot] == g and np.isfinite(mu) and self._qualifies(sg, span):
+                mean.append(mu)
+                sig.append(sg)
+                ks.append(self.amb_k[slot])
+                seen.add((slot, a))
+        m = np.where(self.amb_group[gi] == g)[0]
+        q = self._qualifies(stats[1][m], stats[2][m]) & np.isfinite(stats[0][m])
+        for i in m[q]:
+            if (int(gi[i]), int(arcs[i])) not in seen:
+                mean.append(stats[0][i])
+                sig.append(stats[1][i])
+                ks.append(self.amb_k[gi[i]])
+        est = glo.widelane_rate(np.array(mean), np.array(sig), np.array(ks), rate=self.cfg.glonass_wl_rate)
+        self.wl_last[g] = est
+        if est is not None and est.accepted and est.arcs >= 8:
+            self.wl[g] = est
+        return est if est is not None and est.accepted else None
+
+    def _calibrate(self, res, ia, gi, sel, v, n0, t_ns: int) -> None:
+        cfg = self.cfg
+        for g, cal in self.cal.items():
+            m = np.where(sel & (self.amb_group[gi] == g))[0]
+            if m.size < 3:
+                continue
+            q = res.cov(ia[m])
+            d = np.diag(q)
+            dv = d[:, None] + d[None, :] - 2.0 * q
+            r = int(np.argmin(np.median(dv, axis=1)))
+            keep = np.sqrt(np.maximum(dv[r], 0.0)) <= cfg.glonass_calibration_sigma
+            keep[r] = True
+            r = int(np.sum(keep[:r]))
+            m = m[keep]
+            if m.size < 3:
+                continue
+            others = np.arange(m.size) != r
+            i_o, i_r = m[others], m[r]
+            lam_i, lam_r = self.amb_lam[gi[i_o]], self.amb_lam[gi[i_r]]
+            a0 = ((v[i_o] - lam_i * n0[i_o]) - (v[i_r] - lam_r * n0[i_r])) / lam_i
+            cal.add(a0, self.amb_k[gi[i_o]] - self.amb_k[gi[i_r]], lam_i, t_ns)
+            est = cal.estimate()
+            if est is not None and est.accepted:
+                if self.source[g] == "estimate":
+                    self.rate[g] = round(est.rate, 4)
+                elif abs(est.rate - self.rate[g]) > 0.003:
+                    self.rate[g] = round(est.rate, 4)
+                    self.source[g] = "given, replaced by the estimate"
+
+    def fix(self, k, xk, pk, res, ia, gi, arcs, stats, t_ns):
+        """Fixed solution with GLONASS, or ``res`` (CDMA only) if GLONASS
+        cannot be fixed or disagrees.  ``k`` is None for the final static
+        solution (no calibration)."""
+        cfg = self.cfg
+        grp = self.amb_group[gi]
+        f = self.is_fdma[gi] & (grp >= 0)
+        if not f.any():
+            return res
+        if res is None and not any(np.isfinite(self.rate[g]) and self.wl[g] is not None for g in self.groups):
+            return None
+        nwl = np.full(gi.size, np.nan)
+        ok_stats = self._qualifies(stats[1], stats[2]) & np.isfinite(stats[0])
+        for g in self.groups:
+            m = f & (grp == g) & ok_stats
+            if not m.any():
+                continue
+            wl = self._widelane(g, gi, arcs, stats)
+            if wl is not None:
+                nwl[m] = wl.integers(stats[0][m], self.amb_k[gi[m]], cfg.ar.wl_tolerance)
+        sel = f & np.isfinite(nwl)
+        if sel.sum() < 2:
+            return res
+        v = np.full(gi.size, np.nan)
+        xs = res.x if res is not None else xk
+        v[sel] = xs[ia[sel]] - self.amb_beta[gi[sel]] * nwl[sel]
+        n0 = np.full(gi.size, np.nan)
+        for i in np.where(sel)[0]:
+            key = (int(gi[i]), int(arcs[i]), int(nwl[i]))
+            if key not in self.n0:
+                self.n0[key] = float(np.round(v[i] / self.amb_lam[gi[i]]))
+            n0[i] = self.n0[key]
+        if k is not None and self.cal and res is not None:
+            self._calibrate(res, ia, gi, sel, v, n0, t_ns)
+        rate = np.array([self.rate.get(int(g), np.nan) for g in grp])
+        use = ((grp >= 0) & ~f) | (sel & np.isfinite(rate))
+        if (use & f).sum() < 2:
+            return res
+        channel = np.where(f, self.amb_k[gi], np.nan)
+        u = np.where(use)[0]
+        res_all = self.resolver.fix(
+            xk, pk, ia[u], gi[u], arcs[u], grp[u], stats[0][u], stats[1][u], stats[2][u],
+            self.amb_lam[gi[u]], self.amb_beta[gi[u]], fdma=(channel[u], nwl[u], n0[u], rate[u]),
+        )
+        if res_all is None:
+            return res
+        if res is not None and res_all.n_fixed <= res.n_fixed:
+            return res
+        # without a CDMA-only solution (too few GPS/Galileo/BeiDou integers
+        # yet) the joint one stands on its own validation (ratio test)
+        if res is not None and not glo.consistent(res_all, res, cfg.glonass_consistency):
+            if k is not None:
+                self.rejected += 1
+            return res
+        if k is not None:
+            self.fixed_epochs[k] = True
+        else:
+            self.final_fixed = True
+        return res_all
+
+    def report(self) -> Dict[str, dict]:
+        """Receiver biases found, per GLONASS ambiguity group."""
+        out = {}
+        for g in self.groups:
+            wl = self.wl[g] or self.wl_last[g]
+            d = {
+                "wl_rate": wl.rate if wl is not None else None,
+                "wl_offset": wl.offset if wl is not None else None,
+                "wl_rms": wl.rms if wl is not None else None,
+                "wl_contrast": wl.contrast if wl is not None else None,
+                "wl_arcs": wl.arcs if wl is not None else 0,
+                "wl_accepted": self.wl[g] is not None,
+                "rate": None if not np.isfinite(self.rate[g]) else float(self.rate[g]),
+                "source": self.source[g],
+                "final_fixed": self.final_fixed,
+            }
+            if g in self.cal:
+                est = self.cal[g].estimate()
+                if est is not None:
+                    d.update(estimate=float(est.rate), rms=float(est.rms), contrast=float(est.contrast),
+                             epochs=int(est.epochs), span=float(est.span), accepted=bool(est.accepted))
+            out[self.names[g]] = d
+        return out
 
 
 def _append_copy(x: np.ndarray, p: np.ndarray, i: int):
@@ -396,6 +638,14 @@ def ppp(
                         sy.phase_bias[j, ib] = posb
                         n_osb += 1
                         subst.add(str(sat), pname, pused)
+                        if sy.system == "R":
+                            # GLONASS biases of a network estimate change
+                            # during the day (:mod:`.glonass_bias`)
+                            series = bias.phase_osb_series(str(sat), pused, obs.epochs)
+                            if series is not None:
+                                if sy.phase_bias_t is None:
+                                    sy.phase_bias_t = np.repeat(sy.phase_bias[None], n_ep, axis=0)
+                                sy.phase_bias_t[:, j, ib] = series
                     name = str(sy.sig.code_names[j, ib])
                     if not name:
                         continue
@@ -494,9 +744,12 @@ def ppp(
     amb_group = np.full(n_sat_total, -1)
     amb_lam = np.zeros(n_sat_total)
     amb_beta = np.zeros(n_sat_total)
+    amb_k = np.full(n_sat_total, np.nan)            # GLONASS channel number (FDMA candidates)
     group_names: List[str] = []
     for sy in systems:
         keys: Dict[tuple, int] = {}
+        if sy.system == "R" and not (cfg.glonass_ar and all(glo.is_fdma("R", b) for b in sy.sig.bands[:2])):
+            continue
         for j in np.where(sy.ar_ok)[0]:
             # BeiDou-2 with its own clock group: also its own AR group
             gname = grp_names[sat_grp[sy.offset + j]]
@@ -507,9 +760,15 @@ def ppp(
             amb_group[sy.offset + j] = keys[key]
             amb_lam[sy.offset + j] = sy.lam_nl[j]
             amb_beta[sy.offset + j] = sy.beta[j]
-    ar_on = bool(cfg.ambiguity_resolution and (amb_group >= 0).sum() >= cfg.ar.min_fixed + 1)
+            if sy.system == "R":
+                amb_k[sy.offset + j] = glo.channel_numbers(sy.sig.freq[j, 0], sy.sig.bands[0])
+    is_fdma = np.isfinite(amb_k)
+    # GLONASS is fixed only after the CDMA systems: those decide whether AR runs
+    ar_on = bool(cfg.ambiguity_resolution and ((amb_group >= 0) & ~is_fdma).sum() >= cfg.ar.min_fixed + 1)
     wl_arcs = WidelaneArcs(n_sat_total, cfg.ar)
     resolver = Resolver(cfg.ar, static=cfg.mode == "static")
+    glonass = _GlonassAR(cfg, amb_group, amb_k, amb_lam, amb_beta, wl_arcs, group_names, n_ep) if (
+        ar_on and is_fdma.any()) else None
     fix_xyz = np.full((n_ep, 3), np.nan)
     fix_cov = np.full((n_ep, 3, 3), np.nan)
     fix_ztd = np.full(n_ep, np.nan)
@@ -525,20 +784,23 @@ def ppp(
     done_arc: List[int] = []                          # its arc number
 
     def worth_keeping(gi: int) -> bool:
-        if not keep_arcs or amb_group[gi] < 0 or len(done_gi) >= cfg.ar.max_finished_arcs:
+        if not keep_arcs or len(done_gi) >= cfg.ar.max_finished_arcs:
+            return False
+        if amb_group[gi] < 0 and not (cfg.record_arcs and all_sats[gi].startswith("R")):
             return False
         _, sig, span = wl_arcs.current(np.array([gi]))
         return bool(span[0] >= cfg.ar.min_arc_time and sig[0] <= cfg.ar.wl_max_sigma)
 
     def resolve(k, xk, pk, ia, gi, arcs, stats, zhd):
         """Fixed solution of epoch ``k`` from the float state ``xk, pk``."""
-        m = amb_group[gi] >= 0
-        if m.sum() <= cfg.ar.min_fixed:
-            return None
+        m = (amb_group[gi] >= 0) & ~is_fdma[gi]
         res = resolver.fix(
             xk, pk, ia[m], gi[m], arcs[m], amb_group[gi[m]],
             stats[0][m], stats[1][m], stats[2][m], amb_lam[gi[m]], amb_beta[gi[m]],
-        )
+        ) if m.sum() > cfg.ar.min_fixed else None
+        if glonass is not None:
+            t_ns = int(obs.epochs[k].astype("datetime64[ns]").astype(np.int64))
+            res = glonass.fix(k, xk, pk, res, ia, gi, arcs, stats, t_ns)
         if res is None:
             return None
         fix_xyz[k] = res.x[:3]
@@ -577,7 +839,7 @@ def ppp(
             if ok.size == 0:
                 continue
             code = sy.sig.code[k, ok] - sy.code_bias[ok]
-            phase = sy.sig.phase[k, ok] - sy.phase_bias[ok]
+            phase = sy.sig.phase[k, ok] - (sy.phase_bias[ok] if sy.phase_bias_t is None else sy.phase_bias_t[k, ok])
             p_if.append(sy.a[ok] * code[:, 0] + sy.b[ok] * code[:, 1])
             l_if.append(sy.a[ok] * phase[:, 0] + sy.b[ok] * phase[:, 1])
             if ar_on:
@@ -917,14 +1179,18 @@ def ppp(
         gi = np.concatenate([cur, np.array(done_gi, dtype=int)])
         arcs = np.concatenate([wl_arcs.arc[cur], np.array(done_arc, dtype=int)])
         ia = np.concatenate([n_fixed + cur, n_state + np.arange(len(done_gi))])
-        m = amb_group[gi] >= 0
+        m = (amb_group[gi] >= 0) & ~is_fdma[gi]
         res = resolver.fix(
             x, p, ia[m], gi[m], arcs[m], amb_group[gi[m]], *wl_arcs.lookup(gi[m], arcs[m]),
             amb_lam[gi[m]], amb_beta[gi[m]],
         ) if m.sum() > cfg.ar.min_fixed else None
+        if glonass is not None:
+            res = glonass.fix(None, x, p, res, ia, gi, arcs, wl_arcs.lookup(gi, arcs), None)
         if res is not None:
             fix_last = (res.x[:3].copy(), res.cov_position.copy())
             sol.info["final_ambiguities"] = {"fixed": res.n_fixed, "candidates": res.n_candidates, "ratio": res.ratio}
+        if cfg.record_arcs:
+            sol.extra["arcs"] = _arc_records(systems, all_sats, gi, arcs, ia, x, res, wl_arcs, amb_lam, amb_beta)
     smoothed = bool(smoothing and len(store) > 1)
     if smoothed:
         sol.info["forward_xyz"] = sol.xyz.copy()
@@ -967,8 +1233,12 @@ def ppp(
             "fixed_epochs": int(fixed.sum()),
             "fix_rate": float(fixed.sum() / n_valid) if n_valid else 0.0,
             "groups": group_names,
-            "searches": resolver.n_searches,
+            "searches": resolver.n_searches + (glonass.resolver.n_searches if glonass is not None else 0),
         }
+        if glonass is not None:
+            sol.info["glonass"] = glonass.report()
+            sol.info["glonass_rejected_epochs"] = glonass.rejected
+            sol.extra["glonass_fixed"] = glonass.fixed_epochs & fixed
     elif cfg.ambiguity_resolution:
         sol.info["ambiguity_resolution"] = {
             "fixed_epochs": 0, "fix_rate": 0.0, "groups": group_names,

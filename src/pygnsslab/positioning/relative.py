@@ -962,12 +962,7 @@ def relative(
 
 def _consistent(res_all, res, limit: float) -> bool:
     """Whether the fixed position with GLONASS agrees with the one without."""
-    d = res_all.x[:3] - res.x[:3]
-    try:
-        q = float(d @ np.linalg.solve(res.cov_position + np.eye(3) * 1e-8, d))
-    except np.linalg.LinAlgError:
-        return False
-    return q <= limit * limit
+    return glo.consistent(res_all, res, limit)
 
 
 def _code_step(xr, v, e, idx, code_sig):

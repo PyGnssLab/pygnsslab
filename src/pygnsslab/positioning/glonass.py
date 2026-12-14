@@ -246,9 +246,9 @@ class IFBCalibrator:
         self.cost += np.mean(r * r, axis=1)
         self.weight += 1.0
         self.epochs += 1
-        if self.t0 is None:
-            self.t0 = t_ns
-        self.t1 = t_ns
+        # first and last epoch (the smoother of PPP feeds them backwards)
+        self.t0 = t_ns if self.t0 is None else min(self.t0, t_ns)
+        self.t1 = t_ns if self.t1 is None else max(self.t1, t_ns)
         return True
 
     def estimate(self) -> Optional[IFBEstimate]:
@@ -296,3 +296,88 @@ class IFBCalibrator:
     def accepted_rate(self) -> Optional[float]:
         """The last accepted rate (``None`` until one was accepted)."""
         return self._accepted
+
+
+def consistent(res_all, res, limit: float) -> bool:
+    """Whether a fixed position with GLONASS (``res_all``) agrees with the
+    one without (``res``): the normalised distance, with the covariance of
+    the latter, is at most ``limit``."""
+    d = res_all.x[:3] - res.x[:3]
+    try:
+        q = float(d @ np.linalg.solve(res.cov_position + np.eye(3) * 1e-8, d))
+    except np.linalg.LinAlgError:
+        return False
+    return q <= limit * limit
+
+
+@dataclass
+class WidelaneRate:
+    """Receiver wide-lane bias of GLONASS: ``offset + rate * k`` [cycles]."""
+
+    offset: float          # [wide-lane cycles]
+    rate: float            # [wide-lane cycles per channel number]
+    rms: float             # RMS distance of the arc means from integers [cycles]
+    contrast: float        # cost of the best rate outside the exclusion / cost of the best
+    arcs: int              # arcs used
+    channels: int          # distinct channel numbers among them
+    accepted: bool
+
+    def integers(self, mean: np.ndarray, k: np.ndarray, tolerance: float) -> np.ndarray:
+        """Wide-lane integers of arcs with means ``mean`` [cycles] and
+        channel numbers ``k``; NaN where the mean is further than
+        ``tolerance`` from the integer."""
+        v = np.asarray(mean, dtype=float) - self.offset - self.rate * np.asarray(k, dtype=float)
+        n = np.round(v)
+        return np.where(np.abs(v - n) <= tolerance, n, np.nan)
+
+
+def widelane_rate(mean: np.ndarray, sigma: np.ndarray, k: np.ndarray, rate: Optional[float] = None,
+                  step: float = 0.002, exclusion: float = 0.03, min_arcs: int = 8, min_channels: int = 4,
+                  max_rms: float = 0.15, min_contrast: float = 2.0) -> Optional[WidelaneRate]:
+    """Receiver wide-lane bias of GLONASS from the Melbourne-Wuebbena means
+    of several arcs (satellite biases removed).
+
+    The wide-lane code and phase biases of a receiver depend on the
+    frequency, like the phase biases (:class:`IFBCalibrator`): on top of
+    an offset they grow by ``rate`` cycles per channel number (-0.35 to
+    +0.27 cycles per channel in the EPN, depending on the receiver and on
+    the code biases of the product, see ``docs/glonass.md``).  For every
+    rate of a grid over one period (a rate changed by one cycle per channel
+    only changes the integers) the offset is the weighted circular mean of
+    ``mean - rate * k``; the cost is the weighted mean squared distance from
+    the integers.  With ``rate`` given only the offset is computed.
+
+    The estimate is accepted with at least ``min_arcs`` arcs on
+    ``min_channels`` channel numbers, an RMS of at most ``max_rms`` cycles
+    and a cost at least ``min_contrast`` times smaller than at any rate
+    more than ``exclusion`` cycles per channel away.
+    """
+    mean = np.asarray(mean, dtype=float)
+    k = np.asarray(k, dtype=float)
+    ok = np.isfinite(mean) & np.isfinite(k)
+    mean, k = mean[ok], k[ok]
+    if mean.size == 0:
+        return None
+    w = 1.0 / np.maximum(np.asarray(sigma, dtype=float)[ok], 0.02) ** 2
+    grid = np.array([float(rate)]) if rate is not None else np.arange(-0.5, 0.5, step)
+    v = mean[None, :] - grid[:, None] * k[None, :]
+    ang = 2.0 * np.pi * v
+    off = np.arctan2((w * np.sin(ang)).sum(1), (w * np.cos(ang)).sum(1)) / (2.0 * np.pi)
+    r = v - off[:, None]
+    r -= np.round(r)
+    cost = (w * r * r).sum(1) / w.sum()
+    i = int(np.argmin(cost))
+    n_ch = int(np.unique(k).size)
+    if rate is not None:
+        rms = float(np.sqrt(cost[0]))
+        return WidelaneRate(float(off[0]), float(rate), rms, np.inf, int(mean.size), n_ch,
+                            bool(mean.size >= 2 and rms <= max_rms))
+    d = np.abs(grid - grid[i])
+    d = np.minimum(d, 1.0 - d)                     # the grid is periodic
+    far = d > exclusion
+    second = float(cost[far].min()) if far.any() else np.inf
+    rms = float(np.sqrt(max(cost[i], 0.0)))
+    contrast = second / max(float(cost[i]), 1e-12)
+    accepted = (mean.size >= min_arcs and n_ch >= min_channels and rms <= max_rms
+                and contrast >= min_contrast)
+    return WidelaneRate(float(off[i]), float(grid[i]), rms, contrast, int(mean.size), n_ch, accepted)

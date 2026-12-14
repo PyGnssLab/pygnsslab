@@ -30,6 +30,43 @@ change between minor versions).
   `Resolver.fix_direct(..., fdma=...)` and `FixResult.cov()` support it.
   Validated on 12 zero and short baselines between Septentrio, Leica,
   Javad and Trimble receivers (`examples/glonass_rtk_validation.py`).
+- **GLONASS ambiguity resolution in PPP** with GLONASS satellite phase
+  biases estimated from a network of stations (no analysis centre
+  publishes them; see `docs/glonass.md`, section 10). New module
+  `positioning.glonass_bias`: `station_arcs` (GLONASS arcs of a static
+  PPP solution), `estimate_glonass_biases` (satellite wide-lane biases
+  constant over the day, narrow-lane biases piecewise linear with hourly
+  knots because the products' GLONASS clocks drift against integer clocks;
+  receiver offsets and channel rates per station; datum: median rate of
+  the Septentrio receivers) and `GlonassBiases` (evaluation, summary,
+  SINEX-BIAS phase OSBs of L1C/L1P/L2C/L2P in 5-minute windows).
+  `pipeline.glonass_biases(date, stations, jobs=...)` and the command
+  `pygnsslab glonass-biases` process a network (static 24 h PPP per
+  station, GPS and Galileo fixed) and write the file;
+  `pipeline.ppp_auto(..., glonass_biases=...)` and `pygnsslab ppp
+  --glonass-biases` use it. `ppp()` then fixes GLONASS after GPS, Galileo
+  and BeiDou: the receiver's wide-lane bias `offset + rate * k` is
+  estimated from the Melbourne-Wuebbena means (`glonass.widelane_rate`),
+  the narrow-lane rate by the `IFBCalibrator`, and the joint solution must
+  agree with the CDMA one. New `PPPConfig` fields `glonass_ar` (default
+  on; only acts with GLONASS phase biases), `glonass_wl_rate`,
+  `glonass_ifb_rate` (known receiver rates: GLONASS fixed from the first
+  epochs), `glonass_calibration_sigma`, `glonass_consistency`,
+  `record_arcs`; results `info["glonass"]`, `extra["glonass_fixed"]`,
+  `info["glonass_rejected_epochs"]`; command-line options
+  `--glonass-biases`, `--glonass-wl-rate`, `--glonass-ifb-rate`,
+  `--no-glonass-ar`, `--nav`. Validated on 14 EPN stations that were not
+  part of the network, two days: Septentrio, Leica and Javad fix GLONASS
+  in 92-99 % of the epochs (static 24 h), Trimble and Topcon mostly not
+  (wide lane not linear in the channel number); in kinematic 3 h sessions
+  the GLONASS integers bring no change of fix rate, time to first fix or
+  accuracy compared with float GLONASS, and no additional wrong fixes.
+- `BiasData.phase_osb_series`: phase OSBs that change during the day,
+  evaluated per epoch; `ppp()` uses it for GLONASS.
+- `Resolver.fix(..., fdma=...)`: GLONASS ambiguities in PPP (wide-lane
+  integers given, datum integer and narrow-lane rate per candidate);
+  `glonass.consistent`, `glonass.widelane_rate`, `glonass.WidelaneRate`;
+  `WidelaneArcs.times` (first and last epoch of every arc).
 - GLONASS channel numbers of the relative engine are merged from both
   observation headers and the broadcast navigation data
   (`positioning.glonass.channel_table`); headers often list only some
@@ -116,6 +153,12 @@ change between minor versions).
 - `relative` with GLONASS among the constellations now fixes the GLONASS
   ambiguities by default; `RelativeConfig(glonass_ar=False)` (command line
   `--no-glonass-ar`) keeps them float as before.
+- `ppp_auto` with GLONASS completes the channel numbers of the observation
+  header from the broadcast navigation file of the day (headers often list
+  only some satellites, which were dropped before), and accepts several
+  bias files.
+- `glonass.IFBCalibrator` keeps the earliest and latest epoch it was fed
+  (the PPP smoother feeds epochs backwards).
 - **The default troposphere model is VMF3** (grid, with the GRAD a priori
   gradients) in `ppp_auto`, `ppp_uc_auto`, `relative_auto`,
   `network_rtk_auto`, `pipeline.troposphere_model` and on the command line;

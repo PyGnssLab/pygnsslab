@@ -128,6 +128,14 @@ phase observations:
   fixing, ratio test); the fixed solution is derived from the float one at
   every epoch without feedback into the filter, and in static mode all arcs
   of the session are fixed together at the end
+* **GLONASS ambiguity resolution** with satellite phase biases estimated
+  from a network of stations (`pipeline.glonass_biases`, `pygnsslab
+  glonass-biases`: wide-lane biases per day, narrow-lane biases as an hourly
+  series, written as SINEX-BIAS); the receiver's channel-dependent
+  wide-lane and narrow-lane biases are estimated on the fly. It works for
+  Septentrio, Leica and Javad receivers but did not improve the positions
+  over float GLONASS in our tests, see
+  [GLONASS ambiguity resolution](docs/glonass.md#10-ppp-glonass-ambiguities-with-network-satellite-biases)
 * models: SP3/clock interpolation, satellite and receiver antenna phase
   centre offsets and variations, nominal yaw attitude or the attitude
   quaternions of the product line (ORBEX), phase wind-up,
@@ -231,6 +239,8 @@ pygnsslab ppp WTZR --date 2024-04-09 --systems GE --ar --compare    # integer am
 pygnsslab relative WTZZ WTZR --date 2024-04-09 --systems GE --compare   # baseline rover - base
 pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --out track.csv
 pygnsslab relative WTZS WTZ2 --date 2026-10-12 --systems GER --mode kinematic   # GLONASS ambiguities fixed too
+pygnsslab glonass-biases 2026-10-13 --station-file epn.txt -o GLO.BIA.gz --jobs 4   # GLONASS biases for PPP-AR
+pygnsslab ppp VIS0 --date 2026-10-13 --systems GER --ar --ac WUM --campaign MGX --solution RAP --glonass-biases GLO.BIA.gz
 pygnsslab ppp-uc WTZR --date 2024-04-09 --systems GE --compare           # uncombined, three frequencies
 pygnsslab ppp-uc WTZR --date 2024-04-09 --mode kinematic --gim --start 2024-04-09T06:00:00 --end 2024-04-09T07:59:30
 pygnsslab nrtk MOPS --master BOLG --aux CIMO MSEL PRAT VLFR ENZA GARI --date 2025-11-27 \
@@ -623,9 +633,13 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 * Ambiguity resolution needs satellite phase biases that are consistent
   with the clocks (tested with the CODE final products, operational and
   MGEX, and the Wuhan all-frequency rapid products) and works for GPS,
-  Galileo and, with the Wuhan products, BeiDou-3; GLONASS ambiguities stay
-  float, because no analysis centre publishes GLONASS satellite phase
-  biases ([details](docs/glonass.md#10-ppp-why-glonass-stays-float)). The ionosphere-free engine uses two frequencies per constellation;
+  Galileo and, with the Wuhan products, BeiDou-3. GLONASS needs satellite
+  phase biases that no analysis centre publishes; pygnsslab can estimate
+  them from a network (`pygnsslab glonass-biases`), but GLONASS integers
+  did not improve PPP over float GLONASS in our validation, and Trimble and
+  Topcon receivers rarely fix
+  ([details](docs/glonass.md#10-ppp-glonass-ambiguities-with-network-satellite-biases)).
+  The ionosphere-free engine uses two frequencies per constellation;
   three frequencies need the uncombined engine. Ambiguity resolution
   improves the horizontal components, in particular of short sessions; the
   height of a 24 h solution is not improved (see Validation).
@@ -708,8 +722,8 @@ src/pygnsslab/
   models/        troposphere, ionosphere, tides, satellite and antenna models
   preprocess/    cycle slip and clock jump detection, quality check
   positioning/   observable selection, SPP, PPP (ionosphere-free and uncombined), relative positioning,
-                 network RTK corrections, ambiguity resolution (LAMBDA), GLONASS FDMA handling,
-                 solution container
+                 network RTK corrections, ambiguity resolution (LAMBDA), GLONASS FDMA handling
+                 and network GLONASS satellite biases for PPP, solution container
   pipeline.py    high-level "download and process" functions
   plot.py        figures of the results (optional, matplotlib)
   cli.py         the pygnsslab command
