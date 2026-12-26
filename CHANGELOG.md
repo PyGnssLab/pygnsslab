@@ -12,7 +12,7 @@ change between minor versions).
   (`ARConfig.max_misfit`, default 200 in both PPP engines, no limit in relative
   positioning). Rounding single ambiguities before the search could produce wrong
   integers in filters that had run for hours, which the ratio test did not
-  notice: up to 17 cm in height for most of an hour in 24-hour uncombined
+  notice: up to 19 cm in height for most of an hour in 24-hour uncombined
   solutions. All ambiguities are then searched together, and the epoch stays
   float if that does not help. In the tests only the wrong epochs changed.
 - **Option for an earlier first fix in PPP-AR**: `ARConfig.fast()`,

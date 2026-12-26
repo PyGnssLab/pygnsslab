@@ -106,7 +106,7 @@ solution, probably wrong integers.
   option: the formal sigmas of a filter that has run for hours are far too small,
   one biased ambiguity was rounded to the wrong integer, the others followed, and
   the ratio test, which compares the two best integer vectors only, did not notice
-  (up to 17 cm in height). The weighted square sum of the changes per integer shows
+  (up to 19 cm in height). The weighted square sum of the changes per integer shows
   it clearly: at most 87 for all other fixes, 476 and more for these. Above 200
   (`max_misfit`) all ambiguities are now searched together without rounding.
 
