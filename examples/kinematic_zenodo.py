@@ -43,6 +43,7 @@ from pygnsslab.coords import ecef_to_enu, ecef_to_geodetic
 from pygnsslab.download import Downloader
 from pygnsslab.models.troposphere import model_name
 from pygnsslab.orbits.broadcast import BroadcastEphemeris
+from pygnsslab.positioning.ambiguity import ARConfig
 from pygnsslab.positioning.ppp import PPPConfig, ppp
 from pygnsslab.positioning.relative import RelativeConfig, relative
 
@@ -58,6 +59,11 @@ DATE = "2025-11-27"
 # receiver biases, each too small for ambiguity resolution in the city.
 PPP_SIGNALS = {"G": ("C1C", "L1C", "C2W", "L2W"), "E": ("C1C", "L1C", "C5Q", "L5Q"),
                "C": ("C2I", "L2I", "C6I", "L6I")}
+# arcs in the city are short (median 76 s between blockages), so arcs from
+# two minutes on are considered; at least six narrow-lane integers keep the
+# few wrong fixes of a weaker solution out
+PPP_AR = ARConfig(min_arc_time=120.0, min_fixed=6)
+
 
 OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 TILE_AGENT = "gnss-track-figure/1.0 (static documentation figure)"
@@ -376,7 +382,7 @@ def main() -> None:
             prod_files.get("attitude"), prod_files.get("satellite_antex"),
         )
         rover_ppp = keep_signals(io.read_rinex_obs(files[ROVER]), PPP_SIGNALS)
-        cfg = PPPConfig(systems=args.ppp_systems, mode="kinematic", ambiguity_resolution=True)
+        cfg = PPPConfig(systems=args.ppp_systems, mode="kinematic", ambiguity_resolution=True, ar=PPP_AR)
         kin = ppp(rover_ppp, prod.ephemeris, prod.antex, prod.bias, prod.erp, config=cfg, gpt=gpt,
                   attitude=prod.attitude)
         kin_fixed = kin.extra["fixed"].astype(bool)
@@ -399,7 +405,7 @@ def main() -> None:
 
         t0 = time.time()
         prod_files, line = pipeline.resolve_products(DATE, args.uc_systems, True, args.ppp_ac, downloader=dl)
-        cfg = UCPPPConfig(systems=args.uc_systems, mode="kinematic", frequencies=args.uc_frequencies)
+        cfg = UCPPPConfig(systems=args.uc_systems, mode="kinematic", frequencies=args.uc_frequencies, ar=PPP_AR)
         # one signal per band and constellation is chosen by the pipeline
         uc = pipeline.ppp_uc_files(
             io.read_rinex_obs(files[ROVER]), prod_files["sp3"], prod_files["clk"], prod_files["antex"],

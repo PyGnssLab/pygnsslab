@@ -5,13 +5,15 @@ stations, are processed with one or more *variants* of the engines and
 compared with the coordinates of the CODE daily SINEX solution::
 
     python benchmark.py --group dev --out dev.pkl \\
-        "IF=if:systems=GE" "UC=uc:systems=GEC,iono_noise=0.01,ar.hold=1"
+        "IF=if:systems=GE" "UC=uc:systems=GEC,iono_noise=0.01,ar.hold=1" "F=if:fast=1"
 
 A variant is ``NAME=engine:option=value,...``: the engine is ``if``
 (ionosphere-free, :mod:`pygnsslab.positioning.ppp`) or ``uc`` (uncombined,
 :mod:`pygnsslab.positioning.ppp_uc`), the options are fields of its
 configuration, with the prefix ``ar.`` fields of
-:class:`~pygnsslab.positioning.ambiguity.ARConfig`.
+:class:`~pygnsslab.positioning.ambiguity.ARConfig`.  ``fast=1`` starts from the
+settings of ``ARConfig.fast`` and ``UCPPPConfig.fast`` (with BeiDou-3) instead
+of the defaults.
 
 Settings were chosen with the group ``dev`` only; ``val`` has other
 stations and other days and was used to confirm them.
@@ -91,7 +93,8 @@ def load_inputs(group: str, cache: Path) -> dict:
 def _day_track(key):
     obs, ref = _DATA["stations"][key]
     prod, tropo = _DATA["days"][key[1]]
-    cfg = PPPConfig(systems="GEC", mode="kinematic", ambiguity_resolution=True)       # with smoother
+    ar = ARConfig.fast() if hasattr(ARConfig, "fast") else ARConfig()
+    cfg = PPPConfig(systems="GEC", mode="kinematic", ambiguity_resolution=True, ar=ar)       # with smoother
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         sol = ppp(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, None, cfg, None, tropo, attitude=prod.attitude)
@@ -150,7 +153,13 @@ def parse_variant(text: str):
 
 
 def make_config(engine: str, mode: str, opts: dict, ar: dict):
-    if engine == "if":
+    opts = dict(opts)
+    if opts.pop("fast", False):
+        if engine == "if":
+            cfg = PPPConfig(systems="GEC", mode=mode, ambiguity_resolution=True, smoothing=False, ar=ARConfig.fast())
+        else:
+            cfg = UCPPPConfig.fast(mode=mode)
+    elif engine == "if":
         cfg = PPPConfig(systems="GE", mode=mode, ambiguity_resolution=True, smoothing=False)
     else:
         cfg = UCPPPConfig(systems="GE", mode=mode, ambiguity_resolution=True)

@@ -666,7 +666,7 @@ def ppp_uc_files(
 def ppp_uc_auto(
     station: str,
     date,
-    systems: str = "GEC",
+    systems: str = "GE",
     mode: str = "static",
     frequencies: int = 3,
     ac: Optional[str] = None,

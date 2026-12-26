@@ -216,11 +216,14 @@ def cmd_spp(args) -> int:
 
 def cmd_ppp(args) -> int:
     from .pipeline import ppp_auto, ppp_files
+    from .positioning.ambiguity import ARConfig
     from .positioning.ppp import PPPConfig
 
+    args.ar = args.ar or args.fast_ar
     if args.systems is None:
-        args.systems = "GEC" if args.ar else "G"
+        args.systems = "GEC" if args.fast_ar else "G"
     cfg = PPPConfig(
+        ar=ARConfig.fast() if args.fast_ar else ARConfig(),
         systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
         estimate_gradients=args.gradients, smoothing=args.smoothing, ambiguity_resolution=args.ar,
         osb_matching=args.osb_matching, glonass_ar=not args.no_glonass_ar,
@@ -371,12 +374,14 @@ def cmd_ppp_uc(args) -> int:
     from .positioning.ambiguity import ARConfig
     from .positioning.ppp_uc import UCPPPConfig
 
+    if args.systems is None:
+        args.systems = "GEC" if args.fast_ar else "GE"
     kw = dict(systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
               frequencies=args.frequencies, bands=_bands(args.bands), ambiguity_resolution=not args.float,
               map_sigma_tecu=args.map_sigma, map_every_epoch=args.map_every_epoch)
     if args.min_arc is not None:
-        kw["ar"] = ARConfig(min_arc_time=args.min_arc)
-    cfg = UCPPPConfig(**kw)
+        kw["ar"] = (ARConfig.fast if args.fast_ar else ARConfig)(min_arc_time=args.min_arc)
+    cfg = UCPPPConfig.fast(**kw) if args.fast_ar else UCPPPConfig(**kw)
     use_map = args.ionex or bool(args.gim)
     target = args.target
     window = args.start is not None or args.end is not None
@@ -613,7 +618,7 @@ def build_parser() -> argparse.ArgumentParser:
     q = sub.add_parser("ppp", help="precise point positioning")
     q.add_argument("target", help="RINEX observation file, or a station id (with --date)")
     q.add_argument("--date", help="day to process when a station id is given")
-    q.add_argument("--systems", default=None, help="constellations, e.g. G, GE, GREC (default G, with --ar GEC)")
+    q.add_argument("--systems", default=None, help="constellations, e.g. G, GE, GREC (default G, with --fast-ar GEC)")
     q.add_argument("--mode", default="static", choices=("static", "kinematic"))
     q.add_argument("--elevation", type=float, default=7.0, help="elevation mask [deg]")
     q.add_argument("--interval", type=float, default=None, help="decimate the observations to this interval [s]")
@@ -630,6 +635,8 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--erp", nargs="+", help="Earth rotation parameter file(s)")
     q.add_argument("--ar", action="store_true",
                    help="resolve the integer ambiguities (needs satellite phase biases, e.g. CODE final products)")
+    q.add_argument("--fast-ar", action="store_true",
+                   help="--ar with other acceptance rules: earlier first fix, tested with little data")
     q.add_argument("--osb-matching", default="lenient", choices=("lenient", "strict"),
                    help="match observed signals to the satellite biases exactly (strict) or fall back to the bias "
                         "of another tracking mode of the same band / signal (lenient, default)")
@@ -673,7 +680,8 @@ def build_parser() -> argparse.ArgumentParser:
     u = sub.add_parser("ppp-uc", help="uncombined multi-frequency PPP with ambiguity resolution")
     u.add_argument("target", help="RINEX observation file, or a station id (with --date)")
     u.add_argument("--date", help="day to process when a station id is given")
-    u.add_argument("--systems", default="GEC", help="constellations: G, E, C (BeiDou-3), J; default GEC")
+    u.add_argument("--systems", default=None,
+                   help="constellations: G, E, C (BeiDou-3), J; default GE, with --fast-ar GEC")
     u.add_argument("--mode", default="static", choices=("static", "kinematic"))
     u.add_argument("--frequencies", type=int, default=3, choices=(2, 3),
                    help="frequencies per constellation (default 3 where the receiver tracks them)")
@@ -684,6 +692,8 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--start", default=None, help="first epoch, e.g. 2024-04-09T06:00:00 (a cold start there)")
     u.add_argument("--end", default=None, help="last epoch")
     u.add_argument("--float", action="store_true", help="do not resolve the integer ambiguities")
+    u.add_argument("--fast-ar", action="store_true",
+                   help="other acceptance rules and process noise: earlier first fix, tested with little data")
     u.add_argument("--min-arc", type=float, default=None,
                    help="use an ambiguity for fixing after this many seconds (default 120)")
     u.add_argument("--gim", action="store_true",

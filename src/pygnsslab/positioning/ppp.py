@@ -338,7 +338,7 @@ class _GlonassAR:
         # change) is replaced by the estimate
         self.cal = {g: glo.IFBCalibrator(float(np.median(amb_lam[amb_group == g]))) for g in self.groups}
         self.n0: Dict[tuple, float] = {}
-        self.resolver = Resolver(cfg.ar, static=cfg.mode == "static", ppp=True)
+        self.resolver = Resolver(cfg.ar, static=cfg.mode == "static")
         self.fixed_epochs = np.zeros(n_ep, dtype=bool)
         self.final_fixed = False
         self.rejected = 0
@@ -775,7 +775,7 @@ def ppp(
     weights = CodeWeights(n_sat_total, 2, cfg.code_weighting)
     for sy in systems:
         weights.set_signals(slice(sy.offset, sy.offset + sy.sig.n_sats), [f"{sy.system}{b}" for b in sy.sig.bands[:2]])
-    resolver = Resolver(cfg.ar, static=cfg.mode == "static", ppp=True)
+    resolver = Resolver(cfg.ar, static=cfg.mode == "static")
     glonass = _GlonassAR(cfg, amb_group, amb_k, amb_lam, amb_beta, wl_arcs, group_names, n_ep) if (
         ar_on and is_fdma.any()) else None
     fix_xyz = np.full((n_ep, 3), np.nan)
@@ -983,7 +983,10 @@ def ppp(
                 gm, el[m], sy.sig.snr[k, j, :2],
                 code_minus_carrier(sy.sig.code[k, j, :2], sy.sig.phase[k, j, :2], (sy.sig.freq[j, :1] / sy.sig.freq[j, :2]) ** 2),
             )
-            sc = np.sqrt((sy.a[j] * sc[:, 0]) ** 2 + (sy.b[j] * sc[:, 1]) ** 2)
+            if cfg.code_weighting == "elevation":
+                sc = sy.scale[j] * elevation_scale(el[m])          # the same for both signals
+            else:
+                sc = np.sqrt((sy.a[j] * sc[:, 0]) ** 2 + (sy.b[j] * sc[:, 1]) ** 2)
             code_sig[m] = cfg.code_sigma * cfg.code_factor.get(sy.system, 1.0) * sc
             phase_sig[m] = cfg.phase_sigma * cfg.phase_factor.get(sy.system, 1.0) * sy.scale[j] * elevation_scale(el[m])
         if cfg.windup:
@@ -1198,7 +1201,8 @@ def ppp(
         gi = np.concatenate([cur, np.array(done_gi, dtype=int)])
         arcs = np.concatenate([wl_arcs.arc[cur], np.array(done_arc, dtype=int)])
         ia = np.concatenate([n_fixed + cur, n_state + np.arange(len(done_gi))])
-        resolver.reset()                     # all arcs are searched together, nothing is held
+        if cfg.ar.hold:
+            resolver.reset()                 # all arcs are searched together, nothing is held
         m = (amb_group[gi] >= 0) & ~is_fdma[gi]
         res = resolver.fix(
             x, p, ia[m], gi[m], arcs[m], amb_group[gi[m]], *wl_arcs.lookup(gi[m], arcs[m]),
@@ -1215,7 +1219,8 @@ def ppp(
     if smoothed:
         sol.info["forward_xyz"] = sol.xyz.copy()
         wl_arcs.close()
-        resolver.reset()
+        if cfg.ar.hold:
+            resolver.reset()
         names = grp_names
         for k, act, xs, ps, arcs in _rts_smooth(store):
             sol.xyz[k] = xs[:3]

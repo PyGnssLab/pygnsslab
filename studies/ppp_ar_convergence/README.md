@@ -1,8 +1,9 @@
 # How fast and how reliably PPP fixes its ambiguities
 
 A benchmark of the two PPP engines (`ppp`, ionosphere-free, and `ppp_uc`,
-uncombined) and the study behind the rules for ambiguity resolution of version
-0.4.
+uncombined) and the study behind the optional rules for an earlier first fix
+(`ARConfig.fast()`, `UCPPPConfig.fast()`, `--fast-ar`). They are not the default:
+all settings come from four stations on one day and one car drive.
 
 | file | |
 |---|---|
@@ -11,12 +12,13 @@ uncombined) and the study behind the rules for ambiguity resolution of version
 | `observation_errors.py` | code errors, accuracy of Melbourne-Wübbena means, variation of the L5 phase bias |
 
 ```
-python benchmark.py --group val "IF=if:systems=GEC" "UC=uc:systems=GEC"
-python benchmark.py --group dev --every 2 "test=uc:systems=GEC,ar.ratio_floor=1.35,ifcb=exclude"
+python benchmark.py --group val "default=uc:" "option=uc:fast=1"
+python benchmark.py --group dev --every 2 "test=uc:fast=1,ar.ratio_floor=1.35,ifcb=exclude"
 ```
 
 A variant is `NAME=engine:option=value,...`; options are fields of `PPPConfig` or
-`UCPPPConfig`, with the prefix `ar.` of `ARConfig`. The products come from CDDIS
+`UCPPPConfig`, with the prefix `ar.` of `ARConfig`; `fast=1` starts from the
+optional rules. Without other options GPS and Galileo are used. The products come from CDDIS
 (NASA Earthdata login); input and day solutions are cached in
 `$PYGNSSLAB_DATA/benchmark`. `results/validation_steps.csv` holds the table below with all
 measures (times in minutes; empty: not reached within the hour by that share of
@@ -46,26 +48,38 @@ Validation group, 192 sessions per row, one step after the other:
 
 | | mode | first fix, median / 90 % [min] | fixed epochs | float after the first fix [min] | wrong epochs (sessions) | RMS E / N / U of fixed epochs [mm] |
 |---|---|---:|---:|---:|---:|---:|
-| ionosphere-free, before, GPS+Galileo | static | 10.5 / 25.0 | 74.2 % | 294 | 4 (2) | 4.0 / 3.9 / 16.7 |
+| ionosphere-free, default rules, GPS+Galileo | static | 10.5 / 25.0 | 74.2 % | 294 | 4 (2) | 4.0 / 3.9 / 16.7 |
 | + holding | static | 10.5 / 25.0 | 75.8 % | 108 | 6 (2) | 4.0 / 3.9 / 17.1 |
 | + variable ratio threshold | static | 10.0 / 17.0 | 78.5 % | 106 | 5 (1) | 3.9 / 3.9 / 17.1 |
 | + wide lanes by accuracy | static | 9.0 / 14.5 | 82.4 % | 101 | 12 (2) | 4.0 / 4.1 / 18.1 |
-| + BeiDou-3 = new default | static | 7.0 / 10.0 | 85.8 % | 98 | 5 (1) | 3.7 / 4.0 / 17.1 |
-| ionosphere-free, before, GPS+Galileo | kinematic | 10.0 / 17.0 | 79.2 % | 50 | 5 (1) | 5.4 / 5.7 / 19.4 |
+| + BeiDou-3 = `fast()` | static | 7.0 / 10.0 | 85.8 % | 98 | 5 (1) | 3.7 / 4.0 / 17.1 |
+| ionosphere-free, default rules, GPS+Galileo | kinematic | 10.0 / 17.0 | 79.2 % | 50 | 5 (1) | 5.4 / 5.7 / 19.4 |
 | + holding | kinematic | 10.0 / 17.0 | 79.5 % | 17 | 5 (1) | 5.4 / 5.7 / 19.4 |
 | + variable ratio threshold | kinematic | 10.0 / 13.0 | 81.5 % | 6 | 17 (3) | 5.7 / 5.8 / 19.6 |
 | + wide lanes by accuracy | kinematic | 7.5 / 12.0 | 85.3 % | 20 | 25 (4) | 5.7 / 5.8 / 20.0 |
-| + BeiDou-3 = new default | kinematic | 6.0 / 8.5 | 88.6 % | 24 | 0 (0) | 5.1 / 5.4 / 18.8 |
-| uncombined, before, GPS+Galileo | static | 14.5 / 29.5 | 70.6 % | 240 | 3 (1) | 3.9 / 4.0 / 19.2 |
+| + BeiDou-3 = `fast()` | kinematic | 6.0 / 8.5 | 88.6 % | 24 | 0 (0) | 5.1 / 5.4 / 18.8 |
+| uncombined, default rules, GPS+Galileo | static | 14.5 / 29.5 | 70.6 % | 240 | 3 (1) | 3.9 / 4.0 / 19.2 |
 | + holding | static | 14.5 / 29.5 | 71.5 % | 135 | 8 (1) | 3.9 / 4.0 / 19.4 |
 | + variable ratio threshold | static | 6.0 / 16.5 | 85.5 % | 72 | 0 (0) | 4.2 / 4.4 / 19.4 |
 | + ionosphere noise 2 cm/√s | static | 5.5 / 14.0 | 86.5 % | 78 | 0 (0) | 4.2 / 4.4 / 16.9 |
-| + BeiDou-3 = new default | static | 4.5 / 12.0 | 89.1 % | 36 | 0 (0) | 4.2 / 4.3 / 15.3 |
-| uncombined, before, GPS+Galileo | kinematic | 15.0 / 24.5 | 71.8 % | 220 | 52 (7) | 6.9 / 7.7 / 27.3 |
+| + BeiDou-3 = `fast()` | static | 4.5 / 12.0 | 89.1 % | 36 | 0 (0) | 4.2 / 4.3 / 15.3 |
+| uncombined, default rules, GPS+Galileo | kinematic | 15.0 / 24.5 | 71.8 % | 220 | 52 (7) | 6.9 / 7.7 / 27.3 |
 | + holding | kinematic | 15.0 / 24.5 | 72.4 % | 151 | 54 (7) | 6.9 / 7.7 / 27.4 |
 | + variable ratio threshold | kinematic | 6.0 / 10.0 | 88.0 % | 48 | 89 (12) | 7.4 / 8.4 / 27.9 |
 | + ionosphere noise 2 cm/√s | kinematic | 6.0 / 9.5 | 88.4 % | 19 | 11 (2) | 5.4 / 5.8 / 19.9 |
-| + BeiDou-3 = new default | kinematic | 4.5 / 7.0 | 91.6 % | 18 | 0 (0) | 5.1 / 5.4 / 18.0 |
+| + BeiDou-3 = `fast()` | kinematic | 4.5 / 7.0 | 91.6 % | 18 | 0 (0) | 5.1 / 5.4 / 18.0 |
+
+The steps are not safe on their own. With GPS and Galileo only, the
+ionosphere-free engine has 37 wrong epochs with all other steps against 9 with the
+default rules (static and kinematic together); in the uncombined engine the
+variable threshold needs the larger ionosphere noise. The option should be used
+with GPS, Galileo and BeiDou-3 together.
+
+In the car drive of the main README the option fixes 37 % of the epochs with the
+uncombined engine (default rules: 2 %) and 51 % with the smoothed ionosphere-free
+engine (34 % with the settings of `examples/kinematic_zenodo.py`). For about 30
+seconds the uncombined solution differs by 17 cm in height from the baseline
+solution, probably wrong integers.
 
 ## What decided the rules
 
@@ -100,9 +114,9 @@ Validation group, 192 sessions per row, one step after the other:
 
 | tried | result |
 |---|---|
-| leaving out the ambiguity that contradicts the others (`max_exclusions`) | 90 % value 3 minutes shorter, but wrong fixes; off by default |
+| leaving out the ambiguity that contradicts the others (`max_exclusions`) | 90 % value 3 minutes shorter, but wrong fixes; not part of the option |
 | scaling the formal sigmas by 2 or 3 | first fix after 17-29 minutes |
-| code weights by signal, signal strength or observed code errors (`code_weighting`) | float solution slightly faster, first fix not; fix rate of a car in a city lower; off by default |
+| code weights by signal, signal strength or observed code errors (`code_weighting`) | float solution slightly faster, first fix not; fix rate of a car in a city lower; not part of the option |
 | L5 phase of GPS Block IIF left out or its bias estimated (`ifcb`) | the bias varies by up to 16 cm in some hours, but one-hour sessions are as good without treating it |
 | ionospheric process noise scaled with the elevation, more tropospheric process noise, phase sigma 5 or 7 mm | no gain, or slower |
 

@@ -32,15 +32,17 @@ from .lambda_ar import LambdaError, fixed_failure_ratio, partial_lambda
 
 @dataclass
 class ARConfig:
-    """Options of the ambiguity resolution."""
+    """Options of the ambiguity resolution.
+
+    :meth:`fast` returns the settings for an earlier first fix in PPP.
+    """
 
     #: acceptance threshold of the ratio test (second best / best);
     #: ``"ffrt"``: threshold for a fixed failure rate of 0.001, which depends
     #: on the number of ambiguities and their success rate
-    #: (:func:`.lambda_ar.fixed_failure_ratio`).  ``None``: ``"ffrt"`` in the
-    #: PPP engines, 3 in relative positioning
-    ratio: Union[float, str, None] = None
-    #: the simulated thresholds of ``"ffrt"`` assume that there are no other
+    #: (:func:`.lambda_ar.fixed_failure_ratio`)
+    ratio: Union[float, str] = 3.0
+    #: ``ratio="ffrt"``: the simulated thresholds assume that there are no other
     #: errors than those described by the covariance matrix.  Real success
     #: rates are lower than the formal ones: the threshold is computed for at
     #: most ``ratio_success`` and is never smaller than ``ratio_floor``
@@ -65,18 +67,18 @@ class ARConfig:
     #: and number of standard deviations it must stay away from the decision
     #: limit of 0.5 cycles
     wl_tolerance: float = 0.25
-    wl_margin: float = 2.0
+    wl_margin: float = 0.0
     #: largest standard deviation of the averaged Melbourne-Wuebbena
     #: combination of an arc [wide-lane cycles]
-    wl_max_sigma: float = 0.25
+    wl_max_sigma: float = 0.10
     #: shortest arc whose ambiguity is considered [s]
-    min_arc_time: float = 60.0
+    min_arc_time: float = 600.0
     #: a partially fixed solution is accepted if its formal position sigma
     #: does not exceed this factor times the sigma that fixing all candidate
     #: ambiguities would give; otherwise the float solution is kept.
-    #: ``None``: 1.5 for a static position; for epoch-wise positions (where
-    #: a few integers leave the position essentially float) 1.25 in the PPP
-    #: engines and 1.1 in relative positioning
+    #: ``None``: 1.5 for a static position, 1.1 for epoch-wise positions
+    #: (where a few integers leave the position essentially float), 1.25
+    #: there with ``ratio="ffrt"``
     max_sigma_factor: Optional[float] = None
     #: consistency of the integers with the float solution: weighted square sum
     #: of the changes per integer (1 if the formal covariance were right).
@@ -85,9 +87,8 @@ class ARConfig:
     #: here.  Above this limit all ambiguities are searched together, and if
     #: that does not help the fix is rejected.  In the tests right fixes
     #: reached 62 (after hours of filtering, when the formal covariance is far
-    #: too small) and such wrong ones 470 to 920.  ``None``: 100 in the PPP
-    #: engines, no limit in relative positioning
-    max_misfit: Optional[float] = None
+    #: too small) and such wrong ones 470 to 920
+    max_misfit: float = np.inf
     #: with ``ratio="ffrt"``: where the geometry is so weak that the formal
     #: standard deviation (3D) of the fixed position exceeds ``weak_sigma``
     #: [m], the ratio must reach ``weak_ratio``.  In the tests nearly all
@@ -114,9 +115,8 @@ class ARConfig:
     #: the float solution agrees with every combination within
     #: ``hold_tolerance`` cycles; nothing is fed back into the filter, and
     #: the search is repeated at every epoch, so that a newly accepted set
-    #: replaces them.  ``None``: on in the PPP engines, off in relative
-    #: positioning
-    hold: Optional[bool] = None
+    #: replaces them
+    hold: bool = False
     hold_tolerance: float = 0.35
     #: if no set of integers is accepted, search again without the ambiguity
     #: that contradicts the others most, up to this many times.  A candidate
@@ -127,12 +127,34 @@ class ARConfig:
     #: standard deviation of the Melbourne-Wuebbena mean of an arc: noise
     #: floor [cycles], multiplied by ``sqrt(1 + 1 / sin(el)^2)`` with
     #: ``mw_elevation_weighting`` (which also weights the values), and
-    #: correlation time [s] of the values.  The defaults reproduce the
-    #: errors of means over 2 to 30 minutes at four stations
-    #: (``studies/ppp_ar_convergence``)
-    mw_noise_floor: float = 0.06
-    mw_correlation_time: float = 300.0
-    mw_elevation_weighting: bool = True
+    #: correlation time [s] of the values
+    mw_noise_floor: float = 0.15
+    mw_correlation_time: float = 30.0
+    mw_elevation_weighting: bool = False
+
+    @classmethod
+    def fast(cls, **changes) -> "ARConfig":
+        """Settings for an earlier first fix in PPP, not the default.
+
+        The threshold of the ratio test depends on the number of ambiguities,
+        accepted integers are held while they agree with the float solution,
+        wide lanes are accepted by the accuracy of the Melbourne-Wuebbena
+        means (noise and correlation time measured at four stations) instead
+        of after ten minutes, and integers that contradict the float solution
+        are rejected.  ``changes`` are applied to these settings.
+
+        In the tests of ``studies/ppp_ar_convergence`` the first fix came
+        about twice as early.  With GPS, Galileo and BeiDou-3 there were not
+        more wrong fixes than with the default; with GPS and Galileo only,
+        the ionosphere-free engine had more (37 instead of 9 epochs in 384
+        one-hour sessions).  The settings were chosen with little data (four
+        stations on one day and one car drive).
+        """
+        settings = dict(
+            ratio="ffrt", hold=True, max_misfit=100.0, min_arc_time=60.0, wl_margin=2.0, wl_max_sigma=0.25,
+            mw_noise_floor=0.06, mw_correlation_time=300.0, mw_elevation_weighting=True,
+        )
+        return cls(**{**settings, **changes})
 
 
 class WidelaneArcs:
@@ -311,15 +333,12 @@ class FixResult:
 class Resolver:
     """Derives the fixed solution of an epoch from the float filter state."""
 
-    def __init__(self, cfg: ARConfig, static: bool = False, ppp: bool = False):
+    def __init__(self, cfg: ARConfig, static: bool = False):
         self.cfg = cfg
-        # defaults that depend on the engine
-        self.hold = bool(cfg.hold if cfg.hold is not None else ppp)
-        self.ratio = cfg.ratio if cfg.ratio is not None else ("ffrt" if ppp else 3.0)
         self.max_sigma_factor = (
-            cfg.max_sigma_factor if cfg.max_sigma_factor is not None else 1.5 if static else 1.25 if ppp else 1.1
+            cfg.max_sigma_factor if cfg.max_sigma_factor is not None
+            else 1.5 if static else 1.25 if cfg.ratio == "ffrt" else 1.1
         )
-        self.max_misfit = cfg.max_misfit if cfg.max_misfit is not None else 100.0 if ppp else np.inf
         self._key = None          # identification of the last ambiguity set
         self._a = None            # its float narrow-lane values
         self._z = None            # its Z-transformation (warm start)
@@ -451,7 +470,7 @@ class Resolver:
             use[worst] = False
             self.excluded.append(int(ids[worst]))
         self.excluded = []
-        return self._carry(x, p, ia, ids, arcs, *full) if self.hold and full is not None else None
+        return self._carry(x, p, ia, ids, arcs, *full) if self.cfg.hold and full is not None else None
 
     def _differences_wl(self, x, p, ia, ids, arcs, group, wl_mean, wl_sigma, duration, lam_nl, beta, fdma, use):
         """Single differences of :meth:`fix`: indices of both ambiguities,
@@ -603,13 +622,13 @@ class Resolver:
         res = None
         if self._constraints is not None:
             res = self._test(x, p, ia, dm, a, off)
-            if res is not None and res.misfit > self.max_misfit:
+            if res is not None and res.misfit > self.cfg.max_misfit:
                 # integers that contradict the float solution: a biased
                 # ambiguity was rounded to the wrong integer, which the ratio
                 # test of the others cannot show; search all of them together
                 self._constraints = self._search(p, ia, dm, a, off, False, strict=False, rounding=False)
                 res = self._test(x, p, ia, dm, a, off, rounding=False) if self._constraints else None
-                if res is not None and res.misfit > self.max_misfit:
+                if res is not None and res.misfit > self.cfg.max_misfit:
                     res = self._constraints = None
         self._key, self._a = key, a
         self._complete = res is not None and res.n_fixed == n
@@ -621,7 +640,7 @@ class Resolver:
         cfg = self.cfg
         res = self._condition(x, p, ia, dm, self._constraints, check=True)
         if (
-            res is not None and self.ratio == "ffrt" and res.ratio < cfg.weak_ratio
+            res is not None and self.cfg.ratio == "ffrt" and res.ratio < cfg.weak_ratio
             and np.trace(res.cov_position) > cfg.weak_sigma ** 2
         ):
             # weak geometry: only integers with a clear ratio
@@ -654,14 +673,14 @@ class Resolver:
         # 2. integer least squares for the others
         rest = np.where(free)[0]
         info: dict = {}
-        variable = self.ratio == "ffrt" and not strict
+        variable = self.cfg.ratio == "ffrt" and not strict
         self._largest = (rows, vals) if idx1 else None
         if rest.size:
             z0 = self._z if same_set and self._z is not None and self._z.shape[0] == rest.size else None
             try:
                 res = partial_lambda(
                     a2[rest], q2[np.ix_(rest, rest)], cfg.success_rate,
-                    cfg.weak_ratio if self.ratio == "ffrt" else self.ratio,
+                    cfg.weak_ratio if self.cfg.ratio == "ffrt" else self.cfg.ratio,
                     max(cfg.min_fixed - len(idx1), 1), z0=z0, info=info,
                     critical=self._threshold if variable else None, sigma_scale=cfg.sigma_scale,
                 )
@@ -712,7 +731,7 @@ class Resolver:
 
     def _accept(self, ids, arcs, sd) -> None:
         """Remember the integers of an accepted fix."""
-        if self.hold:
+        if self.cfg.hold:
             rows_i, rows_r, _, _, tag = self._limited(sd)
             self._accepted = (self._identify(ids, arcs, rows_i, rows_r, tag), *self._constraints)
 
@@ -744,7 +763,7 @@ class Resolver:
         if np.max(np.abs(zt @ a - cvec)) > self.cfg.hold_tolerance:
             return None
         res = self._condition(x, p, ia, dm, (zt, cvec, ratio, success), check=False)
-        if res is not None and not res.misfit > self.max_misfit:
+        if res is not None and not res.misfit > self.cfg.max_misfit:
             self._accepted = ([old[j] for j in used], zt, cvec, ratio, success)
             self.held = True
             self.n_held += 1

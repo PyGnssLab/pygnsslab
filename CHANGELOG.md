@@ -8,35 +8,26 @@ change between minor versions).
 
 ### Added
 
-- **Faster and more reliable ambiguity resolution in PPP** (`ppp` and
-  `ppp_uc`; relative positioning is unchanged). The threshold of the ratio
-  test depends on the number of ambiguities (fixed failure rate,
-  `lambda_ar.fixed_failure_ratio`, simulated with covariance matrices of real
-  epochs) and is at least 1.5; a ratio of 3 is still required where the
-  geometry is weak. The integers of the last accepted fix are held while they
-  agree with the float solution (`ARConfig.hold`, `extra["held"]`). Wide
-  lanes are accepted by the measured accuracy of the Melbourne-Wübbena means
-  instead of after 10 minutes. Integers that contradict the float solution
-  (`max_misfit`), which a converged filter could produce by rounding single
-  ambiguities before the search, are searched again or rejected. On 384
-  one-hour cold starts of stations not used for tuning, the time to the first
-  fix (90 % of the sessions, kinematic) went from 17.0 to 8.5 minutes with
-  the ionosphere-free and from 24.5 to 7.0 minutes with the uncombined
-  engine; wrongly fixed epochs (both engines, static and kinematic) from 64
-  to 5. New `ARConfig` fields `ratio_success`, `ratio_floor`, `weak_sigma`,
-  `weak_ratio`, `hold`, `hold_tolerance`, `max_misfit`, `max_exclusions`,
-  `exclusion_sigma`, `sigma_scale`, `wl_margin`, `mw_elevation_weighting`;
-  `ratio=None` (default) selects the rule of the engine. To get the former
-  behaviour: `ARConfig(ratio=3.0, hold=False, max_misfit=float("inf"),
-  min_arc_time=600, wl_margin=0, wl_max_sigma=0.1,
-  mw_elevation_weighting=False, mw_noise_floor=0.15,
-  mw_correlation_time=30)` (kinematic also `max_sigma_factor=1.1`).
-- **Uncombined PPP**: the final static position is the fixed one
-  (`info["final_fixed"]`, `info["float_final_xyz"]`); GPS, Galileo and
-  BeiDou-3 by default (also `pygnsslab ppp --ar`); random walk of the slant
-  delays 2 cm/√s instead of 4 mm/√s; options for the variable L5 phase bias
-  of the GPS Block IIF satellites (`UCPPPConfig.ifcb`).
-- **Code weights** (`positioning.weighting`, `code_weighting` in both
+- **Option for an earlier first fix in PPP-AR**: `ARConfig.fast()`,
+  `UCPPPConfig.fast()`, `pygnsslab ppp --fast-ar`, `pygnsslab ppp-uc --fast-ar`.
+  The defaults and their results are unchanged. The option uses a threshold of
+  the ratio test that depends on the number of ambiguities (fixed failure rate,
+  `lambda_ar.fixed_failure_ratio`), holds accepted integers while they agree with
+  the float solution (`extra["held"]`), accepts wide lanes by the measured
+  accuracy of the Melbourne-Wübbena means, rejects integers that contradict the
+  float solution, and adds BeiDou-3; for the uncombined engine also more process
+  noise of the slant delays and a fixed final static position. In 384 one-hour
+  cold starts the first fix came about twice (ionosphere-free) and three times
+  (uncombined) as early. It was tuned with little data and needs BeiDou-3 to be as
+  reliable as the default. New `ARConfig` fields `ratio_success`, `ratio_floor`,
+  `weak_sigma`, `weak_ratio`, `hold`, `hold_tolerance`, `max_misfit`,
+  `max_exclusions`, `exclusion_sigma`, `sigma_scale`, `wl_margin`,
+  `mw_elevation_weighting`, and `UCPPPConfig` fields `fix_final`,
+  `iono_noise_mapping`.
+- **Variable L5 phase bias of the GPS Block IIF satellites** in uncombined PPP:
+  leave the observations out or estimate the bias (`UCPPPConfig.ifcb`, off by
+  default).
+- **Code weights** (`positioning.weighting`, `code_weighting` in both PPP
   engines): optionally by signal, signal strength or observed code errors.
 - **Benchmark of PPP-AR convergence** (`studies/ppp_ar_convergence`).
 - **GLONASS ambiguity resolution in relative positioning** (`relative`,

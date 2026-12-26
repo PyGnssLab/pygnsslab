@@ -168,8 +168,7 @@ def test_widelane_arcs():
         arcs.add(np.array([0, 1, 2]), v, t)
     mean, sigma, span = arcs.current(np.array([0, 1, 2]))
     assert mean[0] == pytest.approx(1234567.3, abs=0.1) and mean[1] == pytest.approx(-5.8, abs=0.1)
-    n_eff = 59 * 30.0 / cfg.mw_correlation_time + 1.0         # the code errors are correlated in time
-    assert sigma[0] == pytest.approx(0.2 / np.sqrt(n_eff), rel=0.4) and span[0] == pytest.approx(59 * 30.0)
+    assert sigma[0] == pytest.approx(0.2 / np.sqrt(59), rel=0.4) and span[0] == pytest.approx(59 * 30.0)
     assert np.isnan(mean[2]) and np.isinf(sigma[2])
     assert arcs.count[0] == 59 and arcs.count[1] == 60
     # a new ambiguity starts a new arc; the old statistics stay available
@@ -185,7 +184,7 @@ def test_widelane_arcs():
     dense = WidelaneArcs(1, cfg)
     for k in range(600):
         dense.add(np.array([0]), np.array([0.3]), int(k * 1e9))
-    assert dense.current(np.array([0]))[1][0] == pytest.approx(cfg.mw_noise_floor / np.sqrt(599 / cfg.mw_correlation_time + 1))
+    assert dense.current(np.array([0]))[1][0] == pytest.approx(cfg.mw_noise_floor / np.sqrt(599 / 30 + 1))
 
 
 def test_receiver_wl_bias():
@@ -288,7 +287,7 @@ def test_resolver_rejects_unusable_input():
     rng = np.random.default_rng(12)
     truth, x, p, args = _synthetic_state(rng)
     # arcs that are too short or whose wide lane is uncertain are not used
-    short = dict(args, duration=np.full(12, 30.0))
+    short = dict(args, duration=np.full(12, 60.0))
     assert Resolver(ARConfig()).fix(x, p, **short) is None
     noisy = dict(args, wl_sigma=np.full(12, 0.5))
     assert Resolver(ARConfig()).fix(x, p, **noisy) is None
@@ -424,8 +423,7 @@ def test_ppp_ar_static(data, zimm_ref):
     assert sol.info["attitude"] == "product quaternions"
     assert ar["groups"] == ["G:C1C/C2W/L1C/L2W"] and ar["fixed_epochs"] == fixed.sum()
     assert 0.7 < ar["fix_rate"] < 1.0 and not fixed[:20].any()      # no fix in the first minutes
-    # (the PPP engines accept integers with a threshold that depends on their number, at least 1.5)
-    assert np.all(sol.extra["n_fixed"][fixed] >= 4) and np.all(sol.extra["ratio"][fixed] >= 1.5)
+    assert np.all(sol.extra["n_fixed"][fixed] >= 4) and np.all(sol.extra["ratio"][fixed] >= 3.0)
     e_fix = _enu(sol.xyz, zimm_ref)
     e_flt = _enu(sol.info["float_xyz"], zimm_ref)
     assert np.array_equal(e_fix[~fixed], e_flt[~fixed], equal_nan=True)

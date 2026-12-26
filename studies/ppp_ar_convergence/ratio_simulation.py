@@ -24,7 +24,7 @@ from pygnsslab.positioning import ambiguity, lambda_ar
 
 SIZES = (4, 6, 8, 11, 15, 20, 26, 33, 42)
 SUCCESS = (0.90, 0.97, 0.99, 0.997, 0.999, 0.9997)
-VARIANTS = ("a=if:systems=GEC", "b=uc:systems=GE", "c=uc:systems=GE,frequencies=2", "d=uc:systems=GEC")
+VARIANTS = ("a=if:fast=1", "b=uc:fast=1,systems=GE", "c=uc:fast=1,systems=GE,frequencies=2", "d=uc:fast=1")
 
 
 def _models(task):

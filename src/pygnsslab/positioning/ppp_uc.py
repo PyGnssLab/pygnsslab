@@ -81,9 +81,12 @@ DEFAULT_BANDS = {"G": ("1", "2", "5"), "E": ("1", "5", "7"), "C": ("2", "6", "5"
 
 @dataclass
 class UCPPPConfig:
-    """Options of the uncombined PPP engine."""
+    """Options of the uncombined PPP engine.
 
-    systems: str = "GEC"
+    :meth:`fast` returns the settings for an earlier first fix.
+    """
+
+    systems: str = "GE"
     mode: str = "kinematic"
     elevation_mask: float = 7.0
     interval: Optional[float] = None
@@ -121,7 +124,7 @@ class UCPPPConfig:
     #: initial standard deviation of a slant delay without a map [m]
     iono_sigma: float = 30.0
     #: random walk of a slant delay [m/sqrt(s)]
-    iono_noise: float = 2e-2
+    iono_noise: float = 4e-3
     #: scale that noise with the mapping function of the ionosphere (the
     #: value above then refers to the zenith)
     iono_noise_mapping: bool = False
@@ -158,6 +161,10 @@ class UCPPPConfig:
     # ---- ambiguity resolution ---------------------------------------------
     ambiguity_resolution: bool = True
     ar: ARConfig = field(default_factory=lambda: ARConfig(min_arc_time=120.0))
+    #: static mode: resolve the ambiguities of all satellites together at the
+    #: end and give the fixed position as the final one (else the float state
+    #: of the last epoch)
+    fix_final: bool = False
     #: matching of the observed signals to the satellite biases, as
     #: :attr:`pygnsslab.positioning.ppp.PPPConfig.osb_matching`
     osb_matching: str = "lenient"
@@ -170,6 +177,15 @@ class UCPPPConfig:
     code_floor: float = 3.0
     max_rejections: int = 8
     min_sats: int = 4
+
+    @classmethod
+    def fast(cls, **changes) -> "UCPPPConfig":
+        """Settings for an earlier first fix, not the default:
+        :meth:`.ambiguity.ARConfig.fast`, BeiDou-3 in addition to GPS and
+        Galileo, more process noise of the slant delays and a fixed final
+        static position.  ``changes`` are applied to these settings."""
+        settings = dict(systems="GEC", iono_noise=2e-2, ar=ARConfig.fast(min_arc_time=120.0), fix_final=True)
+        return cls(**{**settings, **changes})
 
 
 def _block_iif(sats, antex, t) -> np.ndarray:
@@ -455,7 +471,7 @@ def ppp_uc(
     ifcb_slots = 3 * np.where(iif)[0] + 2 if cfg.ifcb == "estimate" else np.zeros(0, dtype=int)
     amb_group[ifcb_slots] = -1
     ar_on = bool(cfg.ambiguity_resolution and (amb_group >= 0).sum() > cfg.ar.min_fixed)
-    resolver = Resolver(cfg.ar, static=cfg.mode == "static", ppp=True)
+    resolver = Resolver(cfg.ar, static=cfg.mode == "static")
     fix_xyz = np.full((n_ep, 3), np.nan)
     fix_cov = np.full((n_ep, 3, 3), np.nan)
     ar_n = np.zeros(n_ep, dtype=np.int16)
@@ -658,7 +674,10 @@ def ppp_uc(
             return float(np.median(pre_if[idx][grp_a[idx] == i]))
 
         if cfg.mode == "kinematic" and cfg.kinematic_noise is None:
-            sig_if = np.hypot(a_if * code_sig[:, 0], b_if * code_sig[:, 1])
+            if cfg.code_weighting == "elevation":
+                sig_if = code_sig[:, 0] * 3.0
+            else:
+                sig_if = np.hypot(a_if * code_sig[:, 0], b_if * code_sig[:, 1])
             xr = _code_position(xr, code_median(ref_sys), pre_if, e, idx, grp_a, sig_if)
             for i in range(3):
                 _reset(x, p, i, xr[i], cfg.position_sigma ** 2)
@@ -876,7 +895,7 @@ def ppp_uc(
         }
     if cfg.mode == "static" and valid.any():
         sol.final_xyz, sol.final_cov = x[:3].copy(), p[:3, :3].copy()
-        if ar_on:
+        if ar_on and cfg.fix_final:
             # the ambiguities of all satellites, also of those that have set,
             # are still in the state vector and are resolved together
             sol.info["float_final_xyz"] = sol.final_xyz

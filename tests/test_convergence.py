@@ -38,6 +38,20 @@ def _state(rng, n=12, quality=0.05):
     return truth, p, args
 
 
+def test_the_fast_rules_are_not_the_default():
+    a, u, i = ARConfig(), UCPPPConfig(), PPPConfig()
+    assert i.ar == a and u.ar == ARConfig(min_arc_time=120.0)
+    assert (a.ratio, a.min_arc_time, a.wl_max_sigma, a.wl_margin) == (3.0, 600.0, 0.10, 0.0)
+    assert (a.mw_noise_floor, a.mw_correlation_time, a.mw_elevation_weighting) == (0.15, 30.0, False)
+    assert not a.hold and a.max_misfit == np.inf and a.max_exclusions == 0
+    assert Resolver(a, static=True).max_sigma_factor == 1.5 and Resolver(a).max_sigma_factor == 1.1
+    assert (u.systems, u.iono_noise, u.fix_final, u.ifcb) == ("GE", 4e-3, False, "ignore")
+    assert i.code_weighting == u.code_weighting == "elevation"
+    f = ARConfig.fast(min_arc_time=90.0)
+    assert f.ratio == "ffrt" and f.hold and f.min_arc_time == 90.0 and Resolver(f).max_sigma_factor == 1.25
+    assert UCPPPConfig.fast(systems="G").systems == "G" and UCPPPConfig.fast().fix_final
+
+
 # ---------------------------------------------------------------------------
 # ratio test
 # ---------------------------------------------------------------------------
@@ -137,17 +151,17 @@ def test_integers_that_contradict_the_float_solution():
     args = dict(ia=np.arange(4, 4 + n), ids=np.arange(n), arcs=np.ones(n, dtype=int),
                 group=np.zeros(n, dtype=int), wavelength=np.full(n, LAM))
     x = truth + 16.0 * g
-    good = Resolver(ARConfig(), ppp=True).fix_direct(x, p, **args)
+    good = Resolver(ARConfig.fast()).fix_direct(x, p, **args)
     assert good.n_fixed == 11 and good.misfit < 100
     assert np.linalg.norm(good.x[:3] - truth[:3]) < 0.002
     # without the limit the wrong integer is accepted
-    bad = Resolver(ARConfig(max_misfit=np.inf), ppp=True).fix_direct(x, p, **args)
+    bad = Resolver(ARConfig.fast(max_misfit=np.inf)).fix_direct(x, p, **args)
     assert bad.misfit > 100 and np.linalg.norm(bad.x[:3] - truth[:3]) > 0.01
     # and if no integers fit, nothing is fixed
     y = truth.copy()
     y[4:] += LAM * np.tile([0.0, 0.15, -0.12], 4)
-    assert Resolver(ARConfig(max_misfit=np.inf), ppp=True).fix_direct(y, p, **args) is not None
-    assert Resolver(ARConfig(), ppp=True).fix_direct(y, p, **args) is None
+    assert Resolver(ARConfig.fast(max_misfit=np.inf)).fix_direct(y, p, **args) is not None
+    assert Resolver(ARConfig.fast()).fix_direct(y, p, **args) is None
 
 
 def test_integers_are_held_while_they_agree():
@@ -296,7 +310,7 @@ def _enu(xyz, ref):
 def test_static_uncombined_result_is_the_fixed_one(products, zimm, zimm_ref):
     P = products
     sol = ppp_uc(zimm, P.ephemeris, P.antex, P.bias, P.erp, attitude=P.attitude,
-                 config=UCPPPConfig(systems="G", mode="static", frequencies=2))
+                 config=UCPPPConfig.fast(systems="G", mode="static", frequencies=2))
     assert sol.info["final_fixed"] and sol.info["final_ambiguities"]["fixed"] > 20
     fixed, floating = _enu(sol.final_xyz, zimm_ref), _enu(sol.info["float_final_xyz"], zimm_ref)
     assert np.hypot(*fixed[:2]) < 0.01 and np.hypot(*fixed[:2]) < np.hypot(*floating[:2]) + 0.002
@@ -316,14 +330,15 @@ def test_block_iif_options(products, zimm):
 
 @pytest.mark.parametrize("engine", ["if", "uc"])
 def test_first_fix_is_fast_and_right(products, zimm, zimm_ref, engine):
-    """With the defaults the first hour is fixed early and without wrong integers."""
+    """With the option the first hour is fixed early and without wrong integers."""
     P = products
     obs = zimm.select(end=zimm.epochs[0] + np.timedelta64(3599, "s"))
     if engine == "if":
-        cfg = PPPConfig(systems="G", mode="kinematic", ambiguity_resolution=True, smoothing=False)
+        cfg = PPPConfig(systems="G", mode="kinematic", ambiguity_resolution=True, smoothing=False,
+                        ar=ARConfig.fast())
         sol = ppp(obs, P.ephemeris, P.antex, P.bias, P.erp, config=cfg, attitude=P.attitude)
     else:
-        cfg = UCPPPConfig(systems="G", mode="kinematic", frequencies=2)
+        cfg = UCPPPConfig.fast(systems="G", mode="kinematic", frequencies=2)
         sol = ppp_uc(obs, P.ephemeris, P.antex, P.bias, P.erp, config=cfg, attitude=P.attitude)
     fixed = sol.extra["fixed"]
     first = int(np.argmax(fixed))
