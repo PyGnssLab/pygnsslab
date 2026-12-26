@@ -16,6 +16,15 @@ from pygnsslab.positioning.weighting import SIGNAL_FACTORS, CodeWeights, code_mi
 LAM = 0.19
 
 
+def _noise(rng, cov):
+    """Normal errors with a covariance matrix, the same with every NumPy version.
+
+    The default method of ``multivariate_normal`` (SVD) depends on the
+    linear algebra library where eigenvalues are equal.
+    """
+    return rng.multivariate_normal(np.zeros(len(cov)), cov, method="cholesky")
+
+
 def _state(rng, n=12, quality=0.05):
     """Float state (position, clock, ambiguities) with integer ambiguities."""
     g = rng.normal(size=(4 + n, 5))
@@ -71,7 +80,7 @@ def test_partial_lambda_with_variable_threshold():
     rng = np.random.default_rng(9)
     g = rng.normal(size=(20, 4))
     q = g @ g.T * 0.3 ** 2 + np.eye(20) * 0.03 ** 2
-    a = rng.integers(-20, 20, 20) + rng.multivariate_normal(np.zeros(20), q)
+    a = rng.integers(-20, 20, 20) + _noise(rng, q)
     info = {}
     seen = []
 
@@ -95,9 +104,9 @@ def test_partial_lambda_with_variable_threshold():
 def test_contradicting_ambiguity_is_left_out():
     rng = np.random.default_rng(21)
     plain, better, named = 0, 0, 0
-    for _ in range(40):
+    for _ in range(100):
         truth, p, args = _state(rng)
-        x = truth + rng.multivariate_normal(np.zeros(truth.size), p)
+        x = truth + _noise(rng, p)
         x[4 + 5] += 0.1 * LAM                        # e.g. a phase bias that is not in the products
         plain += Resolver(ARConfig(max_exclusions=0, ratio=3.0)).fix_direct(x, p, **args) is not None
         r = Resolver(ARConfig(max_exclusions=3, ratio=3.0))
@@ -105,7 +114,8 @@ def test_contradicting_ambiguity_is_left_out():
         if res is not None:
             better += np.linalg.norm(res.x[:3] - truth[:3]) < 0.01
             named += r.excluded == [5]
-    assert plain <= 16 and better >= 32 and named >= 20
+    # on average 29, 94 and 66 (12 seeds)
+    assert plain <= 50 and better >= 80 and named >= 50
     # nothing is left out if the integers fit
     truth, p, args = _state(rng)
     r = Resolver(ARConfig(max_exclusions=3))
@@ -152,7 +162,7 @@ def test_misfit_shows_unmodelled_errors():
     good, bad = [], []
     for _ in range(20):
         truth, p, args = _state(rng)
-        noise = rng.multivariate_normal(np.zeros(truth.size), p)
+        noise = _noise(rng, p)
         good.append(Resolver(ARConfig(ratio=1.0)).fix_direct(truth + noise, p, **args).misfit)
         x = truth + noise
         x[4:] += rng.normal(0, 0.012, 12)
