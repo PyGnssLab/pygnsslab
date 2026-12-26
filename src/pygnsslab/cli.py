@@ -218,6 +218,8 @@ def cmd_ppp(args) -> int:
     from .pipeline import ppp_auto, ppp_files
     from .positioning.ppp import PPPConfig
 
+    if args.systems is None:
+        args.systems = "GEC" if args.ar else "G"
     cfg = PPPConfig(
         systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
         estimate_gradients=args.gradients, smoothing=args.smoothing, ambiguity_resolution=args.ar,
@@ -611,7 +613,7 @@ def build_parser() -> argparse.ArgumentParser:
     q = sub.add_parser("ppp", help="precise point positioning")
     q.add_argument("target", help="RINEX observation file, or a station id (with --date)")
     q.add_argument("--date", help="day to process when a station id is given")
-    q.add_argument("--systems", default="G", help="constellations, e.g. G, GE, GREC")
+    q.add_argument("--systems", default=None, help="constellations, e.g. G, GE, GREC (default G, with --ar GEC)")
     q.add_argument("--mode", default="static", choices=("static", "kinematic"))
     q.add_argument("--elevation", type=float, default=7.0, help="elevation mask [deg]")
     q.add_argument("--interval", type=float, default=None, help="decimate the observations to this interval [s]")
@@ -671,7 +673,7 @@ def build_parser() -> argparse.ArgumentParser:
     u = sub.add_parser("ppp-uc", help="uncombined multi-frequency PPP with ambiguity resolution")
     u.add_argument("target", help="RINEX observation file, or a station id (with --date)")
     u.add_argument("--date", help="day to process when a station id is given")
-    u.add_argument("--systems", default="GE", help="constellations: G, E, C (BeiDou-3), J; default GE")
+    u.add_argument("--systems", default="GEC", help="constellations: G, E, C (BeiDou-3), J; default GEC")
     u.add_argument("--mode", default="static", choices=("static", "kinematic"))
     u.add_argument("--frequencies", type=int, default=3, choices=(2, 3),
                    help="frequencies per constellation (default 3 where the receiver tracks them)")

@@ -648,7 +648,7 @@ def ppp_uc_files(
     cfg = config or UCPPPConfig()
     data = obs if isinstance(obs, ObsData) else read_rinex_obs(obs)
     if uniform_signals:
-        data = restrict_signals(data, common_signals([data], _uc_bands(cfg))[0])
+        data = restrict_signals(data, common_signals([data], _uc_bands(cfg))[0], strength=True)
     prod = load_products(sp3, clk, antex, bias, erp, attitude, satellite_antex)
     if isinstance(gpt, (str, Path)):
         gpt = _load_gpt(gpt)
@@ -666,7 +666,7 @@ def ppp_uc_files(
 def ppp_uc_auto(
     station: str,
     date,
-    systems: str = "GE",
+    systems: str = "GEC",
     mode: str = "static",
     frequencies: int = 3,
     ac: Optional[str] = None,

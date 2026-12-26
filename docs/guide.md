@@ -290,6 +290,7 @@ The fields of `PPPConfig` with their defaults:
 | `exclude_geo` | False | leave out the geostationary satellites (BeiDou-2 and BeiDou-3) |
 | `code_sigma`, `phase_sigma` | 0.30, 0.003 | metres, per frequency at zenith |
 | `code_factor`, `phase_factor` | R: 5 / 1.5, C: 1.5 / 1.5 | extra factors per constellation |
+| `code_weighting` | `"elevation"` | relative code weights: `"elevation"`, `"signal"` (also the usual quality of each signal), `"snr"` or `"adaptive"` (also the code errors observed in the code-minus-carrier combination), see `positioning.weighting` |
 | `kinematic_noise` | None | position random walk [m/√s]; None = no dynamics |
 | `zwd_noise` | 1e-4 | m/√s |
 | `estimate_gradients` | None | None = in static mode |
@@ -316,12 +317,17 @@ makes that choice and can be called directly. Pass `ac="COD"` to use CODE
 anyway.
 
 ```python
-fix = pipeline.ppp_auto("WTZR", "2024-04-09", systems="GE", ambiguity_resolution=True, downloader=dl)
+fix = pipeline.ppp_auto("WTZR", "2024-04-09", systems="GEC", ambiguity_resolution=True, downloader=dl)
 print(fix.summary(snx.coordinates("WTZR")))
 fix.info["ambiguity_resolution"]               # fixed epochs, fix rate, signal groups
 fix.info["float_final_xyz"], fix.final_xyz     # float and fixed coordinates
 fix.extra["fixed"]                             # per epoch: was the solution fixed?
+fix.extra["held"]                              # ... with integers held from an earlier epoch?
 ```
+
+Use GPS, Galileo and BeiDou-3 together (`"GEC"`, the default of
+`pygnsslab ppp --ar`): of all measures, more satellites shorten the time to
+the first fix most.
 
 `ppp_auto` then fetches two more files: the satellite attitude (ORBEX) and
 the ANTEX version that was in use when the products were computed. The
@@ -335,7 +341,7 @@ and today's file). With your own files:
 from pygnsslab.positioning.ambiguity import ARConfig
 
 products, line = pipeline.resolve_products("2024-04-09", "GE", ambiguity_resolution=True, downloader=dl)
-cfg = PPPConfig(systems="GE", mode="kinematic", ambiguity_resolution=True, ar=ARConfig(ratio=3.0))
+cfg = PPPConfig(systems="GE", mode="kinematic", ambiguity_resolution=True, ar=ARConfig(min_fixed=5))
 kin_fix = pipeline.ppp_files(
     obs, products["sp3"], products["clk"], products["antex"], products["bias"], products["erp"],
     config=cfg, gpt=gpt_file, attitude=products["attitude"], satellite_antex=products["satellite_antex"],
@@ -347,18 +353,28 @@ float_xyz = kin_fix.info["float_xyz"]          # the float solution of the same 
 How it works (module `positioning.ambiguity`):
 
 1. *Wide lane.* For every arc the Melbourne-Wübbena combination is averaged
-   (with the satellite biases and the antenna corrections applied). The
-   values of all satellites share a receiver bias; what remains is the
-   integer `N1 - N2`.
+   (with the satellite biases and the antenna corrections applied), weighted
+   with the elevation. The values of all satellites share a receiver bias;
+   what remains is the integer `N1 - N2`. It is accepted when the mean is
+   close enough to an integer for its precision, which takes one minute for a
+   high satellite and more than 10 for a low one.
 2. *Narrow lane.* The float ionosphere-free ambiguity of the filter and the
    wide lane give a float `N1` with a wavelength of 10.7 cm. Differences
    between satellites of one constellation and signal type are integers.
    Those that are well determined on their own are fixed one after the
    other; the rest by integer least squares (LAMBDA) with partial fixing and
    a ratio test.
-3. *Fixed solution.* The float state of the epoch is conditioned on the
+3. *Acceptance.* The threshold of the ratio test depends on the number of
+   ambiguities (fixed failure rate, Verhagen and Teunissen 2013): about 3 for
+   8 of them, 2 for 15 and 1.5, the smallest value allowed, from 27 on. Where
+   the geometry is so weak that the fixed position has a formal sigma above
+   3 cm, a ratio of 3 is required whatever the number.
+4. *Fixed solution.* The float state of the epoch is conditioned on the
    integers. Nothing is fed back into the filter, so a wrong decision at one
    epoch cannot spoil the following ones.
+5. *Holding.* If no set of integers is accepted at an epoch, those of the
+   last accepted fix are used as long as their arcs continue and the float
+   solution stays within 0.35 cycles of every one of them.
 
 In static mode the ambiguities of finished arcs stay in the filter, and
 `final_xyz` comes from fixing all arcs of the session together. In kinematic
@@ -370,12 +386,17 @@ float.
 
 | `ARConfig` field | default | meaning |
 |---|---|---|
-| `ratio` | 3.0 | acceptance threshold of the ratio test |
+| `ratio` | None | threshold of the ratio test; None: `"ffrt"` (variable, see above) in the PPP engines, 3 in relative positioning; or a number |
+| `ratio_success`, `ratio_floor` | 0.9, 1.5 | `"ffrt"`: largest success rate used to compute the threshold, smallest threshold |
+| `weak_sigma`, `weak_ratio` | 0.03, 3 | `"ffrt"`: formal 3D sigma [m] above which the ratio must reach `weak_ratio` |
+| `hold`, `hold_tolerance` | None, 0.35 | hold the integers of the last accepted fix (None: PPP engines only); largest distance from the float values [cycles] |
+| `max_exclusions`, `exclusion_sigma` | 0, 3 | search again without up to this many ambiguities that contradict the others (faster, but with a few wrong fixes in our tests) |
 | `success_rate` | 0.99 | required bootstrapped success rate of the fixed set |
 | `min_fixed` | 4 | smallest number of fixed ambiguities |
-| `min_arc_time` | 600 | an arc is used after this many seconds |
-| `wl_tolerance`, `wl_max_sigma` | 0.25, 0.10 | wide lane: distance from an integer and sigma of the arc mean [cycles] |
-| `max_sigma_factor` | None | partial fixes: largest loss of precision against fixing everything (None: 1.5 static, 1.1 kinematic) |
+| `min_arc_time` | 60 | an arc is used after this many seconds |
+| `wl_tolerance`, `wl_margin`, `wl_max_sigma` | 0.25, 3, 0.15 | wide lane: largest distance from an integer [cycles], number of sigmas it must stay away from 0.5 cycles, largest sigma of the arc mean [cycles] |
+| `mw_noise_floor`, `mw_correlation_time`, `mw_elevation_weighting` | 0.06, 300, True | model of that sigma: noise [cycles] at the zenith, correlation time [s] of the code errors |
+| `max_sigma_factor` | None | partial fixes: largest loss of precision against fixing everything (None: 1.5; kinematic relative positioning 1.1) |
 | `round_probability`, `round_max_fraction`, `round_sigma_scale` | 0.9999, 0.25, 3 | sequential rounding of well determined ambiguities |
 
 What to expect is shown in the validation section of the README: the east
@@ -743,7 +764,7 @@ L_f = rho + dt + isb + T - mu_f * I + lambda_f * w + A_f + e
 | receiver clock `dt` | white noise; defined by the ionosphere-free code of the first two frequencies |
 | inter-system biases `isb` | random walk (`isb_noise`) |
 | zenith wet delay (in `T`) | random walk (`zwd_noise`); a priori from the troposphere model (VMF3, GPT3 or GPT2w) |
-| slant ionospheric delay `I` per satellite, on the first frequency | random walk (`iono_noise`, 4 mm/√s); set up from the geometry-free code, and constrained by the map if one is given; set up again after a gap of 10 minutes |
+| slant ionospheric delay `I` per satellite, on the first frequency | random walk (`iono_noise`, 2 cm/√s); set up from the geometry-free code, and constrained by the map if one is given; set up again after a gap of 10 minutes |
 | receiver code bias of the third frequency `ifb_3`, per constellation | constant |
 | receiver bias absorbed by the mapped delays (a DCB), per constellation | constant, only with a map |
 | ambiguity `A_f` per satellite and frequency [m] | constant per arc; includes the receiver phase bias |
@@ -766,10 +787,21 @@ uses it only to start each delay.
 **Ambiguity resolution.** The satellite phase biases (OSB) of the products
 make the differences between satellites of one constellation and signal
 integer. They are resolved at every epoch on the original frequencies with
-the machinery of section 6 (LAMBDA with partial fixing, ratio test,
-`ARConfig`; arcs are used from 2 minutes on instead of 10). As in the other
+the machinery of section 6 (LAMBDA with partial fixing, variable ratio test,
+holding, `ARConfig`; arcs are used from 2 minutes on). As in the other
 engines the fixed solution is derived from the float state without feedback
-into the filter.
+into the filter. In static mode `final_xyz` comes from resolving the
+ambiguities of all satellites of the session together after the last epoch
+(`info["final_fixed"]`, `info["float_final_xyz"]`).
+
+**L5 of the GPS Block IIF satellites.** The L5 phase of these satellites has
+a bias against the L1/L2 clocks that changes with the illumination by the Sun
+(inter-frequency clock bias, IFCB), at BRUX by up to 13 cm within some hours
+against 1 cm for Block IIIA and Galileo; the bias products give one value per
+day. `ifcb="exclude"` leaves these observations out, `ifcb="estimate"` lets
+the bias vary (`ifcb_noise`) and does not fix the ambiguity. In one-hour
+sessions neither changed the results noticeably, so the default is
+`"ignore"`.
 
 ### Options
 
@@ -777,7 +809,7 @@ The fields of `UCPPPConfig` with their defaults:
 
 | field | default | meaning |
 |---|---|---|
-| `systems` | `"GE"` | constellations: G, E, C (BeiDou-3; BeiDou-2 with `beidou2=True`), J; GLONASS is not supported |
+| `systems` | `"GEC"` | constellations: G, E, C (BeiDou-3; BeiDou-2 with `beidou2=True`), J; GLONASS is not supported |
 | `mode` | `"kinematic"` | or `"static"` (`ppp_uc_auto` and the command line default to static) |
 | `elevation_mask`, `interval` | 7.0, None | degrees; decimation [s] |
 | `frequencies` | 3 | 2 or 3 per constellation |
@@ -787,7 +819,10 @@ The fields of `UCPPPConfig` with their defaults:
 | `code_factor`, `phase_factor` | C: 1.5 / 1.5 | extra factors per constellation |
 | `kinematic_noise` | None | position random walk [m/√s]; None = new position at every epoch |
 | `zwd_noise`, `isb_noise` | 1e-4, 1e-3 | m/√s |
-| `iono_sigma`, `iono_noise` | 30.0, 4e-3 | initial sigma of a slant delay without a map [m], its random walk [m/√s] |
+| `code_weighting` | `"elevation"` | as in `PPPConfig` |
+| `iono_sigma`, `iono_noise` | 30.0, 2e-2 | initial sigma of a slant delay without a map [m], its random walk [m/√s] |
+| `iono_noise_mapping` | False | scale that random walk with the mapping function of the ionosphere |
+| `ifcb`, `ifcb_noise` | `"ignore"`, 3e-4 | L5 phase of GPS Block IIF (above); random walk of the bias [m/√s] |
 | `rcv_bias_sigma` | 30.0 | initial sigma of the receiver code biases [m] |
 | `map_sigma_tecu`, `use_map_rms`, `map_every_epoch` | 3.0, True, False | ionosphere constraint (above) |
 | `solid_tides`, `pole_tide`, `windup`, `satellite_antenna`, `receiver_antenna` | True | model switches |
@@ -800,7 +835,9 @@ What the solution holds besides the usual fields: `info["frequencies"]`
 constellation), `info["ionosphere_map"]`, `info["ambiguity_resolution"]`
 (fixed epochs, fix rate, ambiguity groups), `info["float_xyz"]`,
 `info["float_sigma"]`, `extra["fixed"]`, `extra["n_fixed"]`,
-`extra["ratio"]`, `extra["ztd"]`, `residuals`.
+`extra["ratio"]`, `extra["held"]`, `extra["misfit"]` (mean squared distance of
+the float ambiguities from the integers in units of their variances),
+`extra["ztd"]`, `residuals`.
 
 ### Signals
 
@@ -872,11 +909,6 @@ PPP-UC-STATIC solution: 2880 of 2880 epochs solved
 
 Things to keep in mind:
 
-* In static mode `final_xyz` is the **float** state after the last epoch
-  (the ionosphere-free engine fixes all arcs of the session together; this
-  one does not). The fixed positions are the epoch-wise ones in `xyz` where
-  `extra["fixed"]` is True. The 24-hour static WTZR solution above is 11 mm
-  off in height, against 3-4 mm with `ppp`.
 * There is no smoother, so a kinematic solution is a forward (real-time
   like) solution throughout.
 * No tropospheric gradients are estimated (the a priori ones of VMF3/GPT3

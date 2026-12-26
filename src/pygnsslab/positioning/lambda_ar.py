@@ -6,12 +6,14 @@ Z-transformation.
 
 References: Teunissen (1995), *The least-squares ambiguity decorrelation
 adjustment*, J. Geod. 70; Chang, Yang & Zhou (2005), *MLAMBDA: a modified
-LAMBDA method for integer least-squares estimation*, J. Geod. 79.
+LAMBDA method for integer least-squares estimation*, J. Geod. 79; Verhagen &
+Teunissen (2013), *The ratio test for future GNSS ambiguity resolution*, GPS
+Solut. 17.
 """
 
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from typing import Callable, Optional, Tuple
 
 import numpy as np
 
@@ -273,6 +275,44 @@ def lambda_search(a: np.ndarray, q: np.ndarray, n_candidates: int = 2):
     return out, score
 
 
+#: critical values of :func:`fixed_failure_ratio` for a failure rate of 0.001,
+#: by the number of ambiguities (rows) and the bootstrapped success rate
+_FFRT_SIZE = (4, 6, 8, 11, 15, 20, 26, 33, 42)
+_FFRT_SUCCESS = (0.9, 0.97, 0.99, 0.997, 0.999, 0.9997)
+_FFRT_RATIO = (
+    (7.21, 3.30, 2.01, 1.35, 1.02, 1.00),
+    (3.90, 2.41, 1.65, 1.24, 1.02, 1.00),
+    (3.13, 2.24, 1.65, 1.24, 1.02, 1.00),
+    (2.59, 2.04, 1.60, 1.23, 1.01, 1.00),
+    (1.99, 1.70, 1.43, 1.16, 1.00, 1.00),
+    (1.70, 1.52, 1.33, 1.14, 1.00, 1.00),
+    (1.51, 1.40, 1.25, 1.10, 1.00, 1.00),
+    (1.38, 1.30, 1.19, 1.08, 1.00, 1.00),
+    (1.29, 1.25, 1.17, 1.08, 1.00, 1.00),
+)
+
+
+def fixed_failure_ratio(size: int, success: float) -> float:
+    """Threshold of the ratio test (second best / best) for a fixed failure rate.
+
+    A constant threshold is too strict for strong models (many ambiguities,
+    high success rate) and too loose for weak ones.  Here the threshold keeps
+    the probability of accepting wrong integers at 0.001 (Verhagen and
+    Teunissen 2013).  The values come from Monte-Carlo simulations with
+    covariance matrices of real PPP epochs, see
+    ``studies/ppp_ar_convergence``.  They hold for a correct covariance
+    matrix, so the success rate should be computed with realistic, not with
+    formal standard deviations.
+    """
+    if success >= 0.9997:
+        return 1.0
+    x = np.log(np.clip(size, _FFRT_SIZE[0], _FFRT_SIZE[-1]))
+    y = np.log10(1.0 - max(success, _FFRT_SUCCESS[0]))
+    ly = np.log10(1.0 - np.array(_FFRT_SUCCESS))[::-1]
+    column = [np.interp(y, ly, row[::-1]) for row in np.array(_FFRT_RATIO)]
+    return float(np.interp(x, np.log(_FFRT_SIZE), column))
+
+
 def partial_lambda(
     a: np.ndarray,
     q: np.ndarray,
@@ -281,6 +321,8 @@ def partial_lambda(
     min_size: int = 1,
     z0: Optional[np.ndarray] = None,
     info: Optional[dict] = None,
+    critical: Optional[Callable[[int, float], float]] = None,
+    sigma_scale: float = 1.0,
 ) -> Optional[Tuple[np.ndarray, np.ndarray, float, float]]:
     """Partial ambiguity resolution in the decorrelated space.
 
@@ -288,6 +330,13 @@ def partial_lambda(
     conditional precision.  The largest subset of the most precise ones whose
     bootstrapped success rate reaches ``min_success`` is searched; if the
     ratio test fails, the subset is shrunk one by one.
+
+    ``critical(size, success)`` replaces the constant threshold ``ratio`` by
+    one that depends on the subset (e.g. :func:`fixed_failure_ratio`).  If
+    ``info`` is a dictionary it receives the Z-transformation (``"z"``) and
+    the best solution of the largest subset, accepted or not (``"largest"``,
+    a tuple ``(zt, z)`` as below).  ``sigma_scale`` multiplies the standard
+    deviations for the computation of the success rates.
 
     Returns
     -------
@@ -312,7 +361,7 @@ def partial_lambda(
     base = np.round(a)
     zs = z.T @ (a - base)
     # success rate of the trailing subsets s..n-1
-    prob = np.array([erf(1.0 / (2.0 * sqrt(2.0 * v))) for v in d])
+    prob = np.array([erf(1.0 / (2.0 * sigma_scale * sqrt(2.0 * v))) for v in d])
     cum = np.cumprod(prob[::-1])[::-1]
     start = np.where(cum >= min_success)[0]
     if start.size == 0:
@@ -324,7 +373,11 @@ def partial_lambda(
             continue
         # no second candidate inside the capped ellipsoid: the ratio exceeds the cap
         value = float(score[1] / score[0]) if score.size > 1 and score[0] > 0 else cap
-        if min(value, cap) >= ratio:
+        if info is not None and "largest" not in info:
+            zt = np.rint(z[:, s:].T)
+            info["largest"] = (zt, cand[:, 0] + zt @ base)
+        need = ratio if critical is None else critical(n - s, float(cum[s]))
+        if min(value, cap) >= need:
             zt = np.rint(z[:, s:].T)
             return zt, cand[:, 0] + zt @ base, min(value, cap), float(cum[s])
     return None

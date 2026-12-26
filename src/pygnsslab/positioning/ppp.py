@@ -58,6 +58,7 @@ from .ambiguity import ARConfig, Resolver, WidelaneArcs
 from .observables import SubstitutionLog, SystemSignals, bias_priority, select_signals
 from .solution import PositionSolution
 from .spp import SPPConfig, spp
+from .weighting import CodeWeights, code_minus_carrier, elevation_scale
 
 #: code observables the clock products of each constellation refer to
 _REFERENCE_CODES = {
@@ -117,6 +118,11 @@ class PPPConfig:
     #: additional factors per constellation
     code_factor: Dict[str, float] = field(default_factory=lambda: {"R": 5.0, "C": 1.5})
     phase_factor: Dict[str, float] = field(default_factory=lambda: {"R": 1.5, "C": 1.5})
+    #: relative weights of the code observations
+    #: (:class:`.weighting.CodeWeights`): ``"elevation"``, ``"signal"``
+    #: (also the usual quality of each signal), ``"snr"`` or ``"adaptive"``
+    #: (also the code errors observed in the code-minus-carrier combination)
+    code_weighting: str = "elevation"
 
     # ---- process noise ----------------------------------------------------
     #: initial standard deviation of the position [m]
@@ -332,7 +338,7 @@ class _GlonassAR:
         # change) is replaced by the estimate
         self.cal = {g: glo.IFBCalibrator(float(np.median(amb_lam[amb_group == g]))) for g in self.groups}
         self.n0: Dict[tuple, float] = {}
-        self.resolver = Resolver(cfg.ar, static=cfg.mode == "static")
+        self.resolver = Resolver(cfg.ar, static=cfg.mode == "static", ppp=True)
         self.fixed_epochs = np.zeros(n_ep, dtype=bool)
         self.final_fixed = False
         self.rejected = 0
@@ -766,7 +772,10 @@ def ppp(
     # GLONASS is fixed only after the CDMA systems: those decide whether AR runs
     ar_on = bool(cfg.ambiguity_resolution and ((amb_group >= 0) & ~is_fdma).sum() >= cfg.ar.min_fixed + 1)
     wl_arcs = WidelaneArcs(n_sat_total, cfg.ar)
-    resolver = Resolver(cfg.ar, static=cfg.mode == "static")
+    weights = CodeWeights(n_sat_total, 2, cfg.code_weighting)
+    for sy in systems:
+        weights.set_signals(slice(sy.offset, sy.offset + sy.sig.n_sats), [f"{sy.system}{b}" for b in sy.sig.bands[:2]])
+    resolver = Resolver(cfg.ar, static=cfg.mode == "static", ppp=True)
     glonass = _GlonassAR(cfg, amb_group, amb_k, amb_lam, amb_beta, wl_arcs, group_names, n_ep) if (
         ar_on and is_fdma.any()) else None
     fix_xyz = np.full((n_ep, 3), np.nan)
@@ -774,6 +783,8 @@ def ppp(
     fix_ztd = np.full(n_ep, np.nan)
     fix_clk = np.full(n_ep, np.nan)                  # change of the receiver clock [m]
     ar_n = np.zeros(n_ep, dtype=np.int16)
+    ar_held = np.zeros(n_ep, dtype=bool)
+    ar_misfit = np.full(n_ep, np.nan)
     ar_ratio = np.full(n_ep, np.nan)
     fix_last: Optional[tuple] = None
     # static mode: the ambiguity of a finished arc stays in the filter as a
@@ -798,6 +809,7 @@ def ppp(
             xk, pk, ia[m], gi[m], arcs[m], amb_group[gi[m]],
             stats[0][m], stats[1][m], stats[2][m], amb_lam[gi[m]], amb_beta[gi[m]],
         ) if m.sum() > cfg.ar.min_fixed else None
+        ar_held[k] = res is not None and resolver.held
         if glonass is not None:
             t_ns = int(obs.epochs[k].astype("datetime64[ns]").astype(np.int64))
             res = glonass.fix(k, xk, pk, res, ia, gi, arcs, stats, t_ns)
@@ -809,6 +821,7 @@ def ppp(
         fix_clk[k] = res.x[i_clk] - xk[i_clk]
         ar_n[k] = res.n_fixed
         ar_ratio[k] = res.ratio
+        ar_misfit[k] = res.misfit
         return res
 
     res_code = np.full((n_ep, n_sat_total), np.nan)
@@ -964,9 +977,15 @@ def ppp(
                 # Wuebbena combination; wide-lane cycles from here on
                 mwc[m] = (mwc[m] - sy.k_mw[j] * (dant[:, 0] - dant[:, 1])) / sy.lam_wl[j]
             lam_w[m] = sy.lam_windup[j]
-            sc = sy.scale[j] * np.sqrt(1.0 + 1.0 / np.maximum(np.sin(el[m]), 0.05) ** 2)
+            gm = g_idx[m]
+            weights.restart(gm[pending[gm]])
+            sc = weights.scale(
+                gm, el[m], sy.sig.snr[k, j, :2],
+                code_minus_carrier(sy.sig.code[k, j, :2], sy.sig.phase[k, j, :2], (sy.sig.freq[j, :1] / sy.sig.freq[j, :2]) ** 2),
+            )
+            sc = np.sqrt((sy.a[j] * sc[:, 0]) ** 2 + (sy.b[j] * sc[:, 1]) ** 2)
             code_sig[m] = cfg.code_sigma * cfg.code_factor.get(sy.system, 1.0) * sc
-            phase_sig[m] = cfg.phase_sigma * cfg.phase_factor.get(sy.system, 1.0) * sc
+            phase_sig[m] = cfg.phase_sigma * cfg.phase_factor.get(sy.system, 1.0) * sy.scale[j] * elevation_scale(el[m])
         if cfg.windup:
             phw = phase_windup(arp, prot, ex, ey, windup_prev[g_idx])
             windup_prev[g_idx] = phw
@@ -1131,7 +1150,7 @@ def ppp(
         used = g_idx[idx[rows_p]]
         last_used[used] = tk_ns
         if ar_on:
-            wl_arcs.add(used, mwc[idx[rows_p]], tk_ns)
+            wl_arcs.add(used, mwc[idx[rows_p]], tk_ns, el[idx[rows_p]])
         if smoothing:
             # states that matter from here on: the fixed ones and the
             # ambiguities of the satellites tracked recently
@@ -1179,6 +1198,7 @@ def ppp(
         gi = np.concatenate([cur, np.array(done_gi, dtype=int)])
         arcs = np.concatenate([wl_arcs.arc[cur], np.array(done_arc, dtype=int)])
         ia = np.concatenate([n_fixed + cur, n_state + np.arange(len(done_gi))])
+        resolver.reset()                     # all arcs are searched together, nothing is held
         m = (amb_group[gi] >= 0) & ~is_fdma[gi]
         res = resolver.fix(
             x, p, ia[m], gi[m], arcs[m], amb_group[gi[m]], *wl_arcs.lookup(gi[m], arcs[m]),
@@ -1195,6 +1215,7 @@ def ppp(
     if smoothed:
         sol.info["forward_xyz"] = sol.xyz.copy()
         wl_arcs.close()
+        resolver.reset()
         names = grp_names
         for k, act, xs, ps, arcs in _rts_smooth(store):
             sol.xyz[k] = xs[:3]
@@ -1227,12 +1248,15 @@ def ppp(
             sol.clock[name][fixed] += fix_clk[fixed]
         sol.extra["fixed"] = fixed
         sol.extra["n_fixed"] = ar_n
+        sol.extra["held"] = ar_held & fixed
         sol.extra["ratio"] = ar_ratio
+        sol.extra["misfit"] = ar_misfit
         n_valid = int(sol.valid.sum())
         sol.info["ambiguity_resolution"] = {
             "fixed_epochs": int(fixed.sum()),
             "fix_rate": float(fixed.sum() / n_valid) if n_valid else 0.0,
             "groups": group_names,
+            "held_epochs": int((ar_held & fixed).sum()),
             "searches": resolver.n_searches + (glonass.resolver.n_searches if glonass is not None else 0),
         }
         if glonass is not None:
