@@ -34,8 +34,9 @@ the sessions).
   over all sessions.
 * A fixed epoch is *wrong* if it differs by more than 5 cm horizontally or 10 cm
   in height from the smoothed kinematic solution of the whole day. Comparing with
-  the station coordinates instead would count real effects as wrong integers: at
-  KOUR the height moves by 12 cm between 8 and 9 h UTC in all solutions.
+  the station coordinates instead would count errors common to all solutions as
+  wrong integers: at KOUR the height of every solution moves by 12 cm between 8
+  and 9 h UTC (probably the troposphere).
 
 ## Result
 
@@ -72,14 +73,16 @@ Validation group, 192 sessions per row, one step after the other:
 * **Threshold.** Thresholds for a failure rate of 0.1 % (simulated with
   covariance matrices of real epochs) are only 1.2 for 40 ambiguities. Used as
   they are they give the fastest first fix and wrong integers in 8 of 64
-  sessions, because real errors are larger than the formal ones. All wrong fixes
-  had ratios below 1.35, or a formal position sigma above 3 cm. Hence the
-  smallest threshold of 1.5 and the ratio of 3 for weak geometry.
+  sessions, because real errors are larger than the formal ones. The wrong fixes
+  of this screening had ratios below 1.35; with ratios of at least 1.5 nearly
+  all wrong fixes had a formal position sigma above 3 cm. Hence the smallest
+  threshold of 1.5 and the ratio of 3 for weak geometry.
 * **Wide lanes.** Melbourne-Wübbena means of 10 minutes are wrong by 0.05 cycles
   for high and 0.12 cycles for low satellites (68 %); the errors are correlated
-  over some minutes. Most wide lanes can be fixed after a minute, low satellites
-  need more than 10.
-* **BeiDou-3** shortens the first fix most, and makes the fixes more reliable.
+  over some minutes. Wide lanes of satellites above 25 to 40 degrees can be fixed
+  after a minute, low ones need more than 10.
+* **BeiDou-3** shortens the first fix of both engines in both modes and leaves
+  fewer wrong fixes.
 
 ## What did not help
 
