@@ -259,17 +259,26 @@ a validation on ~300 stations are described in
 
 ### Ocean tide loading
 
-Loading coefficients cannot be downloaded automatically. Request a BLQ file
-for your station from the free ocean tide loading provider of the Onsala
-Space Observatory (http://holt.oso.chalmers.se/loading/) and pass it:
+The tides of the oceans load the crust; stations near the coast move by up to
+several centimetres in height within hours. The displacement is computed from
+coefficients of the station (BLQ format). Those of the about 1300 stations that CODE
+processes (FES2014b) can be downloaded:
 
 ```
-pygnsslab ppp WTZR --date 2024-04-09 --blq my_stations.blq
+pygnsslab ppp BRST --date 2026-11-16 --mode kinematic --blq             # downloads the coefficients
+pygnsslab ppp-uc WTZR --date 2024-04-09 --blq my_stations.blq            # your own file
 ```
 
-or `ppp_files(..., blq="my_stations.blq")`. The station is looked up by its
-four-character id. The effect is largest at coastal and island sites and in
-kinematic mode.
+In Python: `ppp_auto(..., blq=True)` or `blq="my_stations.blq"`, the same for
+`ppp_uc_auto`. For other stations request a file from the free ocean tide loading
+provider of the Onsala Space Observatory (http://holt.oso.chalmers.se/loading/).
+The station is looked up by its four-character id; a warning tells if it is missing.
+Without `blq` no ocean loading is applied (`info["ocean_loading"]`).
+
+At BRST (Brest) the modelled height changes by 59 mm on 2026-11-16. The kinematic
+height follows it with a factor of 1.03 without the correction and 0.03 with it
+(`ppp`: 1.02 and 0.01). With the correction the static zenith delays of four coastal
+stations are closer to those of CODE (8.8 to 5.0 mm RMS at BRST).
 
 ### Options
 
@@ -785,6 +794,7 @@ L_f = rho + dt + isb + T - mu_f * I + lambda_f * w + A_f + e
 | receiver clock `dt` | white noise; defined by the ionosphere-free code of the first two frequencies |
 | inter-system biases `isb` | random walk (`isb_noise`) |
 | zenith wet delay (in `T`) | random walk (`zwd_noise`); a priori from the troposphere model (VMF3, GPT3 or GPT2w) |
+| north and east tropospheric gradient, only with `estimate_gradients` | random walk (`gradient_noise`), on top of the a priori gradients; results in `extra["gradient_north"]`, `extra["gradient_east"]` [m] |
 | slant ionospheric delay `I` per satellite, on the first frequency | random walk (`iono_noise`, 4 mm/√s); set up from the geometry-free code, and constrained by the map if one is given; set up again after a gap of 10 minutes |
 | receiver code bias of the third frequency `ifb_3`, per constellation | constant |
 | receiver bias absorbed by the mapped delays (a DCB), per constellation | constant, only with a map |
@@ -792,9 +802,10 @@ L_f = rho + dt + isb + T - mu_f * I + lambda_f * w + A_f + e
 
 The models are those of section 6 (satellite and receiver antenna offsets
 and variations per frequency, attitude, phase wind-up, Shapiro, Sagnac,
-VMF3/GPT3/GPT2w or Niell, solid Earth and pole tide) with three differences: no
-estimated tropospheric gradients (the a priori gradients of VMF3/GPT3 are
-applied), no ocean tide loading, and no smoother.
+VMF3/GPT3/GPT2w or Niell, solid Earth and pole tide, ocean loading with `blq`)
+with two differences: tropospheric gradients are estimated only with
+`estimate_gradients=True` (the a priori gradients of VMF3/GPT3 are always applied),
+and there is no smoother.
 
 **Ionosphere constraint.** When a slant delay is set up, the map gives a
 pseudo-observation `I - dcb = K / f1^2 * VTEC(pierce point) * M(elevation)`
@@ -839,13 +850,14 @@ The fields of `UCPPPConfig` with their defaults:
 | `code_factor`, `phase_factor` | C: 1.5 / 1.5 | extra factors per constellation |
 | `kinematic_noise` | None | position random walk [m/√s]; None = new position at every epoch |
 | `zwd_noise`, `isb_noise` | 1e-4, 1e-3 | m/√s |
+| `estimate_gradients`, `gradient_sigma`, `gradient_noise` | False, 5e-4, 1e-5 | estimate horizontal troposphere gradients (command line `--gradients`); their initial sigma [m] and random walk [m/√s] |
 | `iono_sigma`, `iono_noise` | 30.0, 4e-3 | initial sigma of a slant delay without a map [m], its random walk [m/√s] |
 | `iono_noise_mapping` | False | scale that random walk with the mapping function of the ionosphere |
 | `rcv_bias_sigma` | 30.0 | initial sigma of the receiver code biases [m] |
 | `code_weighting` | `"elevation"` | relative code weights: `"elevation"`, `"signal"`, `"snr"` or `"adaptive"`, see `positioning.weighting` |
 | `ifcb`, `ifcb_noise` | `"ignore"`, 3e-4 | L5 phase of GPS Block IIF (above); random walk of the bias [m/√s] |
 | `map_sigma_tecu`, `use_map_rms`, `map_every_epoch` | 3.0, True, False | ionosphere constraint (above) |
-| `solid_tides`, `pole_tide`, `windup`, `satellite_antenna`, `receiver_antenna` | True | model switches |
+| `solid_tides`, `pole_tide`, `ocean_loading`, `windup`, `satellite_antenna`, `receiver_antenna` | True | model switches (`ocean_loading` needs `blq`) |
 | `ambiguity_resolution` | True | resolve the integer ambiguities |
 | `ar` | `ARConfig(min_arc_time=120)` | thresholds of the ambiguity resolution |
 | `fix_final` | False | static mode: resolve the ambiguities of all satellites together at the end, `final_xyz` is the fixed position |
@@ -937,8 +949,14 @@ Things to keep in mind:
   off in height, against 1 mm with `ppp --ar`.
 * There is no smoother, so a kinematic solution is a forward (real-time
   like) solution throughout.
-* No tropospheric gradients are estimated (the a priori ones of VMF3/GPT3
-  are applied) and no ocean tide loading is modelled.
+* Tropospheric gradients are not estimated by default. For sessions of many hours
+  `estimate_gradients=True` (`--gradients`) is worth it. Gradients and ocean loading
+  together improved, at eight stations on 2026-11-16, the north component of the
+  static epochs from 4.0 to 2.5 mm RMS and that of the final position from 2.3 to
+  1.2 mm (both due to the gradients), and the kinematic height from 36 to 30 mm; the
+  height of the final static position (6 mm) did not improve. In one-hour static
+  sessions the first fix comes later with gradients (median 18 instead of 15
+  minutes), so they are better left off there.
 * GLONASS is not processed (frequency division: no common ambiguity
   groups); BeiDou-2 only with `beidou2=True`.
 * A full day at 30 s with two constellations on three frequencies takes

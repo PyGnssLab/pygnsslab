@@ -560,6 +560,11 @@ class Downloader:
         """IERS leap second list."""
         return self.fetch("https://hpiers.obspm.fr/iers/bul/bulc/Leap_Second.dat", "eop")
 
+    def ocean_loading(self) -> Path:
+        """BLQ file with the ocean tide loading coefficients (FES2014b, from the
+        Onsala loading service) of the about 1300 stations that CODE processes."""
+        return self.fetch(f"{AIUB}/BSWUSER54/REF/FES2014b.BLQ", "models", "FES2014b.BLQ")
+
     def gpt_grid(self, resolution: int = 5, model: str = "gpt2w") -> Path:
         """Grid file of the empirical troposphere model GPT2w (default) or
         GPT3 (TU Wien), with a resolution of 5 or 1 degrees.  The 1° GPT3

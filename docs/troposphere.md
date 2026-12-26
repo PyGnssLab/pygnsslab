@@ -76,7 +76,7 @@ estimate the wet part on top of it:
 |---|---|---|
 | `ppp` static | ZWD (random walk) + two gradients (random walk, `C = 0.0032`) | `mh·ZHD`, gradients, ZWD as start value |
 | `ppp` kinematic | ZWD (gradients only with `estimate_gradients=True`) | same |
-| `ppp_uc` | ZWD | same |
+| `ppp_uc` | ZWD (gradients only with `estimate_gradients=True`) | same |
 | `relative` | rover-minus-base ZWD for long baselines, else nothing | the full model `mh·ZHD + mw·ZWD + gradients` at both ends |
 | `network` | between-station ZWD | full model at the stations and the virtual station |
 

@@ -838,6 +838,7 @@ def ppp(
     blq_amp = blq_pha = None
     if blq is not None and cfg.ocean_loading:
         blq_amp, blq_pha = np.asarray(blq["amplitude"]), np.asarray(blq["phase"])
+    sol.info["ocean_loading"] = blq_amp is not None
 
     for k in range(n_ep):
         t = obs.epochs[k]
