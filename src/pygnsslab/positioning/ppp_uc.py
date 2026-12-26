@@ -482,6 +482,9 @@ def ppp_uc(
     res_phase = np.full((n_ep, n_sat_total), np.nan)
     res_code = np.full((n_ep, n_sat_total), np.nan)
     elev = np.full((n_ep, n_sat_total), np.nan)
+    azim = np.full((n_ep, n_sat_total), np.nan)
+    iono = np.full((n_ep, n_sat_total), np.nan)
+    iono_sig = np.full((n_ep, n_sat_total), np.nan)
     n_reject = n_reset = 0
     el_mask = np.radians(cfg.elevation_mask)
     t_prev = None
@@ -845,6 +848,9 @@ def ppp_uc(
         res_code[k, g_idx[used_rows[sel, 0]]] = pr[sel]
         sol.rms[k] = float(np.sqrt(np.mean(pr[used_rows[:, 2] == 1] ** 2))) if (used_rows[:, 2] == 1).any() else np.nan
         elev[k, g_idx[idx]] = el[idx]
+        azim[k, g_idx[idx]] = az[idx]
+        iono[k, used] = x[i_ion + used]
+        iono_sig[k, used] = np.sqrt(np.maximum(p[i_ion + used, i_ion + used], 0.0))
         last_epoch_ns[g_idx[idx]] = tk_ns
         ztd[k] = zhd + x[i_zwd]
         try:
@@ -861,6 +867,8 @@ def ppp_uc(
                 if res is not None:
                     fix_xyz[k] = res.x[:3]
                     fix_cov[k] = res.cov_position
+                    iono[k, used] = res.x[i_ion + used]
+                    iono_sig[k, used] = np.sqrt(np.maximum(np.diag(res.cov(i_ion + used)), 0.0))
                     ar_n[k] = res.n_fixed
                     ar_held[k] = resolver.held
                     ar_ratio[k] = res.ratio
@@ -868,11 +876,17 @@ def ppp_uc(
 
     valid = sol.valid
     sol.extra["ztd"] = ztd
-    sol.residuals = {"satellites": all_sats, "code": res_code, "phase": res_phase, "elevation": elev}
+    sol.residuals = {
+        "satellites": all_sats, "code": res_code, "phase": res_phase, "elevation": elev, "azimuth": azim,
+        # slant delays on the first frequency [m], with the receiver bias of the constellation
+        "ionosphere": iono, "ionosphere_sigma": iono_sig,
+    }
     sol.info["rejected_observations"] = n_reject
     sol.info["ambiguity_resets"] = n_reset
     sol.info["a_priori"] = x0
     sol.info["frequencies"] = {s.system: tuple(s.sig.bands) for s in systems}
+    sol.info["code_signals"] = {s.system: sorted({tuple(str(v) for v in row) for row in s.sig.code_names}) for s in systems}
+    sol.info["carrier_frequencies"] = {s.system: tuple(float(f) for f in s.sig.freq[0]) for s in systems}
     if ar_on:
         fixed = np.isfinite(fix_xyz[:, 0]) & valid
         sol.info["float_xyz"] = sol.xyz.copy()

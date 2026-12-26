@@ -8,6 +8,16 @@ change between minor versions).
 
 ### Added
 
+- **Water vapour, TEC and ROTI** (`pygnsslab.atmosphere`, `docs/atmosphere.md`;
+  commands `pwv`, `tec` and `roti`; `pipeline.water_vapour_auto`,
+  `pipeline.ionosphere_auto`). Precipitable water vapour from the zenith delays of
+  PPP, with the pressure of the weather model behind VMF3 or of a barometer; slant and
+  vertical TEC from uncombined PPP, with the receiver biases calibrated by a global
+  ionosphere map or by the station's own data; rate of TEC index from the phase
+  observations. New: `Downloader.met`, `Ionex.receiver_bias` and
+  `Ionex.satellite_bias`, figures `plot.water_vapour`, `plot.electron_content` and
+  `plot.roti`. The solutions of `ppp_uc` contain the slant delays
+  (`residuals["ionosphere"]`, `["ionosphere_sigma"]`) and the azimuths.
 - **PPP-AR rejects integers that contradict the float solution**
   (`ARConfig.max_misfit`, default 200 in both PPP engines, no limit in relative
   positioning). Rounding single ambiguities before the search could produce wrong

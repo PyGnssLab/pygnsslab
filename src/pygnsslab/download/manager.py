@@ -184,6 +184,17 @@ class Downloader:
             raise DownloadError(f"no observation file found for {sta} on {year}-{doy:03d} ({source})")
         return hit
 
+    def met(self, station: str, date, source: str = "bkg") -> Path:
+        """Daily RINEX meteorological file of a station (few stations have one)."""
+        year, doy, _, _ = _date_parts(date)
+        sta = station.upper()
+        name = sta if len(sta) == 9 else sta[:4] + r"\d\d[A-Z]{3}"
+        pattern = name + rf"_[RSU]_{year}{doy:03d}0000_01D_\w+_MM\.rnx(\.gz)?"
+        hit = self._from_listing(self._obs_dirs(source, year, doy), pattern, f"obs/{year}/{doy:03d}")
+        if hit is None:
+            raise DownloadError(f"no meteorological file found for {sta} on {year}-{doy:03d} ({source})")
+        return hit
+
     def _obs_dirs(self, source: str, year: int, doy: int) -> List[str]:
         if source == "bkg":
             return [f"{BKG}/{net}/obs/{year}/{doy:03d}/" for net in ("IGS", "EUREF", "MGEX", "GREF")]
