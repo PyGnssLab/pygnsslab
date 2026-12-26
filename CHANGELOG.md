@@ -8,6 +8,34 @@ change between minor versions).
 
 ### Added
 
+- **PPP-AR rejects integers that contradict the float solution**
+  (`ARConfig.max_misfit`, default 200 in both PPP engines, no limit in relative
+  positioning). Rounding single ambiguities before the search could produce wrong
+  integers in filters that had run for hours, which the ratio test did not
+  notice: up to 19 cm in height for most of an hour in 24-hour uncombined
+  solutions. All ambiguities are then searched together, and the epoch stays
+  float if that does not help. In the tests only the wrong epochs changed.
+- **Option for an earlier first fix in PPP-AR**: `ARConfig.fast()`,
+  `UCPPPConfig.fast()`, `pygnsslab ppp --fast-ar`, `pygnsslab ppp-uc --fast-ar`.
+  Apart from the test above the default rules are unchanged. The option uses a
+  threshold of the ratio test that depends on the number of ambiguities (fixed
+  failure rate, `lambda_ar.fixed_failure_ratio`), holds accepted integers while
+  they agree with the float solution (`extra["held"]`), accepts wide lanes by the
+  measured accuracy of the Melbourne-Wübbena means, and adds BeiDou-3; for the
+  uncombined engine also more process noise of the slant delays and a fixed final
+  static position. In 384 one-hour cold starts the first fix came about twice
+  (ionosphere-free) and three times (uncombined) as early. It was tuned with
+  little data and needs BeiDou-3 to be as reliable as the default. New `ARConfig`
+  fields `ratio_success`, `ratio_floor`, `weak_sigma`, `weak_ratio`, `hold`,
+  `hold_tolerance`, `max_exclusions`, `exclusion_sigma`, `sigma_scale`,
+  `wl_margin`, `mw_elevation_weighting`, and `UCPPPConfig` fields `fix_final`,
+  `iono_noise_mapping`.
+- **Variable L5 phase bias of the GPS Block IIF satellites** in uncombined PPP:
+  leave the observations out or estimate the bias (`UCPPPConfig.ifcb`, off by
+  default).
+- **Code weights** (`positioning.weighting`, `code_weighting` in both PPP
+  engines): optionally by signal, signal strength or observed code errors.
+- **Benchmark of PPP-AR convergence** (`studies/ppp_ar_convergence`).
 - **GLONASS ambiguity resolution in relative positioning** (`relative`,
   `pygnsslab relative`, see `docs/glonass.md`). GLONASS double differences
   are fixed together with those of the other constellations: the

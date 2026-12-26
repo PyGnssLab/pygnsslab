@@ -149,6 +149,13 @@ def test_restrict_signals(short_network):
     assert set(master.systems) == {"G"} and set(master.systems["G"].codes) <= {"C1C", "L1C", "C2W", "L2W"}
 
 
+def test_restrict_signals_with_strength(zimm):
+    codes = {"G": ["C1C", "L1C"]}
+    assert set(restrict_signals(zimm, codes).systems["G"].codes) == {"C1C", "L1C"}
+    kept = restrict_signals(zimm, codes, strength=True).systems["G"]
+    assert set(kept.codes) == {"C1C", "L1C"} | ({"S1C"} & set(zimm.systems["G"].codes))
+
+
 def test_network_corrections_short_baseline(short_network):
     nc, *_ = short_network
     assert nc.stations == ["ZIM2"] and nc.values.shape[0] == 1

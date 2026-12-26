@@ -70,6 +70,7 @@ from .observables import SubstitutionLog, SystemSignals, bias_priority, select_s
 from .ppp import _beidou_wanted, _clock_groups, _code_position, _reset, _thin
 from .solution import PositionSolution
 from .spp import SPPConfig, spp
+from .weighting import CodeWeights, code_minus_carrier, elevation_scale
 
 #: TEC unit -> metres of delay on frequency f: K / f^2 with K = 40.3e16
 _K_TECU = 40.308193e16
@@ -80,7 +81,10 @@ DEFAULT_BANDS = {"G": ("1", "2", "5"), "E": ("1", "5", "7"), "C": ("2", "6", "5"
 
 @dataclass
 class UCPPPConfig:
-    """Options of the uncombined PPP engine."""
+    """Options of the uncombined PPP engine.
+
+    :meth:`fast` returns the settings for an earlier first fix.
+    """
 
     systems: str = "GE"
     mode: str = "kinematic"
@@ -104,6 +108,11 @@ class UCPPPConfig:
     phase_sigma: float = 0.003
     code_factor: Dict[str, float] = field(default_factory=lambda: {"C": 1.5})
     phase_factor: Dict[str, float] = field(default_factory=lambda: {"C": 1.5})
+    #: relative weights of the code observations
+    #: (:class:`.weighting.CodeWeights`): ``"elevation"``, ``"signal"``
+    #: (also the usual quality of each signal), ``"snr"`` or ``"adaptive"``
+    #: (also the code errors observed in the code-minus-carrier combination)
+    code_weighting: str = "elevation"
     position_sigma: float = 100.0
     kinematic_noise: Optional[float] = None
     clock_sigma: float = 100.0
@@ -116,6 +125,18 @@ class UCPPPConfig:
     iono_sigma: float = 30.0
     #: random walk of a slant delay [m/sqrt(s)]
     iono_noise: float = 4e-3
+    #: scale that noise with the mapping function of the ionosphere (the
+    #: value above then refers to the zenith)
+    iono_noise_mapping: bool = False
+    #: L5 phase of the GPS Block IIF satellites, whose bias against the
+    #: L1/L2 clocks varies by up to more than 10 cm within hours
+    #: (inter-frequency clock bias, IFCB) while the products give a constant:
+    #: ``"ignore"``, ``"exclude"`` (do not use these observations) or
+    #: ``"estimate"`` (random walk of the L5 ambiguity, which is then not
+    #: fixed)
+    ifcb: str = "ignore"
+    #: random walk of that bias [m/sqrt(s)]
+    ifcb_noise: float = 3e-4
     #: initial standard deviation of the receiver code biases [m]
     rcv_bias_sigma: float = 30.0
 
@@ -140,6 +161,10 @@ class UCPPPConfig:
     # ---- ambiguity resolution ---------------------------------------------
     ambiguity_resolution: bool = True
     ar: ARConfig = field(default_factory=lambda: ARConfig(min_arc_time=120.0))
+    #: static mode: resolve the ambiguities of all satellites together at the
+    #: end and give the fixed position as the final one (else the float state
+    #: of the last epoch)
+    fix_final: bool = False
     #: matching of the observed signals to the satellite biases, as
     #: :attr:`pygnsslab.positioning.ppp.PPPConfig.osb_matching`
     osb_matching: str = "lenient"
@@ -152,6 +177,26 @@ class UCPPPConfig:
     code_floor: float = 3.0
     max_rejections: int = 8
     min_sats: int = 4
+
+    @classmethod
+    def fast(cls, **changes) -> "UCPPPConfig":
+        """Settings for an earlier first fix, not the default:
+        :meth:`.ambiguity.ARConfig.fast`, BeiDou-3 in addition to GPS and
+        Galileo, more process noise of the slant delays and a fixed final
+        static position.  ``changes`` are applied to these settings."""
+        settings = dict(systems="GEC", iono_noise=2e-2, ar=ARConfig.fast(min_arc_time=120.0), fix_final=True)
+        return cls(**{**settings, **changes})
+
+
+def _block_iif(sats, antex, t) -> np.ndarray:
+    """Which satellites are GPS Block IIF, from the satellite antenna file."""
+    out = np.zeros(len(sats), dtype=bool)
+    if antex is not None:
+        for i, sat in enumerate(sats):
+            if str(sat).startswith("G"):
+                ant = antex.satellite(str(sat), t)
+                out[i] = ant is not None and str(ant.type).upper().startswith("BLOCK IIF")
+    return out
 
 
 class _USys:
@@ -217,6 +262,8 @@ def ppp_uc(
         raise ValueError("mode must be 'static' or 'kinematic'")
     if cfg.osb_matching not in MATCHING_MODES:
         raise ValueError(f"osb_matching must be one of {MATCHING_MODES}")
+    if cfg.ifcb not in ("ignore", "exclude", "estimate"):
+        raise ValueError("ifcb must be 'ignore', 'exclude' or 'estimate'")
     if cfg.interval:
         obs = obs.select(interval=cfg.interval)
     n_ep = obs.n_epochs
@@ -322,6 +369,16 @@ def ppp_uc(
                     out[ii, b] = v if v is not None else 0.0
         return out
 
+    # ---- L5 of the GPS Block IIF satellites -----------------------------------
+    iif = _block_iif(all_sats, antex, t_first) if cfg.ifcb != "ignore" else np.zeros(n_sat_total, dtype=bool)
+    if cfg.ifcb == "exclude":
+        for sy in systems:
+            j = np.where(iif[sy.offset: sy.offset + sy.sig.n_sats])[0]
+            if j.size and sy.nb > 2:
+                sy.sig.phase[:, j, 2] = np.nan
+                sy.phase_ok[j, 2] = False
+    sol.info["ifcb"] = {"mode": cfg.ifcb, "satellites": [str(s) for s in all_sats[iif]]}
+
     # ---- antennas -------------------------------------------------------------
     rcv_ant = antex.receiver(obs.header.antenna_type) if (antex is not None and cfg.receiver_antenna) else None
     sol.info["receiver_antenna"] = rcv_ant.type if rcv_ant is not None else None
@@ -381,11 +438,16 @@ def ppp_uc(
     ion_init = np.zeros(n_sat_total, dtype=bool)
     amb_init = np.zeros(3 * n_sat_total, dtype=bool)
     amb_t0 = np.zeros(3 * n_sat_total, dtype=np.int64)          # set-up time of the ambiguity [ns]
+    amb_len = np.zeros(3 * n_sat_total, dtype=np.int64)         # its age when last used [ns]
     arc = np.zeros(3 * n_sat_total, dtype=np.int64)
     pending = np.ones(n_sat_total, dtype=bool)
     pending3 = np.ones(n_sat_total, dtype=bool)
     last_epoch_ns = np.full(n_sat_total, np.iinfo(np.int64).min // 2, dtype=np.int64)
     windup_prev = np.full(n_sat_total, np.nan)
+    weights = CodeWeights(n_sat_total, 3, cfg.code_weighting)
+    for sy in systems:
+        weights.set_signals(slice(sy.offset, sy.offset + sy.sig.n_sats), [f"{sy.system}{b}" for b in sy.sig.bands])
+    ion_map = np.ones(n_sat_total)            # scale of the ionospheric process noise
 
     # ambiguity groups: constellation, band, phase signal
     amb_group = np.full(3 * n_sat_total, -1)
@@ -405,12 +467,17 @@ def ppp_uc(
                 slot = 3 * (sy.offset + j) + b
                 amb_group[slot] = keys[key]
                 amb_lam[slot] = sy.lam[j, b]
+    # ambiguities that absorb the variable bias are not integers
+    ifcb_slots = 3 * np.where(iif)[0] + 2 if cfg.ifcb == "estimate" else np.zeros(0, dtype=int)
+    amb_group[ifcb_slots] = -1
     ar_on = bool(cfg.ambiguity_resolution and (amb_group >= 0).sum() > cfg.ar.min_fixed)
-    resolver = Resolver(cfg.ar, static=cfg.mode == "static")
+    resolver = Resolver(cfg.ar, static=cfg.mode == "static", ppp=True)
     fix_xyz = np.full((n_ep, 3), np.nan)
     fix_cov = np.full((n_ep, 3, 3), np.nan)
     ar_n = np.zeros(n_ep, dtype=np.int16)
+    ar_held = np.zeros(n_ep, dtype=bool)
     ar_ratio = np.full(n_ep, np.nan)
+    ar_misfit = np.full(n_ep, np.nan)
     ztd = np.full(n_ep, np.nan)
     res_phase = np.full((n_ep, n_sat_total), np.nan)
     res_code = np.full((n_ep, n_sat_total), np.nan)
@@ -533,7 +600,7 @@ def ppp_uc(
         zen = np.pi / 2.0 - el
         nad = nadir_angle(arp, prot)
         dant = np.zeros((n, 3))
-        code_sig = np.empty(n)
+        code_sig = np.empty((n, 3))
         phase_sig = np.empty(n)
         for isys, sy in enumerate(systems):
             m = isys_a == isys
@@ -559,9 +626,13 @@ def ppp_uc(
                 for b in range(sy.nb):
                     code[mi, b] += [beidou.code_variation_correction(o, sy.sig.bands[b], v)
                                     for o, v in zip(sy.wb_orbit[j[wb]], el[mi])]
-            sc = np.sqrt(1.0 + 1.0 / np.maximum(np.sin(el[m]), 0.05) ** 2)
+            gm = g_idx[m]
+            weights.restart(gm[pending[gm]])
+            snr = np.full((j.size, 3), np.nan)
+            snr[:, :sy.nb] = sy.sig.snr[k, j]
+            sc = weights.scale(gm, el[m], snr, code_minus_carrier(code[m], phase[m], mu[m]))
             code_sig[m] = cfg.code_sigma * cfg.code_factor.get(sy.system, 1.0) * sc
-            phase_sig[m] = cfg.phase_sigma * cfg.phase_factor.get(sy.system, 1.0) * sc
+            phase_sig[m] = cfg.phase_sigma * cfg.phase_factor.get(sy.system, 1.0) * elevation_scale(el[m])
         if cfg.windup:
             phw = phase_windup(arp, prot, ex, ey, windup_prev[g_idx])
             windup_prev[g_idx] = phw
@@ -582,13 +653,17 @@ def ppp_uc(
             for i in range(ngrp - 1):
                 p[i_isb + i, i_isb + i] += cfg.isb_noise ** 2 * dtk
             ii = i_ion + np.where(ion_init)[0]
-            p[ii, ii] += cfg.iono_noise ** 2 * dtk
+            p[ii, ii] += (cfg.iono_noise * ion_map[ion_init]) ** 2 * dtk
+            ii = i_amb + ifcb_slots
+            p[ii, ii] += cfg.ifcb_noise ** 2 * dtk
             if cfg.mode == "kinematic" and cfg.kinematic_noise is not None:
                 for i in range(3):
                     p[i, i] += cfg.kinematic_noise ** 2 * dtk
         t_prev = t
 
         idx = np.where(use)[0]
+        if cfg.iono_noise_mapping:
+            ion_map[g_idx[idx]] = slm_mapping(el[idx])
         geo = rho + corr + mw * x[i_zwd]
         # ionosphere-free code: receiver clock, ISB, kinematic position
         pre_if = p_if - geo - (a_if * dant[:, 0] + b_if * dant[:, 1])
@@ -599,7 +674,10 @@ def ppp_uc(
             return float(np.median(pre_if[idx][grp_a[idx] == i]))
 
         if cfg.mode == "kinematic" and cfg.kinematic_noise is None:
-            sig_if = code_sig * 3.0
+            if cfg.code_weighting == "elevation":
+                sig_if = code_sig[:, 0] * 3.0
+            else:
+                sig_if = np.hypot(a_if * code_sig[:, 0], b_if * code_sig[:, 1])
             xr = _code_position(xr, code_median(ref_sys), pre_if, e, idx, grp_a, sig_if)
             for i in range(3):
                 _reset(x, p, i, xr[i], cfg.position_sigma ** 2)
@@ -709,7 +787,7 @@ def ppp_uc(
             pred_ph = pred + lam[ii_, bb] * phw[ii_] + x[i_amb + 3 * gi_ + bb]
             obsv = np.where(kind == 0, code[ii_, bb], phase[ii_, bb])
             z[:nr] = obsv - np.where(kind == 0, pred, pred_ph)
-            r[:nr] = np.where(kind == 0, code_sig[ii_], phase_sig[ii_]) ** 2
+            r[:nr] = np.where(kind == 0, code_sig[ii_, bb], phase_sig[ii_]) ** 2
             # pseudo-observations of the map: I - dcb = I_map
             for q, (ii, v, s) in enumerate(pseudo):
                 row = nr + q
@@ -776,6 +854,7 @@ def ppp_uc(
             pass
         if ar_on:
             slots = np.array(sorted({3 * int(g_idx[i]) + int(b) for i, b, kd in used_rows if kd == 1}), dtype=int)
+            amb_len[slots] = tk_ns - amb_t0[slots]
             slots = slots[(amb_group[slots] >= 0) & (tk_ns - amb_t0[slots] >= min_arc_ns)] if slots.size else slots
             if slots.size > cfg.ar.min_fixed:
                 res = resolver.fix_direct(x, p, i_amb + slots, slots, arc[slots], amb_group[slots], amb_lam[slots])
@@ -783,7 +862,9 @@ def ppp_uc(
                     fix_xyz[k] = res.x[:3]
                     fix_cov[k] = res.cov_position
                     ar_n[k] = res.n_fixed
+                    ar_held[k] = resolver.held
                     ar_ratio[k] = res.ratio
+                    ar_misfit[k] = res.misfit
 
     valid = sol.valid
     sol.extra["ztd"] = ztd
@@ -801,14 +882,33 @@ def ppp_uc(
         sol.sigma[fixed] = np.sqrt(np.maximum(np.diagonal(fix_cov[fixed], axis1=1, axis2=2), 0.0))
         sol.extra["fixed"] = fixed
         sol.extra["n_fixed"] = ar_n
+        sol.extra["held"] = ar_held & fixed
         sol.extra["ratio"] = ar_ratio
+        sol.extra["misfit"] = ar_misfit
         n_valid = int(valid.sum())
         sol.info["ambiguity_resolution"] = {
             "fixed_epochs": int(fixed.sum()),
             "fix_rate": float(fixed.sum() / n_valid) if n_valid else 0.0,
             "groups": group_names,
             "searches": resolver.n_searches,
+            "held_epochs": int((ar_held & fixed).sum()),
         }
     if cfg.mode == "static" and valid.any():
         sol.final_xyz, sol.final_cov = x[:3].copy(), p[:3, :3].copy()
+        if ar_on and cfg.fix_final:
+            # the ambiguities of all satellites, also of those that have set,
+            # are still in the state vector and are resolved together
+            sol.info["float_final_xyz"] = sol.final_xyz
+            slots = np.where(amb_init & (amb_group >= 0) & (amb_len >= min_arc_ns))[0]
+            resolver.reset()
+            res = resolver.fix_direct(
+                x, p, i_amb + slots, slots, arc[slots], amb_group[slots], amb_lam[slots],
+            ) if slots.size > cfg.ar.min_fixed else None
+            last = np.where(valid)[0][-1]
+            if res is not None:
+                sol.final_xyz, sol.final_cov = res.x[:3].copy(), res.cov_position.copy()
+                sol.info["final_ambiguities"] = {"fixed": res.n_fixed, "candidates": res.n_candidates, "ratio": res.ratio}
+            elif fixed[last]:
+                sol.final_xyz, sol.final_cov = fix_xyz[last].copy(), fix_cov[last].copy()
+            sol.info["final_fixed"] = bool(res is not None or fixed[last])
     return sol

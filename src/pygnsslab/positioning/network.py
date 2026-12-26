@@ -75,20 +75,24 @@ class NetworkConfig:
     baseline: Optional[RelativeConfig] = None
 
 
-def restrict_signals(obs: ObsData, codes: Dict[str, Sequence[str]]) -> ObsData:
+def restrict_signals(obs: ObsData, codes: Dict[str, Sequence[str]], strength: bool = False) -> ObsData:
     """Copy of the observations with only the given observation codes.
 
     ``codes`` maps a constellation to a list of codes such as
     ``["C1C", "L1C", "C2W", "L2W"]``; constellations not listed are dropped.
     A single tracking mode per band keeps the ambiguities of all satellites
     in one group (the same receiver biases), which the network corrections
-    need.
+    need.  With ``strength`` the signal strengths (``S1C`` ...) of the listed
+    signals are kept too.
     """
     out = {}
     for key, s in obs.systems.items():
         if key not in codes:
             continue
-        cols = [j for j, c in enumerate(s.codes) if c in set(codes[key])]
+        want = set(codes[key])
+        if strength:
+            want |= {"S" + c[1:] for c in want}
+        cols = [j for j, c in enumerate(s.codes) if c in want]
         if not cols:
             continue
         out[key] = SystemObs(key, [s.codes[j] for j in cols], s.sats, s.epoch_idx, s.sat_idx,

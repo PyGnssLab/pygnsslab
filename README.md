@@ -127,7 +127,9 @@ phase observations:
   rounding and integer least squares (own LAMBDA implementation, partial
   fixing, ratio test); the fixed solution is derived from the float one at
   every epoch without feedback into the filter, and in static mode all arcs
-  of the session are fixed together at the end
+  of the session are fixed together at the end; integers that contradict the
+  float solution are rejected; `ARConfig.fast()` (`--fast-ar`) is an option with
+  other acceptance rules for an earlier first fix
 * **GLONASS ambiguity resolution** with satellite phase biases estimated
   from a network of stations (`pipeline.glonass_biases`, `pygnsslab
   glonass-biases`: wide-lane biases per day, narrow-lane biases as an hourly
@@ -601,6 +603,28 @@ in November and one in July 2025), against 40-42 mm for GPT3/GPT2w; details,
 the effect on static and kinematic PPP and a figure in
 [docs/troposphere.md](docs/troposphere.md#8-validation).
 
+**Earlier first fix (option).** `ARConfig.fast()` and `UCPPPConfig.fast()`
+(`--fast-ar`) select a ratio test threshold by the number of ambiguities, hold
+accepted integers while they agree with the float solution, and accept wide
+lanes by their measured accuracy. One-hour cold starts of POTS, KIRU, NKLG and
+MGUE on 2026-10-13 and 2026-11-20 (30 s, Wuhan rapid products, forward filter),
+which were not used to choose the settings:
+
+| one-hour cold starts (192 per row) | first fix, median / 90 %: default | option | wrong epochs (sessions): default | option |
+|---|---:|---:|---:|---:|
+| ionosphere-free (`ppp`), static | 10.5 / 25.0 min | 7.0 / 10.0 min | 4 (2) | 5 (1) |
+| ionosphere-free (`ppp`), kinematic | 10.0 / 17.0 min | 6.0 / 8.5 min | 5 (1) | 0 (0) |
+| uncombined (`ppp_uc`), static | 14.5 / 29.5 min | 4.5 / 12.0 min | 3 (1) | 0 (0) |
+| uncombined (`ppp_uc`), kinematic | 15.0 / 24.5 min | 4.5 / 7.0 min | 52 (7) | 0 (0) |
+
+The default runs use GPS and Galileo, the option adds BeiDou-3. A fix counts as
+wrong if it is more than 5 cm (horizontally) or 10 cm (height) from the smoothed
+24-hour solution of the day. It is not the default because it was tuned with little data (four
+stations on one day and one car drive) and needs many satellites: with GPS and
+Galileo only, the ionosphere-free engine had 37 wrong epochs against 9 with the
+default rules. Details, and what was tried without success:
+[studies/ppp_ar_convergence](studies/ppp_ar_convergence/README.md).
+
 **Uncombined PPP and network RTK.** Both were compared with the other
 methods in a study of 36 two-hour kinematic cold starts of the EPN station
 MOPS (Modena) in a network of seven EPN stations 23-136 km apart, 25-27
@@ -621,9 +645,9 @@ global ionosphere map did not shorten the convergence of the uncombined
 engine. A 24-hour static uncombined solution of WTZR (2024-04-09, GPS and
 Galileo on three frequencies, Wuhan products,
 `pygnsslab ppp-uc WTZR --date 2024-04-09 --systems GE --compare`) fixes
-98 % of the epochs and its final (float) position is 1.9 / -1.3 / 11.4 mm
-(E / N / U) from the CODE coordinates, against 1.6 / 1.1 / 3.3 mm with the
-ionosphere-free engine. In the car drive the uncombined engine fixes 2 % of
+98 % of the epochs and its final (float) position is 2.4 / -1.9 / 6.8 mm
+(E / N / U) from the CODE coordinates, against 0.7 / -1.1 / 0.6 mm with the
+ionosphere-free engine (`ppp --ar`). In the car drive the uncombined engine fixes 2 % of
 the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 9 % forward and 34 % smoothed
 (`python examples/kinematic_zenodo.py --no-ppp --uc`).
@@ -704,7 +728,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 144 tests, about 1 min, no network needed
+pytest                 # 248 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
