@@ -280,6 +280,33 @@ height follows it with a factor of 1.03 without the correction and 0.03 with it
 (`ppp`: 1.02 and 0.01). With the correction the static zenith delays of four coastal
 stations are closer to those of CODE (8.8 to 5.0 mm RMS at BRST).
 
+### Second-order effect of the ionosphere
+
+The ionosphere-free combination removes the part of the ionospheric delay that is
+proportional to 1/f², practically all of it. The magnetic field of the Earth adds a part
+proportional to 1/f³, some millimetres to a centimetre on L1. It has opposite signs for
+signals from the north and from the south, so that it moves the position instead of
+disappearing in the clock: without a correction by 3 to 5 mm to the north close to the
+equator, by about 1 mm in Europe, more when the Sun is active.
+
+```
+pygnsslab ppp KOUR --date 2024-10-15 --systems GE --ar --ac COD --second-order       # TEC maps of CODE, downloaded
+pygnsslab ppp-uc KOUR --date 2024-10-15 --second-order maps.INX.gz                   # your own IONEX file
+```
+
+In Python `second_order=True` or the path of an IONEX file, for `ppp_auto`, `ppp_uc_auto`
+and `coordinate_series` (`True` only); `info["second_order_ionosphere"]` tells whether it was
+applied. The effect is computed from the slant TEC of the map and the magnetic field
+(IGRF-14) where the signal passes the layer of the map
+(`models.ionosphere.SecondOrderIonosphere`), and removed from code and phase.
+
+It is off by default. Use it for coordinates of millimetre accuracy, above all at low
+latitudes, and only with products that were computed with this correction: a part of it is
+in the orbits and clocks. Those of CODE are (`CODE.ACN`); CODE also corrects the third-order
+effect and the bending of the rays, which pygnsslab does not. The final TEC maps of CODE
+are available some days after the observations. In relative positioning the effect cancels
+over short baselines and is not corrected.
+
 ### Options
 
 The fields of `PPPConfig` with their defaults:
@@ -802,7 +829,8 @@ L_f = rho + dt + isb + T - mu_f * I + lambda_f * w + A_f + e
 
 The models are those of section 6 (satellite and receiver antenna offsets
 and variations per frequency, attitude, phase wind-up, Shapiro, Sagnac,
-VMF3/GPT3/GPT2w or Niell, solid Earth and pole tide, ocean loading with `blq`)
+VMF3/GPT3/GPT2w or Niell, solid Earth and pole tide, ocean loading with `blq`,
+second-order ionosphere with `second_order`)
 with two differences: tropospheric gradients are estimated only with
 `estimate_gradients=True` (the a priori gradients of VMF3/GPT3 are always applied),
 and there is no smoother.

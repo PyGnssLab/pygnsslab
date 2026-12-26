@@ -150,7 +150,8 @@ phase observations:
   GPT3 or GPT2w models or a standard
   atmosphere with Niell mapping, see [Troposphere models](docs/troposphere.md); solid
   Earth tides, pole tide, ocean tide loading (`--blq`: coefficients of about
-  1300 stations are downloaded, or from your own BLQ file), satellite code
+  1300 stations are downloaded, or from your own BLQ file), second-order
+  effect of the ionosphere (`--second-order`), satellite code
   biases (OSB or DSB) and phase biases (OSB)
 * **lenient signal matching** (default): when the bias product lacks the
   exact signal a receiver tracked, the phase bias of another tracking mode of
@@ -196,7 +197,8 @@ ionosphere-free combination:
   all-frequency phase biases of the Wuhan products (LAMBDA, partial
   fixing); one signal per band and constellation is chosen automatically
   so that the satellites share their receiver biases
-* ocean tide loading and, optionally, estimated tropospheric gradients
+* ocean tide loading and, optionally, estimated tropospheric gradients and
+  the second-order effect of the ionosphere
 * static or kinematic, forward filter; in our tests it converges more
   slowly than the ionosphere-free engine (see Validation), it is the basis
   for experiments with ionosphere corrections
@@ -731,6 +733,9 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   terms are at the 1–2 mm level). Ocean loading uses the 11 main constituents
   without nodal corrections, and only stations in the BLQ file of CODE can be
   looked up automatically.
+* Of the higher-order effects of the ionosphere only the second order is
+  corrected, on request (`--second-order`); the third order and the bending of
+  the rays are not modelled.
 * Without an attitude file the nominal yaw attitude is used (no eclipse /
   noon-turn models); GLONASS code observations are down-weighted instead of
   estimating inter-frequency biases.
@@ -765,7 +770,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 274 tests, a few minutes, no network needed
+pytest                 # 285 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 

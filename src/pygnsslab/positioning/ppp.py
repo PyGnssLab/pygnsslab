@@ -46,6 +46,7 @@ from ..models import beidou
 from ..models import tides
 from ..models import troposphere as tropo
 from ..models.gpt import GPT2w
+from ..models.ionosphere import SecondOrderIonosphere
 from ..models.satellite import (
     in_eclipse, nadir_angle, nominal_attitude, phase_windup, sagnac_rotate, shapiro_delay,
 )
@@ -518,6 +519,7 @@ def ppp(
     initial_position: Optional[np.ndarray] = None,
     gpt: Optional[GPT2w] = None,
     attitude=None,
+    second_order=None,
 ) -> PositionSolution:
     """Precise Point Positioning of one receiver.
 
@@ -548,6 +550,10 @@ def ppp(
         (:class:`~pygnsslab.io.orbex.Orbex`) of the product line; without
         them the nominal yaw-steering attitude is used, which is wrong for
         some satellites while they cross the Earth's shadow
+    second_order : global TEC maps (:class:`~pygnsslab.io.ionex.Ionex`) for the
+        correction of the second-order effect of the ionosphere
+        (:class:`~pygnsslab.models.ionosphere.SecondOrderIonosphere`); without
+        them it is not corrected
 
     Returns
     -------
@@ -839,6 +845,8 @@ def ppp(
     if blq is not None and cfg.ocean_loading:
         blq_amp, blq_pha = np.asarray(blq["amplitude"]), np.asarray(blq["phase"])
     sol.info["ocean_loading"] = blq_amp is not None
+    second = SecondOrderIonosphere(second_order, obs.epochs) if second_order is not None else None
+    sol.info["second_order_ionosphere"] = second is not None
 
     for k in range(n_ep):
         t = obs.epochs[k]
@@ -922,6 +930,16 @@ def ppp(
             use &= ~in_eclipse(prot, sun)
         if use.sum() < cfg.min_sats:
             continue
+
+        if second is not None:
+            s2 = second(t, arp, e)
+            fa = np.array([systems[i].sig.freq[l, :2] for i, l in zip(isys_a, loc)])
+            fa, fb = fa[:, 0], fa[:, 1]
+            s_if = s2 * (fa ** -1.0 - fb ** -1.0) / (fa ** 2 - fb ** 2)
+            p_if -= 2.0 * s_if
+            l_if += s_if
+            if ar_on:
+                mwc += s2 * ((fa ** -2.0 - fb ** -2.0) / (fa - fb) + 2.0 * (fa ** -2.0 + fb ** -2.0) / (fa + fb))
 
         # ---- range corrections ---------------------------------------------
         corr = shapiro_delay(arp, prot) - C * sclk

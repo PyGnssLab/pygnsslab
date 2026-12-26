@@ -64,6 +64,11 @@ def _blq(args):
     return _downloader(args).ocean_loading() if args.blq is True else args.blq
 
 
+def _second_order(args, date):
+    """TEC maps for runs with the user's own product files."""
+    return _downloader(args).ionex(date) if args.second_order is True else args.second_order or None
+
+
 def _tropo_auto(args, date):
     """``troposphere`` argument of the ``*_auto`` functions: the model name,
     or a loaded model when files are given or gradients are switched off."""
@@ -250,6 +255,7 @@ def cmd_ppp(args) -> int:
             sol = ppp_files(
                 target, args.sp3, args.clk, args.antex, (args.bias or []) + (gbias or []) or None, args.erp, _blq(args),
                 cfg, gpt=gpt, attitude=args.attitude, satellite_antex=args.sat_antex,
+                second_order=_second_order(args, target.epochs[0]),
             )
         else:
             from .io.rinex_obs import read_rinex_obs
@@ -258,7 +264,7 @@ def cmd_ppp(args) -> int:
             sol = ppp_auto(
                 obs.header.station, obs.epochs[0], ac=args.ac, campaign=args.campaign, solution=args.solution,
                 config=cfg, downloader=_downloader(args), obs=obs, blq=args.blq, troposphere=_tropo_auto(args, obs.epochs[0]),
-                glonass_biases=gbias,
+                glonass_biases=gbias, second_order=args.second_order,
             )
         station = sol.info.get("station")
         date = sol.epochs[0] if sol.epochs.size else None
@@ -269,11 +275,13 @@ def cmd_ppp(args) -> int:
         sol = ppp_auto(
             target, args.date, ac=args.ac, campaign=args.campaign, solution=args.solution, config=cfg,
             downloader=_downloader(args), blq=args.blq, troposphere=_tropo_auto(args, args.date),
-            glonass_biases=gbias,
+            glonass_biases=gbias, second_order=args.second_order,
         )
         station, date = target, args.date
     print(f"products: {sol.info.get('products', 'user files')}   constellations: {sol.info.get('systems')}"
           f"   troposphere: {sol.info.get('troposphere')}")
+    if sol.info.get("second_order_ionosphere"):
+        print("second-order ionosphere: corrected")
     if args.ar:
         print(f"satellite attitude: {sol.info.get('attitude')}")
         for name, g in (sol.info.get("glonass") or {}).items():
@@ -369,7 +377,8 @@ def cmd_series(args) -> int:
 
         series.update(coordinate_series(
             stations, series_dates(args.start, args.end, every), directory=args.dir, systems=args.systems, ac=args.ac or "COD",
-            campaign=args.campaign, solution=args.solution, jobs=args.jobs, downloader=_downloader(args), progress=progress))
+            campaign=args.campaign, solution=args.solution, second_order=args.second_order, jobs=args.jobs,
+            downloader=_downloader(args), progress=progress))
     for name, s in series.items():
         for epoch, kind, before, after in s.equipment_changes():
             print(f"{s.station}: {kind} changed about {str(epoch)[:10]}: {before} -> {after}")
@@ -518,6 +527,7 @@ def cmd_ppp_uc(args) -> int:
             sol = ppp_uc_files(
                 target, args.sp3, args.clk, args.antex, args.bias, args.erp, cfg, gpt=gpt, attitude=args.attitude,
                 satellite_antex=args.sat_antex, ionex=ionex, uniform_signals=not args.any_signal, blq=_blq(args),
+                second_order=_second_order(args, target.epochs[0]),
             )
         else:
             from .io.rinex_obs import read_rinex_obs
@@ -527,6 +537,7 @@ def cmd_ppp_uc(args) -> int:
                 obs.header.station, obs.epochs[0], ac=args.ac, campaign=args.campaign, solution=args.solution,
                 config=cfg, downloader=_downloader(args), obs=obs, ionosphere_map=use_map,
                 troposphere=_tropo_auto(args, obs.epochs[0]), uniform_signals=not args.any_signal, blq=args.blq,
+                second_order=args.second_order,
             )
         station = sol.info.get("station")
         date = sol.epochs[0] if sol.epochs.size else None
@@ -537,12 +548,14 @@ def cmd_ppp_uc(args) -> int:
         sol = ppp_uc_auto(
             target, args.date, ac=args.ac, campaign=args.campaign, solution=args.solution, config=cfg,
             downloader=_downloader(args), ionosphere_map=use_map, troposphere=_tropo_auto(args, args.date),
-            uniform_signals=not args.any_signal, blq=args.blq,
+            uniform_signals=not args.any_signal, blq=args.blq, second_order=args.second_order,
         )
         station, date = target, args.date
     freqs = " ".join(f"{k}:{''.join(v)}" for k, v in sol.info.get("frequencies", {}).items())
     print(f"products: {sol.info.get('products', 'user files')}   constellations: {sol.info.get('systems')}"
           f"   bands: {freqs}   ionosphere map: {'yes' if sol.info.get('ionosphere_map') else 'no'}")
+    if sol.info.get("second_order_ionosphere"):
+        print("second-order ionosphere: corrected")
     ar = sol.info.get("ambiguity_resolution")
     if ar:
         print(f"ambiguity groups: {' '.join(ar['groups'])}")
@@ -658,6 +671,11 @@ def build_parser() -> argparse.ArgumentParser:
                         help="apply ocean tide loading: BLQ file with the coefficients of the station (without FILE: "
                              "downloaded, for the stations that CODE processes)")
 
+    def second_opt(sp):
+        sp.add_argument("--second-order", nargs="?", const=True, default=False, metavar="IONEX",
+                        help="correct the second-order effect of the ionosphere (without IONEX: with the final TEC "
+                             "maps of CODE, downloaded)")
+
     def product_opts(sp):
         sp.add_argument("--ac", default=None,
                         help="analysis centre of the products (COD, WUM, IGS, ...); default: COD, and for "
@@ -753,6 +771,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--attitude", nargs="+", help="satellite attitude file(s) (ORBEX)")
     q.add_argument("--sat-antex", help="ANTEX file for the satellite antennas (the version the products refer to)")
     blq_opt(q)
+    second_opt(q)
     g = q.add_argument_group("GLONASS ambiguity resolution (with --ar)")
     g.add_argument("--glonass-biases", nargs="+", metavar="FILE",
                    help="SINEX-BIAS file(s) with GLONASS satellite phase biases (pygnsslab glonass-biases) "
@@ -810,6 +829,8 @@ def build_parser() -> argparse.ArgumentParser:
     ts.add_argument("--every", default="month", metavar="N", help="one day per 'month' (default) or every N days")
     ts.add_argument("--dir", default=".", help="directory of the CSV files; days in them are not processed again")
     ts.add_argument("--systems", default="GE", help="constellations (default GE)")
+    ts.add_argument("--second-order", action="store_true",
+                    help="correct the second-order effect of the ionosphere with the TEC maps of CODE")
     ts.add_argument("--jobs", type=int, default=1, help="days processed in parallel")
     ts.add_argument("--steps", nargs="*", default=None, metavar="DATE",
                     help="dates of steps, e.g. earthquakes (default: changes of the antenna; without DATE: none)")
@@ -872,6 +893,7 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--sat-antex", help="ANTEX file for the satellite antennas (the version the products refer to)")
     u.add_argument("--gradients", action="store_true", help="estimate horizontal troposphere gradients")
     blq_opt(u)
+    second_opt(u)
     tropo_opts(u)
     product_opts(u)
     output_opts(u)

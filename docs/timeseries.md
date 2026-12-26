@@ -134,10 +134,10 @@ and Höfn, which now rises by 16 instead of 10 mm/yr.
 
 **North component at low latitudes.** Close to the equator the positions are 3 to 5 mm
 farther north than those of CODE, elsewhere 0 to 2 mm. The difference grows with the
-electron content of the ionosphere (0.4 to 0.8 mm per 10 TECU at these stations). A
-probable cause is the second-order effect of the ionosphere, which pygnsslab does not
-model. As the solar activity changes over the years, velocities are affected by up to
-0.5 mm/yr.
+electron content of the ionosphere (0.4 to 0.8 mm per 10 TECU at these stations). The
+cause is the [second-order effect of the ionosphere](guide.md#second-order-effect-of-the-ionosphere),
+which was not corrected in this run. As the solar activity changes over the years,
+velocities are affected by up to 0.5 mm/yr. `--second-order` (`second_order=True`) corrects it.
 
 **Model.** Fitted to the coordinates of CODE itself at 193 stations of the IGS20 frame (48
 days, one per month), the velocities differ from those of the frame by 0.36 mm/yr (east),

@@ -8,6 +8,11 @@ change between minor versions).
 
 ### Added
 
+- **Second-order effect of the ionosphere** (`--second-order`, `second_order=True` or an
+  IONEX file) for `ppp`, `ppp_uc` and coordinate series, from the TEC maps and the
+  magnetic field IGRF-14 (`models.geomagnetic.MagneticField`,
+  `models.ionosphere.SecondOrderIonosphere`). Without it positions close to the equator
+  are 3 to 5 mm too far north. Off by default, the results without it are unchanged.
 - **Coordinate time series** (`pygnsslab.timeseries`, `pipeline.coordinate_series`,
   command `series`, `plot.coordinate_series`, `docs/timeseries.md`). Daily static
   positions of stations over years, stored in CSV files, so that a run can be

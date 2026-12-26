@@ -129,6 +129,7 @@ def ppp_files(
     gpt=None,
     attitude=None,
     satellite_antex=None,
+    second_order=None,
 ) -> PositionSolution:
     """PPP of one observation file with products given as file paths.
 
@@ -140,7 +141,8 @@ def ppp_files(
     :func:`troposphere_model`); without it the Niell mapping functions and a
     standard atmosphere are used.  ``attitude`` (ORBEX) and
     ``satellite_antex`` are optional and matter for ambiguity resolution,
-    see :func:`load_products`.
+    see :func:`load_products`.  ``second_order`` is an IONEX file (or loaded
+    maps) for the correction of the second-order effect of the ionosphere.
     """
     data = obs if isinstance(obs, ObsData) else read_rinex_obs(obs)
     prod = load_products(sp3, clk, antex, bias, erp, attitude, satellite_antex)
@@ -149,11 +151,23 @@ def ppp_files(
         gpt = _load_gpt(gpt)
     sol = ppp(
         data, prod.ephemeris, prod.antex, prod.bias, prod.erp, blq_rec, config, initial_position, gpt,
-        attitude=prod.attitude,
+        attitude=prod.attitude, second_order=_tec_map(second_order),
     )
     sol.info["station"] = data.header.station
     sol.info["files"] = prod.files
     return sol
+
+
+def _tec_map(source, date=None, downloader=None):
+    """TEC maps of an IONEX file, loaded maps, or ``True``: those of CODE for
+    the day."""
+    if source is True:
+        source = downloader.ionex(date)
+    if isinstance(source, (str, Path)):
+        from .io.ionex import read_ionex
+
+        source = read_ionex(source)
+    return source or None
 
 
 _GPT_CACHE: Dict[str, object] = {}
@@ -267,6 +281,7 @@ def ppp_auto(
     troposphere: str = "vmf3",
     ambiguity_resolution: Optional[bool] = None,
     glonass_biases: Union[PathLike, Sequence[PathLike], None] = None,
+    second_order: Union[bool, PathLike] = False,
 ) -> PositionSolution:
     """Download everything needed and run PPP for one station and day.
 
@@ -303,6 +318,8 @@ def ppp_auto(
         that GLONASS ambiguities are fixed too (``config.glonass_ar``).
         The GLONASS channel numbers missing in the observation header are
         taken from the broadcast navigation file of the day.
+    second_order : correct the second-order effect of the ionosphere with the
+        final TEC maps of CODE (``True``) or with the given IONEX file
     """
     dl = downloader or Downloader()
     cfg = config or PPPConfig(systems=systems, mode=mode)
@@ -323,7 +340,8 @@ def ppp_auto(
     gpt = troposphere_model(troposphere, date, dl)
     sol = ppp_files(
         obs_path, files["sp3"], files.get("clk"), files.get("antex"), bias_files or None, files.get("erp"),
-        blq=dl.ocean_loading() if blq is True else blq, config=cfg, gpt=gpt, attitude=files.get("attitude"), satellite_antex=files.get("satellite_antex"),
+        blq=dl.ocean_loading() if blq is True else blq, config=cfg, gpt=gpt, attitude=files.get("attitude"),
+        satellite_antex=files.get("satellite_antex"), second_order=_tec_map(second_order, date, dl),
     )
     sol.info["products"] = f"{ac} {campaign} {solution}"
     return sol
@@ -423,7 +441,7 @@ def _fill_glonass_channels(obs: ObsData, date, dl: Downloader) -> None:
 def _series_day(args):
     """All stations of one day of :func:`coordinate_series` (module level for
     multiprocessing); the products are read once."""
-    date, stations, cfg, line, troposphere, blq, cache, min_hours = args
+    date, stations, cfg, line, troposphere, blq, cache, min_hours, second_order = args
     dl = Downloader(cache) if cache else Downloader()
     out = []
     try:
@@ -431,13 +449,14 @@ def _series_day(args):
         prod = load_products(files["sp3"], files.get("clk"), files.get("antex"), files.get("bias"), files.get("erp"),
                              files.get("attitude"), files.get("satellite_antex"))
         gpt = troposphere_model(troposphere, date, dl)
+        maps = _tec_map(second_order, date, dl)
     except Exception as exc:
         return date, [(s, None, f"{type(exc).__name__}: {exc}") for s in stations]
     for station in stations:
         try:
             obs = read_rinex_obs(dl.obs(station, date))
             sol = ppp(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, _station_blq(blq, station) if blq else None,
-                      cfg, None, gpt, attitude=prod.attitude)
+                      cfg, None, gpt, attitude=prod.attitude, second_order=maps)
             if sol.final_xyz is None:
                 raise ValueError("no position")
             used = sol.epochs[sol.valid]
@@ -463,6 +482,7 @@ def coordinate_series(
     solution: Optional[str] = None,
     troposphere: str = "vmf3",
     blq=True,
+    second_order: bool = False,
     min_hours: float = 12.0,
     jobs: int = 1,
     downloader: Optional[Downloader] = None,
@@ -487,6 +507,7 @@ def coordinate_series(
         products of different reference frames: CODE changed from IGb14 to IGS20
         on 2022-11-27
     blq : ocean loading coefficients as in :func:`ppp_auto` (default: downloaded)
+    second_order : correct the second-order effect of the ionosphere
     min_hours : days with shorter sessions are left out [h]
     jobs : days processed in parallel (processes; on macOS and Windows call
         this from under ``if __name__ == "__main__":``)
@@ -523,7 +544,7 @@ def coordinate_series(
                            for i in range(len(old))]
     done = {s: {np.datetime64(r[0], "D") for r in rows[s]} for s in names}
     cache = str(dl.cache_dir)
-    tasks = [(str(d), todo, cfg, (ac, campaign, solution), troposphere, blq, cache, min_hours)
+    tasks = [(str(d), todo, cfg, (ac, campaign, solution), troposphere, blq, cache, min_hours, second_order)
              for d in days for todo in [[s for s in names if d not in done[s]]] if todo]
     failed: Dict[str, Dict[str, str]] = {s: {} for s in names}
 
@@ -862,6 +883,7 @@ def ppp_uc_files(
     initial_position=None,
     uniform_signals: bool = True,
     blq=None,
+    second_order=None,
 ) -> PositionSolution:
     """Uncombined multi-frequency PPP(-AR) of one observation file with
     products given as file paths.
@@ -886,6 +908,8 @@ def ppp_uc_files(
         engine chooses the signal per satellite
     blq : ocean loading coefficients: BLQ file, parsed table or record of the
         station
+    second_order : IONEX file or loaded maps for the correction of the
+        second-order effect of the ionosphere; independent of ``ionex``
     """
     from .positioning.network import common_signals, restrict_signals
     from .positioning.ppp_uc import UCPPPConfig, ppp_uc
@@ -897,13 +921,11 @@ def ppp_uc_files(
     prod = load_products(sp3, clk, antex, bias, erp, attitude, satellite_antex)
     if isinstance(gpt, (str, Path)):
         gpt = _load_gpt(gpt)
-    if isinstance(ionex, (str, Path)):
-        from .io.ionex import read_ionex
-
-        ionex = read_ionex(ionex)
+    ionex = _tec_map(ionex)
     sol = ppp_uc(data, prod.ephemeris, prod.antex, prod.bias, prod.erp, cfg, initial_position, gpt,
                  attitude=prod.attitude, ionex=ionex,
-                 blq=_station_blq(blq, data.header.station) if blq is not None else None)
+                 blq=_station_blq(blq, data.header.station) if blq is not None else None,
+                 second_order=_tec_map(second_order))
     sol.info["station"] = data.header.station
     sol.info["files"] = prod.files
     return sol
@@ -926,6 +948,7 @@ def ppp_uc_auto(
     ambiguity_resolution: Optional[bool] = None,
     uniform_signals: bool = True,
     blq=None,
+    second_order: Union[bool, PathLike] = False,
 ) -> PositionSolution:
     """Download everything needed and run uncombined PPP(-AR) for one
     station and day.
@@ -948,7 +971,8 @@ def ppp_uc_auto(
     troposphere : one of :data:`TROPOSPHERE_MODELS` as in :func:`ppp_auto`
     ambiguity_resolution : overrides the field of ``config``
     uniform_signals : see :func:`ppp_uc_files`
-    blq : ocean loading coefficients, as in :func:`ppp_auto`
+    blq, second_order : ocean loading and second-order effect of the ionosphere,
+        as in :func:`ppp_auto`
     """
     from dataclasses import replace
 
@@ -969,6 +993,7 @@ def ppp_uc_auto(
         obs_path, files["sp3"], files.get("clk"), files.get("antex"), files.get("bias"), files.get("erp"),
         config=cfg, gpt=gpt, attitude=files.get("attitude"), satellite_antex=files.get("satellite_antex"),
         ionex=ionex, uniform_signals=uniform_signals, blq=dl.ocean_loading() if blq is True else blq,
+        second_order=_tec_map(second_order, date, dl),
     )
     sol.info["products"] = f"{ac} {campaign} {solution}"
     return sol
