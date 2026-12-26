@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -24,6 +24,9 @@ class Ionex:
     rms : same shape or None
     height : height of the single layer [m]
     base_radius : Earth radius used by the maps [m]
+    satellite_bias, receiver_bias : differential code biases P1 - P2 [ns] of
+        the auxiliary data block, by satellite (``"G01"``) and by constellation
+        and station (``("G", "ZIMM")``); empty if the file has none
     """
 
     def __init__(self, epochs, lats, lons, tec, rms=None, height=450e3, base_radius=6371e3, path=None):
@@ -35,6 +38,8 @@ class Ionex:
         self.height = height
         self.base_radius = base_radius
         self.path = path
+        self.satellite_bias: Dict[str, float] = {}
+        self.receiver_bias: Dict[Tuple[str, str], float] = {}
         self._t = (epochs - epochs[0]).astype(np.int64) / 1e9 if epochs.size else np.zeros(0)
 
     def _bilinear(self, k: int, lat_deg, lon_deg):
@@ -102,6 +107,8 @@ def parse_ionex(lines: Sequence[str], path=None) -> Ionex:
     lat1 = lat2 = dlat = lon1 = lon2 = dlon = 0.0
     height = 450e3
     radius = 6371e3
+    sat_bias: Dict[str, float] = {}
+    rec_bias: Dict[Tuple[str, str], float] = {}
     i = 0
     n = len(lines)
     while i < n:
@@ -115,6 +122,10 @@ def parse_ionex(lines: Sequence[str], path=None) -> Ionex:
             lon1, lon2, dlon = float(line[2:8]), float(line[8:14]), float(line[14:20])
         elif label == "HGT1 / HGT2 / DHGT":
             height = float(line[2:8]) * 1e3
+        elif label == "PRN / BIAS / RMS":
+            sat_bias[(line[3] if line[3] != " " else "G") + line[4:6].replace(" ", "0")] = float(line[6:16])
+        elif label == "STATION / BIAS / RMS":
+            rec_bias[(line[3] if line[3] != " " else "G", line[6:10].strip().upper())] = float(line[26:36])
         elif label == "BASE RADIUS":
             radius = float(line[:8]) * 1e3
         elif label == "END OF HEADER":
@@ -179,7 +190,9 @@ def parse_ionex(lines: Sequence[str], path=None) -> Ionex:
         raise FormatError("IONEX file contains no TEC maps")
     tec = np.stack(tec_maps)
     rms = np.stack(rms_maps) if len(rms_maps) == len(tec_maps) else None
-    return Ionex(np.array(epochs, dtype="datetime64[ns]"), lats, lons, tec, rms, height, radius, path)
+    out = Ionex(np.array(epochs, dtype="datetime64[ns]"), lats, lons, tec, rms, height, radius, path)
+    out.satellite_bias, out.receiver_bias = sat_bias, rec_bias
+    return out
 
 
 def read_ionex(path: PathLike) -> Ionex:

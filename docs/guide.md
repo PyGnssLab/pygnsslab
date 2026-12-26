@@ -1213,6 +1213,14 @@ pygnsslab nrtk rover.rnx --master BOLG --aux CIMO MSEL PRAT --date 2025-11-27 --
 `plot.report` and the other figures take the solutions of every engine
 (SPP, PPP, uncombined PPP, baselines, network RTK).
 
+**Atmosphere.** Water vapour, TEC and ROTI (`pygnsslab pwv`, `tec`, `roti`) are
+described in [atmosphere.md](atmosphere.md):
+
+```python
+wv, wv_ppp = pipeline.water_vapour_auto("WTZR", "2024-04-09", downloader=dl)
+print(wv.summary())
+```
+
 ## 11. Extending the library
 
 The packages depend on each other in one direction only:

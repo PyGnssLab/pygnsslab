@@ -282,6 +282,69 @@ def cmd_ppp(args) -> int:
     return _finish(sol, args, station, date)
 
 
+def _station_day(args):
+    """Station id, day and observations of a target that is a file or a
+    station id with ``--date``."""
+    from .io.rinex_obs import read_rinex_obs
+
+    if Path(args.target).exists():
+        obs = read_rinex_obs(args.target)
+        return obs.header.station, obs.epochs[0], obs
+    if not args.date:
+        raise ValueError("give an observation file, or a station id together with --date")
+    return args.target, args.date, None
+
+
+def _write(result, figure, args) -> int:
+    print(result.summary())
+    if args.out:
+        result.write_csv(args.out)
+        print(f"written to {args.out}")
+    if args.plot:
+        figure(result, path=args.plot)
+        print(f"figure written to {args.plot}")
+    return 0
+
+
+def cmd_pwv(args) -> int:
+    from . import plot
+    from .pipeline import water_vapour_auto
+
+    station, date, obs = _station_day(args)
+    wv, sol = water_vapour_auto(
+        station, date, systems=args.systems, downloader=_downloader(args), obs=obs, troposphere=args.troposphere,
+        met=args.met or False, ac=args.ac, campaign=args.campaign, solution=args.solution, blq=args.blq)
+    print(f"products: {sol.info.get('products')}")
+    return _write(wv.average(args.average) if args.average else wv, plot.water_vapour, args)
+
+
+def cmd_tec(args) -> int:
+    from . import plot
+    from .pipeline import ionosphere_auto
+
+    station, date, obs = _station_day(args)
+    tec, sol = ionosphere_auto(
+        station, date, systems=args.systems, calibration=args.calibration, downloader=_downloader(args), obs=obs,
+        elevation_mask=args.elevation, ac=args.ac, campaign=args.campaign, solution=args.solution)
+    print(f"products: {sol.info.get('products')}")
+    return _write(tec, plot.electron_content, args)
+
+
+def cmd_roti(args) -> int:
+    from . import plot
+    from .atmosphere import roti
+    from .io.rinex_nav import read_rinex_nav
+    from .io.rinex_obs import read_rinex_obs
+    from .orbits.broadcast import BroadcastEphemeris
+
+    station, date, obs = _station_day(args)
+    dl = _downloader(args)
+    obs = obs if obs is not None else read_rinex_obs(dl.obs(station, date))
+    nav = read_rinex_nav(*(args.nav or [dl.nav(obs.epochs[0])]))
+    return _write(roti(obs, BroadcastEphemeris(nav), systems=args.systems, window=60.0 * args.window,
+                       elevation_mask=args.elevation), plot.roti, args)
+
+
 def cmd_glonass_biases(args) -> int:
     from .pipeline import glonass_biases
 
@@ -659,6 +722,38 @@ def build_parser() -> argparse.ArgumentParser:
     output_opts(q)
     common(q)
     q.set_defaults(func=cmd_ppp)
+
+    def analysis(name, text, systems, func, products=True):
+        a = sub.add_parser(name, help=text)
+        a.add_argument("target", help="RINEX observation file, or a station id (with --date)")
+        a.add_argument("--date", help="day to process when a station id is given")
+        a.add_argument("--systems", default=systems, help=f"constellations (default {systems})")
+        a.add_argument("--out", help="write the series to this CSV file")
+        a.add_argument("--plot", help="write a figure to this file (PNG, PDF or SVG; needs matplotlib)")
+        if products:
+            product_opts(a)
+        common(a)
+        a.set_defaults(func=func)
+        return a
+
+    a = analysis("pwv", "precipitable water vapour above a station (static PPP)", "GE", cmd_pwv)
+    a.add_argument("--met", nargs="?", const=True, metavar="FILE",
+                   help="use measured pressure: RINEX meteorological file (without FILE: downloaded for the station); "
+                        "default: pressure of the troposphere model")
+    a.add_argument("--troposphere", default="vmf3", choices=("vmf3", "vmf3-site"),
+                   help="weather model for pressure and mapping functions (default vmf3)")
+    a.add_argument("--average", type=float, metavar="MIN", help="means over this many minutes")
+    a.add_argument("--blq", help="ocean loading coefficients (BLQ)")
+
+    a = analysis("tec", "total electron content above a station (uncombined PPP)", "GE", cmd_tec)
+    a.add_argument("--calibration", default="map", choices=("map", "local"),
+                   help="receiver biases from the CODE global ionosphere map (default) or from the station's own data")
+    a.add_argument("--elevation", type=float, default=20.0, help="elevation mask [deg] (default 20)")
+
+    a = analysis("roti", "rate of TEC index: how disturbed the ionosphere is", "GE", cmd_roti, products=False)
+    a.add_argument("--window", type=float, default=5.0, help="length of the windows [min] (default 5)")
+    a.add_argument("--elevation", type=float, default=30.0, help="elevation mask [deg] (default 30)")
+    a.add_argument("--nav", nargs="+", help="broadcast navigation file(s) (downloaded if omitted)")
 
     gb = sub.add_parser("glonass-biases",
                         help="estimate GLONASS satellite phase biases for PPP ambiguity resolution from a network")

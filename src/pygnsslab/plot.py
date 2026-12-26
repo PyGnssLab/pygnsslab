@@ -8,6 +8,9 @@ is given, also writes it to a file.  ``theme`` is ``"light"`` or ``"dark"``.
 * :func:`skyplot`          satellite tracks, one panel per constellation
 * :func:`troposphere`      zenith total delay
 * :func:`report`           one-page overview of a solution
+* :func:`water_vapour`     precipitable water vapour
+* :func:`electron_content` slant and station TEC
+* :func:`roti`             rate of TEC index of every satellite
 
 The colours are a colour-blind-safe categorical palette; a constellation
 always has the same colour.
@@ -271,6 +274,73 @@ def troposphere(sol, path=None, theme: str = "light"):
     _line_panel(ax, sol, ztd * 1e3, "Zenith total delay [mm]", th)
     fig.suptitle(f"{_label(sol)}: troposphere", x=0.015, ha="left", fontsize=10, color=th["text"])
     fig.subplots_adjust(left=0.10, right=0.98, top=0.80, bottom=0.17)
+    _save(fig, path)
+    return fig
+
+
+def _title(fig, ax, result, text: str, unit: str, th) -> None:
+    ax.set_title(unit, loc="left", fontsize=9, color=th["text"], pad=4)
+    name = result.info.get("station") if hasattr(result, "info") else None
+    fig.suptitle(": ".join(x for x in (name, text) if x), x=0.015, ha="left", fontsize=10, color=th["text"])
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.83, bottom=0.15)
+
+
+def water_vapour(wv, path=None, theme: str = "light"):
+    """Precipitable water vapour with its uncertainty
+    (:class:`~pygnsslab.atmosphere.WaterVapour`)."""
+    fig, th = _figure(6.5, 3.0, theme)
+    ax = fig.subplots()
+    _style(ax, th)
+    t = _dates(wv.epochs)
+    ax.fill_between(t, wv.pwv - wv.sigma, wv.pwv + wv.sigma, color=th["series"][0], alpha=0.18, linewidth=0)
+    ax.plot(t, wv.pwv, color=th["series"][0], linewidth=_LINE)
+    _time_axis(ax, wv.epochs, th)
+    _title(fig, ax, wv, "precipitable water vapour", "[mm], band: standard deviation", th)
+    _save(fig, path)
+    return fig
+
+
+def electron_content(tec, path=None, theme: str = "light"):
+    """Vertical TEC of every satellite at its pierce point and of the station
+    (:class:`~pygnsslab.atmosphere.TotalElectronContent`)."""
+    fig, th = _figure(6.5, 3.4, theme)
+    ax = fig.subplots()
+    _style(ax, th)
+    t = _dates(tec.epochs)
+    seen = set()
+    for j, sat in enumerate(tec.satellites):
+        s = str(sat)[0]
+        if np.isfinite(tec.vertical[:, j]).any():
+            ax.plot(t, tec.vertical[:, j], color=th["series"][_SYSTEM_SLOT.get(s, 7)], linewidth=0.7, alpha=0.55,
+                    label=None if s in seen else f"{SYSTEMS.get(s, s)} satellites")
+            seen.add(s)
+    ax.plot(t, tec.vtec, color=th["text"], linewidth=_LINE + 0.5, label="above the station")
+    ax.legend(loc="upper left", fontsize=8, frameon=False, labelcolor=th["text2"], ncols=3)
+    ax.margins(y=0.16)
+    _time_axis(ax, tec.epochs, th)
+    _title(fig, ax, tec, "total electron content", "vertical TEC [TECU]", th)
+    _save(fig, path)
+    return fig
+
+
+def roti(result, path=None, theme: str = "light"):
+    """ROTI of every satellite and the mean of the station
+    (:class:`~pygnsslab.atmosphere.Roti`)."""
+    fig, th = _figure(6.5, 3.0, theme)
+    ax = fig.subplots()
+    _style(ax, th)
+    t = _dates(result.epochs)
+    for s in dict.fromkeys(str(x)[0] for x in result.satellites):
+        cols = [j for j, x in enumerate(result.satellites) if str(x)[0] == s]
+        v = result.roti[:, cols]
+        i, _ = np.where(np.isfinite(v))
+        ax.scatter(np.asarray(t)[i], v[np.isfinite(v)], s=5, color=th["series"][_SYSTEM_SLOT.get(s, 7)], alpha=0.5,
+                   linewidths=0, label=SYSTEMS.get(s, s))
+    ax.plot(t, result.station(), color=th["text"], linewidth=_LINE, label="mean")
+    ax.set_ylim(0.0, max(0.5, 1.15 * float(np.nanmax(result.roti))))
+    ax.legend(loc="upper left", fontsize=8, frameon=False, labelcolor=th["text2"], ncols=4)
+    _time_axis(ax, result.epochs, th)
+    _title(fig, ax, result, "rate of TEC index", "ROTI [TECU/min]", th)
     _save(fig, path)
     return fig
 

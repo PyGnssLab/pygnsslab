@@ -320,6 +320,83 @@ def ppp_auto(
     return sol
 
 
+def water_vapour_auto(
+    station: str,
+    date,
+    systems: str = "GE",
+    config: Optional[PPPConfig] = None,
+    downloader: Optional[Downloader] = None,
+    obs: Union[PathLike, ObsData, None] = None,
+    troposphere: str = "vmf3",
+    met: Union[bool, PathLike] = False,
+    **kwargs,
+):
+    """Precipitable water vapour above a station for one day.
+
+    Static PPP with smoothing gives the zenith total delay,
+    :func:`pygnsslab.atmosphere.water_vapour` converts it.  Ambiguity
+    resolution does not improve the zenith delay and is off by default.
+
+    Parameters
+    ----------
+    station, date, systems, config, downloader, obs, troposphere : as in
+        :func:`ppp_auto`, to which further arguments (``ac``, ``blq``, ...)
+        are passed on
+    met : take the pressure from a RINEX meteorological file: ``True``
+        downloads the file of the station, or the path of a file.  By default
+        the pressure is that of the troposphere model (weather model grid).
+
+    Returns ``(water_vapour, solution)``.
+    """
+    from .atmosphere import water_vapour
+    from .io.rinex_met import read_rinex_met
+
+    dl = downloader or Downloader()
+    cfg = config or PPPConfig(systems=systems, mode="static", smoothing=True)
+    model = troposphere_model(troposphere, date, dl)
+    if met is True:
+        met = dl.met(station, date)
+    data = read_rinex_met(met) if met else None
+    sol = ppp_auto(station, date, config=cfg, downloader=dl, obs=obs, troposphere=model, **kwargs)
+    sol.info["station"] = sol.info.get("station") or station.upper()[:4]
+    return water_vapour(sol, model, troposphere_model("gpt3", date, dl), data), sol
+
+
+def ionosphere_auto(
+    station: str,
+    date,
+    systems: str = "GE",
+    calibration: str = "map",
+    config=None,
+    downloader: Optional[Downloader] = None,
+    obs: Union[PathLike, ObsData, None] = None,
+    elevation_mask: float = 20.0,
+    **kwargs,
+):
+    """Total electron content above a station for one day.
+
+    Uncombined static PPP on two frequencies gives the slant delays,
+    :func:`pygnsslab.atmosphere.total_electron_content` separates the receiver
+    biases: ``calibration`` is ``"map"`` (CODE global ionosphere map of the
+    day) or ``"local"`` (only the data of the station).  Further arguments go to :func:`ppp_uc_auto`.
+
+    Returns ``(total_electron_content, solution)``.
+    """
+    from .atmosphere import total_electron_content
+    from .io.ionex import read_ionex
+    from .positioning.ppp_uc import UCPPPConfig
+
+    if calibration not in ("local", "map"):
+        raise ValueError("calibration must be 'local' or 'map'")
+    dl = downloader or Downloader()
+    # the slant delays must be free to follow a disturbed ionosphere
+    cfg = config or UCPPPConfig(systems=systems, mode="static", frequencies=2, iono_noise=0.05)
+    sol = ppp_uc_auto(station, date, config=cfg, downloader=dl, obs=obs, **kwargs)
+    sol.info["station"] = sol.info.get("station") or station.upper()[:4]
+    source = read_ionex(dl.ionex(date)) if calibration == "map" else "local"
+    return total_electron_content(sol, source, elevation_mask), sol
+
+
 def _fill_glonass_channels(obs: ObsData, date, dl: Downloader) -> None:
     """Complete the GLONASS channel numbers of an observation header from
     the broadcast navigation file of the day (headers often list only the

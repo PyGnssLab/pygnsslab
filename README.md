@@ -10,7 +10,8 @@ precise point positioning (PPP) with float or integer-fixed ambiguities
 ambiguity resolution, each static or kinematic, multi-GNSS. Network RTK
 corrections (VRS, FKP, MAC) of a reference station network and an
 uncombined multi-frequency PPP-AR engine with an optional ionosphere-map
-constraint complete it.
+constraint complete it. The estimated delays also give the **water vapour**
+above a station and the **electron content** of the ionosphere.
 
 ```python
 from pygnsslab import pipeline
@@ -34,7 +35,8 @@ see [Validation](#validation).
 
 The [user guide](docs/guide.md) goes through every part with runnable
 examples; [uncombined PPP](docs/guide.md#8-uncombined-ppp) and
-[network RTK](docs/guide.md#9-network-rtk) have their own sections. Changes
+[network RTK](docs/guide.md#9-network-rtk) have their own sections, water
+vapour, TEC and ROTI [a page of their own](docs/atmosphere.md). Changes
 between versions are listed in the [changelog](CHANGELOG.md).
 
 ## Installation
@@ -212,6 +214,21 @@ known coordinates for a rover inside it:
   station coordinates are taken from the EPN daily solution, CODE or IGS20,
   the signals are matched across receivers of different makers
 
+### Atmosphere (`pygnsslab.atmosphere`)
+
+* **precipitable water vapour** from the zenith delays of static PPP
+  (`pygnsslab pwv`): 2.1 mm RMS and no systematic difference against ERA5
+* **total electron content** along the signal paths and above the station
+  from uncombined PPP (`pygnsslab tec`), with the receiver biases calibrated
+  by a global ionosphere map or by the data of the station alone
+* **ROTI**, the rate of TEC index, from the phase observations (`pygnsslab
+  roti`): shows ionospheric disturbances, which also explain when ambiguities
+  are hard to fix
+
+![Water vapour at Potsdam, TEC and ROTI at Libreville](docs/images/atmosphere.png)
+
+Methods, accuracy and limits: [docs/atmosphere.md](docs/atmosphere.md).
+
 ### Quality check, editing and plots
 
 * `pygnsslab.preprocess.quality.quality_check` — data completeness, cycle
@@ -245,6 +262,9 @@ pygnsslab glonass-biases 2026-10-13 --station-file epn.txt -o GLO.BIA.gz --jobs 
 pygnsslab ppp VIS0 --date 2026-10-13 --systems GER --ar --ac WUM --campaign MGX --solution RAP --glonass-biases GLO.BIA.gz
 pygnsslab ppp-uc WTZR --date 2024-04-09 --systems GE --compare           # uncombined, three frequencies
 pygnsslab ppp-uc WTZR --date 2024-04-09 --mode kinematic --gim --start 2024-04-09T06:00:00 --end 2024-04-09T07:59:30
+pygnsslab pwv POTS --date 2026-10-13 --average 30 --plot pwv.png          # water vapour
+pygnsslab tec NKLG --date 2026-10-13 --out tec.csv --plot tec.png         # electron content
+pygnsslab roti NKLG --date 2026-10-13 --plot roti.png                     # ionospheric disturbances
 pygnsslab nrtk MOPS --master BOLG --aux CIMO MSEL PRAT VLFR ENZA GARI --date 2025-11-27 \
     --method fkp --start 2025-11-27T00:00:00 --end 2025-11-27T01:59:30 --compare   # network RTK
 pygnsslab nrtk rover.rnx --master BOLG --aux CIMO MSEL PRAT --date 2025-11-27 --method vrs --out track.csv
@@ -728,7 +748,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 248 tests, a few minutes, no network needed
+pytest                 # 262 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
@@ -748,13 +768,14 @@ src/pygnsslab/
   positioning/   observable selection, SPP, PPP (ionosphere-free and uncombined), relative positioning,
                  network RTK corrections, ambiguity resolution (LAMBDA), GLONASS FDMA handling
                  and network GLONASS satellite biases for PPP, solution container
+  atmosphere/    water vapour, total electron content, rate of TEC index
   pipeline.py    high-level "download and process" functions
   plot.py        figures of the results (optional, matplotlib)
   cli.py         the pygnsslab command
 examples/        validation scripts (stations, sessions, a car drive from Zenodo)
 studies/         comparison studies with their scripts, results and reports
-docs/            user guide (its code blocks are run by docs/check_guide.py), BeiDou-2 and
-                 GLONASS ambiguity resolution notes
+docs/            user guide (its code blocks are run by docs/check_guide.py), atmosphere,
+                 troposphere models, BeiDou-2 and GLONASS ambiguity resolution notes
 tests/           pytest suite and sample data
 ```
 
