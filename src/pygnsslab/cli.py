@@ -350,6 +350,43 @@ def cmd_roti(args) -> int:
                        elevation_mask=args.elevation), plot.roti, args)
 
 
+def cmd_series(args) -> int:
+    from . import plot
+    from .pipeline import coordinate_series, series_dates
+    from .timeseries import CoordinateSeries
+
+    files = [s for s in args.targets if Path(s).suffix.lower() == ".csv"]
+    stations = [s for s in args.targets if s not in files]
+    series = {s: CoordinateSeries.read_csv(s) for s in files}
+    if stations:
+        if not (args.start and args.end):
+            raise ValueError("give --start and --end, or the CSV file of a series")
+        every = args.every if args.every == "month" else int(args.every)
+
+        def progress(date, station, err):
+            if not args.quiet:
+                print(f"  {date} {station:9s} {'ok' if err is None else 'skipped: ' + err}", flush=True)
+
+        series.update(coordinate_series(
+            stations, series_dates(args.start, args.end, every), directory=args.dir, systems=args.systems, ac=args.ac or "COD",
+            campaign=args.campaign, solution=args.solution, jobs=args.jobs, downloader=_downloader(args), progress=progress))
+    for name, s in series.items():
+        for epoch, kind, before, after in s.equipment_changes():
+            print(f"{s.station}: {kind} changed about {str(epoch)[:10]}: {before} -> {after}")
+        motion = s.fit(steps=args.steps)
+        print(motion.summary())
+        hint = s.suggest_step(steps=args.steps)
+        if hint:
+            print(f"  a step about {str(hint[0])[:10]} would reduce the scatter by a factor of {hint[1]:.1f}: "
+                  "earthquake or change at the station? (--steps DATE)")
+        if args.plot:
+            path = Path(args.plot)
+            path = path if len(series) == 1 else path.with_name(f"{path.stem}_{s.station}{path.suffix}")
+            plot.coordinate_series(s, motion, path=path)
+            print(f"figure written to {path}")
+    return 0 if series else 1
+
+
 def cmd_glonass_biases(args) -> int:
     from .pipeline import glonass_biases
 
@@ -764,6 +801,22 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--window", type=float, default=5.0, help="length of the windows [min] (default 5)")
     a.add_argument("--elevation", type=float, default=30.0, help="elevation mask [deg] (default 30)")
     a.add_argument("--nav", nargs="+", help="broadcast navigation file(s) (downloaded if omitted)")
+
+    ts = sub.add_parser("series", help="coordinate time series: velocity, seasonal motion and steps of stations")
+    ts.add_argument("targets", nargs="+", metavar="STATION|FILE.csv",
+                    help="station ids to process, or CSV files of series to analyse again")
+    ts.add_argument("--start", help="first day, e.g. 2022-12-15")
+    ts.add_argument("--end", help="last day")
+    ts.add_argument("--every", default="month", metavar="N", help="one day per 'month' (default) or every N days")
+    ts.add_argument("--dir", default=".", help="directory of the CSV files; days in them are not processed again")
+    ts.add_argument("--systems", default="GE", help="constellations (default GE)")
+    ts.add_argument("--jobs", type=int, default=1, help="days processed in parallel")
+    ts.add_argument("--steps", nargs="*", default=None, metavar="DATE",
+                    help="dates of steps, e.g. earthquakes (default: changes of the antenna; without DATE: none)")
+    ts.add_argument("--plot", help="write a figure to this file (PNG, PDF or SVG; needs matplotlib)")
+    product_opts(ts)
+    common(ts)
+    ts.set_defaults(func=cmd_series)
 
     gb = sub.add_parser("glonass-biases",
                         help="estimate GLONASS satellite phase biases for PPP ambiguity resolution from a network")

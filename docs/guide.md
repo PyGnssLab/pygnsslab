@@ -1239,6 +1239,9 @@ wv, wv_ppp = pipeline.water_vapour_auto("WTZR", "2024-04-09", downloader=dl)
 print(wv.summary())
 ```
 
+**Coordinate time series.** Velocity, seasonal motion and steps of a station from daily
+positions over years (`pygnsslab series`) are described in [timeseries.md](timeseries.md).
+
 ## 11. Extending the library
 
 The packages depend on each other in one direction only:

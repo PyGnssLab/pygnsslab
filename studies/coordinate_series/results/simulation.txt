@@ -1,0 +1,4 @@
+RMS error / median of the stated standard deviation (velocity in brackets: with white noise only)
+monthly  400 runs | velocity 1.04 / 1.10 (0.73) mm/yr | robust 1.19 / 3.50 mm/yr | step 2.2 / 2.4 mm | annual 0.71 / 0.72 mm | scatter 2.8 mm
+weekly   200 runs | velocity 0.82 / 0.78 (0.34) mm/yr | robust 0.93 / 1.71 mm/yr | step 1.7 / 1.6 mm | annual 0.49 / 0.51 mm | scatter 2.9 mm
+daily     40 runs | velocity 0.75 / 0.66 (0.13) mm/yr | robust 0.82 / 0.66 mm/yr | step 1.2 / 1.2 mm | annual 0.46 / 0.45 mm | scatter 3.0 mm
