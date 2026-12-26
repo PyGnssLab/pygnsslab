@@ -8,6 +8,14 @@ change between minor versions).
 
 ### Added
 
+- **Coordinate time series** (`pygnsslab.timeseries`, `pipeline.coordinate_series`,
+  command `series`, `plot.coordinate_series`, `docs/timeseries.md`). Daily static
+  positions of stations over years, stored in CSV files, so that a run can be
+  interrupted and extended; motion model with velocity, annual and semi-annual
+  oscillation, steps at antenna changes or given dates and outliers. The uncertainties
+  account for flicker noise, a second velocity comes from the robust MIDAS estimator, and
+  a missing step (earthquake) is pointed out. Validated with one day per month over four
+  years (`studies/coordinate_series`).
 - **Uncombined PPP: ocean tide loading and tropospheric gradients.** `ppp_uc`
   applies ocean loading if coefficients are given (`blq`, `--blq`) and estimates
   horizontal gradients on top of the a priori ones with

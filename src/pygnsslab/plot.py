@@ -11,6 +11,7 @@ is given, also writes it to a file.  ``theme`` is ``"light"`` or ``"dark"``.
 * :func:`water_vapour`     precipitable water vapour
 * :func:`electron_content` slant and station TEC
 * :func:`roti`             rate of TEC index of every satellite
+* :func:`coordinate_series` motion of a station over the years
 
 The colours are a colour-blind-safe categorical palette; a constellation
 always has the same colour.
@@ -341,6 +342,32 @@ def roti(result, path=None, theme: str = "light"):
     ax.legend(loc="upper left", fontsize=8, frameon=False, labelcolor=th["text2"], ncols=4)
     _time_axis(ax, result.epochs, th)
     _title(fig, ax, result, "rate of TEC index", "ROTI [TECU/min]", th)
+    _save(fig, path)
+    return fig
+
+
+def coordinate_series(series, motion=None, path=None, theme: str = "light"):
+    """East, north and up of a :class:`~pygnsslab.timeseries.CoordinateSeries`
+    with the motion model (``series.fit()``) and its velocities."""
+    motion = motion or series.fit()
+    fig, th = _figure(6.5, 5.4, theme)
+    axes = fig.subplots(3, 1, sharex=True)
+    t = _dates(series.epochs)
+    enu = 1e3 * series.enu
+    for i, (ax, (name, c)) in enumerate(zip(axes, motion.components.items())):
+        _style(ax, th)
+        ok = ~c.outlier
+        ax.plot(t, 1e3 * c.model, color=th["muted"], linewidth=_LINE)
+        ax.scatter(t[ok], enu[ok, i], s=11, color=th["series"][0], linewidths=0, zorder=3)
+        if c.outlier.any():
+            ax.scatter(t[c.outlier], enu[c.outlier, i], s=16, color=th["series"][1], marker="x", linewidths=1.0, zorder=3)
+        for e in motion.step_epochs:
+            ax.axvline(_dates(np.array([e]))[0], color=th["series"][1], linewidth=0.9, linestyle="--")
+        ax.set_title(f"{name}   {1e3 * c.velocity:+.1f} ± {1e3 * c.velocity_sigma:.1f} mm/yr   scatter {1e3 * c.rms:.1f} mm",
+                     loc="left", fontsize=9, color=th["text"], pad=4)
+        ax.set_ylabel("[mm]", fontsize=8, color=th["text2"])
+    fig.suptitle(f"{series.station}: {len(series)} daily positions", x=0.015, ha="left", fontsize=10, color=th["text"])
+    fig.subplots_adjust(left=0.10, right=0.98, top=0.89, bottom=0.07, hspace=0.38)
     _save(fig, path)
     return fig
 

@@ -1,0 +1,21 @@
+193 stations, 48 days from 2022-12-15 to 2026-11-15; east north up
+scatter about the model, median [mm]                    [1.1 1.1 3.5]
+velocity minus IGS20, median of the absolute [mm/yr]    [0.36 0.4  0.95]
+                      median [mm/yr]                    [ 0.02 -0.29  0.22]
+                      in units of the stated sigma *    [2.1 2.4 1.6]
+robust_velocity minus model, median of the absolute     [0.22 0.19 0.68]
+* 1.48 times the median of the absolute, 1 is expected if IGS20 were exact and the motion linear
+
+largest differences to IGS20 [mm/yr]
+  MIZU   26.9  -13.5  -14.1
+  PTVL  -19.7   -8.8  -24.1
+  AIRA   13.0   -7.0   -1.8
+  REYK   -6.0   -1.0   10.7
+  ANTC  -10.0    7.1    2.5
+  USUD   -2.9    9.6    6.1
+  ADIS   -7.0   -1.4   -8.7
+  NYAL    0.1    0.6    6.8
+  AREQ   -6.7   -0.2    1.7
+  FLIN   -0.3   -0.3    6.7
+  IISC   -0.1   -0.9    6.6
+  HOFN    1.5   -0.7    6.2

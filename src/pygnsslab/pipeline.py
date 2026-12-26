@@ -420,6 +420,162 @@ def _fill_glonass_channels(obs: ObsData, date, dl: Downloader) -> None:
     obs.header.glonass_slots = channel_table(obs.header, nav)
 
 
+def _series_day(args):
+    """All stations of one day of :func:`coordinate_series` (module level for
+    multiprocessing); the products are read once."""
+    date, stations, cfg, line, troposphere, blq, cache, min_hours = args
+    dl = Downloader(cache) if cache else Downloader()
+    out = []
+    try:
+        files, _ = resolve_products(date, cfg.systems, cfg.ambiguity_resolution, *line, dl)
+        prod = load_products(files["sp3"], files.get("clk"), files.get("antex"), files.get("bias"), files.get("erp"),
+                             files.get("attitude"), files.get("satellite_antex"))
+        gpt = troposphere_model(troposphere, date, dl)
+    except Exception as exc:
+        return date, [(s, None, f"{type(exc).__name__}: {exc}") for s in stations]
+    for station in stations:
+        try:
+            obs = read_rinex_obs(dl.obs(station, date))
+            sol = ppp(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, _station_blq(blq, station) if blq else None,
+                      cfg, None, gpt, attitude=prod.attitude)
+            if sol.final_xyz is None:
+                raise ValueError("no position")
+            used = sol.epochs[sol.valid]
+            hours = (used[-1] - used[0]) / np.timedelta64(3600, "s")
+            if hours < min_hours:
+                raise ValueError(f"only {hours:.1f} hours of data")
+            row = (used[0] + (used[-1] - used[0]) // 2, sol.final_xyz, np.sqrt(np.diag(sol.final_cov)),
+                   bool(sol.info.get("final_fixed", False)), obs.header.antenna_type, obs.header.receiver_type)
+            out.append((station, row, None))
+        except Exception as exc:             # a missing or bad file must not stop the series
+            out.append((station, None, f"{type(exc).__name__}: {exc}"))
+    return date, out
+
+
+def coordinate_series(
+    stations: Union[str, Sequence[str]],
+    dates: Sequence,
+    directory: Optional[PathLike] = None,
+    systems: str = "GE",
+    config: Optional[PPPConfig] = None,
+    ac: Optional[str] = "COD",
+    campaign: Optional[str] = None,
+    solution: Optional[str] = None,
+    troposphere: str = "vmf3",
+    blq=True,
+    min_hours: float = 12.0,
+    jobs: int = 1,
+    downloader: Optional[Downloader] = None,
+    progress=None,
+):
+    """Daily static positions of stations over many days.
+
+    Every day is processed with static PPP with ambiguity resolution and the
+    same products (CODE final by default), so that the series is homogeneous.
+
+    Parameters
+    ----------
+    stations : one station id, or several, which share the products of a day
+    dates : days to process, see :func:`series_dates`
+    directory : the positions are written to ``<station>.csv`` in this
+        directory after every day; days that are already there are not
+        processed again, so that an interrupted run or one that is extended
+        by new days continues
+    config : :class:`PPPConfig`; default: static, ``systems``, ambiguities
+        resolved, one epoch every two minutes
+    ac, campaign, solution, troposphere : as in :func:`ppp_auto`.  Do not mix
+        products of different reference frames: CODE changed from IGb14 to IGS20
+        on 2022-11-27
+    blq : ocean loading coefficients as in :func:`ppp_auto` (default: downloaded)
+    min_hours : days with shorter sessions are left out [h]
+    jobs : days processed in parallel (processes; on macOS and Windows call
+        this from under ``if __name__ == "__main__":``)
+    progress : called as ``progress(date, station, error_or_None)``
+
+    Returns a :class:`~pygnsslab.timeseries.CoordinateSeries`, or for several
+    stations a dictionary of them; ``failed`` lists the days without a position.
+    """
+    from .timeseries import CoordinateSeries
+
+    single = isinstance(stations, str)
+    names = [stations] if single else list(stations)
+    ids = {s: s.upper()[:4] for s in names}
+    dl = downloader or Downloader()
+    cfg = config or PPPConfig(systems=systems, mode="static", ambiguity_resolution=True, interval=120.0)
+    if cfg.mode != "static":
+        raise ValueError("a coordinate series needs static positions")
+    if blq is True:
+        blq = dl.ocean_loading()
+    if isinstance(blq, (str, Path)):
+        from .io.blq import read_blq
+
+        blq = read_blq(blq)
+    days = [np.datetime64(gtime.to_datetime64(d), "D") for d in dates]
+    rows: Dict[str, list] = {s: [] for s in names}
+    paths = {}
+    if directory is not None:
+        Path(directory).mkdir(parents=True, exist_ok=True)
+        for s in names:
+            paths[s] = Path(directory) / f"{ids[s]}.csv"
+            if paths[s].exists() and paths[s].stat().st_size > 60:
+                old = CoordinateSeries.read_csv(paths[s])
+                rows[s] = [(old.epochs[i], old.xyz[i], old.sigma[i], old.fixed[i], old.antenna[i], old.receiver[i])
+                           for i in range(len(old))]
+    done = {s: {np.datetime64(r[0], "D") for r in rows[s]} for s in names}
+    cache = str(dl.cache_dir)
+    tasks = [(str(d), todo, cfg, (ac, campaign, solution), troposphere, blq, cache, min_hours)
+             for d in days for todo in [[s for s in names if d not in done[s]]] if todo]
+    failed: Dict[str, Dict[str, str]] = {s: {} for s in names}
+
+    def series(s):
+        cols = [np.array([r[k] for r in rows[s]]) for k in range(6)]
+        return CoordinateSeries(ids[s], *cols, failed=failed[s])
+
+    def collect(result):
+        date, found = result
+        for s, row, err in found:
+            if row is not None:
+                rows[s].append(row)
+                if s in paths:
+                    series(s).write_csv(paths[s])
+            else:
+                failed[s][date] = err
+            if progress is not None:
+                progress(date, s, err)
+
+    if jobs > 1 and len(tasks) > 1:
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+
+        with ProcessPoolExecutor(jobs) as pool:
+            for job in as_completed([pool.submit(_series_day, t) for t in tasks]):
+                collect(job.result())
+    else:
+        for t in tasks:
+            collect(_series_day(t))
+    out = {}
+    for s in names:
+        if not rows[s]:
+            why = next(iter(failed[s].values()), "no days")
+            if single:
+                raise DownloadError(f"no position of {s}: {why}")
+            continue
+        out[s] = series(s)
+    return out[names[0]] if single else out
+
+
+def series_dates(start, end, every: Union[int, str] = 1) -> List[np.datetime64]:
+    """Days from ``start`` to ``end`` (inclusive), every so many days, or the
+    same day of every month with ``every="month"``."""
+    a, b = (np.datetime64(gtime.to_datetime64(d), "D") for d in (start, end))
+    if every == "month":
+        first, day = a.astype("datetime64[M]"), int((a - a.astype("datetime64[M]")).astype(int))
+        months = np.arange(first, b.astype("datetime64[M]") + np.timedelta64(1, "M"), np.timedelta64(1, "M"))
+        last = (months + np.timedelta64(1, "M")).astype("datetime64[D]") - np.timedelta64(1, "D")
+        out = np.minimum(months.astype("datetime64[D]") + np.timedelta64(day, "D"), last)
+        return [d for d in out if a <= d <= b]
+    return list(np.arange(a, b + np.timedelta64(1, "D"), np.timedelta64(int(every), "D")))
+
+
 def _network_station(args):
     """One station of :func:`glonass_biases` (module level for multiprocessing)."""
     from .positioning.glonass_bias import station_arcs

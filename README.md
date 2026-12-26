@@ -36,7 +36,8 @@ see [Validation](#validation).
 The [user guide](docs/guide.md) goes through every part with runnable
 examples; [uncombined PPP](docs/guide.md#8-uncombined-ppp) and
 [network RTK](docs/guide.md#9-network-rtk) have their own sections, water
-vapour, TEC and ROTI [a page of their own](docs/atmosphere.md). Changes
+vapour, TEC and ROTI [a page of their own](docs/atmosphere.md), as have
+[coordinate time series](docs/timeseries.md). Changes
 between versions are listed in the [changelog](CHANGELOG.md).
 
 ## Installation
@@ -231,6 +232,16 @@ known coordinates for a rover inside it:
 
 Methods, accuracy and limits: [docs/atmosphere.md](docs/atmosphere.md).
 
+### Coordinate time series (`pygnsslab.timeseries`)
+
+* **daily positions of a station over years** (`pygnsslab series`), resumable, several
+  days in parallel; one day per month is enough for velocities
+* **motion model**: velocity, seasonal motion, steps at antenna changes and earthquakes,
+  outliers; uncertainties that account for the correlation between the days
+* suggests the date of a step that was forgotten
+
+Methods, accuracy and limits: [docs/timeseries.md](docs/timeseries.md).
+
 ### Quality check, editing and plots
 
 * `pygnsslab.preprocess.quality.quality_check` — data completeness, cycle
@@ -267,6 +278,7 @@ pygnsslab ppp-uc WTZR --date 2024-04-09 --mode kinematic --gim --start 2024-04-0
 pygnsslab pwv POTS --date 2026-10-13 --average 30 --plot pwv.png          # water vapour
 pygnsslab tec NKLG --date 2026-10-13 --out tec.csv --plot tec.png         # electron content
 pygnsslab roti NKLG --date 2026-10-13 --plot roti.png                     # ionospheric disturbances
+pygnsslab series MATE --start 2022-12-15 --end 2026-11-15 --every month --dir series --jobs 4 --plot mate.png   # velocity
 pygnsslab nrtk MOPS --master BOLG --aux CIMO MSEL PRAT VLFR ENZA GARI --date 2025-11-27 \
     --method fkp --start 2025-11-27T00:00:00 --end 2025-11-27T01:59:30 --compare   # network RTK
 pygnsslab nrtk rover.rnx --master BOLG --aux CIMO MSEL PRAT --date 2025-11-27 --method vrs --out track.csv
@@ -750,7 +762,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 265 tests, a few minutes, no network needed
+pytest                 # 274 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
@@ -771,13 +783,14 @@ src/pygnsslab/
                  network RTK corrections, ambiguity resolution (LAMBDA), GLONASS FDMA handling
                  and network GLONASS satellite biases for PPP, solution container
   atmosphere/    water vapour, total electron content, rate of TEC index
+  timeseries.py  velocity, seasonal motion and steps of a station over the years
   pipeline.py    high-level "download and process" functions
   plot.py        figures of the results (optional, matplotlib)
   cli.py         the pygnsslab command
 examples/        validation scripts (stations, sessions, a car drive from Zenodo)
 studies/         comparison studies with their scripts, results and reports
 docs/            user guide (its code blocks are run by docs/check_guide.py), atmosphere,
-                 troposphere models, BeiDou-2 and GLONASS ambiguity resolution notes
+                 coordinate time series, troposphere models, BeiDou-2 and GLONASS ambiguity resolution notes
 tests/           pytest suite and sample data
 ```
 
