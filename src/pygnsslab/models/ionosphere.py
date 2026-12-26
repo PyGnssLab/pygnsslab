@@ -106,13 +106,20 @@ class SecondOrderIonosphere:
 
     def __call__(self, t, receiver, direction) -> np.ndarray:
         """The term s [m Hz^3] at epoch ``t`` for a receiver position (3,) and
-        unit vectors from the receiver to the satellites (n, 3), Earth-fixed."""
+        unit vectors from the receiver to the satellites (n, 3), Earth-fixed;
+        zero for satellites without a position (NaN)."""
         r = np.asarray(receiver, dtype=float)
-        u = np.atleast_2d(direction)
+        every = np.atleast_2d(direction)
+        known = np.isfinite(every).all(axis=1)
+        out = np.zeros(known.size)
+        if not known.any():
+            return out
+        u = every[known]
         layer = self.ionex.base_radius + self.ionex.height
         ru = u @ r
         point = r + u * (np.sqrt(ru ** 2 - r @ r + layer ** 2) - ru)[:, None]
         t = np.clip(np.datetime64(t, "ns"), self.ionex.epochs[0], self.ionex.epochs[-1])
         vtec = self.ionex.vtec(t, np.arcsin(point[:, 2] / layer), np.arctan2(point[:, 1], point[:, 0]))
         stec = np.maximum(np.nan_to_num(vtec), 0.0) * 1e16 / (np.sum(u * point, axis=1) / layer)
-        return -K_IONO_2 * stec * np.sum(self.field(point) * u, axis=1)
+        out[known] = -K_IONO_2 * stec * np.sum(self.field(point) * u, axis=1)
+        return out

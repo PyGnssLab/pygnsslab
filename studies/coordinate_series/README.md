@@ -6,10 +6,10 @@ day per month (the 15th) from December 2022 to November 2026.
 | file | tests | with |
 |---|---|---|
 | `validate_series.py` | the whole chain: positions of `pygnsslab series` | velocities of IGS20, daily coordinates of CODE |
-| `north_tec.py` | cause of the difference in north at low latitudes | ionosphere maps of CODE |
+| `north_tec.py` | cause of the difference in north at low latitudes: the second-order effect of the ionosphere | ionosphere maps of CODE |
 | `validate_model.py` | the motion model alone, 193 stations | coordinates of CODE, velocities of IGS20 |
 | `simulate.py` | uncertainties, number of days, steps | simulated series with known motion |
-| `results/` | their output; `results/positions`: the 614 daily positions | |
+| `results/` | their output; `results/positions`: the 614 daily positions; `*_second_order*`: the same for 12 stations with the option `--second-order` (570 positions) | |
 
 ```
 pygnsslab series MATE POTS REYK HOFN KOUR SUTM COCO KIRU NKLG HOB2 MERS PTVL WSRT \

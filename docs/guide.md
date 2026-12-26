@@ -300,6 +300,18 @@ applied. The effect is computed from the slant TEC of the map and the magnetic f
 (IGRF-14) where the signal passes the layer of the map
 (`models.ionosphere.SecondOrderIonosphere`), and removed from code and phase.
 
+At twelve stations with one day per month over four years (`studies/coordinate_series`)
+the difference to the daily coordinates of CODE in north changed as follows:
+
+| north minus CODE | without | with correction |
+|---|---:|---:|
+| Cocos Islands, Kourou, Libreville, Port Vila [mm] | 3.1, 3.4, 3.2, 4.6 | 0.0, 1.0, 0.7, 2.3 |
+| eight other stations [mm] | 0.3 to 1.8 | -0.4 to 1.3 |
+| RMS of the twelve stations [mm] | 2.3 | 0.9 |
+| correlation with the TEC, Cocos Islands | 0.71 | 0.07 |
+
+East and height hardly change.
+
 It is off by default. Use it for coordinates of millimetre accuracy, above all at low
 latitudes, and only with products that were computed with this correction: a part of it is
 in the orbits and clocks. Those of CODE are (`CODE.ACN`); CODE also corrects the third-order

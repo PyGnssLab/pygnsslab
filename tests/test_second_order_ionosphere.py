@@ -75,6 +75,10 @@ def test_effect_follows_from_the_refractive_index(data):
             first = -40.308 * density / f ** 2
             effect = (index - 1.0 - first + x ** 2 / 8) * stec / density
             assert value / f ** 3 == pytest.approx(-effect, rel=0.01)
+    # satellites without an orbit
+    some = second(maps.epochs[1], receiver, np.vstack([[np.nan] * 3, direction]))
+    assert some[0] == 0.0 and np.array_equal(some[1:], s)
+    assert np.array_equal(second(maps.epochs[1], receiver, np.full((2, 3), np.nan)), [0.0, 0.0])
     # close to the equator the field points to the north: waves from the south
     # travel along it, those from the north against it
     assert s[0] < 0 < s[1] and 0.5e-3 < abs(s[1]) / F1 ** 3 < 0.05
