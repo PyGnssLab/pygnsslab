@@ -2,15 +2,20 @@
 
 The convergence of a float PPP solution depends on how well the code
 observations are weighted against each other.  Code errors (noise and
-multipath) differ between the signals (the wide-band signals E5a, E5b, L5,
-B2a and B3I are about twice as good as L1, E1 and B1I) and between
-receivers and sites.  They can be observed: the *code-minus-carrier*
+multipath) differ between the signals (those of the wide-band signals E5a,
+E5b, L5, B2a and B3I are 10 to 40 % smaller than those of L1, E1 and B1I) and
+between receivers and sites.  They can be observed: the *code-minus-carrier*
 combination of band ``b``
 
     M_b = P_b - L_1 - (mu_b + 1) I,    I = (L_1 - L_2) / (mu_2 - 1),
 
 with ``mu_b = (f_1 / f_b)^2``, contains no geometry, clock, troposphere or
 first-order ionosphere, only the code error and a constant per ambiguity arc.
+
+The models beyond ``"elevation"`` are options: in the tests of
+``studies/ppp_ar_convergence`` they made the float solution of open-sky
+stations slightly faster but not the first fix, and lowered the fix rate of a
+car in a city.
 """
 
 from __future__ import annotations
@@ -19,8 +24,9 @@ from typing import Dict, Optional
 
 import numpy as np
 
-#: size of the code error relative to Galileo E1, by constellation and band
-#: (mean of four stations, ``studies/ppp_ar_convergence``)
+#: assumed size of the code error relative to Galileo E1, by constellation
+#: and band: rounded, closer to good receivers than to the mean of the four
+#: stations measured by ``studies/ppp_ar_convergence/observation_errors.py``
 SIGNAL_FACTORS: Dict[str, float] = {
     "G1": 1.2, "G2": 1.4, "G5": 0.8,
     "E1": 1.0, "E5": 0.7, "E7": 0.7,

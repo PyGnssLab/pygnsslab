@@ -8,6 +8,35 @@ change between minor versions).
 
 ### Added
 
+- **Faster and more reliable ambiguity resolution in PPP** (`ppp` and
+  `ppp_uc`; relative positioning is unchanged). The threshold of the ratio
+  test depends on the number of ambiguities (fixed failure rate,
+  `lambda_ar.fixed_failure_ratio`, simulated with covariance matrices of real
+  epochs) and is at least 1.5; a ratio of 3 is still required where the
+  geometry is weak. The integers of the last accepted fix are held while they
+  agree with the float solution (`ARConfig.hold`, `extra["held"]`). Wide
+  lanes are accepted by the measured accuracy of the Melbourne-Wübbena means
+  instead of after 10 minutes. On 384 one-hour cold starts
+  of stations not used for tuning the time to the first fix (90 % of the
+  sessions, kinematic) went from 17.0 to 8.5 minutes with the
+  ionosphere-free and from 24.5 to 7.0 minutes with the uncombined engine,
+  without more wrong fixes. New
+  `ARConfig` fields `ratio_success`, `ratio_floor`, `weak_sigma`,
+  `weak_ratio`, `hold`, `hold_tolerance`, `max_exclusions`,
+  `exclusion_sigma`, `sigma_scale`, `wl_margin`, `mw_elevation_weighting`;
+  `ratio=None` (default) selects the rule of the engine. To get the former
+  behaviour: `ARConfig(ratio=3.0, hold=False, min_arc_time=600,
+  wl_margin=0, wl_max_sigma=0.1, mw_elevation_weighting=False,
+  mw_noise_floor=0.15, mw_correlation_time=30)` (kinematic also
+  `max_sigma_factor=1.1`).
+- **Uncombined PPP**: the final static position is the fixed one
+  (`info["final_fixed"]`, `info["float_final_xyz"]`); GPS, Galileo and
+  BeiDou-3 by default (also `pygnsslab ppp --ar`); random walk of the slant
+  delays 2 cm/√s instead of 4 mm/√s; options for the variable L5 phase bias
+  of the GPS Block IIF satellites (`UCPPPConfig.ifcb`).
+- **Code weights** (`positioning.weighting`, `code_weighting` in both
+  engines): optionally by signal, signal strength or observed code errors.
+- **Benchmark of PPP-AR convergence** (`studies/ppp_ar_convergence`).
 - **GLONASS ambiguity resolution in relative positioning** (`relative`,
   `pygnsslab relative`, see `docs/glonass.md`). GLONASS double differences
   are fixed together with those of the other constellations: the

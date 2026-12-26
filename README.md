@@ -125,9 +125,11 @@ phase observations:
   Earthdata login the CODE final ones (GPS and Galileo); wide
   lanes from the Melbourne-Wübbena combination, narrow lanes by sequential
   rounding and integer least squares (own LAMBDA implementation, partial
-  fixing, ratio test); the fixed solution is derived from the float one at
-  every epoch without feedback into the filter, and in static mode all arcs
-  of the session are fixed together at the end
+  fixing, ratio test with a threshold that depends on the number of
+  ambiguities); accepted integers are held while they agree with the float
+  solution; the fixed solution is derived from the float one at every epoch
+  without feedback into the filter, and in static mode all arcs of the
+  session are fixed together at the end
 * **GLONASS ambiguity resolution** with satellite phase biases estimated
   from a network of stations (`pipeline.glonass_biases`, `pygnsslab
   glonass-biases`: wide-lane biases per day, narrow-lane biases as an hourly
@@ -190,9 +192,9 @@ ionosphere-free combination:
   all-frequency phase biases of the Wuhan products (LAMBDA, partial
   fixing); one signal per band and constellation is chosen automatically
   so that the satellites share their receiver biases
-* static or kinematic, forward filter; in our tests it converges more
-  slowly than the ionosphere-free engine (see Validation), it is the basis
-  for experiments with ionosphere corrections
+* static or kinematic, forward filter; first fix as fast as with the
+  ionosphere-free engine or faster (see Validation), and the basis for
+  experiments with ionosphere corrections
 
 **Network RTK** (`positioning.network`, `pipeline.network_rtk_auto`,
 `pygnsslab nrtk`) — corrections of a network of reference stations with
@@ -517,37 +519,38 @@ solution, at the epochs where both are fixed, median [cm]:
 
 | products, constellations | PPP epochs fixed | both fixed | east | north | up | horizontal median / 95 % |
 |---|---:|---:|---:|---:|---:|---:|
-| Wuhan all-frequency rapid, GPS+Galileo+BeiDou-3 (default) | 34 % | 764 | 0.0 | 0.7 | −3.7 | 1.3 / 2.3 |
-| Wuhan all-frequency rapid, GPS+Galileo | 22 % | 496 | −0.1 | 1.0 | −3.0 | 1.4 / 2.3 |
-| Wuhan all-frequency rapid, GPS | 5 % | 141 | −0.2 | 0.2 | −8.0 | 0.9 / 1.9 |
-| CODE final, GPS | 5 % | 140 | 0.1 | 0.3 | −6.9 | 0.9 / 2.1 |
-| CODE final, GPS+Galileo | 18 % | 43 | 3.4 | 3.6 | **−29.8** | 5.0 / 6.8 |
+| Wuhan all-frequency rapid, GPS+Galileo+BeiDou-3 (default) | 51 % | 916 | 0.0 | 0.3 | −3.4 | 1.3 / 3.1 |
+| Wuhan all-frequency rapid, GPS+Galileo | 30 % | 792 | 0.0 | 0.2 | −2.8 | 1.4 / 4.7 |
+| Wuhan all-frequency rapid, GPS | 25 % | 312 | −0.1 | 0.0 | −5.9 | 1.0 / 4.3 |
+| CODE final, GPS | 19 % | 208 | 1.0 | 0.1 | −6.6 | 2.0 / 7.9 |
+| CODE final, GPS+Galileo | 27 % | 155 | **18.7** | −3.0 | −9.7 | 19.2 / 20.7 |
+| uncombined, three frequencies, forward filter (`--uc`) | 37 % | 590 | −0.1 | −0.4 | 0.5 | 1.3 / 2.7 |
 
 The float solution of the same run (Wuhan, three constellations) is
 −1.5 / −17.8 / −7.3 cm (east / north / up, median) from the baseline
 solution. The arcs are short in the city (median 76 s between signal
-blockages), so a narrow-lane integer is rarely well enough determined; with
-GPS alone the ambiguities are fixed only in two minutes near the base. Two
-settings were needed for any fix at all: the same signals for all
-satellites of a constellation (GPS C1C/L1C and C2W/L2W, Galileo C1C/L1C and
-C5Q/L5Q, BeiDou C2I/L2I and C6I/L6I; chosen per satellite, the GPS
-satellites fell into four groups with different receiver biases, each too
-small) and arcs from 2 minutes on instead of 10. With the CODE products the
-Galileo ambiguities of that day are fixed to wrong integers (also at the
-base JOZE, not moving: 13 cm in height); with the Wuhan products JOZE is
-fixed at 94 % of the epochs of the forward filter, first fix after 167 s,
-height RMS 0.9 cm. Sharing one receiver clock with BeiDou-3, the BeiDou-2
-satellites spoil the float solution by decimetres (the Wuhan BeiDou-2 clocks
-are 15 m off in the code datum); with their own inter-system bias they
-improve it slightly, but fewer epochs are fixed, so they are not used by
-default ([BeiDou-2 in PPP](docs/beidou.md)). Not every fix is right:
-the fixed stretch between minutes 4 and 8, where the baseline solution is
-float, drifts to 20 cm north of the float solution.
+blockages), so many ambiguities are never well enough determined. Before
+the acceptance rules of version 0.4 (see "Time to the first fix") 34 % of
+the epochs were fixed, and 2 % with the uncombined engine. The same signals
+are used for all satellites of a constellation (GPS C1C/L1C and C2W/L2W,
+Galileo C1C/L1C and C5Q/L5Q, BeiDou C2I/L2I and C6I/L6I); chosen per
+satellite, the GPS satellites fell into four groups with different receiver
+biases, each too small. With the CODE products the Galileo ambiguities of
+that day are fixed to wrong integers (also at the base JOZE, not moving: 13
+cm in height); with the Wuhan products JOZE has a height RMS of 0.9 cm.
+Sharing one receiver clock with BeiDou-3, the BeiDou-2 satellites spoil the
+float solution by decimetres (the Wuhan BeiDou-2 clocks are 15 m off in the
+code datum); with their own inter-system bias they improve it slightly, but
+fewer epochs are fixed, so they are not used by default ([BeiDou-2 in
+PPP](docs/beidou.md)). Where the baseline solution is float the fixes cannot
+be verified: between minutes 5 and 8 the fixed PPP positions drift to 20 cm
+north of the baseline.
 
 ![Kinematic PPP minus the fixed baseline solution, float and fixed epochs](docs/images/car_drive_ppp_ar.png)
 
 *`python examples/kinematic_zenodo.py --ppp-plot ppp.png` (Wuhan products,
 GPS+Galileo+BeiDou-3); shaded: epochs where the baseline solution is fixed.*
+
 The run is reproduced by `python examples/kinematic_zenodo.py`;
 `--ppp-ac COD --ppp-systems G` gives the CODE run.
 
@@ -601,6 +604,26 @@ in November and one in July 2025), against 40-42 mm for GPT3/GPT2w; details,
 the effect on static and kinematic PPP and a figure in
 [docs/troposphere.md](docs/troposphere.md#8-validation).
 
+**Time to the first fix.** With the acceptance rules of version 0.4 (threshold
+of the ratio test by the number of ambiguities, integers held while they agree
+with the float solution, wide lanes accepted by their measured accuracy) and
+BeiDou-3 in addition to GPS and Galileo. One-hour cold starts of POTS, KIRU,
+NKLG and MGUE on 2026-10-13 and 2026-11-20 (30 s, Wuhan rapid products, forward
+filter), stations and days that were not used to choose the settings:
+
+| one-hour cold starts (192 per row) | first fix before, median / 90 % | now | wrong fixes before, epochs (sessions) | now |
+|---|---:|---:|---:|---:|
+| ionosphere-free (`ppp`), static | 10.5 / 25.0 min | **7.0 / 10.0 min** | 4 (2) | 5 (1) |
+| ionosphere-free (`ppp`), kinematic | 10.0 / 17.0 min | **6.0 / 8.5 min** | 5 (1) | 0 (0) |
+| uncombined (`ppp_uc`), static | 14.5 / 29.5 min | **4.5 / 12.0 min** | 3 (1) | 0 (0) |
+| uncombined (`ppp_uc`), kinematic | 15.0 / 24.5 min | **4.5 / 7.0 min** | 52 (7) | 0 (0) |
+
+A fix counts as wrong if it is more than 5 cm (horizontally) or 10 cm (height)
+from the smoothed 24-hour solution of the day. The steps, everything that was
+tried and the benchmark itself are in
+[studies/ppp_ar_convergence](studies/ppp_ar_convergence/README.md). The tables of
+the section on ambiguity resolution above were computed with the former rules.
+
 **Uncombined PPP and network RTK.** Both were compared with the other
 methods in a study of 36 two-hour kinematic cold starts of the EPN station
 MOPS (Modena) in a network of seven EPN stations 23-136 km apart, 25-27
@@ -615,18 +638,14 @@ November 2025 (report, scripts and data:
 | uncombined PPP-AR, 3 frequencies + GIM | 15.8 min | 15.3 / 21.0 min | 1.0 / 2.5 |
 
 Network RTK is the fastest in quiet hours and fails around midday, when the
-interpolated ionosphere of this sparse network is off by about 5 cm; the
-ionosphere-free PPP-AR is the most robust. The third frequency and the
-global ionosphere map did not shorten the convergence of the uncombined
-engine. A 24-hour static uncombined solution of WTZR (2024-04-09, GPS and
-Galileo on three frequencies, Wuhan products,
-`pygnsslab ppp-uc WTZR --date 2024-04-09 --systems GE --compare`) fixes
-98 % of the epochs and its final (float) position is 1.9 / -1.3 / 11.4 mm
-(E / N / U) from the CODE coordinates, against 1.6 / 1.1 / 3.3 mm with the
-ionosphere-free engine. In the car drive the uncombined engine fixes 2 % of
-the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
-9 % forward and 34 % smoothed
-(`python examples/kinematic_zenodo.py --no-ppp --uc`).
+interpolated ionosphere of this sparse network is off by about 5 cm. The PPP
+rows were computed before the acceptance rules of version 0.4, which shorten
+the time to the first fix of both engines (above). The global ionosphere map
+did not shorten the convergence of the uncombined engine. A 24-hour static
+uncombined solution of WTZR (2024-04-09, GPS and Galileo on three
+frequencies, Wuhan products, `pygnsslab ppp-uc WTZR --date 2024-04-09
+--systems GE --compare`) fixes 99.6 % of the epochs, and its final position is
+-0.4 / -1.9 / 1.8 mm (E / N / U) from the CODE coordinates.
 
 ## Known limitations
 
@@ -644,10 +663,10 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   improves the horizontal components, in particular of short sessions; the
   height of a 24 h solution is not improved (see Validation).
 * Uncombined PPP (`ppp_uc`) has no smoother, no tropospheric gradients and
-  no ocean tide loading, and in static mode its final position is the float
-  state of the last epoch (the epoch-wise series is fixed). It converges
-  more slowly than the ionosphere-free engine in our tests; the global
-  ionosphere map is too coarse to help. GLONASS is not processed. Code
+  no ocean tide loading; the global ionosphere map is too coarse to help.
+  The L5 phase bias of the GPS Block IIF satellites varies by up to 13 cm
+  within hours, which the products do not describe (options `ifcb`). GLONASS
+  is not processed. Code
   biases of all frequencies used are needed, so a third frequency without
   biases in the products stays float.
 * Network RTK interpolates the corrections for one rover position per run

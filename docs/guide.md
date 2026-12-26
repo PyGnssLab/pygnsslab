@@ -855,30 +855,35 @@ E:L7Q`.
 
 ### When to use which engine
 
-The uncombined engine is the newer and slower one, and in our tests it does
-not converge faster than the ionosphere-free one (study in
-[studies/po_valley_rtk_ppp](../studies/po_valley_rtk_ppp/README.md), 36
-two-hour kinematic cold starts of an EPN station, Wuhan products):
+Both engines were compared on 384 one-hour cold starts of four stations that
+were not used to choose any setting (POTS, KIRU, NKLG, MGUE; 2026-10-13 and
+2026-11-20; 30 s, Wuhan rapid products, forward filter;
+[studies/ppp_ar_convergence](../studies/ppp_ar_convergence/README.md)). "Before"
+are the acceptance rules and constellations (GPS+Galileo) used until version
+0.4:
 
-| solution | time to first fix, median | converged (5 cm H, 10 cm U), median / 90 % | H / U RMS after convergence |
-|---|---|---|---|
-| PPP-AR, ionosphere-free (`ppp`) | 8.8 min | 8.8 / 14.0 min | 0.7 / 1.7 cm |
-| uncombined, 2 frequencies | 12.8 min | 13.5 / 17.8 min | 1.0 / 2.6 cm |
-| uncombined, 3 frequencies | 15.3 min | 15.3 / 21.3 min | 1.0 / 2.5 cm |
-| uncombined, 3 frequencies + GIM | 15.8 min | 15.3 / 21.0 min | 1.0 / 2.5 cm |
+| one-hour cold starts (192 per row) | first fix before, median / 90 % | now | wrong fixes before, epochs (sessions) | now |
+|---|---:|---:|---:|---:|
+| ionosphere-free (`ppp`), static | 10.5 / 25.0 min | **7.0 / 10.0 min** | 4 (2) | 5 (1) |
+| ionosphere-free (`ppp`), kinematic | 10.0 / 17.0 min | **6.0 / 8.5 min** | 5 (1) | 0 (0) |
+| uncombined (`ppp_uc`), static | 14.5 / 29.5 min | **4.5 / 12.0 min** | 3 (1) | 0 (0) |
+| uncombined (`ppp_uc`), kinematic | 15.0 / 24.5 min | **4.5 / 7.0 min** | 52 (7) | 0 (0) |
+
+A fix is wrong if it differs by more than 5 cm horizontally or 10 cm in height
+from the smoothed 24-hour solution of the day.
 
 The global map (2-5 TECU, i.e. 30-80 cm of delay on L1) is far too coarse
-to help ambiguity resolution, and GPS L5 slowed the convergence. In the car
-drive of the README (forward filter, 1 Hz, Wuhan products, GPS+Galileo+BeiDou-3)
-the uncombined engine fixes 2 % of the epochs, the ionosphere-free one 9 %
-without and 34 % with its smoother (`python examples/kinematic_zenodo.py
---no-ppp --uc`).
+to help ambiguity resolution. In the car drive of the README (forward filter,
+1 Hz, Wuhan products, GPS+Galileo+BeiDou-3) the uncombined engine fixes 37 % of
+the epochs, the ionosphere-free one 22 % without and 51 % with its smoother
+(`python examples/kinematic_zenodo.py --uc`).
 
-Use `ppp` for positions. Use `ppp_uc` to study the frequencies and the
-ionosphere: it estimates the slant delays (`ppp_uc` keeps them in the
-filter state), takes a third frequency, and is the starting point for
-precise ionosphere corrections (PPP-RTK), which is where an uncombined
-engine pays off.
+Use `ppp` for post-processing: it has a smoother, tropospheric gradients,
+ocean tide loading and GLONASS. Use `ppp_uc` for the fastest first fix with a
+forward filter, to study the frequencies and the ionosphere (it keeps the
+slant delays in the filter state), and as the starting point for precise
+ionosphere corrections (PPP-RTK), which is where an uncombined engine pays
+off.
 
 ### Command line
 
@@ -903,8 +908,8 @@ products: WUM MGX RAP   constellations: GE   bands: G:125 E:157   ionosphere map
 ambiguity groups: G:L1C G:L2W G:L5Q E:L1C E:L5Q E:L7Q
 PPP-UC-STATIC solution: 2880 of 2880 epochs solved
   ...
-  ambiguity resolution: 2826 epochs fixed (98.1 %)
-  difference to reference: E      1.9  N     -1.3  U     11.4 mm  (3D 11.6 mm)
+  ambiguity resolution: 2868 epochs fixed (99.6 %), final position fixed
+  difference to reference: E     -0.4  N     -1.9  U      1.8 mm  (3D 2.7 mm)
 ```
 
 Things to keep in mind:
