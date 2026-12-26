@@ -356,8 +356,8 @@ How it works (module `positioning.ambiguity`):
    (with the satellite biases and the antenna corrections applied), weighted
    with the elevation. The values of all satellites share a receiver bias;
    what remains is the integer `N1 - N2`. It is accepted when the mean is
-   close enough to an integer for its precision, which takes one minute for a
-   high satellite and more than 10 for a low one.
+   close enough to an integer for its precision, which takes one minute for
+   most satellites and longer for low ones.
 2. *Narrow lane.* The float ionosphere-free ambiguity of the filter and the
    wide lane give a float `N1` with a wavelength of 10.7 cm. Differences
    between satellites of one constellation and signal type are integers.
@@ -394,9 +394,9 @@ float.
 | `success_rate` | 0.99 | required bootstrapped success rate of the fixed set |
 | `min_fixed` | 4 | smallest number of fixed ambiguities |
 | `min_arc_time` | 60 | an arc is used after this many seconds |
-| `wl_tolerance`, `wl_margin`, `wl_max_sigma` | 0.25, 3, 0.15 | wide lane: largest distance from an integer [cycles], number of sigmas it must stay away from 0.5 cycles, largest sigma of the arc mean [cycles] |
+| `wl_tolerance`, `wl_margin`, `wl_max_sigma` | 0.25, 2, 0.25 | wide lane: largest distance from an integer [cycles], number of sigmas it must stay away from 0.5 cycles, largest sigma of the arc mean [cycles] |
 | `mw_noise_floor`, `mw_correlation_time`, `mw_elevation_weighting` | 0.06, 300, True | model of that sigma: noise [cycles] at the zenith, correlation time [s] of the code errors |
-| `max_sigma_factor` | None | partial fixes: largest loss of precision against fixing everything (None: 1.5; kinematic relative positioning 1.1) |
+| `max_sigma_factor` | None | partial fixes: largest loss of precision against fixing everything (None: 1.5 static, 1.25 kinematic; kinematic relative positioning 1.1) |
 | `round_probability`, `round_max_fraction`, `round_sigma_scale` | 0.9999, 0.25, 3 | sequential rounding of well determined ambiguities |
 
 What to expect is shown in the validation section of the README: the east

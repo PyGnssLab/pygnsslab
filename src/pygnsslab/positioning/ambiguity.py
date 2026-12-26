@@ -65,17 +65,18 @@ class ARConfig:
     #: and number of standard deviations it must stay away from the decision
     #: limit of 0.5 cycles
     wl_tolerance: float = 0.25
-    wl_margin: float = 3.0
+    wl_margin: float = 2.0
     #: largest standard deviation of the averaged Melbourne-Wuebbena
     #: combination of an arc [wide-lane cycles]
-    wl_max_sigma: float = 0.15
+    wl_max_sigma: float = 0.25
     #: shortest arc whose ambiguity is considered [s]
     min_arc_time: float = 60.0
     #: a partially fixed solution is accepted if its formal position sigma
     #: does not exceed this factor times the sigma that fixing all candidate
     #: ambiguities would give; otherwise the float solution is kept.
-    #: ``None``: 1.5, in relative positioning 1.1 for epoch-wise positions
-    #: (where a few integers leave the position essentially float)
+    #: ``None``: 1.5 for a static position; for epoch-wise positions (where
+    #: a few integers leave the position essentially float) 1.25 in the PPP
+    #: engines and 1.1 in relative positioning
     max_sigma_factor: Optional[float] = None
     #: with ``ratio="ffrt"``: where the geometry is so weak that the formal
     #: standard deviation (3D) of the fixed position exceeds ``weak_sigma``
@@ -306,7 +307,7 @@ class Resolver:
         self.hold = bool(cfg.hold if cfg.hold is not None else ppp)
         self.ratio = cfg.ratio if cfg.ratio is not None else ("ffrt" if ppp else 3.0)
         self.max_sigma_factor = (
-            cfg.max_sigma_factor if cfg.max_sigma_factor is not None else (1.5 if static or ppp else 1.1)
+            cfg.max_sigma_factor if cfg.max_sigma_factor is not None else 1.5 if static else 1.25 if ppp else 1.1
         )
         self._key = None          # identification of the last ambiguity set
         self._a = None            # its float narrow-lane values
