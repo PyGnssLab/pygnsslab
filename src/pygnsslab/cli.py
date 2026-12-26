@@ -872,7 +872,7 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--end", default=None, help="last epoch")
     u.add_argument("--float", action="store_true", help="do not resolve the integer ambiguities")
     u.add_argument("--fast-ar", action="store_true",
-                   help="other acceptance rules and process noise: earlier first fix, tested with little data")
+                   help="other acceptance rules, BeiDou-3 added: earlier first fix, tested with little data")
     u.add_argument("--min-arc", type=float, default=None,
                    help="use an ambiguity for fixing after this many seconds (default 120)")
     u.add_argument("--gim", action="store_true",

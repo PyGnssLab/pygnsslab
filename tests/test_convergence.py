@@ -48,7 +48,7 @@ def test_the_fast_rules_are_not_the_default():
     assert Resolver(a, ppp=True).max_misfit == 200.0 and Resolver(a).max_misfit == np.inf
     assert Resolver(ARConfig(max_misfit=50.0), ppp=True).max_misfit == 50.0
     assert Resolver(a, static=True).max_sigma_factor == 1.5 and Resolver(a).max_sigma_factor == 1.1
-    assert (u.systems, u.iono_noise, u.fix_final, u.ifcb) == ("GE", 4e-3, False, "ignore")
+    assert (u.systems, u.iono_noise, u.fix_final, u.ifcb) == ("GE", 2e-2, False, "ignore")
     assert i.code_weighting == u.code_weighting == "elevation"
     f = ARConfig.fast(min_arc_time=90.0)
     assert f.ratio == "ffrt" and f.hold and f.min_arc_time == 90.0 and Resolver(f).max_sigma_factor == 1.25

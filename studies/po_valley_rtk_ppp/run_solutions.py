@@ -41,7 +41,8 @@ NRTK = RelativeConfig(systems=S.SYSTEMS, mode="kinematic", elevation_mask=S.ELEV
                       estimate_troposphere=False, estimate_ionosphere=True, iono_sigma_ppm=0.0, iono_sigma_floor=0.02)
 AR = ARConfig(min_arc_time=120.0)
 PPP_KW = dict(systems=S.SYSTEMS, mode="kinematic", elevation_mask=S.ELEVATION_MASK, smoothing=False)
-UC_KW = dict(systems=S.SYSTEMS, mode="kinematic", elevation_mask=S.ELEVATION_MASK, ar=AR)
+# iono_noise: the default at the time of the study (now 2e-2)
+UC_KW = dict(systems=S.SYSTEMS, mode="kinematic", elevation_mask=S.ELEVATION_MASK, ar=AR, iono_noise=4e-3)
 TRIPLE = {"G": ("1", "2", "5"), "E": ("1", "5", "7")}
 TRIPLE_E = {"G": ("1", "2"), "E": ("1", "5", "7")}
 

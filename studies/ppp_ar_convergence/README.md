@@ -59,16 +59,40 @@ Validation group, 192 sessions per row, one step after the other:
 | + variable ratio threshold | kinematic | 10.0 / 13.0 | 81.5 % | 6 | 17 (3) | 5.7 / 5.8 / 19.6 |
 | + wide lanes by accuracy | kinematic | 7.5 / 12.0 | 85.3 % | 20 | 25 (4) | 5.7 / 5.8 / 20.0 |
 | + BeiDou-3 = `fast()` | kinematic | 6.0 / 8.5 | 88.6 % | 24 | 0 (0) | 5.1 / 5.4 / 18.8 |
-| uncombined, default rules, GPS+Galileo | static | 14.5 / 29.5 | 70.6 % | 240 | 3 (1) | 3.9 / 4.0 / 19.2 |
+| uncombined, default rules, GPS+Galileo * | static | 14.5 / 29.5 | 70.6 % | 240 | 3 (1) | 3.9 / 4.0 / 19.2 |
 | + holding | static | 14.5 / 29.5 | 71.5 % | 135 | 8 (1) | 3.9 / 4.0 / 19.4 |
 | + variable ratio threshold | static | 6.0 / 16.5 | 85.5 % | 72 | 0 (0) | 4.2 / 4.4 / 19.4 |
 | + ionosphere noise 2 cm/√s | static | 5.5 / 14.0 | 86.5 % | 78 | 0 (0) | 4.2 / 4.4 / 16.9 |
 | + BeiDou-3 = `fast()` | static | 4.5 / 12.0 | 89.1 % | 36 | 0 (0) | 4.2 / 4.3 / 15.3 |
-| uncombined, default rules, GPS+Galileo | kinematic | 15.0 / 24.5 | 71.8 % | 220 | 52 (7) | 6.9 / 7.7 / 27.3 |
+| uncombined, default rules, GPS+Galileo * | kinematic | 15.0 / 24.5 | 71.8 % | 220 | 52 (7) | 6.9 / 7.7 / 27.3 |
 | + holding | kinematic | 15.0 / 24.5 | 72.4 % | 151 | 54 (7) | 6.9 / 7.7 / 27.4 |
 | + variable ratio threshold | kinematic | 6.0 / 10.0 | 88.0 % | 48 | 89 (12) | 7.4 / 8.4 / 27.9 |
 | + ionosphere noise 2 cm/√s | kinematic | 6.0 / 9.5 | 88.4 % | 19 | 11 (2) | 5.4 / 5.8 / 19.9 |
 | + BeiDou-3 = `fast()` | kinematic | 4.5 / 7.0 | 91.6 % | 18 | 0 (0) | 5.1 / 5.4 / 18.0 |
+
+\* With an ionosphere noise of 4 mm/√s, the default at the time of the study
+(`iono_noise=0.004`).
+
+**The larger ionosphere noise is now the default** of `ppp_uc`. On its own, with the default
+rules and GPS+Galileo, it gives on the same 192 sessions (`"new=uc:"`):
+
+| | mode | first fix, median / 90 % [min] | fixed epochs | float after the first fix [min] | wrong epochs (sessions) | RMS E / N / U of fixed epochs [mm] |
+|---|---|---:|---:|---:|---:|---:|
+| 4 mm/√s | static | 14.5 / 29.5 | 70.6 % | 240 | 3 (1) | 3.9 / 4.0 / 19.2 |
+| 20 mm/√s | static | 13.0 / 28.0 | 73.3 % | 134 | 0 (0) | 3.9 / 4.0 / 16.0 |
+| 4 mm/√s | kinematic | 15.0 / 24.5 | 71.8 % | 220 | 52 (7) | 6.9 / 7.7 / 27.3 |
+| 20 mm/√s | kinematic | 13.0 / 23.5 | 75.2 % | 104 | 0 (0) | 5.1 / 5.4 / 19.4 |
+
+The delay of a satellite changes steadily while it moves, by several centimetres to
+decimetres in five minutes. A random walk of 4 mm/√s allows only 7 cm in this time; the rest
+goes into height and troposphere. The effect grows with the sampling interval and
+with the electron content. 24-hour static solutions with GPS and Galileo at eight stations
+(final height, RMS against CODE):
+
+| | 4 mm/√s | 20 mm/√s |
+|---|---:|---:|
+| 2026-11-16, 30 s | 6.4 mm | 4.7 mm |
+| 2024-10-15 (high solar activity), 30 s | 11.9 mm | 6.6 mm |
 
 The steps are not safe on their own. With GPS and Galileo only, the
 ionosphere-free engine has 37 wrong epochs with all other steps against 9 with the

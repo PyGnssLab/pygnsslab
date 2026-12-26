@@ -130,8 +130,9 @@ class UCPPPConfig:
     ambiguity_sigma: float = 60.0
     #: initial standard deviation of a slant delay without a map [m]
     iono_sigma: float = 30.0
-    #: random walk of a slant delay [m/sqrt(s)]
-    iono_noise: float = 4e-3
+    #: random walk of a slant delay [m/sqrt(s)].  Too small a value (4e-3 until
+    #: 0.4.0) forces the change of the delays into height and troposphere
+    iono_noise: float = 2e-2
     #: scale that noise with the mapping function of the ionosphere (the
     #: value above then refers to the zenith)
     iono_noise_mapping: bool = False
@@ -191,9 +192,9 @@ class UCPPPConfig:
     def fast(cls, **changes) -> "UCPPPConfig":
         """Settings for an earlier first fix, not the default:
         :meth:`.ambiguity.ARConfig.fast`, BeiDou-3 in addition to GPS and
-        Galileo, more process noise of the slant delays and a fixed final
-        static position.  ``changes`` are applied to these settings."""
-        settings = dict(systems="GEC", iono_noise=2e-2, ar=ARConfig.fast(min_arc_time=120.0), fix_final=True)
+        Galileo and a fixed final static position.  ``changes`` are applied
+        to these settings."""
+        settings = dict(systems="GEC", ar=ARConfig.fast(min_arc_time=120.0), fix_final=True)
         return cls(**{**settings, **changes})
 
 

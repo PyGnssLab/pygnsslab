@@ -653,8 +653,8 @@ which were not used to choose the settings:
 |---|---:|---:|---:|---:|
 | ionosphere-free (`ppp`), static | 10.5 / 25.0 min | 7.0 / 10.0 min | 4 (2) | 5 (1) |
 | ionosphere-free (`ppp`), kinematic | 10.0 / 17.0 min | 6.0 / 8.5 min | 5 (1) | 0 (0) |
-| uncombined (`ppp_uc`), static | 14.5 / 29.5 min | 4.5 / 12.0 min | 3 (1) | 0 (0) |
-| uncombined (`ppp_uc`), kinematic | 15.0 / 24.5 min | 4.5 / 7.0 min | 52 (7) | 0 (0) |
+| uncombined (`ppp_uc`), static | 13.0 / 28.0 min | 4.5 / 12.0 min | 0 (0) | 0 (0) |
+| uncombined (`ppp_uc`), kinematic | 13.0 / 23.5 min | 4.5 / 7.0 min | 0 (0) | 0 (0) |
 
 The default runs use GPS and Galileo, the option adds BeiDou-3. A fix counts as
 wrong if it is more than 5 cm (horizontally) or 10 cm (height) from the smoothed
@@ -684,7 +684,7 @@ global ionosphere map did not shorten the convergence of the uncombined
 engine. A 24-hour static uncombined solution of WTZR (2024-04-09, GPS and
 Galileo on three frequencies, Wuhan products,
 `pygnsslab ppp-uc WTZR --date 2024-04-09 --systems GE --compare`) fixes
-98 % of the epochs and its final (float) position is 2.4 / -1.9 / 6.8 mm
+99 % of the epochs and its final (float) position is 2.4 / -1.8 / 1.8 mm
 (E / N / U) from the CODE coordinates, against 0.7 / -1.1 / 0.6 mm with the
 ionosphere-free engine (`ppp --ar`). In the car drive the uncombined engine fixes 2 % of
 the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
