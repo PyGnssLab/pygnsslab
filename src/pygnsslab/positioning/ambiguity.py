@@ -78,6 +78,16 @@ class ARConfig:
     #: a few integers leave the position essentially float) 1.25 in the PPP
     #: engines and 1.1 in relative positioning
     max_sigma_factor: Optional[float] = None
+    #: consistency of the integers with the float solution: weighted square sum
+    #: of the changes per integer (1 if the formal covariance were right).
+    #: The ratio test compares the two best integer vectors only; a biased
+    #: ambiguity that was rounded to a wrong integer before the search shows
+    #: here.  Above this limit all ambiguities are searched together, and if
+    #: that does not help the fix is rejected.  In the tests right fixes
+    #: reached 62 (after hours of filtering, when the formal covariance is far
+    #: too small) and such wrong ones 470 to 920.  ``None``: 100 in the PPP
+    #: engines, no limit in relative positioning
+    max_misfit: Optional[float] = None
     #: with ``ratio="ffrt"``: where the geometry is so weak that the formal
     #: standard deviation (3D) of the fixed position exceeds ``weak_sigma``
     #: [m], the ratio must reach ``weak_ratio``.  In the tests nearly all
@@ -309,6 +319,7 @@ class Resolver:
         self.max_sigma_factor = (
             cfg.max_sigma_factor if cfg.max_sigma_factor is not None else 1.5 if static else 1.25 if ppp else 1.1
         )
+        self.max_misfit = cfg.max_misfit if cfg.max_misfit is not None else 100.0 if ppp else np.inf
         self._key = None          # identification of the last ambiguity set
         self._a = None            # its float narrow-lane values
         self._z = None            # its Z-transformation (warm start)
@@ -591,24 +602,40 @@ class Resolver:
             self._constraints = self._search(p, ia, dm, a, off, same_set, strict=False)
         res = None
         if self._constraints is not None:
-            res = self._condition(x, p, ia, dm, self._constraints, check=True)
-            if (
-                res is not None and self.ratio == "ffrt" and res.ratio < cfg.weak_ratio
-                and np.trace(res.cov_position) > cfg.weak_sigma ** 2
-            ):
-                # weak geometry: only integers with a clear ratio
-                self._constraints = self._search(p, ia, dm, a, off, True, strict=True)
-                res = self._condition(x, p, ia, dm, self._constraints, check=True) if self._constraints else None
+            res = self._test(x, p, ia, dm, a, off)
+            if res is not None and res.misfit > self.max_misfit:
+                # integers that contradict the float solution: a biased
+                # ambiguity was rounded to the wrong integer, which the ratio
+                # test of the others cannot show; search all of them together
+                self._constraints = self._search(p, ia, dm, a, off, False, strict=False, rounding=False)
+                res = self._test(x, p, ia, dm, a, off, rounding=False) if self._constraints else None
+                if res is not None and res.misfit > self.max_misfit:
+                    res = self._constraints = None
         self._key, self._a = key, a
         self._complete = res is not None and res.n_fixed == n
         return res, None if res is not None else self._contradicting(p, ia, dm, a)
 
-    def _search(self, p, ia, dm, a, off, same_set: bool, strict: bool) -> Optional[tuple]:
+    def _test(self, x, p, ia, dm, a, off, rounding: bool = True) -> Optional[FixResult]:
+        """Solution with the integers found if it is precise enough; for a
+        weak geometry they are searched again with a constant threshold."""
+        cfg = self.cfg
+        res = self._condition(x, p, ia, dm, self._constraints, check=True)
+        if (
+            res is not None and self.ratio == "ffrt" and res.ratio < cfg.weak_ratio
+            and np.trace(res.cov_position) > cfg.weak_sigma ** 2
+        ):
+            # weak geometry: only integers with a clear ratio
+            self._constraints = self._search(p, ia, dm, a, off, True, strict=True, rounding=rounding)
+            res = self._condition(x, p, ia, dm, self._constraints, check=True) if self._constraints else None
+        return res
+
+    def _search(self, p, ia, dm, a, off, same_set: bool, strict: bool, rounding: bool = True) -> Optional[tuple]:
         """Search the integers of the single differences ``a`` [cycles].
 
         Returns the integer combinations ``(rows, values, ratio, success)``
         that pass the tests, or ``None``.  ``strict``: constant threshold
-        ``weak_ratio`` instead of the variable one.
+        ``weak_ratio`` instead of the variable one.  ``rounding``: fix
+        ambiguities that are well determined on their own first.
         """
         cfg = self.cfg
         n = a.size
@@ -616,7 +643,10 @@ class Resolver:
         q = 0.5 * (q + q.T)
         self.n_searches += 1
         # 1. ambiguities that are well determined on their own
-        idx1, val1, a2, q2, free = _sequential_rounding(a, q, cfg)
+        if rounding:
+            idx1, val1, a2, q2, free = _sequential_rounding(a, q, cfg)
+        else:
+            idx1, val1, a2, q2, free = [], [], a, q, np.ones(n, dtype=bool)
         rows = np.zeros((len(idx1), n))
         rows[np.arange(len(idx1)), idx1] = 1.0
         vals = np.array(val1, dtype=float)
@@ -714,11 +744,12 @@ class Resolver:
         if np.max(np.abs(zt @ a - cvec)) > self.cfg.hold_tolerance:
             return None
         res = self._condition(x, p, ia, dm, (zt, cvec, ratio, success), check=False)
-        if res is not None:
+        if res is not None and not res.misfit > self.max_misfit:
             self._accepted = ([old[j] for j in used], zt, cvec, ratio, success)
             self.held = True
             self.n_held += 1
-        return res
+            return res
+        return None
 
     def _condition(self, x, p, ia, dm, constraints, check: bool) -> Optional[FixResult]:
         """Condition the float solution on integer combinations of the single

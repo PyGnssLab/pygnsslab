@@ -122,6 +122,34 @@ def test_contradicting_ambiguity_is_left_out():
     assert r.fix_direct(truth, p, **args).n_fixed == 11 and r.excluded == []
 
 
+def test_integers_that_contradict_the_float_solution():
+    # a converged filter with too small a covariance: one common error of 16
+    # sigma moves the ambiguities by 0.7 to 1 cycles against the reference, so
+    # the one that is closest to an integer is rounded to the wrong one
+    n = 12
+    g = np.r_[0.4, -0.3, 0.8, 0.0, 0.0, 1.2, 0.9, 1.1, 1.0, 1.15, 0.95, 1.05, 0.88, 1.12, 0.98, 1.08]
+    g[4:] *= 0.05 * LAM
+    g[:3] *= 0.004
+    p = np.outer(g, g) + np.diag(np.r_[np.full(4, 1e-3), np.full(n, 0.002 * LAM)]) ** 2
+    truth = np.zeros(4 + n)
+    truth[:3] = (4.0e6, 5.0e5, 4.5e6)
+    truth[4:] = LAM * np.arange(-600, 600, 100) + 7.7
+    args = dict(ia=np.arange(4, 4 + n), ids=np.arange(n), arcs=np.ones(n, dtype=int),
+                group=np.zeros(n, dtype=int), wavelength=np.full(n, LAM))
+    x = truth + 16.0 * g
+    good = Resolver(ARConfig(), ppp=True).fix_direct(x, p, **args)
+    assert good.n_fixed == 11 and good.misfit < 100
+    assert np.linalg.norm(good.x[:3] - truth[:3]) < 0.002
+    # without the limit the wrong integer is accepted
+    bad = Resolver(ARConfig(max_misfit=np.inf), ppp=True).fix_direct(x, p, **args)
+    assert bad.misfit > 100 and np.linalg.norm(bad.x[:3] - truth[:3]) > 0.01
+    # and if no integers fit, nothing is fixed
+    y = truth.copy()
+    y[4:] += LAM * np.tile([0.0, 0.15, -0.12], 4)
+    assert Resolver(ARConfig(max_misfit=np.inf), ppp=True).fix_direct(y, p, **args) is not None
+    assert Resolver(ARConfig(), ppp=True).fix_direct(y, p, **args) is None
+
+
 def test_integers_are_held_while_they_agree():
     rng = np.random.default_rng(22)
     truth, p, args = _state(rng)

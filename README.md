@@ -722,7 +722,7 @@ frequencies, Wuhan products, `pygnsslab ppp-uc WTZR --date 2024-04-09
 ## Tests
 
 ```bash
-pytest                 # 245 tests, a few minutes, no network needed
+pytest                 # 246 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 

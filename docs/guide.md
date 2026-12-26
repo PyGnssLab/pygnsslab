@@ -397,6 +397,7 @@ float.
 | `wl_tolerance`, `wl_margin`, `wl_max_sigma` | 0.25, 2, 0.25 | wide lane: largest distance from an integer [cycles], number of sigmas it must stay away from 0.5 cycles, largest sigma of the arc mean [cycles] |
 | `mw_noise_floor`, `mw_correlation_time`, `mw_elevation_weighting` | 0.06, 300, True | model of that sigma: noise [cycles] at the zenith, correlation time [s] of the code errors |
 | `max_sigma_factor` | None | partial fixes: largest loss of precision against fixing everything (None: 1.5 static, 1.25 kinematic; kinematic relative positioning 1.1) |
+| `max_misfit` | None | largest weighted square sum of the changes per integer; above it all ambiguities are searched together without rounding single ones first, and the fix is rejected if that does not help (None: 100, relative positioning no limit) |
 | `round_probability`, `round_max_fraction`, `round_sigma_scale` | 0.9999, 0.25, 3 | sequential rounding of well determined ambiguities |
 
 What to expect is shown in the validation section of the README: the east

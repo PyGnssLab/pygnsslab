@@ -27,7 +27,9 @@ the sessions).
 * Development group: BRUX, WTZR, KOUR, HARB, 2026-11-16. All settings were chosen
   with it (and with the car drive of the main README).
 * Validation group: POTS, KIRU, NKLG, MGUE, 2026-10-13 and 2026-11-20. It was
-  processed once, with the final settings.
+  processed with the final settings. The full-day runs with it revealed one error
+  (`max_misfit` below), which was corrected afterwards; the results of the
+  one-hour sessions are the same with and without this correction.
 * Every session starts from nothing; 30 s, Wuhan rapid products, VMF3, forward
   filter without smoothing.
 * *First fix*: median and 90 % of the sessions. *Float after the first fix*: sum
@@ -83,6 +85,16 @@ Validation group, 192 sessions per row, one step after the other:
   after a minute, low ones need more than 10.
 * **BeiDou-3** shortens the first fix of both engines in both modes and leaves
   fewer wrong fixes.
+* **Integers against the float solution.** Ambiguities that seem certain on their own
+  are rounded before the search. In the 24-hour uncombined solutions of POTS this
+  went wrong for up to an hour on both days: the formal sigmas of a filter that has
+  run for hours are far too small, one biased ambiguity was rounded to the wrong
+  integer, the others followed, and the ratio test, which compares the two best
+  integer vectors only, did not notice (98 wrong epochs, up to 17 cm in height).
+  The weighted square sum of the changes per integer shows it clearly: at most 62
+  for the other fixes, 476 and more for these. Above 100 (`max_misfit`) all
+  ambiguities are now searched together without rounding, which finds the right
+  integers in all of these epochs.
 
 ## What did not help
 

@@ -16,16 +16,19 @@ change between minor versions).
   geometry is weak. The integers of the last accepted fix are held while they
   agree with the float solution (`ARConfig.hold`, `extra["held"]`). Wide
   lanes are accepted by the measured accuracy of the Melbourne-Wübbena means
-  instead of after 10 minutes. On 384 one-hour cold starts of stations not
-  used for tuning, the time to the first fix (90 % of the sessions,
-  kinematic) went from 17.0 to 8.5 minutes with the ionosphere-free and from
-  24.5 to 7.0 minutes with the uncombined engine; wrongly fixed epochs
-  (both engines, static and kinematic) from 64 to 5. New `ARConfig` fields
-  `ratio_success`, `ratio_floor`, `weak_sigma`, `weak_ratio`, `hold`,
-  `hold_tolerance`, `max_exclusions`, `exclusion_sigma`, `sigma_scale`,
-  `wl_margin`, `mw_elevation_weighting`; `ratio=None` (default) selects the
-  rule of the engine. To get the former behaviour: `ARConfig(ratio=3.0,
-  hold=False, min_arc_time=600, wl_margin=0, wl_max_sigma=0.1,
+  instead of after 10 minutes. Integers that contradict the float solution
+  (`max_misfit`), which a converged filter could produce by rounding single
+  ambiguities before the search, are searched again or rejected. On 384
+  one-hour cold starts of stations not used for tuning, the time to the first
+  fix (90 % of the sessions, kinematic) went from 17.0 to 8.5 minutes with
+  the ionosphere-free and from 24.5 to 7.0 minutes with the uncombined
+  engine; wrongly fixed epochs (both engines, static and kinematic) from 64
+  to 5. New `ARConfig` fields `ratio_success`, `ratio_floor`, `weak_sigma`,
+  `weak_ratio`, `hold`, `hold_tolerance`, `max_misfit`, `max_exclusions`,
+  `exclusion_sigma`, `sigma_scale`, `wl_margin`, `mw_elevation_weighting`;
+  `ratio=None` (default) selects the rule of the engine. To get the former
+  behaviour: `ARConfig(ratio=3.0, hold=False, max_misfit=float("inf"),
+  min_arc_time=600, wl_margin=0, wl_max_sigma=0.1,
   mw_elevation_weighting=False, mw_noise_floor=0.15,
   mw_correlation_time=30)` (kinematic also `max_sigma_factor=1.1`).
 - **Uncombined PPP**: the final static position is the fixed one
