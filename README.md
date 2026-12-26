@@ -664,11 +664,10 @@ frequencies, Wuhan products, `pygnsslab ppp-uc WTZR --date 2024-04-09
   height of a 24 h solution is not improved (see Validation).
 * Uncombined PPP (`ppp_uc`) has no smoother, no tropospheric gradients and
   no ocean tide loading; the global ionosphere map is too coarse to help.
-  The L5 phase bias of the GPS Block IIF satellites varies by up to 13 cm
+  The L5 phase bias of the GPS Block IIF satellites varies by up to 16 cm
   within hours, which the products do not describe (options `ifcb`). GLONASS
-  is not processed. Code
-  biases of all frequencies used are needed, so a third frequency without
-  biases in the products stays float.
+  is not processed. Code biases of all frequencies used are needed, so a
+  third frequency without biases in the products stays float.
 * Network RTK interpolates the corrections for one rover position per run
   and does not extrapolate (the rover must be inside the network);
   dual-frequency GPS, Galileo (BeiDou with `--bands`), no GLONASS;
@@ -723,7 +722,7 @@ frequencies, Wuhan products, `pygnsslab ppp-uc WTZR --date 2024-04-09
 ## Tests
 
 ```bash
-pytest                 # 144 tests, about 1 min, no network needed
+pytest                 # 245 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
