@@ -59,6 +59,11 @@ def _troposphere(args, date):
     return troposphere_model(args.troposphere, date, _downloader(args), gradients=not args.no_tropo_gradients)
 
 
+def _blq(args):
+    """Ocean loading coefficients for runs with the user's own product files."""
+    return _downloader(args).ocean_loading() if args.blq is True else args.blq
+
+
 def _tropo_auto(args, date):
     """``troposphere`` argument of the ``*_auto`` functions: the model name,
     or a loaded model when files are given or gradients are switched off."""
@@ -243,7 +248,7 @@ def cmd_ppp(args) -> int:
 
                 target.header.glonass_slots = channel_table(target.header, read_rinex_nav(*args.nav))
             sol = ppp_files(
-                target, args.sp3, args.clk, args.antex, (args.bias or []) + (gbias or []) or None, args.erp, args.blq,
+                target, args.sp3, args.clk, args.antex, (args.bias or []) + (gbias or []) or None, args.erp, _blq(args),
                 cfg, gpt=gpt, attitude=args.attitude, satellite_antex=args.sat_antex,
             )
         else:
@@ -441,7 +446,7 @@ def cmd_ppp_uc(args) -> int:
         args.systems = "GEC" if args.fast_ar else "GE"
     kw = dict(systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
               frequencies=args.frequencies, bands=_bands(args.bands), ambiguity_resolution=not args.float,
-              map_sigma_tecu=args.map_sigma, map_every_epoch=args.map_every_epoch)
+              map_sigma_tecu=args.map_sigma, map_every_epoch=args.map_every_epoch, estimate_gradients=args.gradients)
     if args.min_arc is not None:
         kw["ar"] = (ARConfig.fast if args.fast_ar else ARConfig)(min_arc_time=args.min_arc)
     cfg = UCPPPConfig.fast(**kw) if args.fast_ar else UCPPPConfig(**kw)
@@ -475,7 +480,7 @@ def cmd_ppp_uc(args) -> int:
                 ionex = _downloader(args).ionex(first)
             sol = ppp_uc_files(
                 target, args.sp3, args.clk, args.antex, args.bias, args.erp, cfg, gpt=gpt, attitude=args.attitude,
-                satellite_antex=args.sat_antex, ionex=ionex, uniform_signals=not args.any_signal,
+                satellite_antex=args.sat_antex, ionex=ionex, uniform_signals=not args.any_signal, blq=_blq(args),
             )
         else:
             from .io.rinex_obs import read_rinex_obs
@@ -484,7 +489,7 @@ def cmd_ppp_uc(args) -> int:
             sol = ppp_uc_auto(
                 obs.header.station, obs.epochs[0], ac=args.ac, campaign=args.campaign, solution=args.solution,
                 config=cfg, downloader=_downloader(args), obs=obs, ionosphere_map=use_map,
-                troposphere=_tropo_auto(args, obs.epochs[0]), uniform_signals=not args.any_signal,
+                troposphere=_tropo_auto(args, obs.epochs[0]), uniform_signals=not args.any_signal, blq=args.blq,
             )
         station = sol.info.get("station")
         date = sol.epochs[0] if sol.epochs.size else None
@@ -495,7 +500,7 @@ def cmd_ppp_uc(args) -> int:
         sol = ppp_uc_auto(
             target, args.date, ac=args.ac, campaign=args.campaign, solution=args.solution, config=cfg,
             downloader=_downloader(args), ionosphere_map=use_map, troposphere=_tropo_auto(args, args.date),
-            uniform_signals=not args.any_signal,
+            uniform_signals=not args.any_signal, blq=args.blq,
         )
         station, date = target, args.date
     freqs = " ".join(f"{k}:{''.join(v)}" for k, v in sol.info.get("frequencies", {}).items())
@@ -611,6 +616,11 @@ def build_parser() -> argparse.ArgumentParser:
         g.add_argument("--no-tropo-gradients", action="store_true",
                        help="do not apply the a priori gradients of VMF3 / GPT3")
 
+    def blq_opt(sp):
+        sp.add_argument("--blq", nargs="?", const=True, metavar="FILE",
+                        help="apply ocean tide loading: BLQ file with the coefficients of the station (without FILE: "
+                             "downloaded, for the stations that CODE processes)")
+
     def product_opts(sp):
         sp.add_argument("--ac", default=None,
                         help="analysis centre of the products (COD, WUM, IGS, ...); default: COD, and for "
@@ -705,7 +715,7 @@ def build_parser() -> argparse.ArgumentParser:
                         "of another tracking mode of the same band / signal (lenient, default)")
     q.add_argument("--attitude", nargs="+", help="satellite attitude file(s) (ORBEX)")
     q.add_argument("--sat-antex", help="ANTEX file for the satellite antennas (the version the products refer to)")
-    q.add_argument("--blq", help="ocean loading coefficients (BLQ)")
+    blq_opt(q)
     g = q.add_argument_group("GLONASS ambiguity resolution (with --ar)")
     g.add_argument("--glonass-biases", nargs="+", metavar="FILE",
                    help="SINEX-BIAS file(s) with GLONASS satellite phase biases (pygnsslab glonass-biases) "
@@ -743,7 +753,7 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--troposphere", default="vmf3", choices=("vmf3", "vmf3-site"),
                    help="weather model for pressure and mapping functions (default vmf3)")
     a.add_argument("--average", type=float, metavar="MIN", help="means over this many minutes")
-    a.add_argument("--blq", help="ocean loading coefficients (BLQ)")
+    blq_opt(a)
 
     a = analysis("tec", "total electron content above a station (uncombined PPP)", "GE", cmd_tec)
     a.add_argument("--calibration", default="map", choices=("map", "local"),
@@ -807,6 +817,8 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--erp", nargs="+", help="Earth rotation parameter file(s)")
     u.add_argument("--attitude", nargs="+", help="satellite attitude file(s) (ORBEX)")
     u.add_argument("--sat-antex", help="ANTEX file for the satellite antennas (the version the products refer to)")
+    u.add_argument("--gradients", action="store_true", help="estimate horizontal troposphere gradients")
+    blq_opt(u)
     tropo_opts(u)
     product_opts(u)
     output_opts(u)

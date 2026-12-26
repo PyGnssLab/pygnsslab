@@ -254,3 +254,65 @@ def test_uc_ppp_without_ambiguity_resolution(products, zimm, zimm_ref):
     assert np.linalg.norm(_enu(sol.final_xyz, zimm_ref)) < 0.1
     with pytest.raises(ValueError):
         ppp_uc(zimm, P.ephemeris, config=UCPPPConfig(mode="moving"))
+
+
+# ---------------------------------------------------------------------------
+# uncombined PPP: ocean loading and gradients
+# ---------------------------------------------------------------------------
+
+def _blq_record():
+    """Large loading: M2 and K1, radial, west, south."""
+    amp, pha = np.zeros((3, 11)), np.zeros((3, 11))
+    amp[:, 0], amp[:, 4] = (0.040, 0.010, 0.012), (0.012, 0.002, 0.003)
+    pha[:, 0], pha[:, 4] = (100.0, 40.0, -30.0), (-60.0, 10.0, 80.0)
+    return {"amplitude": amp, "phase": pha}
+
+
+def test_uc_ppp_ocean_loading_moves_the_position(products, zimm, zimm_ref):
+    from pygnsslab.models import tides
+
+    P, blq = products, _blq_record()
+    out = {}
+    for name, rec, use in (("plain", None, True), ("loading", blq, True), ("off", blq, False)):
+        cfg = UCPPPConfig(systems="G", mode="kinematic", frequencies=2, ocean_loading=use)
+        out[name] = ppp_uc(zimm, P.ephemeris, P.antex, P.bias, P.erp, config=cfg, attitude=P.attitude, blq=rec)
+        assert out[name].info["ocean_loading"] == (name == "loading")
+    assert np.array_equal(out["off"].xyz, out["plain"].xyz, equal_nan=True)
+    # what is not modelled goes into the position of the epoch
+    fixed = out["plain"].extra["fixed"] & out["loading"].extra["fixed"]
+    k = np.where(fixed)[0][::10]
+    want = np.array([tides.ocean_loading(zimm_ref, zimm.epochs[i], blq["amplitude"], blq["phase"]) for i in k])
+    got = out["plain"].xyz[k] - out["loading"].xyz[k]
+    assert k.size > 10 and np.abs(want).max() > 0.02 and np.abs(got - want).max() < 0.002
+
+
+def test_uc_ppp_estimates_gradients(products, zimm):
+    """A gradient added to the observations is found again."""
+    from pygnsslab.models.troposphere import gradient_mapping
+
+    P = products
+    cfg = UCPPPConfig(systems="G", mode="static", frequencies=2, estimate_gradients=True, gradient_sigma=0.01)
+    run = lambda obs, c: ppp_uc(obs, P.ephemeris, P.antex, P.bias, P.erp, config=c, attitude=P.attitude)  # noqa: E731
+    base = run(zimm, cfg)
+    assert base.info["gradients"] and np.isfinite(base.extra["gradient_north"][base.valid]).all()
+    north, east = 0.003, -0.002
+    obs = zimm.select()
+    s = obs.systems["G"]
+    s.values = s.values.copy()
+    rec = base.residuals
+    col = {str(v): j for j, v in enumerate(rec["satellites"])}
+    j = np.array([col.get(str(v), -1) for v in np.asarray(s.sats)[s.sat_idx]])
+    el, az = rec["elevation"][s.epoch_idx, j], rec["azimuth"][s.epoch_idx, j]
+    delay = np.nan_to_num(np.where(j >= 0, gradient_mapping(el) * (north * np.cos(az) + east * np.sin(az)), 0.0))
+    for c, f in (("1", 1575.42e6), ("2", 1227.60e6)):
+        for code in s.codes:
+            if code[1] == c and code[0] in "CL":
+                s.values[:, s.codes.index(code)] += delay / (299792458.0 / f if code[0] == "L" else 1.0)
+    moved = run(obs, cfg)
+    assert abs(moved.extra["gradient_north"][-1] - base.extra["gradient_north"][-1] - north) < 0.0004
+    assert abs(moved.extra["gradient_east"][-1] - base.extra["gradient_east"][-1] - east) < 0.0004
+    assert np.linalg.norm(moved.final_xyz - base.final_xyz) < 0.003
+    # without the parameters the position takes up a part of it
+    plain = UCPPPConfig(systems="G", mode="static", frequencies=2)
+    a, b = run(zimm, plain), run(obs, plain)
+    assert "gradient_north" not in a.extra and np.linalg.norm(b.final_xyz - a.final_xyz) > 0.004

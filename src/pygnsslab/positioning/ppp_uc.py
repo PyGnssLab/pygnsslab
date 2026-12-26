@@ -120,6 +120,13 @@ class UCPPPConfig:
     isb_noise: float = 1e-3
     zwd_sigma: float = 0.30
     zwd_noise: float = 1e-4
+    #: estimate horizontal troposphere gradients on top of the a priori ones
+    #: as :class:`.ppp.PPPConfig` does in static mode, and their random walk [m/sqrt(s)]
+    estimate_gradients: bool = False
+    gradient_noise: float = 1e-5
+    #: initial standard deviation of the gradients [m]: the accuracy of the a
+    #: priori ones.  A larger value delays the first fix of short sessions
+    gradient_sigma: float = 5e-4
     ambiguity_sigma: float = 60.0
     #: initial standard deviation of a slant delay without a map [m]
     iono_sigma: float = 30.0
@@ -154,6 +161,8 @@ class UCPPPConfig:
     # ---- models -----------------------------------------------------------
     solid_tides: bool = True
     pole_tide: bool = True
+    #: ocean tide loading, applied if coefficients are given (``blq``)
+    ocean_loading: bool = True
     windup: bool = True
     satellite_antenna: bool = True
     receiver_antenna: bool = True
@@ -244,10 +253,12 @@ def ppp_uc(
     gpt: Optional[GPT2w] = None,
     attitude=None,
     ionex=None,
+    blq=None,
 ) -> PositionSolution:
     """Uncombined PPP(-AR) of one receiver.
 
-    Parameters are those of :func:`.ppp.ppp`; ``ionex`` is a global
+    Parameters are those of :func:`.ppp.ppp` (``blq``: ocean loading
+    coefficients of the station); ``ionex`` is a global
     ionosphere map (:class:`~pygnsslab.io.ionex.Ionex`) used to constrain
     the slant delays.  ``bias`` must hold observable-specific code and
     phase biases of all frequencies used; missing tracking modes are
@@ -419,7 +430,9 @@ def ppp_uc(
     sol.info["clock_groups"] = grp_names
     i_clk, i_isb = 3, 4
     i_zwd = 4 + (ngrp - 1)
-    i_ifb = i_zwd + 1                         # third-frequency code bias per constellation
+    gradients = bool(cfg.estimate_gradients)
+    i_grad = i_zwd + 1                        # north and east gradient
+    i_ifb = i_grad + (2 if gradients else 0)                       # third-frequency code bias per constellation
     i_dcb = i_ifb + nsys                      # map datum per constellation
     i_ion = i_dcb + nsys                      # slant delay of satellite g
     i_amb = i_ion + n_sat_total               # ambiguity of satellite g, band b: i_amb + 3 g + b
@@ -429,7 +442,13 @@ def ppp_uc(
     x[:3] = x0
     p[0, 0] = p[1, 1] = p[2, 2] = cfg.position_sigma ** 2
     x[i_zwd] = 0.10
+    loading = None
+    if blq is not None and cfg.ocean_loading:
+        loading = np.asarray(blq["amplitude"]), np.asarray(blq["phase"])
+    sol.info["ocean_loading"] = loading is not None
     p[i_zwd, i_zwd] = cfg.zwd_sigma ** 2
+    if gradients:
+        p[i_grad, i_grad] = p[i_grad + 1, i_grad + 1] = cfg.gradient_sigma ** 2
     zwd_set = False
     isb_init = np.zeros(ngrp, dtype=bool)
     ifb_init = np.zeros(nsys, dtype=bool)
@@ -479,6 +498,7 @@ def ppp_uc(
     ar_ratio = np.full(n_ep, np.nan)
     ar_misfit = np.full(n_ep, np.nan)
     ztd = np.full(n_ep, np.nan)
+    grad = np.full((n_ep, 2), np.nan)
     res_phase = np.full((n_ep, n_sat_total), np.nan)
     res_code = np.full((n_ep, n_sat_total), np.nan)
     elev = np.full((n_ep, n_sat_total), np.nan)
@@ -575,6 +595,8 @@ def ppp_uc(
             disp += tides.solid_earth_tide(xr, sun, moon, float(gtime.gmst(t, ut1)))
         if cfg.pole_tide and xp is not None:
             disp += tides.pole_tide(xr, t, xp, yp)
+        if loading is not None:
+            disp += tides.ocean_loading(xr, t, *loading)
         arp_off = disp + enu_to_ecef(delta_enu, lat, lon)
 
         def geometry(xm):
@@ -648,11 +670,18 @@ def ppp_uc(
             x[i_zwd] = trop.zwd
             zwd_set = True
         corr = corr + trop.a_priori
+        if gradients:
+            mg = tropo.gradient_mapping(el)
+            grad_n, grad_e = mg * np.cos(az), mg * np.sin(az)
+            corr = corr + grad_n * x[i_grad] + grad_e * x[i_grad + 1]
 
         # ---- time update ------------------------------------------------------
         if t_prev is not None:
             dtk = float((t - t_prev).astype(np.int64)) / 1e9
             p[i_zwd, i_zwd] += cfg.zwd_noise ** 2 * dtk
+            if gradients:
+                p[i_grad, i_grad] += cfg.gradient_noise ** 2 * dtk
+                p[i_grad + 1, i_grad + 1] += cfg.gradient_noise ** 2 * dtk
             for i in range(ngrp - 1):
                 p[i_isb + i, i_isb + i] += cfg.isb_noise ** 2 * dtk
             ii = i_ion + np.where(ion_init)[0]
@@ -778,6 +807,8 @@ def ppp_uc(
             hasc = cc >= 0
             h[ar_[hasc], cc[hasc]] = 1.0
             h[:nr, i_zwd] = mw[ii_]
+            if gradients:
+                h[:nr, i_grad], h[:nr, i_grad + 1] = grad_n[ii_], grad_e[ii_]
             sgn = np.where(kind == 0, 1.0, -1.0)
             h[ar_, i_ion + gi_] = sgn * mu[ii_, bb]
             third = (kind == 0) & (bb == 2)
@@ -853,6 +884,8 @@ def ppp_uc(
         iono_sig[k, used] = np.sqrt(np.maximum(p[i_ion + used, i_ion + used], 0.0))
         last_epoch_ns[g_idx[idx]] = tk_ns
         ztd[k] = zhd + x[i_zwd]
+        if gradients:
+            grad[k] = x[i_grad: i_grad + 2]
         try:
             hh = np.hstack([-e[idx], np.ones((idx.size, 1))])
             sol.pdop[k] = float(np.sqrt(np.trace(np.linalg.inv(hh.T @ hh)[:3, :3])))
@@ -876,6 +909,9 @@ def ppp_uc(
 
     valid = sol.valid
     sol.extra["ztd"] = ztd
+    sol.info["gradients"] = gradients
+    if gradients:
+        sol.extra["gradient_north"], sol.extra["gradient_east"] = grad.T
     sol.residuals = {
         "satellites": all_sats, "code": res_code, "phase": res_phase, "elevation": elev, "azimuth": azim,
         # slant delays on the first frequency [m], with the receiver bias of the constellation

@@ -8,6 +8,15 @@ change between minor versions).
 
 ### Added
 
+- **Uncombined PPP: ocean tide loading and tropospheric gradients.** `ppp_uc`
+  applies ocean loading if coefficients are given (`blq`, `--blq`) and estimates
+  horizontal gradients on top of the a priori ones with
+  `UCPPPConfig.estimate_gradients` (`--gradients`; also `gradient_sigma`,
+  `gradient_noise`). Both are off by default and the results without them are unchanged.
+- **Ocean loading coefficients are downloaded** (`Downloader.ocean_loading`) with
+  `blq=True` or `--blq` without a file, for `ppp`, `ppp-uc` and `pwv`: FES2014b for the
+  about 1300 stations of CODE. A warning tells if a BLQ file lacks the station;
+  `info["ocean_loading"]` whether loading was applied.
 - **Water vapour, TEC and ROTI** (`pygnsslab.atmosphere`, `docs/atmosphere.md`;
   commands `pwv`, `tec` and `roti`; `pipeline.water_vapour_auto`,
   `pipeline.ionosphere_auto`). Precipitable water vapour from the zenith delays of

@@ -100,6 +100,28 @@ def test_cli_ppp_uc_with_files(data, capsys, tmp_path, zimm_ref):
     assert len(csv.read_text().splitlines()) == 241
 
 
+def test_cli_ppp_uc_ocean_loading_and_gradients(data, capsys, tmp_path):
+    record = "\n".join("  " + " ".join(f"{v:.5f}" for v in [a] + [0.0] * 10) for a in (0.030, 0.005, 0.005, 90.0, 0.0, 0.0))
+    args = ["ppp-uc", str(data / OBS), "--systems", "G", "--frequencies", "2", "--gradients", "--troposphere", "niell",
+            "--sp3", str(data / CODE["sp3"]), "--clk", str(data / CODE["clk"]), "--antex", str(data / CODE["antex"]),
+            "--bias", str(data / CODE["bias"]), "--erp", str(data / CODE["erp"]), "--end", "2024-04-09T00:59:30"]
+    height = {}
+    for station in ("ZIMM", "WTZR"):
+        path = tmp_path / f"{station}.blq"
+        path.write_text(f"$$ test\n  {station}\n{record}\n")
+        csv = tmp_path / f"{station}.csv"
+        if station == "ZIMM":
+            assert cli.main([*args, "--blq", str(path), "--out", str(csv)]) == 0
+        else:                                          # the file has no record of the station
+            with pytest.warns(UserWarning, match="ocean loading"):
+                assert cli.main([*args, "--blq", str(path), "--out", str(csv)]) == 0
+        head, *rows = csv.read_text().splitlines()
+        assert "gradient_north" in head.split(",")
+        height[station] = float(rows[-1].split(",")[head.split(",").index("height")])
+    capsys.readouterr()
+    assert abs(height["ZIMM"] - height["WTZR"]) > 0.002
+
+
 def test_cli_bands_and_errors(capsys):
     assert cli._bands(["G125", "E:157", "c26"]) == {"G": ("1", "2", "5"), "E": ("1", "5", "7"), "C": ("2", "6")}
     with pytest.raises(ValueError):

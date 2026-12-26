@@ -171,7 +171,8 @@ def _load_gpt(path):
 
 
 def _station_blq(blq, station: str):
-    """Accept BLQ coefficients as a file path, a parsed table or one record."""
+    """Accept BLQ coefficients as a file path, a parsed table or one record;
+    warns if a table does not contain the station."""
     if isinstance(blq, (str, Path)):
         from .io.blq import read_blq
 
@@ -179,7 +180,12 @@ def _station_blq(blq, station: str):
     if isinstance(blq, dict) and "amplitude" in blq:
         return blq
     if isinstance(blq, dict):
-        return blq.get(station.upper()[:4])
+        record = blq.get(station.upper()[:4])
+        if record is None:
+            import warnings
+
+            warnings.warn(f"no ocean loading coefficients for station {station[:4]!r}: ocean loading is not applied")
+        return record
     return None
 
 
@@ -277,6 +283,9 @@ def ppp_auto(
         all-frequency products for ambiguity resolution, see
         :func:`resolve_products`
     obs : use this observation file instead of downloading one
+    blq : ocean loading coefficients: BLQ file, parsed table or record of the
+        station; ``True`` downloads those of the stations that CODE processes
+        (:meth:`Downloader.ocean_loading`)
     troposphere : a priori troposphere model, see :func:`troposphere_model`:
         ``"vmf3"`` (VMF3 grid + GRAD gradients, files of the day from TU
         Wien), ``"vmf3-site"`` (site-wise VMF3 for listed stations),
@@ -314,7 +323,7 @@ def ppp_auto(
     gpt = troposphere_model(troposphere, date, dl)
     sol = ppp_files(
         obs_path, files["sp3"], files.get("clk"), files.get("antex"), bias_files or None, files.get("erp"),
-        blq=blq, config=cfg, gpt=gpt, attitude=files.get("attitude"), satellite_antex=files.get("satellite_antex"),
+        blq=dl.ocean_loading() if blq is True else blq, config=cfg, gpt=gpt, attitude=files.get("attitude"), satellite_antex=files.get("satellite_antex"),
     )
     sol.info["products"] = f"{ac} {campaign} {solution}"
     return sol
@@ -696,6 +705,7 @@ def ppp_uc_files(
     ionex=None,
     initial_position=None,
     uniform_signals: bool = True,
+    blq=None,
 ) -> PositionSolution:
     """Uncombined multi-frequency PPP(-AR) of one observation file with
     products given as file paths.
@@ -718,6 +728,8 @@ def ppp_uc_files(
         for all satellites (:func:`~pygnsslab.positioning.network.common_signals`),
         so that all ambiguities of a band fall into one group; otherwise the
         engine chooses the signal per satellite
+    blq : ocean loading coefficients: BLQ file, parsed table or record of the
+        station
     """
     from .positioning.network import common_signals, restrict_signals
     from .positioning.ppp_uc import UCPPPConfig, ppp_uc
@@ -734,7 +746,8 @@ def ppp_uc_files(
 
         ionex = read_ionex(ionex)
     sol = ppp_uc(data, prod.ephemeris, prod.antex, prod.bias, prod.erp, cfg, initial_position, gpt,
-                 attitude=prod.attitude, ionex=ionex)
+                 attitude=prod.attitude, ionex=ionex,
+                 blq=_station_blq(blq, data.header.station) if blq is not None else None)
     sol.info["station"] = data.header.station
     sol.info["files"] = prod.files
     return sol
@@ -756,6 +769,7 @@ def ppp_uc_auto(
     troposphere: str = "vmf3",
     ambiguity_resolution: Optional[bool] = None,
     uniform_signals: bool = True,
+    blq=None,
 ) -> PositionSolution:
     """Download everything needed and run uncombined PPP(-AR) for one
     station and day.
@@ -778,6 +792,7 @@ def ppp_uc_auto(
     troposphere : one of :data:`TROPOSPHERE_MODELS` as in :func:`ppp_auto`
     ambiguity_resolution : overrides the field of ``config``
     uniform_signals : see :func:`ppp_uc_files`
+    blq : ocean loading coefficients, as in :func:`ppp_auto`
     """
     from dataclasses import replace
 
@@ -797,7 +812,7 @@ def ppp_uc_auto(
     sol = ppp_uc_files(
         obs_path, files["sp3"], files.get("clk"), files.get("antex"), files.get("bias"), files.get("erp"),
         config=cfg, gpt=gpt, attitude=files.get("attitude"), satellite_antex=files.get("satellite_antex"),
-        ionex=ionex, uniform_signals=uniform_signals,
+        ionex=ionex, uniform_signals=uniform_signals, blq=dl.ocean_loading() if blq is True else blq,
     )
     sol.info["products"] = f"{ac} {campaign} {solution}"
     return sol
