@@ -471,7 +471,7 @@ def ppp_uc(
     ifcb_slots = 3 * np.where(iif)[0] + 2 if cfg.ifcb == "estimate" else np.zeros(0, dtype=int)
     amb_group[ifcb_slots] = -1
     ar_on = bool(cfg.ambiguity_resolution and (amb_group >= 0).sum() > cfg.ar.min_fixed)
-    resolver = Resolver(cfg.ar, static=cfg.mode == "static")
+    resolver = Resolver(cfg.ar, static=cfg.mode == "static", ppp=True)
     fix_xyz = np.full((n_ep, 3), np.nan)
     fix_cov = np.full((n_ep, 3, 3), np.nan)
     ar_n = np.zeros(n_ep, dtype=np.int16)

@@ -2,7 +2,8 @@
 
 A benchmark of the two PPP engines (`ppp`, ionosphere-free, and `ppp_uc`,
 uncombined) and the study behind the optional rules for an earlier first fix
-(`ARConfig.fast()`, `UCPPPConfig.fast()`, `--fast-ar`). They are not the default:
+(`ARConfig.fast()`, `UCPPPConfig.fast()`, `--fast-ar`). They are not the default,
+except for the test of the integers against the float solution (`max_misfit`):
 all settings come from four stations on one day and one car drive.
 
 | file | |
@@ -101,14 +102,22 @@ solution, probably wrong integers.
   fewer wrong fixes.
 * **Integers against the float solution.** Ambiguities that seem certain on their own
   are rounded before the search. In the 24-hour uncombined solutions of POTS this
-  went wrong for up to an hour on both days: the formal sigmas of a filter that has
-  run for hours are far too small, one biased ambiguity was rounded to the wrong
-  integer, the others followed, and the ratio test, which compares the two best
-  integer vectors only, did not notice (98 wrong epochs, up to 17 cm in height).
-  The weighted square sum of the changes per integer shows it clearly: at most 62
-  for the other fixes, 476 and more for these. Above 100 (`max_misfit`) all
-  ambiguities are now searched together without rounding, which finds the right
-  integers in all of these epochs.
+  went wrong for up to an hour on both days, with the default rules and with the
+  option: the formal sigmas of a filter that has run for hours are far too small,
+  one biased ambiguity was rounded to the wrong integer, the others followed, and
+  the ratio test, which compares the two best integer vectors only, did not notice
+  (up to 17 cm in height). The weighted square sum of the changes per integer shows
+  it clearly: at most 87 for all other fixes, 476 and more for these. Above 200
+  (`max_misfit`) all ambiguities are now searched together without rounding.
+
+This last test is part of the default rules of both PPP engines. In the 24-hour
+solutions of the validation group (default rules, static and kinematic) it changes
+330 epochs, all at POTS in the uncombined engine: they stay fixed, with the right
+integers, and the wrong epochs of the kinematic solutions go from 198 to 57. All
+other solutions are bit-identical with and without it, as are the 768 one-hour
+sessions, the full days of the development group and the car drive. The remaining
+57 wrong epochs do not contradict the float solution (at most 15) and cannot be
+found in this way.
 
 ## What did not help
 

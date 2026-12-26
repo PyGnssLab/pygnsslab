@@ -43,7 +43,10 @@ def test_the_fast_rules_are_not_the_default():
     assert i.ar == a and u.ar == ARConfig(min_arc_time=120.0)
     assert (a.ratio, a.min_arc_time, a.wl_max_sigma, a.wl_margin) == (3.0, 600.0, 0.10, 0.0)
     assert (a.mw_noise_floor, a.mw_correlation_time, a.mw_elevation_weighting) == (0.15, 30.0, False)
-    assert not a.hold and a.max_misfit == np.inf and a.max_exclusions == 0
+    assert not a.hold and a.max_exclusions == 0
+    # integers that contradict the float solution are rejected in PPP only
+    assert Resolver(a, ppp=True).max_misfit == 200.0 and Resolver(a).max_misfit == np.inf
+    assert Resolver(ARConfig(max_misfit=50.0), ppp=True).max_misfit == 50.0
     assert Resolver(a, static=True).max_sigma_factor == 1.5 and Resolver(a).max_sigma_factor == 1.1
     assert (u.systems, u.iono_noise, u.fix_final, u.ifcb) == ("GE", 4e-3, False, "ignore")
     assert i.code_weighting == u.code_weighting == "elevation"
@@ -136,7 +139,8 @@ def test_contradicting_ambiguity_is_left_out():
     assert r.fix_direct(truth, p, **args).n_fixed == 11 and r.excluded == []
 
 
-def test_integers_that_contradict_the_float_solution():
+@pytest.mark.parametrize("rules", [ARConfig, ARConfig.fast], ids=["default", "fast"])
+def test_integers_that_contradict_the_float_solution(rules):
     # a converged filter with too small a covariance: one common error of 16
     # sigma moves the ambiguities by 0.7 to 1 cycles against the reference, so
     # the one that is closest to an integer is rounded to the wrong one
@@ -151,17 +155,19 @@ def test_integers_that_contradict_the_float_solution():
     args = dict(ia=np.arange(4, 4 + n), ids=np.arange(n), arcs=np.ones(n, dtype=int),
                 group=np.zeros(n, dtype=int), wavelength=np.full(n, LAM))
     x = truth + 16.0 * g
-    good = Resolver(ARConfig.fast()).fix_direct(x, p, **args)
+    good = Resolver(rules(), ppp=True).fix_direct(x, p, **args)
     assert good.n_fixed == 11 and good.misfit < 100
     assert np.linalg.norm(good.x[:3] - truth[:3]) < 0.002
     # without the limit the wrong integer is accepted
-    bad = Resolver(ARConfig.fast(max_misfit=np.inf)).fix_direct(x, p, **args)
-    assert bad.misfit > 100 and np.linalg.norm(bad.x[:3] - truth[:3]) > 0.01
+    bad = Resolver(rules(max_misfit=np.inf), ppp=True).fix_direct(x, p, **args)
+    assert bad.misfit > 200 and np.linalg.norm(bad.x[:3] - truth[:3]) > 0.01
     # and if no integers fit, nothing is fixed
     y = truth.copy()
     y[4:] += LAM * np.tile([0.0, 0.15, -0.12], 4)
-    assert Resolver(ARConfig.fast(max_misfit=np.inf)).fix_direct(y, p, **args) is not None
-    assert Resolver(ARConfig.fast()).fix_direct(y, p, **args) is None
+    assert Resolver(rules(max_misfit=np.inf), ppp=True).fix_direct(y, p, **args) is not None
+    assert Resolver(rules(), ppp=True).fix_direct(y, p, **args) is None
+    # relative positioning has no limit
+    assert Resolver(ARConfig()).fix_direct(y, p, **args) is not None
 
 
 def test_integers_are_held_while_they_agree():

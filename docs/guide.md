@@ -356,7 +356,8 @@ How it works (module `positioning.ambiguity`):
    between satellites of one constellation and signal type are integers.
    Those that are well determined on their own are fixed one after the
    other; the rest by integer least squares (LAMBDA) with partial fixing and
-   a ratio test.
+   a ratio test. Integers that contradict the float solution (`max_misfit`)
+   are searched again without fixing single ones first, or rejected.
 3. *Fixed solution.* The float state of the epoch is conditioned on the
    integers. Nothing is fed back into the filter, so a wrong decision at one
    epoch cannot spoil the following ones.
@@ -379,7 +380,7 @@ float.
 | `mw_noise_floor`, `mw_correlation_time`, `mw_elevation_weighting` | 0.15, 30, False | model of that sigma: noise [cycles], correlation time [s] of the code errors, noise and weights by elevation |
 | `max_sigma_factor` | None | partial fixes: largest loss of precision against fixing everything (None: 1.5 static, 1.1 kinematic) |
 | `hold`, `hold_tolerance` | False, 0.35 | hold the integers of the last accepted fix; largest distance from the float values [cycles] |
-| `max_misfit` | inf | largest weighted square sum of the changes per integer; above it all ambiguities are searched together without rounding single ones first, and the fix is rejected if that does not help |
+| `max_misfit` | None | largest weighted square sum of the changes per integer; above it all ambiguities are searched together without rounding single ones first, and the fix is rejected if that does not help (None: 200 in the PPP engines, no limit in relative positioning) |
 | `max_exclusions`, `exclusion_sigma` | 0, 3 | search again without up to this many ambiguities that contradict the others |
 | `round_probability`, `round_max_fraction`, `round_sigma_scale` | 0.9999, 0.25, 3 | sequential rounding of well determined ambiguities |
 
@@ -394,8 +395,7 @@ command line `--fast-ar`, select other rules:
 * the integers of the last accepted fix are held as long as their arcs continue
   and the float solution stays within 0.35 cycles of every one of them;
 * wide lanes are accepted by the accuracy of the Melbourne-Wübbena mean, not
-  after ten minutes;
-* integers that contradict the float solution are rejected (`max_misfit=100`).
+  after ten minutes.
 
 ```python
 from pygnsslab.positioning.ambiguity import ARConfig
@@ -925,7 +925,7 @@ ambiguity groups: G:L1C G:L2W G:L5Q E:L1C E:L5Q E:L7Q
 PPP-UC-STATIC solution: 2880 of 2880 epochs solved
   ...
   ambiguity resolution: 2826 epochs fixed (98.1 %)
-  difference to reference: E      1.9  N     -1.3  U     11.4 mm  (3D 11.6 mm)
+  difference to reference: E      2.4  N     -1.9  U      6.8 mm  (3D 7.5 mm)
 ```
 
 Things to keep in mind:
@@ -933,8 +933,8 @@ Things to keep in mind:
 * In static mode, unless `fix_final` is set, `final_xyz` is the **float** state after the last epoch
   (the ionosphere-free engine fixes all arcs of the session together; this
   one does not). The fixed positions are the epoch-wise ones in `xyz` where
-  `extra["fixed"]` is True. The 24-hour static WTZR solution above is 11 mm
-  off in height, against 3-4 mm with `ppp`.
+  `extra["fixed"]` is True. The 24-hour static WTZR solution above is 7 mm
+  off in height, against 1 mm with `ppp --ar`.
 * There is no smoother, so a kinematic solution is a forward (real-time
   like) solution throughout.
 * No tropospheric gradients are estimated (the a priori ones of VMF3/GPT3

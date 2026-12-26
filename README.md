@@ -127,8 +127,9 @@ phase observations:
   rounding and integer least squares (own LAMBDA implementation, partial
   fixing, ratio test); the fixed solution is derived from the float one at
   every epoch without feedback into the filter, and in static mode all arcs
-  of the session are fixed together at the end; `ARConfig.fast()` (`--fast-ar`)
-  is an option with other acceptance rules for an earlier first fix
+  of the session are fixed together at the end; integers that contradict the
+  float solution are rejected; `ARConfig.fast()` (`--fast-ar`) is an option with
+  other acceptance rules for an earlier first fix
 * **GLONASS ambiguity resolution** with satellite phase biases estimated
   from a network of stations (`pipeline.glonass_biases`, `pygnsslab
   glonass-biases`: wide-lane biases per day, narrow-lane biases as an hourly
@@ -644,9 +645,9 @@ global ionosphere map did not shorten the convergence of the uncombined
 engine. A 24-hour static uncombined solution of WTZR (2024-04-09, GPS and
 Galileo on three frequencies, Wuhan products,
 `pygnsslab ppp-uc WTZR --date 2024-04-09 --systems GE --compare`) fixes
-98 % of the epochs and its final (float) position is 1.9 / -1.3 / 11.4 mm
-(E / N / U) from the CODE coordinates, against 1.6 / 1.1 / 3.3 mm with the
-ionosphere-free engine. In the car drive the uncombined engine fixes 2 % of
+98 % of the epochs and its final (float) position is 2.4 / -1.9 / 6.8 mm
+(E / N / U) from the CODE coordinates, against 0.7 / -1.1 / 0.6 mm with the
+ionosphere-free engine (`ppp --ar`). In the car drive the uncombined engine fixes 2 % of
 the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 9 % forward and 34 % smoothed
 (`python examples/kinematic_zenodo.py --no-ppp --uc`).
@@ -727,7 +728,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 247 tests, a few minutes, no network needed
+pytest                 # 248 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 

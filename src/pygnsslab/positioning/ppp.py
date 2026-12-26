@@ -338,7 +338,7 @@ class _GlonassAR:
         # change) is replaced by the estimate
         self.cal = {g: glo.IFBCalibrator(float(np.median(amb_lam[amb_group == g]))) for g in self.groups}
         self.n0: Dict[tuple, float] = {}
-        self.resolver = Resolver(cfg.ar, static=cfg.mode == "static")
+        self.resolver = Resolver(cfg.ar, static=cfg.mode == "static", ppp=True)
         self.fixed_epochs = np.zeros(n_ep, dtype=bool)
         self.final_fixed = False
         self.rejected = 0
@@ -775,7 +775,7 @@ def ppp(
     weights = CodeWeights(n_sat_total, 2, cfg.code_weighting)
     for sy in systems:
         weights.set_signals(slice(sy.offset, sy.offset + sy.sig.n_sats), [f"{sy.system}{b}" for b in sy.sig.bands[:2]])
-    resolver = Resolver(cfg.ar, static=cfg.mode == "static")
+    resolver = Resolver(cfg.ar, static=cfg.mode == "static", ppp=True)
     glonass = _GlonassAR(cfg, amb_group, amb_k, amb_lam, amb_beta, wl_arcs, group_names, n_ep) if (
         ar_on and is_fdma.any()) else None
     fix_xyz = np.full((n_ep, 3), np.nan)

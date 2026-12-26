@@ -29,6 +29,9 @@ import numpy as np
 
 from .lambda_ar import LambdaError, fixed_failure_ratio, partial_lambda
 
+#: default of :attr:`ARConfig.max_misfit` in the PPP engines
+PPP_MAX_MISFIT = 200.0
+
 
 @dataclass
 class ARConfig:
@@ -86,9 +89,10 @@ class ARConfig:
     #: ambiguity that was rounded to a wrong integer before the search shows
     #: here.  Above this limit all ambiguities are searched together, and if
     #: that does not help the fix is rejected.  In the tests right fixes
-    #: reached 62 (after hours of filtering, when the formal covariance is far
-    #: too small) and such wrong ones 470 to 920
-    max_misfit: float = np.inf
+    #: reached 87 (after hours of filtering, when the formal covariance is far
+    #: too small) and such wrong ones 470 to 1310.  ``None``: 200 in the PPP
+    #: engines (:data:`PPP_MAX_MISFIT`), no limit in relative positioning
+    max_misfit: Optional[float] = None
     #: with ``ratio="ffrt"``: where the geometry is so weak that the formal
     #: standard deviation (3D) of the fixed position exceeds ``weak_sigma``
     #: [m], the ratio must reach ``weak_ratio``.  In the tests nearly all
@@ -137,11 +141,10 @@ class ARConfig:
         """Settings for an earlier first fix in PPP, not the default.
 
         The threshold of the ratio test depends on the number of ambiguities,
-        accepted integers are held while they agree with the float solution,
+        accepted integers are held while they agree with the float solution, and
         wide lanes are accepted by the accuracy of the Melbourne-Wuebbena
         means (noise and correlation time measured at four stations) instead
-        of after ten minutes, and integers that contradict the float solution
-        are rejected.  ``changes`` are applied to these settings.
+        of after ten minutes.  ``changes`` are applied to these settings.
 
         In the tests of ``studies/ppp_ar_convergence`` the first fix came
         about twice as early.  With GPS, Galileo and BeiDou-3 there were not
@@ -151,8 +154,8 @@ class ARConfig:
         stations on one day and one car drive).
         """
         settings = dict(
-            ratio="ffrt", hold=True, max_misfit=100.0, min_arc_time=60.0, wl_margin=2.0, wl_max_sigma=0.25,
-            mw_noise_floor=0.06, mw_correlation_time=300.0, mw_elevation_weighting=True,
+            ratio="ffrt", hold=True, min_arc_time=60.0, wl_margin=2.0, wl_max_sigma=0.25, mw_noise_floor=0.06,
+            mw_correlation_time=300.0, mw_elevation_weighting=True,
         )
         return cls(**{**settings, **changes})
 
@@ -333,8 +336,9 @@ class FixResult:
 class Resolver:
     """Derives the fixed solution of an epoch from the float filter state."""
 
-    def __init__(self, cfg: ARConfig, static: bool = False):
+    def __init__(self, cfg: ARConfig, static: bool = False, ppp: bool = False):
         self.cfg = cfg
+        self.max_misfit = cfg.max_misfit if cfg.max_misfit is not None else PPP_MAX_MISFIT if ppp else np.inf
         self.max_sigma_factor = (
             cfg.max_sigma_factor if cfg.max_sigma_factor is not None
             else 1.5 if static else 1.25 if cfg.ratio == "ffrt" else 1.1
@@ -622,13 +626,13 @@ class Resolver:
         res = None
         if self._constraints is not None:
             res = self._test(x, p, ia, dm, a, off)
-            if res is not None and res.misfit > self.cfg.max_misfit:
+            if res is not None and res.misfit > self.max_misfit:
                 # integers that contradict the float solution: a biased
                 # ambiguity was rounded to the wrong integer, which the ratio
                 # test of the others cannot show; search all of them together
                 self._constraints = self._search(p, ia, dm, a, off, False, strict=False, rounding=False)
                 res = self._test(x, p, ia, dm, a, off, rounding=False) if self._constraints else None
-                if res is not None and res.misfit > self.cfg.max_misfit:
+                if res is not None and res.misfit > self.max_misfit:
                     res = self._constraints = None
         self._key, self._a = key, a
         self._complete = res is not None and res.n_fixed == n
@@ -763,7 +767,7 @@ class Resolver:
         if np.max(np.abs(zt @ a - cvec)) > self.cfg.hold_tolerance:
             return None
         res = self._condition(x, p, ia, dm, (zt, cvec, ratio, success), check=False)
-        if res is not None and not res.misfit > self.cfg.max_misfit:
+        if res is not None and not res.misfit > self.max_misfit:
             self._accepted = ([old[j] for j in used], zt, cvec, ratio, success)
             self.held = True
             self.n_held += 1
