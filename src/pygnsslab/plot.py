@@ -354,10 +354,16 @@ def coordinate_series(series, motion=None, path=None, theme: str = "light"):
     axes = fig.subplots(3, 1, sharex=True)
     t = _dates(series.epochs)
     enu = 1e3 * series.enu
+    days = np.arange(series.epochs[0], series.epochs[-1] + np.timedelta64(1, "D"), np.timedelta64(1, "D"))
+    curve = 1e3 * motion.predict(days)
+    for e in motion.step_epochs:                       # no line across a step
+        k = np.searchsorted(days, e)
+        if 0 < k < days.size:
+            curve[k] = np.nan
     for i, (ax, (name, c)) in enumerate(zip(axes, motion.components.items())):
         _style(ax, th)
         ok = ~c.outlier
-        ax.plot(t, 1e3 * c.model, color=th["muted"], linewidth=_LINE)
+        ax.plot(_dates(days), curve[:, i], color=th["muted"], linewidth=_LINE)
         ax.scatter(t[ok], enu[ok, i], s=11, color=th["series"][0], linewidths=0, zorder=3)
         if c.outlier.any():
             ax.scatter(t[c.outlier], enu[c.outlier, i], s=16, color=th["series"][1], marker="x", linewidths=1.0, zorder=3)

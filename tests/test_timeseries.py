@@ -39,6 +39,11 @@ def test_velocity_and_oscillation_without_noise():
     assert up.amplitudes[1.0] == pytest.approx(0.004, abs=1e-5) and up.phases[1.0] == pytest.approx(0.6, abs=0.002)
     assert up.amplitudes[0.5] == pytest.approx(0.001, abs=1e-5) and not up.outlier.any()
     assert "velocity" in motion.summary() and "TEST" in motion.summary()
+    # the model at the epochs of the series, and a year later
+    s = _series(np.arange(0, 1461, 30.44))
+    assert np.allclose(motion.predict(s.epochs), s.enu, atol=1e-5)
+    later = motion.predict(s.epochs[-1:] + np.timedelta64(int(365.25 * 86400), "s"))
+    assert np.allclose(later[0] - s.enu[-1], [0.021, 0.015, -0.002], atol=1e-5)
 
 
 def test_step_at_an_antenna_change_and_outlier():

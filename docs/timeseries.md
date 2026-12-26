@@ -5,12 +5,26 @@ seasons by some millimetres, and suddenly in an earthquake or when the antenna i
 changed. `pygnsslab series` computes a static position for every chosen day and
 describes the motion.
 
+![Motion of Port Vila, Vanuatu, 2023 to 2026](images/timeseries.png)
+
+*Port Vila (PTVL), one position per month. The plate moves west by 59 mm per year; the
+earthquake of 17 December 2024 displaced the station by 44 mm to the west, 25 mm to the
+south and 57 mm down. Grey: motion model.*
+
 ```
 pygnsslab series MATE --start 2022-12-15 --end 2026-11-15 --every month \
     --dir series --jobs 4 --plot mate.png
 ```
 
-The output has for each of east, north and up:
+```
+MATE: antenna changed about 2026-08-30: LEIAR20         NONE -> LEIAR20         LEIM
+MATE: 48 positions in 3.9 years, 2022-12-15 to 2026-11-15
+             velocity [mm/yr]   robust [mm/yr]   annual [mm]   semi-annual [mm]   scatter [mm]   outliers
+  east      23.79 +- 0.25    23.84 +- 0.62    1.6 +- 0.3     0.3 +- 0.2         1.1         0
+  north     18.88 +- 0.32    19.56 +- 1.32    0.9 +- 0.3     0.4 +- 0.3         1.3         0
+  up         1.15 +- 0.82     1.78 +- 4.91    4.5 +- 0.8     1.3 +- 0.7         3.4         0
+  step 2026-08-30 [mm]: east -0.1 +- 1.0, north -1.5 +- 1.1, up -1.6 +- 3.0
+```
 
 * **velocity**: of the motion model below, with its standard deviation.
 * **robust**: a second estimate from pairs of positions one year apart, see below.
@@ -37,6 +51,7 @@ print(motion.summary())
 motion.velocity, motion.velocity_sigma      # east, north, up [m/year]
 series.enu                                  # daily positions [m] against the first one
 series.failed                               # days without a position, and why
+motion.predict(["2027-06-01"])              # position of the model at any date [m]
 ```
 
 With several stations (`["MATE", "POTS"]`) the products of a day are read only once,
@@ -101,8 +116,28 @@ from the velocity of the model, look at the figure.
 
 ## Validation
 
-**Whole chain.** The comparison of processed positions with IGS20 and CODE at 13 stations
-(`validate_series.py`) is in progress.
+**Whole chain.** 13 stations, one day per month from December 2022 to November 2026. For 10
+of the 624 station days there is no observation file; the ambiguities of the other 614 were
+all resolved. For the 12 stations that CODE also processes:
+
+| | east | north | up |
+|---|---:|---:|---:|
+| velocity minus CODE, RMS [mm/yr] | 0.14 | 0.23 | 0.51 |
+| velocity minus IGS20, median of the absolute [mm/yr] | 0.49 | 0.47 | 0.64 |
+| daily position minus CODE, scatter [mm] | 1.1 | 1.2 | 3.8 |
+| daily position minus CODE, mean, RMS of the stations [mm] | 0.7 | 2.3 | 1.5 |
+
+CODE is not independent, its orbits and clocks are the ones used here. The velocities of
+IGS20 are independent, but from data before 2021. Three stations differ from them by more
+than 4 mm/yr, and in the coordinates of CODE as well: Reykjavik and Port Vila (see below)
+and Höfn, which now rises by 16 instead of 10 mm/yr.
+
+**North component at low latitudes.** Close to the equator the positions are 3 to 5 mm
+farther north than those of CODE, elsewhere 0 to 2 mm. The difference grows with the
+electron content of the ionosphere (0.4 to 0.8 mm per 10 TECU at these stations). A
+probable cause is the second-order effect of the ionosphere, which pygnsslab does not
+model. As the solar activity changes over the years, velocities are affected by up to
+0.5 mm/yr.
 
 **Model.** Fitted to the coordinates of CODE itself at 193 stations of the IGS20 frame (48
 days, one per month), the velocities differ from those of the frame by 0.36 mm/yr (east),
@@ -122,6 +157,8 @@ Scripts and complete output: [studies/coordinate_series](../studies/coordinate_s
 * Atmospheric and hydrological loading are not corrected, they are part of the seasonal
   motion and the scatter.
 * East, north and up are fitted independently.
+* The analysis of ten years of daily positions takes about a minute, that of monthly ones
+  less than a second.
 
 ## References
 

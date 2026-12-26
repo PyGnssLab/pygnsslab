@@ -239,6 +239,9 @@ Methods, accuracy and limits: [docs/atmosphere.md](docs/atmosphere.md).
 * **motion model**: velocity, seasonal motion, steps at antenna changes and earthquakes,
   outliers; uncertainties that account for the correlation between the days
 * suggests the date of a step that was forgotten
+* velocities agree with those of CODE to 0.14, 0.23 and 0.51 mm/yr (east, north, up; 12 stations, four years)
+
+![Motion of Port Vila with the earthquake of December 2024](docs/images/timeseries.png)
 
 Methods, accuracy and limits: [docs/timeseries.md](docs/timeseries.md).
 

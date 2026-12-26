@@ -7,7 +7,7 @@ Reads the CSV files of ``pygnsslab series`` and compares
   of the daily coordinates of CODE for the same days (SINEX_TRO files, 1 mm
   resolution).
 
-    python validate_series.py DIRECTORY > results/2022-12_2026-11.txt
+    python validate_series.py results/positions --steps PTVL:2024-12-17 > results/series.txt
 """
 
 import argparse
@@ -81,12 +81,13 @@ def main():
         for i, e in enumerate(m.step_epochs):
             print("        step", str(e)[:10], " ".join(f"{n} {1e3 * c.steps[i]:+.1f}+-{1e3 * c.step_sigmas[i]:.1f}"
                                                          for n, c in zip(NAMES, m.components.values())), "mm")
-    print("\nRMS over the stations, east north up")
-    print("velocity minus IGS20 [mm/yr]        ", np.round(rms(d_igs), 2), " in units of the stated sigma:", np.round(rms(z), 1))
+    print("\nall stations, east north up")
+    print("velocity minus IGS20 [mm/yr], median of the absolute", np.round(np.median(np.abs(d_igs), axis=0), 2),
+          " in units of the stated sigma:", np.round(np.median(np.abs(z), axis=0), 1))
     if d_code:
-        print("velocity minus CODE [mm/yr]         ", np.round(rms(d_code), 2))
+        print("velocity minus CODE [mm/yr], RMS    ", np.round(rms(d_code), 2))
         print("daily position minus CODE, mean [mm]", np.round(rms(day_mean), 1), " scatter [mm]:", np.round(rms(day_scatter), 1))
-        print("annual amplitude, up, minus CODE [mm] %.1f" % rms(amp))
+        print("annual amplitude, up, minus CODE, RMS [mm] %.1f" % rms(amp))
 
 
 if __name__ == "__main__":

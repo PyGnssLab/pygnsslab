@@ -148,7 +148,7 @@ class CoordinateSeries:
         known = list(decimal_years(motion.step_epochs))
 
         def scatter(at):
-            a = _design(t, at, periods)
+            a = _design(t, at, periods, t[0])
             r = y - a @ np.linalg.lstsq(a, y, rcond=None)[0]
             return np.sqrt((r ** 2).sum(axis=0) / max(t.size - np.linalg.matrix_rank(a), 1))
 
@@ -187,6 +187,14 @@ class ComponentFit:
     flicker: float                        # share of flicker noise in the variance, 0 to 1
     robust: float                         # velocity of robust_velocity, steps removed
     robust_sigma: float
+    parameters: np.ndarray                # of the model, see predict
+    origin: float                         # epoch the offset refers to [years]
+    step_times: np.ndarray                # [years]
+
+    def predict(self, t) -> np.ndarray:
+        """Coordinate [m] of the model at the epochs ``t`` [years], see
+        :func:`decimal_years`."""
+        return _design(np.asarray(t, dtype=float), self.step_times, list(self.amplitudes), self.origin) @ self.parameters
 
 
 @dataclass
@@ -207,6 +215,12 @@ class Motion:
     def velocity_sigma(self) -> np.ndarray:
         return np.array([c.velocity_sigma for c in self.components.values()])
 
+    def predict(self, epochs) -> np.ndarray:
+        """East, north, up [m] of the model at any epochs, against the
+        reference position of the series."""
+        t = decimal_years(np.atleast_1d(epochs))
+        return np.column_stack([c.predict(t) for c in self.components.values()])
+
     def summary(self) -> str:
         span = (self.epochs[-1] - self.epochs[0]) / np.timedelta64(1, "D") / _YEAR
         lines = [f"{self.station}: {self.epochs.size} positions in {span:.1f} years, "
@@ -225,8 +239,7 @@ class Motion:
         return "\n".join(lines)
 
 
-def _design(t, steps, periods) -> np.ndarray:
-    t0 = 0.5 * (t[0] + t[-1]) if t.size else 0.0
+def _design(t, steps, periods, t0: float) -> np.ndarray:
     cols = [np.ones_like(t), t - t0]
     for p in periods:
         cols += [np.cos(2 * np.pi * t / p), np.sin(2 * np.pi * t / p)]
@@ -293,7 +306,8 @@ def fit_component(
     # a step outside the data, or two without data in between, cannot be determined
     good = np.isfinite(y)
     steps = np.asarray(steps, dtype=float)
-    a_all = _design(t, steps, periods)
+    origin = 0.5 * (t[0] + t[-1])
+    a_all = _design(t, steps, periods, origin)
     if good.sum() < 3:
         raise ValueError("at least three positions are needed")
     use = good.copy()
@@ -340,7 +354,8 @@ def fit_component(
     first = 2 + 2 * len(periods)
     v, vs = robust_velocity(t[good], y[good] - a_all[good][:, first:] @ x[first:])
     return ComponentFit(float(x[1]), float(sig[1]), amp, amp_s, pha, np.where(keep[first:], x[first:], np.nan), sig[first:], model,
-                        good & ~use, float(np.sqrt(np.mean((y[use] - model[use]) ** 2))), float(weight @ shares), v, vs)
+                        good & ~use, float(np.sqrt(np.mean((y[use] - model[use]) ** 2))), float(weight @ shares), v, vs,
+                        x, origin, steps)
 
 
 def _determined(a) -> np.ndarray:
