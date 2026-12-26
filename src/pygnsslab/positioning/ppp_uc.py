@@ -60,7 +60,7 @@ from ..models import beidou
 from ..models import tides
 from ..models import troposphere as tropo
 from ..models.gpt import GPT2w
-from ..models.ionosphere import pierce_point, slm_mapping
+from ..models.ionosphere import SecondOrderIonosphere, pierce_point, slm_mapping
 from ..models.satellite import nadir_angle, nominal_attitude, phase_windup, sagnac_rotate, shapiro_delay
 from ..orbits.sunmoon import sun_moon_ecef
 from ..preprocess.cycle_slip import SlipConfig, detect_clock_jumps, detect_cycle_slips, repair_clock_jumps
@@ -130,8 +130,9 @@ class UCPPPConfig:
     ambiguity_sigma: float = 60.0
     #: initial standard deviation of a slant delay without a map [m]
     iono_sigma: float = 30.0
-    #: random walk of a slant delay [m/sqrt(s)]
-    iono_noise: float = 4e-3
+    #: random walk of a slant delay [m/sqrt(s)].  Too small a value (4e-3 until
+    #: 0.4.0) forces the change of the delays into height and troposphere
+    iono_noise: float = 2e-2
     #: scale that noise with the mapping function of the ionosphere (the
     #: value above then refers to the zenith)
     iono_noise_mapping: bool = False
@@ -191,9 +192,9 @@ class UCPPPConfig:
     def fast(cls, **changes) -> "UCPPPConfig":
         """Settings for an earlier first fix, not the default:
         :meth:`.ambiguity.ARConfig.fast`, BeiDou-3 in addition to GPS and
-        Galileo, more process noise of the slant delays and a fixed final
-        static position.  ``changes`` are applied to these settings."""
-        settings = dict(systems="GEC", iono_noise=2e-2, ar=ARConfig.fast(min_arc_time=120.0), fix_final=True)
+        Galileo and a fixed final static position.  ``changes`` are applied
+        to these settings."""
+        settings = dict(systems="GEC", ar=ARConfig.fast(min_arc_time=120.0), fix_final=True)
         return cls(**{**settings, **changes})
 
 
@@ -254,11 +255,13 @@ def ppp_uc(
     attitude=None,
     ionex=None,
     blq=None,
+    second_order=None,
 ) -> PositionSolution:
     """Uncombined PPP(-AR) of one receiver.
 
     Parameters are those of :func:`.ppp.ppp` (``blq``: ocean loading
-    coefficients of the station); ``ionex`` is a global
+    coefficients of the station, ``second_order``: TEC maps for the second-order
+    effect of the ionosphere); ``ionex`` is a global
     ionosphere map (:class:`~pygnsslab.io.ionex.Ionex`) used to constrain
     the slant delays.  ``bias`` must hold observable-specific code and
     phase biases of all frequencies used; missing tracking modes are
@@ -446,6 +449,8 @@ def ppp_uc(
     if blq is not None and cfg.ocean_loading:
         loading = np.asarray(blq["amplitude"]), np.asarray(blq["phase"])
     sol.info["ocean_loading"] = loading is not None
+    second = SecondOrderIonosphere(second_order, obs.epochs) if second_order is not None else None
+    sol.info["second_order_ionosphere"] = second is not None
     p[i_zwd, i_zwd] = cfg.zwd_sigma ** 2
     if gradients:
         p[i_grad, i_grad] = p[i_grad + 1, i_grad + 1] = cfg.gradient_sigma ** 2
@@ -556,6 +561,7 @@ def ppp_uc(
         phase = np.full((n, 3), np.nan)
         lam = np.full((n, 3), np.nan)
         mu = np.full((n, 3), np.nan)
+        freq3 = np.full((n, 3), np.nan)                # cubes of the frequencies
         f1 = np.empty(n)
         for isys, sy in enumerate(systems):
             m = isys_a == isys
@@ -573,6 +579,7 @@ def ppp_uc(
             lam[m, :nb] = sy.lam[j]
             mu[m, :nb] = sy.mu[j]
             f1[m] = sy.sig.freq[j, 0]
+            freq3[m, :nb] = sy.sig.freq[j, :nb] ** 3
         a_if = np.array([systems[i].a[l] for i, l in zip(isys_a, loc)])
         b_if = np.array([systems[i].b[l] for i, l in zip(isys_a, loc)])
         p_if = a_if * code[:, 0] + b_if * code[:, 1]
@@ -613,6 +620,11 @@ def ppp_uc(
         use = good & (el >= el_mask)
         if use.sum() < cfg.min_sats:
             continue
+
+        if second is not None:
+            s2 = second(t, arp, e)[:, None] / freq3
+            code -= 2.0 * s2
+            phase += s2
 
         # ---- corrections per band (common part + antenna) -------------------
         corr = shapiro_delay(arp, prot) - C * sclk

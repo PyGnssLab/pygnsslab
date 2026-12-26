@@ -8,6 +8,11 @@ change between minor versions).
 
 ### Added
 
+- **Second-order effect of the ionosphere** (`--second-order`, `second_order=True` or an
+  IONEX file) for `ppp`, `ppp_uc` and coordinate series, from the TEC maps and the
+  magnetic field IGRF-14 (`models.geomagnetic.MagneticField`,
+  `models.ionosphere.SecondOrderIonosphere`). Without it positions close to the equator
+  are 3 to 5 mm too far north. Off by default, the results without it are unchanged.
 - **Coordinate time series** (`pygnsslab.timeseries`, `pipeline.coordinate_series`,
   command `series`, `plot.coordinate_series`, `docs/timeseries.md`). Daily static
   positions of stations over years, stored in CSV files, so that a run can be
@@ -205,6 +210,12 @@ change between minor versions).
 
 ### Changed
 
+- **`ppp_uc`: more process noise of the slant ionospheric delays**, `iono_noise` 0.02 instead
+  of 0.004 m/√s. The old value forced a part of the change of the ionosphere into height
+  and troposphere: the height of 24-hour static solutions improves from 6.4 to 4.7 mm RMS,
+  from 11.9 to 6.6 mm on a day of high solar activity. In 384 one-hour cold starts the
+  first fix comes 1.5 to 2 minutes earlier and the 55 wrong epochs disappear.
+  `UCPPPConfig(iono_noise=0.004)` reproduces earlier results.
 - `relative` with GLONASS among the constellations now fixes the GLONASS
   ambiguities by default; `RelativeConfig(glonass_ar=False)` (command line
   `--no-glonass-ar`) keeps them float as before.

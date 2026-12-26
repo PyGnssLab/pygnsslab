@@ -134,13 +134,14 @@ NKLG, MGUE), separated by the mean ROTI of the hour:
 | engine | first fix, 90 % of the sessions: ROTI < 0.2 | ROTI > 0.2 | float after the first fix, per session: ROTI < 0.2 | ROTI > 0.2 |
 |---|---:|---:|---:|---:|
 | ionosphere-free, default | 16.5 min | 26.5 min | 0.2 min | 1.2 min |
-| uncombined, default | 24.4 min | 27.8 min | 0.5 min | 15.9 min |
+| uncombined, default | 23.5 min | 22.1 min | 0.4 min | 3.0 min |
 | ionosphere-free, `--fast-ar` | 8.0 min | 9.2 min | 0.1 min | 0.4 min |
 | uncombined, `--fast-ar` | 6.9 min | 7.3 min | 0.1 min | 0.4 min |
 
 Only 8 of the 192 sessions are disturbed (NKLG after sunset, KIRU in the auroral zone),
-so this shows a tendency. The default uncombined engine suffers most: its random
-walk of the slant delays (4 mm/√s) is too stiff for such an ionosphere.
+so this shows a tendency. With the former default for the random walk of the slant delays
+(4 instead of 20 mm/√s, too stiff for such an ionosphere) the uncombined engine lost the
+fix for 15.9 minutes per disturbed session.
 
 ## Limits
 

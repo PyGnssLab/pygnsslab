@@ -280,6 +280,45 @@ height follows it with a factor of 1.03 without the correction and 0.03 with it
 (`ppp`: 1.02 and 0.01). With the correction the static zenith delays of four coastal
 stations are closer to those of CODE (8.8 to 5.0 mm RMS at BRST).
 
+### Second-order effect of the ionosphere
+
+The ionosphere-free combination removes the part of the ionospheric delay that is
+proportional to 1/f², practically all of it. The magnetic field of the Earth adds a part
+proportional to 1/f³, some millimetres to a centimetre on L1. It has opposite signs for
+signals from the north and from the south, so that it moves the position instead of
+disappearing in the clock: without a correction by 3 to 5 mm to the north close to the
+equator, by about 1 mm in Europe, more when the Sun is active.
+
+```
+pygnsslab ppp KOUR --date 2024-10-15 --systems GE --ar --ac COD --second-order       # TEC maps of CODE, downloaded
+pygnsslab ppp-uc KOUR --date 2024-10-15 --second-order maps.INX.gz                   # your own IONEX file
+```
+
+In Python `second_order=True` or the path of an IONEX file, for `ppp_auto`, `ppp_uc_auto`
+and `coordinate_series` (`True` only); `info["second_order_ionosphere"]` tells whether it was
+applied. The effect is computed from the slant TEC of the map and the magnetic field
+(IGRF-14) where the signal passes the layer of the map
+(`models.ionosphere.SecondOrderIonosphere`), and removed from code and phase.
+
+At twelve stations with one day per month over four years (`studies/coordinate_series`)
+the difference to the daily coordinates of CODE in north changed as follows:
+
+| north minus CODE | without | with correction |
+|---|---:|---:|
+| Cocos Islands, Kourou, Libreville, Port Vila [mm] | 3.1, 3.4, 3.2, 4.6 | 0.0, 1.0, 0.7, 2.3 |
+| eight other stations [mm] | 0.3 to 1.8 | -0.4 to 1.3 |
+| RMS of the twelve stations [mm] | 2.3 | 0.9 |
+| correlation with the TEC, Cocos Islands | 0.71 | 0.07 |
+
+East and height hardly change.
+
+It is off by default. Use it for coordinates of millimetre accuracy, above all at low
+latitudes, and only with products that were computed with this correction: a part of it is
+in the orbits and clocks. Those of CODE are (`CODE.ACN`); CODE also corrects the third-order
+effect and the bending of the rays, which pygnsslab does not. The final TEC maps of CODE
+are available some days after the observations. In relative positioning the effect cancels
+over short baselines and is not corrected.
+
 ### Options
 
 The fields of `PPPConfig` with their defaults:
@@ -417,8 +456,8 @@ print(quick.ar.ratio, quick.ar.hold)           # ffrt True
 |---|---:|---:|---:|---:|
 | ionosphere-free (`ppp`), static | 10.5 / 25.0 min | 7.0 / 10.0 min | 4 (2) | 5 (1) |
 | ionosphere-free (`ppp`), kinematic | 10.0 / 17.0 min | 6.0 / 8.5 min | 5 (1) | 0 (0) |
-| uncombined (`ppp_uc`), static | 14.5 / 29.5 min | 4.5 / 12.0 min | 3 (1) | 0 (0) |
-| uncombined (`ppp_uc`), kinematic | 15.0 / 24.5 min | 4.5 / 7.0 min | 52 (7) | 0 (0) |
+| uncombined (`ppp_uc`), static | 13.0 / 28.0 min | 4.5 / 12.0 min | 0 (0) | 0 (0) |
+| uncombined (`ppp_uc`), kinematic | 13.0 / 23.5 min | 4.5 / 7.0 min | 0 (0) | 0 (0) |
 
 The default runs use GPS and Galileo, the option adds BeiDou-3. A fix counts as
 wrong if it is more than 5 cm (horizontally) or 10 cm (height) from the smoothed
@@ -795,14 +834,15 @@ L_f = rho + dt + isb + T - mu_f * I + lambda_f * w + A_f + e
 | inter-system biases `isb` | random walk (`isb_noise`) |
 | zenith wet delay (in `T`) | random walk (`zwd_noise`); a priori from the troposphere model (VMF3, GPT3 or GPT2w) |
 | north and east tropospheric gradient, only with `estimate_gradients` | random walk (`gradient_noise`), on top of the a priori gradients; results in `extra["gradient_north"]`, `extra["gradient_east"]` [m] |
-| slant ionospheric delay `I` per satellite, on the first frequency | random walk (`iono_noise`, 4 mm/√s); set up from the geometry-free code, and constrained by the map if one is given; set up again after a gap of 10 minutes |
+| slant ionospheric delay `I` per satellite, on the first frequency | random walk (`iono_noise`, 20 mm/√s); set up from the geometry-free code, and constrained by the map if one is given; set up again after a gap of 10 minutes |
 | receiver code bias of the third frequency `ifb_3`, per constellation | constant |
 | receiver bias absorbed by the mapped delays (a DCB), per constellation | constant, only with a map |
 | ambiguity `A_f` per satellite and frequency [m] | constant per arc; includes the receiver phase bias |
 
 The models are those of section 6 (satellite and receiver antenna offsets
 and variations per frequency, attitude, phase wind-up, Shapiro, Sagnac,
-VMF3/GPT3/GPT2w or Niell, solid Earth and pole tide, ocean loading with `blq`)
+VMF3/GPT3/GPT2w or Niell, solid Earth and pole tide, ocean loading with `blq`,
+second-order ionosphere with `second_order`)
 with two differences: tropospheric gradients are estimated only with
 `estimate_gradients=True` (the a priori gradients of VMF3/GPT3 are always applied),
 and there is no smoother.
@@ -824,7 +864,7 @@ the machinery of section 6 (LAMBDA with partial fixing, ratio test,
 engines the fixed solution is derived from the float state without feedback
 into the filter. `UCPPPConfig.fast()` (command line `--fast-ar`) gives an earlier
 first fix, see "Earlier first fix" in section 6: the rules described there, GPS,
-Galileo and BeiDou-3, `iono_noise=0.02` and `fix_final=True`.
+Galileo and BeiDou-3, and `fix_final=True`.
 
 **L5 of the GPS Block IIF satellites.** The L5 phase of these satellites has
 a bias against the L1/L2 clocks that changes with the illumination by the Sun
@@ -851,7 +891,7 @@ The fields of `UCPPPConfig` with their defaults:
 | `kinematic_noise` | None | position random walk [m/√s]; None = new position at every epoch |
 | `zwd_noise`, `isb_noise` | 1e-4, 1e-3 | m/√s |
 | `estimate_gradients`, `gradient_sigma`, `gradient_noise` | False, 5e-4, 1e-5 | estimate horizontal troposphere gradients (command line `--gradients`); their initial sigma [m] and random walk [m/√s] |
-| `iono_sigma`, `iono_noise` | 30.0, 4e-3 | initial sigma of a slant delay without a map [m], its random walk [m/√s] |
+| `iono_sigma`, `iono_noise` | 30.0, 2e-2 | initial sigma of a slant delay without a map [m], its random walk [m/√s] |
 | `iono_noise_mapping` | False | scale that random walk with the mapping function of the ionosphere |
 | `rcv_bias_sigma` | 30.0 | initial sigma of the receiver code biases [m] |
 | `code_weighting` | `"elevation"` | relative code weights: `"elevation"`, `"signal"`, `"snr"` or `"adaptive"`, see `positioning.weighting` |
@@ -936,8 +976,8 @@ products: WUM MGX RAP   constellations: GE   bands: G:125 E:157   ionosphere map
 ambiguity groups: G:L1C G:L2W G:L5Q E:L1C E:L5Q E:L7Q
 PPP-UC-STATIC solution: 2880 of 2880 epochs solved
   ...
-  ambiguity resolution: 2826 epochs fixed (98.1 %)
-  difference to reference: E      2.4  N     -1.9  U      6.8 mm  (3D 7.5 mm)
+  ambiguity resolution: 2843 epochs fixed (98.7 %)
+  difference to reference: E      2.4  N     -1.8  U      1.8 mm  (3D 3.5 mm)
 ```
 
 Things to keep in mind:
@@ -945,8 +985,8 @@ Things to keep in mind:
 * In static mode, unless `fix_final` is set, `final_xyz` is the **float** state after the last epoch
   (the ionosphere-free engine fixes all arcs of the session together; this
   one does not). The fixed positions are the epoch-wise ones in `xyz` where
-  `extra["fixed"]` is True. The 24-hour static WTZR solution above is 7 mm
-  off in height, against 1 mm with `ppp --ar`.
+  `extra["fixed"]` is True. The 24-hour static WTZR solution above is 3.5 mm
+  off, against 1.4 mm with `ppp --ar`.
 * There is no smoother, so a kinematic solution is a forward (real-time
   like) solution throughout.
 * Tropospheric gradients are not estimated by default. For sessions of many hours
@@ -956,7 +996,10 @@ Things to keep in mind:
   1.2 mm (both due to the gradients), and the kinematic height from 36 to 30 mm; the
   height of the final static position (6 mm) did not improve. In one-hour static
   sessions the first fix comes later with gradients (median 18 instead of 15
-  minutes), so they are better left off there.
+  minutes), so they are better left off there. (Measured with `iono_noise=0.004`.)
+* `iono_noise` must allow the change of the slant delays between two epochs. If it is
+  too small, the height is wrong: with 0.004 (the default of earlier versions) and one
+  epoch every five minutes by 4 cm.
 * GLONASS is not processed (frequency division: no common ambiguity
   groups); BeiDou-2 only with `beidou2=True`.
 * A full day at 30 s with two constellations on three frequencies takes
