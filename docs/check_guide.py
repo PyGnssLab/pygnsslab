@@ -2,16 +2,22 @@
 
 Needs network access (or a filled cache) because the guide works on real
 data:  python docs/check_guide.py
+Files that the examples write go to a temporary directory.
 """
 
+import os
 import re
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 
+GUIDE = Path(__file__).resolve().with_name("guide.md")
+
+
 def main() -> int:
-    text = (Path(__file__).parent / "guide.md").read_text()
+    text = GUIDE.read_text()
     blocks = re.findall(r"```python\n(.*?)```", text, flags=re.S)
     namespace: dict = {}
     for n, code in enumerate(blocks, 1):
@@ -27,4 +33,11 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    with tempfile.TemporaryDirectory() as directory:
+        here = os.getcwd()
+        os.chdir(directory)
+        try:
+            code = main()
+        finally:
+            os.chdir(here)
+    sys.exit(code)
