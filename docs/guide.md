@@ -1483,7 +1483,7 @@ Every command that computes positions takes `--map` and `--geoid`, and adds east
 geoid to its output and to the CSV file:
 
 ```
-pygnsslab ppp WTZR 2024-04-09 --ar --map utm --geoid
+pygnsslab ppp WTZR --date 2024-04-09 --ar --map utm --geoid
 pygnsslab adjust baselines.csv --fix ZIMM X Y Z --map utm --geoid --out network.csv
 pygnsslab coords 41.0151 28.9795 40 --geodetic --map tm30                 # convert single coordinates
 pygnsslab coords 666445.639 4542320.616 40 --from-map utm35n --orthometric --geoid
