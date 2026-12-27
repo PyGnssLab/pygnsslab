@@ -1,7 +1,9 @@
 """Code and phase biases: SINEX-BIAS (``.BIA`` / ``.BSX``) files and the
 legacy CODE monthly DCB files.
 
-Biases are returned in metres (code) or cycles (phase, as stored).  The sign
+Biases are returned in metres.  Phase biases that a file gives in cycles are
+converted with the wavelength (not for GLONASS on G1 and G2, whose wavelength
+depends on the channel: these are ignored).  The sign
 convention is the one of the SINEX-BIAS format: an *observable-specific*
 bias (OSB) is **subtracted** from the observation to correct it.
 
@@ -45,7 +47,7 @@ import numpy as np
 
 from .. import gtime
 from ..constants import C
-from ..gnss import ATTRIBUTE_PRIORITY
+from ..gnss import ATTRIBUTE_PRIORITY, frequency
 from .common import FormatError, PathLike, read_lines
 
 _NS = C * 1e-9
@@ -177,8 +179,14 @@ class BiasData:
         return e if dist(e) <= 86_400_000_000_000 else None
 
     @staticmethod
-    def _metres(e) -> float:
-        return e[2] * _NS if e[3] == "ns" else e[2]
+    def _metres(e, sat: str, obs: str) -> Optional[float]:
+        """Value of an entry in metres; ``None`` if it cannot be converted."""
+        if e[3] == "ns":
+            return e[2] * _NS
+        if e[3] == "cyc":
+            wavelength = C / frequency(sat[0], obs[1])
+            return e[2] * wavelength if np.isfinite(wavelength) else None
+        return None
 
     def _code_exact(self, sat: str, obs: str, t) -> Optional[float]:
         e = self._pick(self.osb.get((sat, obs)), t)
@@ -190,7 +198,7 @@ class BiasData:
         e = self._pick(self.osb.get((sat, obs)), t)
         if e is None:
             return None
-        return self._metres(e)
+        return self._metres(e, sat, obs)
 
     def find_code_osb(
         self, sat: str, obs: str, t=None, matching: str = "strict"
@@ -246,13 +254,16 @@ class BiasData:
         entries = self.osb.get((sat, obs))
         if not entries or len(entries) < 2:
             return None
+        entries = [v for v in entries if self._metres(v, sat, obs) is not None]
+        if len(entries) < 2:
+            return None
         e = sorted(entries, key=lambda v: (v[0] is not None, v[0] if v[0] is not None else 0))
         t = gtime.to_datetime64(epochs).astype("datetime64[ns]").astype(np.int64)
         lo = np.array([v[0].astype("datetime64[ns]").astype(np.int64) if v[0] is not None else np.iinfo(np.int64).min
                        for v in e])
         hi = np.array([v[1].astype("datetime64[ns]").astype(np.int64) if v[1] is not None else np.iinfo(np.int64).max
                        for v in e])
-        val = np.array([self._metres(v) for v in e])
+        val = np.array([self._metres(v, sat, obs) for v in e])
         i = np.clip(np.searchsorted(lo, t, side="right") - 1, 0, len(e) - 1)
         out = val[i]
         # epochs in a gap or outside: nearest window
@@ -273,8 +284,8 @@ class BiasData:
     def phase_osb(self, sat: str, obs: str, t=None, matching: str = "strict") -> Optional[float]:
         """Phase OSB of a satellite in metres (None if not available).
 
-        Phase biases given in cycles are returned as is and flagged by the
-        unit; analysis centres publish them in nanoseconds in practice.
+        Phase biases given in cycles are converted; analysis centres
+        publish them in nanoseconds in practice.
         ``matching`` as for :meth:`find_phase_osb`.
         """
         return self.find_phase_osb(sat, obs, t, matching)[0]
@@ -319,10 +330,11 @@ class BiasData:
         """
         e = self._pick(self.dsb.get((sat, obs1, obs2)), t)
         if e is not None:
-            return self._metres(e)
+            return self._metres(e, sat, obs1)
         e = self._pick(self.dsb.get((sat, obs2, obs1)), t)
         if e is not None:
-            return -self._metres(e)
+            value = self._metres(e, sat, obs1)
+            return None if value is None else -value
         a, b = self.code_osb(sat, obs1, t), self.code_osb(sat, obs2, t)
         if a is not None and b is not None:
             return a - b

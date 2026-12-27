@@ -639,6 +639,7 @@ def ppp(
     # ---- satellite code and phase biases -----------------------------------
     if bias is not None:
         subst = SubstitutionLog()
+        varying = []
         for sy in systems:
             ref = _REFERENCE_CODES.get(sy.system, {})
             for j, sat in enumerate(sy.sig.sats):
@@ -650,14 +651,11 @@ def ppp(
                         sy.phase_bias[j, ib] = posb
                         n_osb += 1
                         subst.add(str(sat), pname, pused)
-                        if sy.system == "R":
-                            # GLONASS biases of a network estimate change
-                            # during the day (:mod:`.glonass_bias`)
-                            series = bias.phase_osb_series(str(sat), pused, obs.epochs)
-                            if series is not None:
-                                if sy.phase_bias_t is None:
-                                    sy.phase_bias_t = np.repeat(sy.phase_bias[None], n_ep, axis=0)
-                                sy.phase_bias_t[:, j, ib] = series
+                        # biases that change during the day: GLONASS ones of a network
+                        # estimate (:mod:`.glonass_bias`), L5 of GPS Block IIF
+                        series = bias.phase_osb_series(str(sat), pused, obs.epochs)
+                        if series is not None:
+                            varying.append((sy, j, ib, series))
                     name = str(sy.sig.code_names[j, ib])
                     if not name:
                         continue
@@ -674,6 +672,10 @@ def ppp(
                             sy.code_bias[j, ib] = d
                 # "no phase bias, no ambiguity resolution"
                 sy.ar_ok[j] = n_osb == 4 and (cfg.beidou2_ambiguity_resolution or not sy.bds2[j])
+        for sy, j, ib, series in varying:
+            if sy.phase_bias_t is None:
+                sy.phase_bias_t = np.repeat(sy.phase_bias[None], n_ep, axis=0)
+            sy.phase_bias_t[:, j, ib] = series
         sol.info["bias_substitutions"] = subst.summary()
 
     # ---- antennas -----------------------------------------------------------

@@ -11,6 +11,7 @@ all settings come from four stations on one day and one car drive.
 | `benchmark.py` | one-hour cold starts of several stations and days for any configuration |
 | `ratio_simulation.py`, `ratio_simulation.c` | thresholds of the ratio test for a fixed failure rate |
 | `observation_errors.py` | code errors, accuracy of Melbourne-Wübbena means, variation of the L5 phase bias |
+| `l5_bias.py` | whether the Wuhan products contain the variation of the L5 phase bias of Block IIF |
 
 ```
 python benchmark.py --group val "default=uc:" "option=uc:fast=1"
@@ -150,7 +151,7 @@ found in this way.
 | leaving out the ambiguity that contradicts the others (`max_exclusions`) | 90 % value 3 minutes shorter, but wrong fixes; not part of the option |
 | scaling the formal sigmas by 2 or 3 | first fix after 17-29 minutes |
 | code weights by signal, signal strength or observed code errors (`code_weighting`) | float solution slightly faster, first fix not; fix rate of a car in a city lower; not part of the option |
-| L5 phase of GPS Block IIF left out or its bias estimated (`ifcb`) | the bias varies by up to 16 cm in some hours, but one-hour sessions are as good without treating it |
+| L5 phase of GPS Block IIF left out or its bias estimated (`ifcb`) | no gain: the bias varies by up to 16 cm in some hours, but the Wuhan products contain it every 15 minutes and 1 to 2 cm remain |
 | ionospheric process noise scaled with the elevation, more tropospheric process noise, phase sigma 5 or 7 mm | no gain, or slower |
 
 ## Limits
