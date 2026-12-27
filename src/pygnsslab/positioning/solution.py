@@ -211,6 +211,13 @@ class PositionSolution:
                         row.append(f"{val:.5f}")
                 fh.write(",".join(row) + "\n")
 
+    def _speed_line(self):
+        speed = self.extra.get("speed")
+        if speed is None or not np.isfinite(speed).any():
+            return []
+        n = int(np.isfinite(speed).sum())
+        return [f"  horizontal speed from Doppler: median {np.nanmedian(speed):.3f}, largest {np.nanmax(speed):.3f} m/s ({n} epochs)"]
+
     def summary(self, reference=None) -> str:
         v = self.valid
         lines = [f"{self.kind.upper()} solution: {int(v.sum())} of {self.epochs.size} epochs solved"]
@@ -256,6 +263,7 @@ class PositionSolution:
             lines.append(
                 f"  epoch-wise RMS vs reference: E {st['rms'][0]:.3f}  N {st['rms'][1]:.3f}  U {st['rms'][2]:.3f} m"
             )
+        lines += self._speed_line()
         return "\n".join(lines)
 
     def __repr__(self) -> str:

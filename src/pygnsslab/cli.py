@@ -208,7 +208,7 @@ def cmd_spp(args) -> int:
         ionex = args.ionex
         if cfg.ionosphere == "ionex" and not ionex:
             ionex = _downloader(args).ionex(obs.epochs[0])
-        sol = spp_files(obs, nav, cfg, ionex)
+        sol = spp_files(obs, nav, cfg, ionex, args.velocity)
         station = sol.info.get("station")
         date = sol.epochs[0] if sol.epochs.size else None
     else:
@@ -217,9 +217,9 @@ def cmd_spp(args) -> int:
             return 2
         if args.ionex:
             dl = _downloader(args)
-            sol = spp_files(dl.obs(target, args.date), dl.nav(args.date), cfg, args.ionex)
+            sol = spp_files(dl.obs(target, args.date), dl.nav(args.date), cfg, args.ionex, args.velocity)
         else:
-            sol = spp_auto(target, args.date, cfg, _downloader(args))
+            sol = spp_auto(target, args.date, cfg, _downloader(args), args.velocity)
         station, date = target, args.date
     return _finish(sol, args, station, date)
 
@@ -767,6 +767,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--ionosphere", default="auto", choices=("auto", "iono-free", "klobuchar", "ionex", "none"),
                    help="ionosphere handling; 'ionex' uses a global ionosphere map on one frequency")
     s.add_argument("--ionex", help="IONEX file for --ionosphere ionex (downloaded if omitted)")
+    s.add_argument("--velocity", action="store_true", help="also compute the velocity from the Doppler observations")
     output_opts(s)
     common(s)
     s.set_defaults(func=cmd_spp)
