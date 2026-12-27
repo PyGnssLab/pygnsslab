@@ -440,9 +440,9 @@ print("final ambiguities:", solution.info["final_ambiguities"]["fixed"], "of", s
 ```text
 arcs: 16   RMS distance from an integer [cycles] (0.29 would be pure chance)
 without phase biases: wide lane 0.31, narrow lane 0.36
-with phase biases   : wide lane 0.08, narrow lane 0.04
-float position minus known, east, north, up [mm]: [-5.9 -0.4 11.1]
-fixed position minus known, east, north, up [mm]: [-2.9  0.5  8.2]
+with phase biases   : wide lane 0.08, narrow lane 0.05
+float position minus known, east, north, up [mm]: [-5.7  0.7 11.8]
+fixed position minus known, east, north, up [mm]: [-2.   1.2  9.1]
 final ambiguities: 16 of 16 fixed
 ```
 

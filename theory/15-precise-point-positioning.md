@@ -115,7 +115,7 @@ xs, dts, vs = prod.ephemeris.state(names, t, -P / C - dt0, velocity=True)     # 
 relativity = -2 * np.sum(xs * (vs + np.cross([0, 0, 7.2921151467e-5], xs)), axis=1) / C
 xp, yp, ut1, _ = prod.erp.at(t)
 sun, moon = sun_moon_ecef(t, ut1)
-tide = tides.solid_earth_tide(known, sun, moon, float(gtime.gmst(t, ut1))) + tides.pole_tide(known, t, xp, yp)      # step 8
+tide = tides.solid_earth_tide(known, sun, moon, float(gtime.gmst(t, ut1)), t=t) + tides.pole_tide(known, t, xp, yp)      # step 8
 xr = known + tide                                                             # the antenna of ZIMM stands on the marker: step 9 is zero
 xe = satmod.sagnac_rotate(xs, np.linalg.norm(xs - xr, axis=1) / C)            # step 10
 rho = np.linalg.norm(xe - xr, axis=1)
@@ -144,14 +144,14 @@ for i, s in enumerate(names):
 ```text
 sat  elev  sat clock  relativ. code bias  Earth rot. Shapiro sat ant  rcv ant    tide  wind-up  hydrost.   wet
 G05    50      50501      2.11     -0.76       12.56   0.014  -0.743   -0.050   0.023   -0.003      2.71   0.14
-G07    55      30895     -5.79     -0.12      -11.32   0.014  -0.760   -0.052   0.050   -0.009      2.53   0.13
-G09    22     -46062      1.10      0.22      -23.05   0.016  -1.366   -0.028   0.030   -0.012      5.46   0.28
-G11    19     189198     -0.45     -0.43       15.53   0.016  -1.912   -0.016  -0.054    0.016      6.34   0.32
-G13    36    -192215     -0.49     -0.32       18.80   0.015  -1.263   -0.040   0.000    0.001      3.53   0.18
+G07    55      30895     -5.79     -0.12      -11.32   0.014  -0.760   -0.052   0.051   -0.009      2.53   0.13
+G09    22     -46062      1.10      0.22      -23.05   0.016  -1.366   -0.028   0.031   -0.012      5.46   0.28
+G11    19     189198     -0.45     -0.43       15.53   0.016  -1.912   -0.016  -0.055    0.016      6.34   0.32
+G13    36    -192215     -0.49     -0.32       18.80   0.015  -1.263   -0.040   0.001    0.001      3.53   0.18
 G14    26    -111387      0.65     -0.36      -10.75   0.016  -1.889   -0.030  -0.028   -0.021      4.71   0.24
 G20    66    -114187     -2.44      1.65        7.31   0.013  -1.252   -0.052  -0.002   -0.005      2.26   0.11
-G22    10       -997      6.69      0.71       -6.28   0.017  -0.910   -0.001  -0.049   -0.029     11.28   0.58
-G30    83     122312     -1.64      0.49       -1.41   0.013  -1.463   -0.049   0.017   -0.009      2.08   0.11
+G22    10       -997      6.69      0.71       -6.28   0.017  -0.910   -0.001  -0.050   -0.029     11.28   0.58
+G30    83     122312     -1.64      0.49       -1.41   0.013  -1.463   -0.049   0.018   -0.009      2.08   0.11
 ```
 
 All numbers are metres that are added to the distance (the code bias is subtracted from the observation). Two columns are parts of others: the relativistic term is already contained in the satellite clock, and the rotation of the Earth in the distance. The elevation is in degrees. Read the table slowly:
@@ -195,8 +195,8 @@ for name, option in (("solid Earth tide", "solid_tides"), ("pole tide", "pole_ti
 ```
 
 ```text
-complete model minus known coordinates, E N U [mm]: [-6. -1. 10.]
-without solid Earth tide   position changes by E N U [-19. -64. -40.] mm
+complete model minus known coordinates, E N U [mm]: [-6.  0. 10.]
+without solid Earth tide   position changes by E N U [-19. -65. -41.] mm
 without pole tide          position changes by E N U [-0. -0.  3.] mm
 without phase wind-up      position changes by E N U [ 17. -10.  -7.] mm
 without satellite antenna  position changes by E N U [-59. -22.  90.] mm
@@ -526,10 +526,10 @@ for minutes in (15, 30, 60, 180):
 ```
 
 ```text
-  15 minutes: 12 sessions, RMS E N U [mm] [43.1 19.9 72.7]
-  30 minutes:  6 sessions, RMS E N U [mm] [20.4 11.9 31.2]
-  60 minutes:  3 sessions, RMS E N U [mm] [17.   3.8  9.7]
- 180 minutes:  1 sessions, RMS E N U [mm] [5.9 0.5 8.9]
+  15 minutes: 12 sessions, RMS E N U [mm] [43.4 20.6 73. ]
+  30 minutes:  6 sessions, RMS E N U [mm] [20.7 12.  31.8]
+  60 minutes:  3 sessions, RMS E N U [mm] [16.1  3.  10.4]
+ 180 minutes:  1 sessions, RMS E N U [mm] [5.6 0.5 9.6]
 ```
 
 The errors fall roughly as in the simulation and are larger than the formal ones, and east is the worst horizontal component. With a handful of sessions of one night such numbers are uncertain. The numbers of section 15.11 come from hundreds of sessions.
@@ -545,7 +545,7 @@ for name, smoothing in (("forward filter", False), ("smoothed", True)):
 
 ```text
 forward filter  RMS E N U, all epochs: [92. 33. 81.] mm    without the first hour: [24.  8. 10.] mm
-smoothed        RMS E N U, all epochs: [ 4.  6. 14.] mm    without the first hour: [2. 4. 9.] mm
+smoothed        RMS E N U, all epochs: [ 5.  6. 14.] mm    without the first hour: [ 3.  5. 10.] mm
 ```
 
 The smoother removes the convergence. An ambiguity is one number for the whole arc. What the filter learns about it during three hours holds for the first minute as well, and the smoother carries it back. In the smoothed solution the first epochs are as good as the others. Whenever a result is not needed at once, smoothing is

@@ -833,10 +833,8 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   about one day after the observations (GPT3 is used meanwhile); VMF1
   grids and ray-traced slant delays are not used. VMF3 is the default since
   0.4.0 (GPT2w + VMF1 before; `--troposphere gpt2w` reproduces it).
-* Solid Earth tides use the IERS step-1 model plus the K1 term (the omitted
-  terms are 1.7 mm (RMS) and at most 5 mm in the height, nearly zero in the mean of a day). Ocean loading uses the 11 main constituents
-  without nodal corrections, and only stations in the BLQ file of CODE can be
-  looked up automatically.
+* Ocean loading uses the 11 main constituents without nodal corrections, and
+  only stations in the BLQ file of CODE can be looked up automatically.
 * Of the higher-order effects of the ionosphere only the second order is
   corrected, on request (`--second-order`); the third order and the bending of
   the rays are not modelled.
@@ -877,7 +875,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 426 tests, a few minutes, no network needed
+pytest                 # 429 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 

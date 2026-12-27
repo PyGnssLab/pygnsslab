@@ -137,6 +137,38 @@ def test_klobuchar_and_mapping():
     assert ionosphere.tec_to_delay(1.0, 1575.42e6) == pytest.approx(0.1624, abs=1e-4)
 
 
+# examples of the programme DEHANTTIDEINEL of the IERS Conventions Centre: station, Sun, Moon [m], epoch (UTC), GPST - UTC [s], displacement [mm];
+# recomputed with pyTMD 3.1.0
+IERS_TIDES = [
+    ((4075578.385, 931852.890, 4801570.154), (137859926952.015, 54228127881.4350, 23509422341.6960),
+     (-179996231.920342, -312468450.131567, -169288918.592160), "2009-04-13", 15, (77.0042, 63.0406, 55.1657)),
+    ((1112189.660, -4842955.026, 3985352.284), (-54537460436.2357, 130244288385.279, 56463429031.5996),
+     (300396716.912, 243238281.451, 120548075.939), "2012-07-13", 16, (-20.3683, 56.5825, -75.9768)),
+]
+
+
+@pytest.mark.parametrize("xyz, sun, moon, day, leap, expected", IERS_TIDES)
+def test_solid_tide_of_the_iers(xyz, sun, moon, day, leap, expected):
+    t = np.datetime64(day) + np.timedelta64(leap, "s")
+    full = 1e3 * tides.solid_earth_tide(xyz, sun, moon, t=t)
+    assert np.abs(full - expected).max() < 0.06
+    assert np.allclose(full, 1e3 * tides.solid_earth_tide(xyz, sun, moon, float(gtime.gmst(t)), t=t), atol=1e-9)
+    # with the sidereal time only: the term K1
+    k1 = 1e3 * tides.solid_earth_tide(xyz, sun, moon, float(gtime.gmst(t)))
+    none = 1e3 * tides.solid_earth_tide(xyz, sun, moon)
+    assert 0.06 < np.abs(k1 - expected).max() < 2.0 < np.abs(none - expected).max() < 13.0
+
+
+def test_frequency_dependence_of_the_solid_tide():
+    """The amplitude of K1 at 45 degrees, and the numbers of the tables against the Love numbers they come from."""
+    t0 = np.datetime64("2026-01-01")
+    k1 = [tides._frequency_dependence(None, float(gtime.gmst(t0 + np.timedelta64(600 * k, "s"))), 0.3, np.sqrt(0.5), np.sqrt(0.5)) for k in range(144)]
+    up = 1e3 * np.array(k1)[:, 0]
+    assert up.max() == pytest.approx(np.hypot(12.00, 0.78), abs=0.01) and up.min() == pytest.approx(-up.max(), abs=0.01)
+    # K1: amplitude 0.36870 m of the potential, and near the resonance a Love number of about 0.524 instead of 0.6078
+    assert 1.5e3 * np.sqrt(5.0 / (24.0 * np.pi)) * 0.36870 * (0.6078 - 0.524) == pytest.approx(tides._DIURNAL[7, 5], abs=0.1)
+
+
 def test_solid_tide_and_pole_tide():
     xyz = geodetic_to_ecef(np.radians(47.0), np.radians(7.5), 900.0)
     amp = []

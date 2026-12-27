@@ -721,7 +721,7 @@ def _geometric_shift(master: ObsData, net: NetworkCorrections, xv, ephemeris, an
         models = []
         tau_extra = np.zeros(idx.size)
         for which, x in (("m", xm), ("v", xv)):
-            disp = tides.solid_earth_tide(x, sun, moon, gmst)
+            disp = tides.solid_earth_tide(x, sun, moon, gmst, t=t)
             c = code[k, idx] + tau_extra
             _, c0 = ephemeris.state(sk, t, -c / C)
             spos, sclk = ephemeris.state(sk, t, -c / C - np.nan_to_num(c0))

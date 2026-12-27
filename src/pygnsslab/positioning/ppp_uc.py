@@ -696,7 +696,7 @@ def ppp_uc(
         sun, moon = sun_moon_ecef(t, ut1)
         disp = np.zeros(3)
         if cfg.solid_tides:
-            disp += tides.solid_earth_tide(xr, sun, moon, float(gtime.gmst(t, ut1)))
+            disp += tides.solid_earth_tide(xr, sun, moon, float(gtime.gmst(t, ut1)), t=t)
         if cfg.pole_tide and xp is not None:
             disp += tides.pole_tide(xr, t, xp, yp)
         if loading is not None:
