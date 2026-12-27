@@ -1,4 +1,7 @@
-<img src="pygnsslab_logo.png" alt="PyGNSSLab Logo" width="300">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+  <img src="docs/images/logo.svg" alt="PyGNSSLab" width="520">
+</picture>
 
 # pygnsslab
 
