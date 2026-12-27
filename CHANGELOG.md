@@ -4,7 +4,7 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-27)
 
 ### Added
 
