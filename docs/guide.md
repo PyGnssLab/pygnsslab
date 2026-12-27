@@ -748,7 +748,7 @@ On the drive through a city of the README the share of fixed epochs rises from 3
 of fixed epochs that differ by more than 5 cm from RTKLIB (1.2 to 3.0 %). See the
 [study](../studies/baselines/README.md).
 
-Other fields of `RelativeConfig`: `systems`, `mode`, `elevation_mask` (10°),
+Other fields of `RelativeConfig`: `moving_base` and `baseline_length` (see below), `systems`, `mode`, `elevation_mask` (10°),
 `interval`, `frequencies`, `bands`, `phase_sigma`, `kinematic_noise`,
 `ambiguity_resolution`, `ar` (an `ARConfig`), `slip`, `outlier_sigma`, and
 for GLONASS `glonass_ar`, `glonass_ifb`, `glonass_ifb_rate`,
@@ -832,6 +832,57 @@ the baseline. Details in the [study](../studies/single_frequency_baselines/READM
 
 The map can be used with two frequencies as well (`--gim`, `ionex=`); this was not examined. A rover with one frequency can also use the corrections of a reference
 network, `rover_config(frequencies=1)` in section 9; that was tried with one hour of data only.
+
+### Two antennas on one vehicle: heading
+
+If the base moves as well, for example two antennas on a car, a ship or a machine, `moving_base=True` computes the vector between
+them at every epoch, and from it heading and pitch:
+
+```
+pygnsslab relative front.rnx rear.rnx --moving-base --out heading.csv
+pygnsslab relative front.rnx rear.rnx --moving-base --length 1.067 --frequencies 1 --out heading.csv
+```
+
+```python
+cfg = RelativeConfig(systems="GE", mode="kinematic", moving_base=True)
+att = relative(rover, obs, brd, antex=atx, config=cfg)     # no base position
+fixed = att.extra["fixed"].astype(bool)
+att.extra["heading"][fixed][:3], att.extra["heading_sigma"][fixed][:3]   # [deg], from north, clockwise
+att.extra["pitch"][fixed][:3], att.extra["baseline_length"][fixed][:3]   # [deg] above the horizon, [m]
+```
+
+* The vector points from the base to the rover: with the base antenna behind and the rover antenna in front the heading is that
+  of the vehicle. `extra["baseline"]` is the vector in the Earth-fixed frame, `baseline_east`, `baseline_north` and `baseline_up` are its components. The CSV file contains
+  all of them.
+* The position of the base comes from its code observations at every epoch; metres are sufficient for the vector. `xyz` is therefore good to
+  metres only. If you need the track, give a solution of the base (PPP, or a baseline to a station at rest): `base_position=solution`.
+* **`heading_sigma` tells how good an angle is.** With few satellites the ambiguities can be right and the angle still poor.
+* **`baseline_length`** (`--length`), the measured distance of the antennas, with `baseline_length_sigma` (1 cm): with one frequency or few satellites the ambiguities
+  are found much more often. If it does not agree with the observations, a message tells the distance that they give.
+* The receivers measure when their own clocks show the time of the epoch. The way of the vehicle in between is taken off with its
+  velocity (Doppler of the base or of the rover, or positions at most 5 s apart). `time_offset` is this difference [s].
+* `align_epochs` is needed for receivers that do not steer their clocks, as for any baseline.
+* The rotation about the vector itself (roll, if the antennas stand one behind the other) needs a third antenna.
+
+Accuracy with geodetic antennas and a free view of the sky, two frequencies, 14 pairs on two days:
+
+| pairs of permanent stations at rest, processed as if both moved | distance | heading, RMS | pitch, RMS |
+|---|---:|---:|---:|
+| the two shortest (used during the development) | 1.6 and 1.8 m | 0.05 - 0.06° | 0.13 - 0.16° |
+| WTZA - WTZR | 3.1 m | 0.03° | 0.07° |
+| GOP6 - GOPE | 4.1 m | 0.01° | 0.03° |
+| DELF - DLF1 | 14.3 m | 0.004° | 0.009° |
+| the worst of 14 pairs, WUH2 - WUHN | 3.9 m | 0.07° | 0.16° |
+
+With one frequency, GPS only and six satellites the ambiguities are fixed at 70 % of the epochs, the first time after 11 minutes; with the known distance of the
+antennas at 91 %, from the first epoch on.
+
+In a simulated drive with bends (15 m/s, real observations moved onto two antennas 1 m apart) the heading is good to 0.07° and the pitch to 0.15°. If one receiver measures 4 ms
+later than the other and the antennas stand side by side, the heading would be 3.4° wrong; with the correction it is good to 0.08°.
+
+Real motion was tested with a car as moving base and a station at rest as rover, 50 minutes through a city: at all 1019 epochs with fixed ambiguities
+the vector agrees with the ordinary baseline of the same data (median difference 0.04 mm, largest 8.5 mm). The station measured 0.84 ms after the car; without the
+correction for this time the median difference would be 7 mm ([study](../studies/moving_base/README.md)).
 
 ### GLONASS
 

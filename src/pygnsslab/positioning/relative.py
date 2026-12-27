@@ -72,6 +72,7 @@ from ..preprocess.cycle_slip import (
     SlipConfig, detect_arcs_single, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
     time_difference_slips,
 )
+from . import attitude
 from . import glonass as glo
 from .ambiguity import ARConfig, Resolver
 from .observables import SystemSignals, select_signals
@@ -89,6 +90,16 @@ class RelativeConfig:
     systems: str = "G"
     #: motion of the rover: ``"static"`` or ``"kinematic"``
     mode: str = "static"
+    #: the base moves too (kinematic mode only), e.g. two antennas on one vehicle:
+    #: its position is computed at every epoch from its own code observations, or
+    #: given as ``base_position`` of :func:`relative`.  The result is the vector
+    #: between the antennas with its heading and pitch
+    moving_base: bool = False
+    #: known distance between the antennas [m] and its standard deviation (measuring tape,
+    #: antenna phase centres, bending): the integers must agree with it, and with
+    #: few satellites it helps to find them (moving base only)
+    baseline_length: Optional[float] = None
+    baseline_length_sigma: float = 0.01
     #: elevation cut-off angle [deg]
     elevation_mask: float = 10.0
     #: process only epochs whose seconds of day are a multiple of this [s]
@@ -368,6 +379,9 @@ def relative(
     base_position : ECEF coordinates of the base marker [m]; they are held
         fixed, so the rover coordinates are as good as these plus the
         baseline.  Default: the approximate position of the RINEX header.
+        With ``config.moving_base`` a solution of the base (e.g. from PPP),
+        whose epochs are used; default: single point positions, which are
+        sufficient for the vector between the antennas
     antex : antenna calibrations; needed if the two antennas differ
     config : processing options
     gpt : troposphere model (GPT2w, GPT3, VMF3Grid, VMF3Sites, see
@@ -385,10 +399,20 @@ def relative(
     marker.  ``info["baseline"]`` is the final baseline vector (rover minus
     base), ``extra["fixed"]`` tells which epochs have fixed ambiguities and
     ``info["float_xyz"]`` holds the float solution.
+
+    With ``config.moving_base`` ``extra`` contains the vector from the base to the
+    rover at every epoch, ``baseline`` (n, 3) in the Earth-fixed frame, and all values of
+    :func:`~pygnsslab.positioning.attitude.direction`: ``heading``, ``pitch``, their standard
+    deviations, components and length.  The vector refers to the moment at which the rover
+    measured; ``time_offset`` [s] tells how much later than the base that was.
+    The positions ``xyz`` are only as good as those of the base.
     """
     cfg = config or RelativeConfig()
     if cfg.mode not in ("static", "kinematic"):
         raise ValueError("mode must be 'static' or 'kinematic'")
+    moving = bool(cfg.moving_base)
+    if moving and cfg.mode != "kinematic":
+        raise ValueError("a moving base needs mode='kinematic'")
     if cfg.frequencies not in (1, 2):
         raise ValueError("frequencies must be 1 or 2")
     nb = cfg.frequencies
@@ -478,7 +502,13 @@ def relative(
                 for f in all_bands:
                     neu = st.antenna.pco(p.freq_codes[f])
                     pco[f] = (neu[1], neu[0], neu[2])
-    if base_position is not None and np.linalg.norm(base_position) > 1e6:
+    if moving:
+        track_b, clock_b = attitude.track(base, ephemeris, "".join(p.system for p in pairs), base_position)
+        known = np.isfinite(track_b[:, 0])
+        if not known.any():
+            raise ValueError("no positions of the moving base")
+        xb = track_b[known][0]
+    elif base_position is not None and np.linalg.norm(base_position) > 1e6:
         xb = np.asarray(base_position, dtype=float).copy()
     else:
         xb = base.header.approx_position.astype(float).copy()
@@ -486,7 +516,23 @@ def relative(
         raise ValueError("no coordinates of the base station (give base_position)")
     sol.info["base_position"] = xb
     farthest: Optional[np.ndarray] = None            # kinematic: rover position farthest from the base
-    if initial_position is not None and np.linalg.norm(initial_position) > 1e6:
+    if moving:
+        track_r, clock_r = attitude.track(rover, ephemeris, "".join(p.system for p in pairs))
+        both = known & np.isfinite(track_r[:, 0])
+        if not both.any():
+            raise ValueError("no a priori positions of the rover")
+        x0 = track_r[both][0] + xb - track_b[both][0]
+        time_offset = clock_b - clock_r
+        way, way_known = attitude.way_between(common, track_b, time_offset, base, ephemeris)
+        if not way_known[both].all() and np.median(np.linalg.norm(track_r[both] - track_b[both], axis=1)) < 100.0:
+            # both on one vehicle: the velocity of the other antenna will do
+            other, other_known = attitude.way_between(common, track_r, time_offset, rover, ephemeris)
+            way = np.where(way_known[:, None], way, other)
+            way_known |= other_known
+        if np.any(known & ~way_known & (np.abs(np.nan_to_num(time_offset)) > 1e-4)):
+            warnings.warn("the receivers do not measure at the same moment, and the velocity of the base is not known at all "
+                          "epochs (no Doppler observations and a long interval): the vector contains the way in between", stacklevel=2)
+    elif initial_position is not None and np.linalg.norm(initial_position) > 1e6:
         x0 = np.asarray(initial_position, dtype=float).copy()
     else:
         thin = np.zeros(n_ep, dtype=bool)
@@ -500,10 +546,16 @@ def relative(
             farthest = track[int(np.argmax(np.linalg.norm(track - xb, axis=1)))]
     if np.linalg.norm(x0) < 1e6:
         raise ValueError("no a priori position of the rover")
-    length0 = float(np.linalg.norm(x0 - xb))
+    if moving:
+        # not the largest distance: single code positions can be far off
+        far = np.argsort(np.linalg.norm(track_r[both] - track_b[both], axis=1))[int(0.95 * (both.sum() - 1))]
+        ends = track_r[both][far], track_b[both][far]
+    else:
+        ends = x0, xb
+    length0 = float(np.linalg.norm(ends[0] - ends[1]))
     if farthest is not None:
         length0 = max(length0, float(np.linalg.norm(farthest - xb)))   # longest baseline of the session
-    dh0 = abs(float(ecef_to_geodetic(x0)[2]) - float(ecef_to_geodetic(xb)[2]))
+    dh0 = abs(float(ecef_to_geodetic(ends[0])[2]) - float(ecef_to_geodetic(ends[1])[2]))
     est_zwd = cfg.estimate_troposphere
     if est_zwd is None:
         est_zwd = cfg.troposphere and (length0 > 5000.0 or dh0 > 200.0)
@@ -672,6 +724,7 @@ def relative(
         rec_amb = np.full((n_ep, n_sat_total, nb), np.nan)
         rec_arc = np.full((n_ep, n_sat_total, nb), -1, dtype=np.int64)
     fix_last: Optional[tuple] = None
+    lengths: List[tuple] = []                         # fixed distance from the moving base, and whether it contradicts the known one
     n_reject = n_reset = 0
     el_mask = np.radians(cfg.elevation_mask)
     t_prev = None
@@ -701,7 +754,7 @@ def relative(
         # phase differences (reduced) of the last epoch, with its position and directions, and
         # the running variance of their changes: detection of small cycle slips
         td_prev, td_var = np.full(n_sat_total, np.nan), np.zeros(n_sat_total)
-        td_pos, td_dir = np.zeros((n_sat_total, 3)), np.zeros((n_sat_total, 3))
+        td_pos, td_dir, td_post = (np.zeros((n_sat_total, 3)) for _ in range(3))
         slip_gap, n_slips = effective_max_gap(common, cfg.slip), 0
     smoothing = cfg.smoothing and cfg.mode == "kinematic"
     store, store_bytes = [], 0.0
@@ -736,6 +789,18 @@ def relative(
                         n_glo_fixed[k] = 1
                     else:
                         n_glo_rejected += 1
+        if moving and cfg.baseline_length is not None:
+            origin, size, tolerance = track_b[k] + way[k], cfg.baseline_length, cfg.baseline_length_sigma
+            if res is not None:
+                away = np.linalg.norm(res.x[:3] - origin) - size
+                lengths.append((away + size, abs(away) > 4.0 * np.sqrt(tolerance ** 2 + np.trace(res.cov_position))))
+                if lengths[-1][1]:
+                    res = None                                      # integers of another vector
+                    resolver.reset()
+                    resolver_all.reset()
+            if res is None and cdma.size > cfg.ar.min_fixed:
+                res = attitude.length_search(resolver, x, p, n_fixed + cdma, cdma, arc[cdma], amb_group[cdma], amb_lam[cdma],
+                                             origin, size, tolerance)
         if res is None:
             return None
         fix_xyz[k] = res.x[:3]
@@ -806,6 +871,11 @@ def relative(
         if good.sum() < cfg.min_sats:
             continue
 
+        if moving:
+            if not known[k]:
+                continue
+            x[:3] += track_b[k] - xb                      # the state continues relative to the base
+            xb = track_b[k]
         # ---- kinematic rover: process noise of the position ------------------
         if cfg.mode == "kinematic" and t_prev is not None and cfg.kinematic_noise is not None:
             dtk = float((t - t_prev).astype(np.int64)) / 1e9
@@ -901,6 +971,7 @@ def relative(
             return dcode - model, dphase - model
 
         pc, pl = prefit(model)
+        slope = None                               # change of the slant delays with the position
         present = np.unique(isys_a[idx])
 
         def clocks(pc):
@@ -912,13 +983,25 @@ def relative(
 
         clk = clocks(pc)
         if cfg.mode == "kinematic" and cfg.kinematic_noise is None:
-            # rover position from the code differences
-            xr = _code_step(x[:3].copy(), pc - clk[isys_a], e, idx, code_sig)
+            # rover position from the code differences; the start is the last epoch, which
+            # can be far away: repeated until the position is known to some metres
+            xr = x[:3].copy()
+            for _ in range(5):
+                step = _code_step(pc, e, idx, code_sig, isys_a)
+                xr = xr + step
+                model, e, az, el, mw = rover_model(xr)
+                pc, pl = prefit(model)
+                if np.linalg.norm(step) < 20.0:
+                    break
             for i in range(3):
                 _reset(x, p, i, xr[i], cfg.position_sigma ** 2)
                 reset_now.add(i)
-            model, e, az, el, mw = rover_model(xr)
-            pc, pl = prefit(model)
+            if cfg.troposphere:
+                # the height from the code is wrong by metres, the troposphere calculated there by
+                # 0.3 mm per metre at the zenith: its change with the height belongs to the equations
+                llh = tuple(float(v) for v in ecef_to_geodetic(xr))
+                low, high = (_troposphere(gpt, t, (llh[0], llh[1], llh[2] + d), el, az)[0] for d in (-10.0, 10.0))
+                slope = ((high - low) / 20.0)[:, None] * enu_to_ecef(np.array([0.0, 0.0, 1.0]), llh[0], llh[1])
             clk = clocks(pc)
         if est_ion:
             # new satellite, or back after a long gap: no memory of the delay;
@@ -942,12 +1025,14 @@ def relative(
         clk_all = clk[isys_a]
 
         if single:
-            # small cycle slips: change of the phase differences since the last epoch, the last epoch
-            # referred to the position of this one.  Estimated values of the atmosphere must not
-            # enter, because they jump when the filter learns
+            # small cycle slips: change of the phase differences since the last epoch.  Estimated values
+            # of the atmosphere must not enter, because they jump when the filter learns.  The last
+            # epoch is referred to a better position than the one from its codes: the present one if
+            # the rover rests, otherwise the solution of that epoch
             now = (dphase - model)[:, 0] + ion_map
             here = x[:3].copy()
-            before = td_prev[g_idx] + np.einsum("ij,ij->i", td_dir[g_idx], here - td_pos[g_idx])
+            better = td_post[g_idx] if cfg.mode == "kinematic" else here
+            before = td_prev[g_idx] + np.einsum("ij,ij->i", td_dir[g_idx], better - td_pos[g_idx])
             since = (common_ns[k] - common_ns[np.maximum(last_epoch[g_idx], 0)]) / 1e9
             both = use & ~pending[g_idx] & (last_epoch[g_idx] >= 0) & (since <= slip_gap) & np.isfinite(before)
             if both.sum() >= (5 if cfg.mode == "kinematic" else 3):
@@ -990,7 +1075,7 @@ def relative(
             r = np.empty(nc + npb)
             rows = np.concatenate([idx[rc_i], idx[rp_i]])
             bands = np.concatenate([rc_b, rp_b])
-            h[:, 0:3] = -e[rows]
+            h[:, 0:3] = -e[rows] + (0.0 if slope is None else slope[rows])
             h[np.arange(nc + npb), i_clk + nb * isys_a[rows] + bands] = 1.0
             if est_zwd:
                 h[:, i_zwd] = mw[rows]
@@ -1045,6 +1130,8 @@ def relative(
         sol.rms[k] = float(np.sqrt(np.mean(post[nc:] ** 2)))
         used = g_idx[idx]
         last_epoch[used] = k
+        if single:
+            td_post[g_idx[use]] = x[:3]
         # residuals of the first frequency
         mb = rc_b == 0
         res_code[k, g_idx[idx[rc_i[mb]]]] = post[:nc][mb]
@@ -1184,9 +1271,18 @@ def relative(
                 sol.info["final_fixed"] = fix_last is not None
                 if fix_last is not None:
                     sol.final_xyz, sol.final_cov = fix_last
-        best = sol.final_xyz if sol.final_xyz is not None else sol.position
-        sol.info["baseline"] = best - xb
-        sol.info["baseline_length"] = float(np.linalg.norm(best - xb))
+        if moving:
+            vector = sol.xyz - track_b - way
+            sol.extra.update({"baseline": vector, **attitude.direction(vector, sol.cov, track_b), "time_offset": time_offset})
+            sol.info["moving_base"] = True
+            contradicting = [v for v, bad in lengths if bad]
+            if len(contradicting) > max(10, 0.5 * len(lengths)):
+                warnings.warn(f"the given distance between the antennas, {cfg.baseline_length:.3f} m, does not agree with the "
+                              f"observations, which give {np.median(contradicting):.3f} m", stacklevel=2)
+        else:
+            best = sol.final_xyz if sol.final_xyz is not None else sol.position
+            sol.info["baseline"] = best - xb
+            sol.info["baseline_length"] = float(np.linalg.norm(best - xb))
     return sol
 
 
@@ -1195,16 +1291,18 @@ def _consistent(res_all, res, limit: float) -> bool:
     return glo.consistent(res_all, res, limit)
 
 
-def _code_step(xr, v, e, idx, code_sig):
-    """One weighted least-squares step of the rover position on the code
-    differences (all frequencies) reduced by the clocks."""
-    h = -np.repeat(e[idx], v.shape[1], axis=0)
+def _code_step(v, e, idx, code_sig, group):
+    """One weighted least-squares step of the rover position on the observed
+    minus computed code differences ``v`` (all frequencies), with one clock per
+    frequency and ``group`` (constellation)."""
+    nb = v.shape[1]
+    names, g = np.unique(group[idx], return_inverse=True)
+    clocks = np.zeros((idx.size * nb, names.size * nb))
+    clocks[np.arange(idx.size * nb), (g[:, None] * nb + np.arange(nb)).ravel()] = 1.0
+    h = np.hstack([-np.repeat(e[idx], nb, axis=0), clocks])
     y = v[idx].reshape(-1)
-    w = np.repeat(1.0 / code_sig[idx] ** 2, v.shape[1])
-    try:
-        dx = np.linalg.solve((h * w[:, None]).T @ h, (h * w[:, None]).T @ y)
-    except np.linalg.LinAlgError:
-        return xr
-    if not np.isfinite(dx).all() or np.linalg.norm(dx) > 1e4:
-        return xr
-    return xr + dx
+    w = np.repeat(1.0 / code_sig[idx], nb)
+    dx, _, rank, _ = np.linalg.lstsq(h * w[:, None], y * w, rcond=None)
+    if rank < h.shape[1] or not np.isfinite(dx).all() or np.linalg.norm(dx[:3]) > 1e6:
+        return np.zeros(3)
+    return dx[:3]

@@ -897,6 +897,8 @@ With $\mathbf 1^\top\mathbf 1=2$, $\mathbf 1^\top\mathbf m=1+\mu$ and $\mathbf m
 
 **18.8** In `one_epoch`, give `calculated` for the rover the time `t - np.timedelta64(4, "ms")`, leave the time of the base as it is, and subtract `C * 0.004` from the code and the phase (in metres) of the rover. The positions change by less than $10^{-7}$ m: code and phase of all satellites change by the same amount, so the double differences are the same, and the times of emission (18.18) are the same too. If only the time tag is changed, the satellites are calculated at wrong places, and the distances are wrong by up to 3 m. The float positions change by up to 4.7 m, the "fixed" ones by up to 10 m, and the median of the ratio falls from 44 to 1.1.
 
+**18.9** With the antennas across the keel the vector points to starboard; its direction gives the heading (plus 90°), its inclination the roll. Heading: $0.002/12$ rad = 0.010°. Roll: $0.005/12$ rad = 0.024°. In 0.5 ms the ship moves by 5 mm in the direction of the keel, which is sideways for this vector: the heading is wrong by $0.005/12$ rad = 0.024°, more than twice its standard deviation. For antennas along the keel the 5 mm only change the length. The heading remains right.
+
 ## Chapter 19
 
 **19.1** $\lambda_{NL}=c/(f_1+f_2)=10.77$ cm, $\lambda_{WL}=c/(f_1-f_2)=81.4$ cm, $\beta_{WL}=cf_2/(f_1^2-f_2^2)=35.3$ cm. A wide lane that is wrong by one changes the narrow lane by $\beta_{WL}/\lambda_{NL}=f_2/(f_1-f_2)=3.278$ cycles. The fractional part is 0.28 cycles or 3 cm. It is noticed when the float solution is good to about 0.1 cycles, that is later than for GPS L1/L2 (0.47), but the situation is better than for E1/E5a (0.05).

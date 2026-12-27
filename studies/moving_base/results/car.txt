@@ -1,0 +1,4 @@
+epochs 3000, fixed: ordinary 1019, moving base 1019, both 1019
+distance 72 to 13792 m, speed up to 16.7 m/s, station measures 0.84 ms after the car
+way between the measurements taken into account : difference of the vectors median 0.04, 95 % 0.20, largest 8.5 mm
+not taken into account                          : difference of the vectors median 7.14, 95 % 11.89, largest 14.5 mm
