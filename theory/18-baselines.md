@@ -271,7 +271,8 @@ Simple rounding would depend on the reference satellite; this is one more reason
 changes to another one, and the integers known so far can be converted: $N_{i5}=N_{i1}-N_{51}$.
 
 **Single differences as unknowns.** In a filter over many epochs it is inconvenient to change the reference. It is simpler to carry one
-ambiguity $A^s_j=\lambda_j\Delta N^s_j+\Delta\beta_j$ per satellite, in metres, together with the clocks. These single-difference
+ambiguity $A^s_j=\lambda_j\Delta N^s_j+\Delta\beta_j$ per satellite, in metres, together with the clocks. RTKLIB keeps the ambiguities in this form for the same
+reason ([Takasu and Yasuda, 2009][takasu-yasuda-2009]). These single-difference
 ambiguities have two peculiarities.
 
 1. *They are not integers*, since they contain the receiver phase biases $\Delta\beta_j$.

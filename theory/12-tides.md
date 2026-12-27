@@ -112,7 +112,7 @@ It reaches about 1.7 mm for the Moon and is negligible for the Sun.
 \Delta u_r = -0.0253\,\sin\varphi\cos\varphi\,\sin(\theta_G+\lambda_g)\ \text{m} \tag{12.10}
 ```
 
-with the Greenwich sidereal time $\theta_G$. The maximum is 13 mm at the latitude 45°. All other corrections of step 2, and small parts that lag in time because the Earth is not perfectly elastic, are together about 1 to 2 mm. We do not derive the resonance. The coefficient is that of [Kouba (2015)][kouba-2015], who gives it as 0.025; the complete tables for all constituents are in [Petit and Luzum (2010)][petit-luzum-2010], chapter 7.
+with the Greenwich sidereal time $\theta_G$. The maximum is 13 mm at the latitude 45°. We do not derive the resonance. The coefficient, 0.025 in [Kouba (2015)][kouba-2015], goes back to older Love numbers. Table 7.3a of the conventions ([Petit and Luzum, 2010][petit-luzum-2010]) has 12.00 mm for $K_1$, to be multiplied by $\sin2\varphi$; that is a coefficient of 0.0240 and at most 0.7 mm less. The table has ten more rows, and small parts that lag in time because the Earth is not perfectly elastic. We leave them out. In the height at 45° they are 1.7 mm (RMS) and at most 5 mm; in the mean of a whole day less than 0.1 mm remains.
 
 ## 12.5 Computing the tide of a day
 
@@ -549,7 +549,7 @@ These effects are irregular, so that they cannot be written as a sum of known os
 * `pygnsslab.orbits.sunmoon`: positions of Sun and Moon as in section 12.5. `pygnsslab.io.blq`: reader of the coefficients.
 * `pygnsslab.positioning.ppp` adds the three displacements to the marker coordinates at every epoch. The pole tide needs a file of Earth rotation parameters, ocean loading a BLQ file; without them the correction is skipped.
 * Relative positioning applies the difference of the solid Earth tides between the two stations.
-* Simplifications: of step 2 only the term of $K_1$; no phase lag; eleven constituents without the 18.6-year modulation. The neglected terms of the solid tide are 1 to 2 mm. Atmospheric and hydrological loading are not modelled.
+* Simplifications: of step 2 only the term of $K_1$; no phase lag; eleven constituents without the 18.6-year modulation. The neglected terms of the solid tide are 1.7 mm (RMS) and at most 5 mm in the height, and nearly zero in the mean of a day. Atmospheric and hydrological loading are not modelled.
 
 ## Further reading
 

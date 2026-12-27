@@ -834,7 +834,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   grids and ray-traced slant delays are not used. VMF3 is the default since
   0.4.0 (GPT2w + VMF1 before; `--troposphere gpt2w` reproduces it).
 * Solid Earth tides use the IERS step-1 model plus the K1 term (the omitted
-  terms are at the 1–2 mm level). Ocean loading uses the 11 main constituents
+  terms are 1.7 mm (RMS) and at most 5 mm in the height, nearly zero in the mean of a day). Ocean loading uses the 11 main constituents
   without nodal corrections, and only stations in the BLQ file of CODE can be
   looked up automatically.
 * Of the higher-order effects of the ionosphere only the second order is

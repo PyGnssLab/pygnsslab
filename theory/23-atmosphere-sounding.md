@@ -376,7 +376,7 @@ What does the noise of the phase contribute? $L_1-L_2$ has the noise $\sqrt2 \si
 \sigma_{\text{ROT}}=\frac{2\,\sigma_L}{q\,\Delta t}=\frac{2\cdot0.7\ \text{mm}}{0.105\ \text{m/TECU}\cdot0.5\ \text{min}}=0.027\ \text{TECU/min} . \tag{23.18}
 ```
 
-This is the floor: quiet data give 0.02 to 0.05 TECU per minute. A common threshold for irregularities is 0.5, far above it.
+This is the floor: quiet data give 0.02 to 0.05 TECU per minute. A common threshold for irregularities is 0.5, far above it. [Ma and Maruyama (2006)][ma-maruyama-2006], for example, follow the last remains of a plasma bubble over Japan down to values between 0.5 and 1.
 
 A steady change, like that of a satellite that rises, does not count, because the standard deviation is taken around the mean of the window.
 
@@ -508,6 +508,7 @@ Simplifications of the software: one PPP per day, so the zenith delay of the fir
 [hernandez-pajares-2009]: appendix-e-bibliography.md#hernandez-pajares-2009
 [hersbach-2020]: appendix-e-bibliography.md#hersbach-2020
 [landskron-bohm-2018a]: appendix-e-bibliography.md#landskron-bohm-2018a
+[ma-maruyama-2006]: appendix-e-bibliography.md#ma-maruyama-2006
 [pi-1997]: appendix-e-bibliography.md#pi-1997
 [rueger-2002]: appendix-e-bibliography.md#rueger-2002
 [saastamoinen-1972]: appendix-e-bibliography.md#saastamoinen-1972

@@ -601,7 +601,7 @@ The ambiguities and all constant biases drop out in the difference. A smooth ROT
 \text{ROTI} = \sqrt{\langle\text{ROT}^2\rangle-\langle\text{ROT}\rangle^2} . \tag{10.27}
 ```
 
-Values below 0.05 TECU/min are quiet; above 0.5 one usually speaks of irregularities. [Chapter 23](23-atmosphere-sounding.md) applies it.
+Values below 0.05 TECU/min are quiet; above 0.5 one usually speaks of irregularities (compare [Ma and Maruyama, 2006][ma-maruyama-2006]). [Chapter 23](23-atmosphere-sounding.md) applies it.
 
 ## 10.14 Whom to trust how much
 
@@ -679,6 +679,7 @@ Values below 0.05 TECU/min are quiet; above 0.5 one usually speaks of irregulari
 [hernandez-pajares-2009]: appendix-e-bibliography.md#hernandez-pajares-2009
 [is-gps-200]: appendix-e-bibliography.md#is-gps-200
 [klobuchar-1987]: appendix-e-bibliography.md#klobuchar-1987
+[ma-maruyama-2006]: appendix-e-bibliography.md#ma-maruyama-2006
 [petit-luzum-2010]: appendix-e-bibliography.md#petit-luzum-2010
 [pi-1997]: appendix-e-bibliography.md#pi-1997
 [schaer-1998]: appendix-e-bibliography.md#schaer-1998
