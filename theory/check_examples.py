@@ -20,6 +20,25 @@ SOLUTIONS = HERE / "appendix-d-solutions.md"
 BLOCK = re.compile(r"```python\n(.*?)```(?:\n+```text\n(.*?)```)?", flags=re.S)
 
 
+NUMBER = re.compile(r"(?<![\w.])[-+]?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?")
+
+
+def same(printed: str, expected: str) -> bool:
+    """Whether two outputs agree: the same words, and numbers that differ by
+    not more than one unit of the last digit (processors and versions of NumPy
+    round differently)."""
+    if printed.split() == expected.split():
+        return True
+    if NUMBER.sub("#", printed).split() != NUMBER.sub("#", expected).split():
+        return False
+    for a, b in zip(NUMBER.findall(printed), NUMBER.findall(expected)):
+        digits, _, power = b.lower().partition("e")
+        unit = 10.0 ** (int(power or 0) - len(digits.partition(".")[2]))
+        if abs(float(a) - float(b)) > max(1.01 * unit, 1e-9 * abs(float(b))):
+            return False
+    return True
+
+
 def run(text: str, name: str, namespace: dict, write: bool):
     """Text with the real outputs (if ``write``), number of examples, failures."""
     failures, count, out, last = 0, 0, [], 0
@@ -35,7 +54,7 @@ def run(text: str, name: str, namespace: dict, write: bool):
             failures += 1
             continue
         printed = buffer.getvalue()
-        if printed.rstrip() != (expected or "").rstrip():
+        if not same(printed, expected or "") or (write and printed.rstrip() != (expected or "").rstrip()):
             if write:
                 out.append(text[last:m.start()] + f"```python\n{code}```" + (f"\n\n```text\n{printed.rstrip()}\n```" if printed.strip() else ""))
                 last = m.end()

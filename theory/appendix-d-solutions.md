@@ -418,12 +418,12 @@ for ref in (0, 3):
     W = np.linalg.inv(D @ D.T)
     x_right = np.linalg.solve(B.T @ W @ B, B.T @ W @ z)
     x_equal = np.linalg.lstsq(B, z, rcond=None)[0]
-    print(ref, 1000 * np.linalg.norm(x_right - x_single), 1000 * np.linalg.norm(x_equal - x_single))
+    print(f"reference {ref}: right weights {1000 * np.linalg.norm(x_right - x_single):.6f} mm, equal weights {1000 * np.linalg.norm(x_equal - x_single):.2f} mm")
 ```
 
 ```text
-0 4.562949098895507e-11 5.302810136033553
-3 4.11310286165206e-11 6.1019516320082605
+reference 0: right weights 0.000000 mm, equal weights 5.30 mm
+reference 3: right weights 0.000000 mm, equal weights 6.10 mm
 ```
 
 With the matrix (8.36) the difference to the solution from single differences is zero (below $10^{-9}$ mm), for each reference satellite. With equal weights it is 5.3 mm for the first and 6.1 mm for the fourth satellite as the reference: the result depends on an arbitrary choice.

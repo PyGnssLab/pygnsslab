@@ -1054,10 +1054,10 @@ L1 and E1 only (RMS, east / north / up [mm]):
 
 | session | with the map | without | code alone, with the map |
 |---|---:|---:|---:|
-| static, 24 h | 24 / 25 / 61 | 25 / 25 / 93 | |
-| static, 3 h | 41 / 31 / 66 | 46 / 32 / 107 | |
-| static, 1 h | 134 / 60 / 107 | 106 / 61 / 99 | |
-| moving, every epoch after one hour | 59 / 60 / 131 | 91 / 92 / 241 | 468 / 613 / 1501 |
+| static, 24 h | 24 / 25 / 61 | 24 / 26 / 94 | |
+| static, 3 h | 41 / 31 / 66 | 45 / 33 / 106 | |
+| static, 1 h | 134 / 60 / 107 | 111 / 58 / 97 | |
+| moving, every epoch after one hour | 59 / 60 / 131 | 86 / 91 / 237 | 468 / 613 / 1501 |
 
 Five low-cost receivers with patch antennas (u-blox ZED-F9P, GPS L1 only, two days): 74 / 76 / 138 mm after
 24 hours, 168 / 111 / 222 mm after 3 hours, 264 / 279 / 479 mm as if moving, against 0.5 / 0.7 / 1.6 m with the code

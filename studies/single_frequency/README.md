@@ -31,12 +31,12 @@ Without the map, from the difference of code and phase alone (`--no-map`):
 
 | | east | north | up |
 |---|---:|---:|---:|
-| static, 24 h | 25 | 25 | 93 |
-| static, 3 h | 46 | 32 | 107 |
-| static, 1 h | 106 | 61 | 99 |
-| as if moving | 91 | 92 | 241 |
+| static, 24 h | 24 | 26 | 94 |
+| static, 3 h | 45 | 33 | 106 |
+| static, 1 h | 111 | 58 | 97 |
+| as if moving | 86 | 91 | 237 |
 
-The map reduces the error of the height by a third in 24 hours and by 43 % in kinematic mode; one
+The map reduces the error of the height by a third in 24 hours and by 45 % in kinematic mode; one
 hour is too short in either case for better than a decimetre.
 
 ## What limits a whole day
@@ -49,10 +49,10 @@ with the map, east / north / up [mm]:
 
 | | observed code | code without these errors |
 |---|---:|---:|
-| SUTM | 18 / -39 / -143 | 3 / -6 / -8 |
-| KIRU | 43 / -45 / -30 | 12 / -1 / 26 |
-| MATE | -52 / 10 / 17 | -44 / 4 / -58 |
-| HOB2 | 27 / 20 / 20 | 7 / 3 / 32 |
+| SUTM | 18 / -39 / -140 | 3 / -6 / -5 |
+| KIRU | 42 / -42 / -32 | 14 / -1 / 9 |
+| MATE | -28 / 0 / 9 | -3 / 0 / 10 |
+| HOB2 | 27 / 19 / 20 | 7 / 4 / 34 |
 
 So the horizontal offsets are caused by errors of the code that depend on the direction of the satellite
 (the multipath of the site, the antenna) and do not average out over a day. With one frequency they enter the
