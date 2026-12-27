@@ -618,7 +618,7 @@ for option, orbits in (("iono-free", eph), ("klobuchar", eph), ("ionex", eph), (
 ionosphere  orbits       mean E     N     U  [m]    scatter E     N     U  [m]
 iono-free   broadcast     -0.05   0.98  -0.28          0.54   0.95   1.75
 klobuchar   broadcast     -0.07   0.93  -0.12          0.20   0.38   0.46
-ionex       broadcast      0.03   0.52  -0.69          0.23   0.40   0.78
+ionex       broadcast      0.03   0.51  -0.73          0.23   0.40   0.76
 none        broadcast     -0.07   0.96   2.51          0.21   0.43   0.50
 iono-free   precise        0.11   0.47  -0.30          0.39   0.84   1.94
 ```
@@ -650,8 +650,8 @@ for option in ("iono-free", "ionex"):
 precise orbits and clocks       mean E     N     U  [m]    scatter E     N     U  [m]
 iono-free   as observed         0.11   0.47  -0.30          0.39   0.84   1.94
 iono-free   biases subtracted   0.27  -0.34   0.78          0.49   0.59   1.08
-ionex       as observed        -1.37   0.77  -2.54          0.31   1.62   4.13
-ionex       biases subtracted   0.13   0.00   0.01          0.19   0.32   0.61
+ionex       as observed        -1.37   0.76  -2.58          0.31   1.63   4.08
+ionex       biases subtracted   0.13  -0.01  -0.03          0.19   0.31   0.64
 ```
 
 With one frequency the biases decide everything. Without them the result is worse than with the broadcast message, which contains the group delay. With them it is the best of all: some decimetres in the horizontal position and 0.6 m in height, without a phase observation.

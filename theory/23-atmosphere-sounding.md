@@ -336,7 +336,7 @@ print(f"bias of this receiver according to CODE (other code signal): {gim.receiv
 ```
 
 ```text
-global map   bias  32.4 TECU = -11.37 ns;  above the station 14.1 TECU at 0 h, 12.0 at 3 h;  all vertical values 10.3 to 15.2
+global map   bias  32.2 TECU = -11.30 ns;  above the station 14.1 TECU at 0 h, 13.1 at 3 h;  all vertical values 10.4 to 15.4
 local model  bias  34.5 TECU = -12.11 ns;  above the station 12.1 TECU at 0 h, 10.6 at 3 h;  all vertical values 9.2 to 13.7
 bias of this receiver according to CODE (other code signal): -11.15 ns
 ```
