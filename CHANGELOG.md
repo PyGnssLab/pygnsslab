@@ -11,7 +11,8 @@ change between minor versions).
 - **Solid Earth tide after the complete model of the IERS Conventions (2010).** So far only the largest frequency-dependent correction was applied (K1, with an older
   coefficient), and three small parts were missing. The height of a station changes by 0.5 to 1.3 mm (RMS) and at most 3.4 mm in 2026; over the 18.6 years of the
   lunar node it is 1.8 mm (RMS) and at most 5 mm at the latitude 45°. The horizontal components change less. The new model agrees with
-  the test examples of the IERS programme to 0.06 mm and with an independent program (pyTMD) during a year to 0.2 mm. **Results of PPP change by up to a few millimetres at single epochs and in short sessions, daily positions by less than 0.5 mm.** `solid_earth_tide` needs the epoch
+  the test examples of the IERS programme to 0.06 mm and with an independent program (pyTMD) during a year to 0.2 mm. Kinematic PPP of 404 station-days (2022 to 2026) confirms it:
+  the positions computed with the old model contain 0.88 ± 0.09 (east), 0.92 ± 0.10 (north) and 0.77 ± 0.17 (up) of the difference between the two models. **Results of PPP change by up to a few millimetres at single epochs and in short sessions, daily positions by less than 0.5 mm.** `solid_earth_tide` needs the epoch
   for this (`t=`); without it only the K1 term is applied, now with 12.00 instead of 12.65 mm.
 
 ### Documentation
