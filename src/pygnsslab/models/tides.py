@@ -25,29 +25,75 @@ import numpy as np
 from .. import gtime
 from ..constants import AS2RAD, DEG2RAD
 from ..coords import ecef_to_geodetic, enu_to_ecef
+from ..orbits.sunmoon import _fundamental_args
 
 _RE = 6378136.6
 _MASS_RATIO_SUN = 332946.0482
 _MASS_RATIO_MOON = 0.0123000371
 
 
-def solid_earth_tide(xyz, sun, moon, gmst: Optional[float] = None, remove_permanent: bool = False) -> np.ndarray:
+#: Corrections of step 2 for the single constituents (IERS Conventions 2010, tables 7.3a and 7.3b): multipliers of
+#: the Delaunay arguments l, l', F, D, Omega; radial correction in and out of phase, transverse correction in and out of phase [mm]
+_DIURNAL = np.array([
+    (1, 0, 2, 0, 2, -0.08, 0.00, -0.01, 0.01),            # Q1
+    (0, 0, 2, 0, 1, -0.10, 0.00, 0.00, 0.00),
+    (0, 0, 2, 0, 2, -0.51, 0.00, -0.02, 0.03),            # O1
+    (1, 0, 0, 0, 0, 0.06, 0.00, 0.00, 0.00),              # No1
+    (0, 1, 2, -2, 2, -0.06, 0.00, 0.00, 0.00),            # pi1
+    (0, 0, 2, -2, 2, -1.23, -0.07, 0.06, 0.01),           # P1
+    (0, 0, 0, 0, -1, -0.22, 0.01, 0.01, 0.00),
+    (0, 0, 0, 0, 0, 12.00, -0.78, -0.67, -0.03),          # K1
+    (0, 0, 0, 0, 1, 1.73, -0.12, -0.10, 0.00),
+    (0, -1, 0, 0, 0, -0.50, -0.01, 0.03, 0.00),           # psi1
+    (0, 0, -2, 2, -2, -0.11, 0.01, 0.01, 0.00),           # phi1
+])
+_LONG_PERIOD = np.array([
+    (0, 0, 0, 0, 1, 0.47, 0.16, 0.23, 0.07),              # 18.6 years
+    (0, 0, -2, 2, -2, -0.20, -0.11, -0.12, -0.05),        # Ssa
+    (-1, 0, 0, 0, 0, -0.11, -0.09, -0.08, -0.04),         # Mm
+    (0, 0, -2, 0, -2, -0.13, -0.15, -0.11, -0.07),        # Mf
+    (0, 0, -2, 0, -1, -0.05, -0.06, -0.05, -0.03),
+])
+
+
+def _frequency_dependence(t, gmst: float, lon: float, sinphi: float, cosphi: float):
+    """Step 2 of the solid tide: up, north and east [m] at the epoch ``t`` (GPST), or only the term K1 without it."""
+    if t is None:
+        rows, turns = _DIURNAL[7:8], np.zeros(1)
+    else:
+        arguments = np.array(_fundamental_args(float(gtime.julian_centuries_tt(t))))
+        rows, turns = _DIURNAL, _DIURNAL[:, :5] @ arguments
+    angle = gmst + np.pi + lon - turns
+    si, co = np.sin(angle), np.cos(angle)
+    up = 2.0 * sinphi * cosphi * (rows[:, 5] @ si + rows[:, 6] @ co)
+    north = (cosphi ** 2 - sinphi ** 2) * (rows[:, 7] @ si + rows[:, 8] @ co)
+    east = sinphi * (rows[:, 7] @ co - rows[:, 8] @ si)
+    if t is not None:
+        angle = -_LONG_PERIOD[:, :5] @ arguments
+        si, co = np.sin(angle), np.cos(angle)
+        up += (1.5 * sinphi ** 2 - 0.5) * (_LONG_PERIOD[:, 5] @ co + _LONG_PERIOD[:, 6] @ si)
+        north += 2.0 * sinphi * cosphi * (_LONG_PERIOD[:, 7] @ co + _LONG_PERIOD[:, 8] @ si)
+    return 1e-3 * up, 1e-3 * north, 1e-3 * east
+
+
+def solid_earth_tide(xyz, sun, moon, gmst: Optional[float] = None, remove_permanent: bool = False, t=None) -> np.ndarray:
     """Solid Earth tide displacement (IERS Conventions 2010, section 7.1.1).
 
-    Implements step 1 of the conventional model in the time domain (degree 2
-    and 3 tides of Moon and Sun with latitude dependent Love and Shida
-    numbers) and the dominant frequency dependent correction of step 2 (the
-    K1 diurnal term).  The neglected terms are 1.7 mm (RMS) and at most 5 mm in
-    the height, and nearly zero in the mean of a day.
+    Step 1 in the time domain: tides of degree 2 and 3 of Moon and Sun with latitude dependent
+    Love and Shida numbers, their small part out of phase, and the additional Shida number of the diurnal and semi-diurnal band.  Step 2:
+    corrections of the single constituents for the frequency dependence of the Love numbers.
+    The test example of the IERS programme is reproduced to better than 0.1 mm.
 
     Parameters
     ----------
     xyz : station position, ECEF [m]
     sun, moon : geocentric positions of Sun and Moon, ECEF [m]
-    gmst : Greenwich mean sidereal time [rad]; needed for the K1 correction
+    gmst : Greenwich mean sidereal time [rad]; computed from ``t`` if omitted
     remove_permanent : subtract the permanent tide to obtain "mean tide"
         coordinates.  ITRF and IGS coordinates are conventional tide free,
         so the default is False.
+    t : epoch (GPST), needed for step 2.  With ``gmst`` alone only the largest term of
+        step 2 (K1) is applied; the others are 1.7 mm (RMS) and at most 5 mm in the height
     """
     xyz = np.asarray(xyz, dtype=float)
     rsta = float(np.linalg.norm(xyz))
@@ -56,10 +102,16 @@ def solid_earth_tide(xyz, sun, moon, gmst: Optional[float] = None, remove_perman
     usta = xyz / rsta
     cosphi = np.hypot(xyz[0], xyz[1]) / rsta
     sinphi = xyz[2] / rsta
+    sin2phi, cos2phi = 2.0 * sinphi * cosphi, cosphi ** 2 - sinphi ** 2
+    lon = np.arctan2(xyz[1], xyz[0])
+    sinlam, coslam = np.sin(lon), np.cos(lon)
+    unorth = np.array([-sinphi * coslam, -sinphi * sinlam, cosphi])
+    ueast = np.array([-sinlam, coslam, 0.0])
     h2 = 0.6078 - 0.0006 * (1.0 - 1.5 * cosphi * cosphi)
     l2 = 0.0847 + 0.0002 * (1.0 - 1.5 * cosphi * cosphi)
     h3, l3 = 0.292, 0.015
     dx = np.zeros(3)
+    up = north = east = 0.0
     for body, ratio in ((np.asarray(sun, dtype=float), _MASS_RATIO_SUN), (np.asarray(moon, dtype=float), _MASS_RATIO_MOON)):
         rb = float(np.linalg.norm(body))
         ub = body / rb
@@ -71,17 +123,23 @@ def solid_earth_tide(xyz, sun, moon, gmst: Optional[float] = None, remove_perman
         p3 = 2.5 * (h3 - 3.0 * l3) * sc ** 3 + 1.5 * (l3 - h3) * sc
         x3 = 1.5 * l3 * (5.0 * sc * sc - 1.0)
         dx += fac2 * (x2 * ub + p2 * usta) + fac3 * (x3 * ub + p3 * usta)
-    lon = np.arctan2(xyz[1], xyz[0])
-    if gmst is not None:
-        # step 2: K1 frequency dependence of the Love number (radial)
-        dx += -0.0253 * sinphi * cosphi * np.sin(gmst + lon) * usta
+        # sine of the declination, and cosine and sine of the hour angle times the cosine of the declination
+        z, c1, s1 = ub[2], ub[0] * coslam + ub[1] * sinlam, ub[0] * sinlam - ub[1] * coslam
+        c2, s2 = c1 * c1 - s1 * s1, 2.0 * s1 * c1
+        # part out of phase, because the mantle is not perfectly elastic (7.10, 7.11), and the Shida number l(1) (7.8, 7.9)
+        up += fac2 * (0.0025 * 1.5 * sin2phi * z * s1 + 0.0022 * 0.75 * cosphi ** 2 * s2)
+        north += fac2 * (0.0007 * (3.0 * cos2phi * z * s1 - 0.75 * sin2phi * s2) - 3.0 * sinphi * (0.0012 * sinphi * z * c1 + 0.0012 * cosphi * c2))
+        east += fac2 * (0.0007 * (3.0 * sinphi * z * c1 + 1.5 * cosphi * c2) + 3.0 * sinphi * (0.0012 * cos2phi * z * s1 - 0.0012 * sinphi * cosphi * s2))
+    if gmst is not None or t is not None:
+        extra = _frequency_dependence(t, float(gtime.gmst(t)) if gmst is None else gmst, lon, sinphi, cosphi)
+        up, north, east = up + extra[0], north + extra[1], east + extra[2]
+    dx += up * usta + north * unorth + east * ueast
     if remove_permanent:
         # permanent part of the model (IERS 2010 eq. 7.14), i.e. the vector
         # from the conventional tide-free to the mean-tide position
-        north = np.array([-sinphi * np.cos(lon), -sinphi * np.sin(lon), cosphi])
         p2 = 1.5 * sinphi * sinphi - 0.5
         dx -= (-0.1206 + 0.0001 * p2) * p2 * usta
-        dx -= (-0.0252 - 0.0001 * p2) * 2.0 * sinphi * cosphi * north
+        dx -= (-0.0252 - 0.0001 * p2) * 2.0 * sinphi * cosphi * unorth
     return dx
 
 

@@ -913,8 +913,8 @@ def relative(
         if cfg.solid_tides:
             sun, moon = sun_moon_ecef(t, 0.0)
             gmst = float(gtime.gmst(t, 0.0))
-            disp_b = tides.solid_earth_tide(xb, sun, moon, gmst)
-            disp_r = tides.solid_earth_tide(x[:3], sun, moon, gmst)
+            disp_b = tides.solid_earth_tide(xb, sun, moon, gmst, t=t)
+            disp_r = tides.solid_earth_tide(x[:3], sun, moon, gmst, t=t)
         if own_displacements:
             disp_b = disp_b + displacement(own_displacements, t, xb)
             disp_r = disp_r + displacement(own_displacements, t, x[:3])

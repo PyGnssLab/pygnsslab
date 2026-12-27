@@ -106,13 +106,23 @@ h_2 = 0.6078-0.0006\,P_2(\sin\varphi),\qquad l_2=0.0847+0.0002\,P_2(\sin\varphi)
 
 It reaches about 1.7 mm for the Moon and is negligible for the Sun.
 
-**Resonance (step 2).** The Earth has a liquid core, which can rotate about a slightly different axis than the mantle. This possible motion has a period of nearly one day in the Earth-fixed system. Tides with periods close to it excite it, and for them the Love number is different ([Mathews et al., 1997][mathews-1997]): for the largest one, the constituent $K_1$, $h_2$ is 0.52 instead of 0.61. The conventions correct this for each constituent separately. The correction for $K_1$ is by far the largest ([Kouba, 2015][kouba-2015], section 5.2.1):
+**Resonance (step 2).** The Earth has a liquid core, which can rotate about a slightly different axis than the mantle. This possible motion has a period of nearly one day in the Earth-fixed system. Tides with periods close to it excite it, and for them the Love number is different ([Mathews et al., 1997][mathews-1997]): for the largest one, the constituent $K_1$, $h_2$ is 0.52 instead of 0.61. The conventions correct this for each constituent separately, with four numbers in millimetres ([Petit and Luzum, 2010][petit-luzum-2010], table 7.3a): $R_i$ and $R_o$ for the height, in phase and out of phase with the tide, and $T_i$ and $T_o$ for the horizontal components. With the phase $\chi$ of the constituent at the place of the station the diurnal ones give
 
 ```math
-\Delta u_r = -0.0253\,\sin\varphi\cos\varphi\,\sin(\theta_G+\lambda_g)\ \text{m} \tag{12.10}
+\begin{aligned}
+\Delta u_r&=(R_i\sin\chi+R_o\cos\chi)\,\sin 2\varphi ,\\
+\Delta u_n&=(T_i\sin\chi+T_o\cos\chi)\,\cos 2\varphi ,\\
+\Delta u_e&=(T_i\cos\chi-T_o\sin\chi)\,\sin\varphi .
+\end{aligned}
 ```
 
-with the Greenwich sidereal time $\theta_G$. The maximum is 13 mm at the latitude 45°. We do not derive the resonance. The coefficient, 0.025 in [Kouba (2015)][kouba-2015], goes back to older Love numbers. Table 7.3a of the conventions ([Petit and Luzum, 2010][petit-luzum-2010]) has 12.00 mm for $K_1$, to be multiplied by $\sin2\varphi$; that is a coefficient of 0.0240 and at most 0.7 mm less. The table has ten more rows, and small parts that lag in time because the Earth is not perfectly elastic. We leave them out. In the height at 45° they are 1.7 mm (RMS) and at most 5 mm; in the mean of a whole day less than 0.1 mm remains.
+The correction for $K_1$ is by far the largest, $R_i=12.00$ mm. Its phase is $\chi=\theta_G+\lambda_g+\pi$, so
+
+```math
+\Delta u_r = -0.0240\,\sin\varphi\cos\varphi\,\sin(\theta_G+\lambda_g)\ \text{m} \tag{12.10}
+```
+
+with the Greenwich sidereal time $\theta_G$. The maximum is 12 mm at the latitude 45°. (Older texts have 0.025, for example [Kouba (2015)][kouba-2015], because they start from older Love numbers.) The next ones are the neighbour of $K_1$ that comes from the turning node of the Moon's orbit, 1.73 mm, and $P_1$ with $-1.23$ mm. Without them and the others of the table, but with $K_1$, the height at 45° is wrong by 1.7 mm (RMS) and at most 5 mm; in the mean of a whole day less than 0.1 mm remains. Three more parts are below 1 mm: five long-period constituents (table 7.3b), which do not vanish in the mean of a day, a dependence of the horizontal motion on the latitude, and a small lag in time, because the Earth is not perfectly elastic. We do not derive the resonance; the numbers come from the conventions.
 
 ## 12.5 Computing the tide of a day
 
@@ -162,7 +172,7 @@ def solid_tide(xyz, days):
         total += H * (h2 * (3 * c**2 - 1) / 2 * up + 3 * l2 * c * side)
         total += H * EARTH_RADIUS / d * (h3 * (5 * c**3 - 3 * c) / 2 * up + l3 * (7.5 * c**2 - 1.5) * side)
     lon = np.arctan2(xyz[1], xyz[0])
-    return total - 0.0253 * (up[2] * np.hypot(up[0], up[1]) * np.sin(gmst + lon))[:, None] * up
+    return total - 0.0240 * (up[2] * np.hypot(up[0], up[1]) * np.sin(gmst + lon))[:, None] * up
 
 def local(lat, lon):
     """Rows: east, north, up."""
@@ -183,15 +193,15 @@ print(f"range of the height {np.ptp(enu[:, 2]):.0f} mm, mean of the day: north {
 
 ```text
 hour    east   north      up  [mm]
-   0    -7.2   -69.8    -6.6
-   3   -36.0   -28.7  -112.9
-   6    24.0     2.1  -155.8
-   9    63.7   -36.9    34.0
-  12    -0.5   -70.8   172.5
-  15   -63.8   -34.8    24.1
-  18   -26.3     2.9  -167.9
-  21    28.5   -26.2  -136.8
-  24     4.1   -61.8   -46.2
+   0    -7.2   -69.8    -6.9
+   3   -36.0   -28.7  -113.6
+   6    24.0     2.1  -156.4
+   9    63.7   -36.9    33.8
+  12    -0.5   -70.8   172.8
+  15   -63.8   -34.8    24.7
+  18   -26.3     2.9  -167.4
+  21    28.5   -26.2  -136.6
+  24     4.1   -61.8   -46.5
 range of the height 355 mm, mean of the day: north -32 mm, up -46 mm
 ```
 
@@ -201,7 +211,7 @@ The height changes by 36 cm within hours. This day is one day after a new moon (
 
 *Displacement by the solid Earth tide at 46.9° N, 7.5° E, computed with the functions of the example. Top: height during 16 days, from new moon to full moon. Bottom: the three components on 2024-04-09.*
 
-We compare with pygnsslab, which uses the same formulas with somewhat more exact series, and with the test example that the IERS distributes with its own programme ([Petit and Luzum, 2010][petit-luzum-2010], chapter 7). That programme contains all corrections of step 2.
+We compare with pygnsslab, which uses all corrections of section 12.4 and somewhat more exact series for Sun and Moon, and with the test example that the IERS distributes with its own programme ([Petit and Luzum, 2010][petit-luzum-2010], chapter 7). That programme contains all corrections of step 2.
 
 ```python
 from pygnsslab import gtime
@@ -212,22 +222,22 @@ worst = 0
 for h, own in zip(hours, enu):
     t = np.datetime64("2024-04-09") + np.timedelta64(int(h * 3600), "s")
     s, m = sun_moon_ecef(t)
-    worst = max(worst, np.abs(1000 * frame @ solid_earth_tide(station, s, m, float(gtime.gmst(t))) - own).max())
+    worst = max(worst, np.abs(1000 * frame @ solid_earth_tide(station, s, m, t=t) - own).max())
 print(f"largest difference to pygnsslab during the day: {worst:.1f} mm")
 
 xyz = np.array([4075578.385, 931852.890, 4801570.154])                # IERS test: 2009-04-13 0 h UTC, given Sun and Moon
 s = np.array([137859926952.015, 54228127881.435, 23509422341.696])
 m = np.array([-179996231.920, -312468450.132, -169288918.592])
-result = solid_earth_tide(xyz, s, m, float(gtime.gmst(np.datetime64("2009-04-13"))))
-print("pygnsslab", np.round(1000 * result, 1), "mm; IERS programme [77.0 63.0 55.2] mm")
+result = solid_earth_tide(xyz, s, m, t=np.datetime64("2009-04-13T00:00:15"))                # GPS time was 15 s ahead of UTC
+print("pygnsslab", np.round(1000 * result, 2), "mm; IERS programme [77.00 63.04 55.17] mm")
 ```
 
 ```text
-largest difference to pygnsslab during the day: 0.5 mm
-pygnsslab [76.8 62.6 54.9] mm; IERS programme [77.0 63.0 55.2] mm
+largest difference to pygnsslab during the day: 1.6 mm
+pygnsslab [77.02 63.04 55.19] mm; IERS programme [77.00 63.04 55.17] mm
 ```
 
-The neglected terms amount to half a millimetre in this example.
+The terms that our short function leaves out, together with its simpler series for Sun and Moon, amount to at most 1.6 mm on this day. pygnsslab agrees with the programme of the IERS to 0.03 mm.
 
 ## 12.6 Where the periods come from
 
@@ -489,8 +499,8 @@ for km in (1, 10, 100, 1000):
 ```text
     1 km: largest difference east   0.03, north   0.02, up   0.08 mm
    10 km: largest difference east   0.28, north   0.17, up   0.77 mm
-  100 km: largest difference east   2.78, north   1.69, up   7.73 mm
- 1000 km: largest difference east  27.64, north  16.42, up  76.29 mm
+  100 km: largest difference east   2.78, north   1.69, up   7.74 mm
+ 1000 km: largest difference east  27.64, north  16.42, up  76.34 mm
 ```
 
 On 10 km the difference stays below 1 mm. From some tens of kilometres on, a model is necessary. Ocean loading changes faster near a coast: a station at the shore and one 100 km inland can differ by centimetres.
@@ -518,7 +528,7 @@ These effects are irregular, so that they cannot be written as a sum of known os
 
 * The tidal force is the difference of the attraction at a point and at the centre of the Earth. It decreases with $1/d^3$ and causes two bulges. The Sun's part is half of the Moon's.
 * The potential of degree 2, divided by $g$, is the equilibrium tide $\mathcal H_bP_2(\cos\zeta)$ with 0.36 m (Moon) and 0.16 m (Sun). The solid Earth follows with $h_2=0.61$ and $l_2=0.085$.
-* The displacement vector is (12.7), plus degree 3 (2 mm) and the resonance correction of $K_1$ (up to 13 mm).
+* The displacement vector is (12.7), plus degree 3 (2 mm) and the resonance correction, mainly of $K_1$ (up to 12 mm).
 * The mean of the tide is not zero. ITRF coordinates are tide free: the whole displacement, including its mean, is a correction.
 * The pole tide follows from the change of the centrifugal potential: 33 mm and 9 mm per arc second.
 * Ocean loading is a sum of eleven oscillations with amplitudes and phases from BLQ files.
@@ -549,7 +559,7 @@ These effects are irregular, so that they cannot be written as a sum of known os
 * `pygnsslab.orbits.sunmoon`: positions of Sun and Moon as in section 12.5. `pygnsslab.io.blq`: reader of the coefficients.
 * `pygnsslab.positioning.ppp` adds the three displacements to the marker coordinates at every epoch. The pole tide needs a file of Earth rotation parameters, ocean loading a BLQ file; without them the correction is skipped.
 * Relative positioning applies the difference of the solid Earth tides between the two stations.
-* Simplifications: of step 2 only the term of $K_1$; no phase lag; eleven constituents without the 18.6-year modulation. The neglected terms of the solid tide are 1.7 mm (RMS) and at most 5 mm in the height, and nearly zero in the mean of a day. Atmospheric and hydrological loading are not modelled.
+* `solid_earth_tide` contains step 1 with the parts out of phase and step 2 with the numbers of the tables 7.3a and 7.3b of the conventions. During one year, at five latitudes, it differs from an independent program (pyTMD 3.1.0) by at most 0.2 mm. Simplification of the ocean loading: eleven constituents without the 18.6-year modulation. Atmospheric and hydrological loading are not modelled.
 
 ## Further reading
 
