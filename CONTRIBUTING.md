@@ -47,4 +47,11 @@ of them are up to date:
 - [ ] **Website** ([pygnsslab.github.io](https://github.com/PyGnssLab/pygnsslab.github.io)): the overview, the limits, and the
       pages of the theory book (`tools/build_book.mjs`).
 
+## Before a release
+
+- [ ] The complete test suite, the examples of the guide (`python docs/check_guide.py`) and of the book (`python theory/check_examples.py`) run.
+- [ ] The accuracy table is computed again (`studies/accuracy_matrix`, some hours) and compared with the one of the release before
+      (`python matrix.py compare`). Every row that changed is explained in the changelog, or the change is a mistake.
+- [ ] The numbers in the README, the book and the website are those of the new table.
+
 Code, comments and documents are written in English. Numbers have a decimal point.

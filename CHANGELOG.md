@@ -6,6 +6,11 @@ change between minor versions).
 
 ## Unreleased
 
+### Added
+
+- **Accuracy table**: every engine with every constellation and signal, at rest and as if moving, on the same 24 station-days and 7 baselines
+  (`studies/accuracy_matrix`). It is made again before every release and compared with the one before.
+
 ### Changed
 
 - **Solid Earth tide after the complete model of the IERS Conventions (2010).** So far only the largest frequency-dependent correction was applied (K1, with an older

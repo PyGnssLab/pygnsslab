@@ -33,12 +33,14 @@ def test_table_and_comparison(matrix, tmp_path):
     new = matrix.collect(_raw(tmp_path / "new", {"DLF1": [3.0, 0.0, 14.0], "ALIC": [0.0, 4.0, 0.05]}))
     s = matrix._statistics(old["results"]["ppp G fixed"]["static 24 h"])
     assert s["n"] == 2 and s["rms"] == pytest.approx([3 / np.sqrt(2), 4 / np.sqrt(2), 10 / np.sqrt(2)])
-    assert "| ppp G fixed | 3.5 / 5.0 | 2.1 / 2.8 / 7.1 | 100 % | 5.0 / 12.0 | 3.0 / 4.0 / 12.0 | 90 % | 100.0 % | 1.0 % |" in matrix.table(old)
+    text = matrix.table(old)
+    assert "| ppp G fixed | 3.5 / 5.0 | 2.1 / 2.8 / 7.1 | 100 % |\n" in text
+    assert "| ppp G fixed | 5.0 / 12.0 | 3.0 / 4.0 / 12.0 | 90 % | 100.0 % | 1.0 % |\n" in text
     assert matrix.compare(old, old) == []
     (row,) = matrix.compare(old, new)
     assert (row["part"], row["better"], row["worse"]) == ("up", 0, 1)
     lost = matrix.collect(_raw(tmp_path / "lost", {"DLF1": [3.0, 0.0, 10.0], "ALIC": [0.0, 4.0, 0.0]}, failed=True))
-    assert "1 of 2 failed" in matrix.table(lost)
+    assert "1 of 2 without result" in matrix.table(lost)
     assert any(r["part"] == "failed" and r["new"] == 1 for r in matrix.compare(old, lost))
 
 

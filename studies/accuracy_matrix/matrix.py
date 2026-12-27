@@ -234,7 +234,7 @@ def run(out: Path, jobs: int, only=None, places=None) -> None:
 # table
 # ---------------------------------------------------------------------------
 
-def collect(raw: Path) -> dict:
+def collect(raw: Path, version=None) -> dict:
     """Raw results in a compact form: row and mode -> place, day and start -> values.
 
     Static: errors east, north, up [mm] and 1 if fixed.  Kinematic: RMS east, north, up [mm], share of
@@ -253,7 +253,7 @@ def collect(raw: Path) -> dict:
                 value = r["rms"] + [r["fixed"], r["epochs"], r["beyond"]]
             out.setdefault(r["cell"], {}).setdefault(r["mode"], {})[key] = value
     names = [n for n in (*CELLS, *RELATIVE_CELLS) if n in out]
-    return {"version": pygnsslab.__version__, "results": {n: {m: out[n][m] for m in MODES if m in out[n]} for n in names}}
+    return {"version": version or pygnsslab.__version__, "results": {n: {m: out[n][m] for m in MODES if m in out[n]} for n in names}}
 
 
 def _statistics(runs: dict) -> dict:
@@ -269,36 +269,37 @@ def _statistics(runs: dict) -> dict:
 
 
 def table(data: dict) -> str:
-    """The table in Markdown: median and RMS over all stations and days."""
+    """The tables in Markdown: median and RMS over all stations and days [mm]."""
     number = lambda x: f"{x:.0f}" if x >= 99.5 else f"{x:.1f}"  # noqa: E731
     lines = []
-    for title, names in (("Code", [n for n in data["results"] if n.startswith("spp")]),
-                         ("PPP", [n for n in data["results"] if n.startswith("ppp")]),
-                         ("Baselines", [n for n in data["results"] if n.startswith("relative")])):
-        if not names:
-            continue
-        modes = [m for m in MODES if any(m in data["results"][n] for n in names)]
-        head = [title]
-        for m in modes:
-            head += [f"{m}: median H / U", "RMS E / N / U"] + (["fixed"] if title != "Code" else [])
-        head += ["epochs with a position", "beyond 5 sigma"]
-        lines += ["| " + " | ".join(head) + " |", "|---" + "|---:" * (len(head) - 1) + "|"]
-        for name in names:
-            cells = [name]
+    for title, start in (("Position from the code", "spp"), ("PPP", "ppp"), ("Baselines", "relative")):
+        names = [n for n in data["results"] if n.startswith(start)]
+        for modes in (MODES[:2], MODES[2:]):
+            modes = [m for m in modes if any(m in data["results"][n] for n in names)]
+            if not modes:
+                continue
+            moving = modes[0] == MODES[2]
+            head = [title]
             for m in modes:
-                q = _statistics(data["results"][name].get(m, {}))
-                if q["n"]:
-                    failed = f" ({q['failed']} of {q['n'] + q['failed']} failed)" if q["failed"] else ""
-                    cells += [" / ".join(map(number, q["typical"])), " / ".join(map(number, q["rms"])) + failed]
-                else:
-                    cells += ["failed" if q["failed"] else "", ""]
-                if title != "Code":
-                    float_only = "float" in name or "ppp-uc" in name and "one frequency" in name
-                    cells.append("" if q.get("fixed") is None or float_only else f"{100 * q['fixed']:.0f} %")
-            q = _statistics(data["results"][name].get(MODES[2], {}))
-            cells += [f"{100 * q['epochs']:.1f} %", f"{100 * q['beyond']:.1f} %"] if q["n"] else ["", ""]
-            lines.append("| " + " | ".join(cells) + " |")
-        lines.append("")
+                head += [f"{'as if moving' if moving else m}: median H / U", "RMS E / N / U"] + (["fixed"] if start != "spp" else [])
+            head += ["epochs with a position", "beyond 5 sigma"] if moving else []
+            lines += ["| " + " | ".join(head) + " |", "|---" + "|---:" * (len(head) - 1) + "|"]
+            for name in names:
+                cells = [name]
+                for m in modes:
+                    q = _statistics(data["results"][name].get(m, {}))
+                    if q["n"]:
+                        failed = f" ({q['failed']} of {q['n'] + q['failed']} without result)" if q["failed"] else ""
+                        cells += [" / ".join(map(number, q["typical"])), " / ".join(map(number, q["rms"])) + failed]
+                    else:
+                        cells += ["no result" if q["failed"] else "", ""]
+                    if start != "spp":
+                        never = "float" in name or "ppp-uc" in name and "one frequency" in name
+                        cells.append("" if q.get("fixed") is None or never else f"{100 * q['fixed']:.0f} %")
+                if moving:
+                    cells += [f"{100 * q['epochs']:.1f} %", f"{100 * q['beyond']:.1f} %"] if q["n"] else ["", ""]
+                lines.append("| " + " | ".join(cells) + " |")
+            lines.append("")
     return "\n".join(lines)
 
 
@@ -341,6 +342,7 @@ def main(argv=None) -> None:
     a = sub.add_parser("table", help="write the table")
     a.add_argument("raw", type=Path)
     a.add_argument("--json", type=Path)
+    a.add_argument("--version", help="name of the version in the file (default: the installed one)")
     a = sub.add_parser("compare", help="what changed between two tables")
     a.add_argument("old", type=Path)
     a.add_argument("new", type=Path)
@@ -348,7 +350,7 @@ def main(argv=None) -> None:
     if args.command == "run":
         run(args.out, args.jobs, args.only, args.places)
     elif args.command == "table":
-        data = collect(args.raw)
+        data = collect(args.raw, args.version)
         if args.json:
             args.json.write_text(json.dumps(data, separators=(",", ":")).replace("},", "},\n") + "\n")
         print(table(data))
