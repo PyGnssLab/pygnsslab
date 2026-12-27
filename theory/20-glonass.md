@@ -580,7 +580,7 @@ stands still in the sky (GEO). If the orbit is inclined, the satellite follows a
 
 A satellite that stands still has two disadvantages in precise positioning. Its geometry does not change, so its ambiguity and the position separate slowly, and the multipath at the
 site is constant and does not average out. The analysis centres have the same difficulty: the geometry between the satellite and their stations hardly changes, so the orbits and clocks of
-GEO satellites are the least accurate ones. Leaving them out is often the better choice. With very few satellites in view, any satellite helps.
+GEO satellites are the least accurate ones; [Steigenberger et al. (2013)][steigenberger-2013] found several decimetres for them and one to two decimetres for IGSO satellites. Leaving them out is often the better choice. With very few satellites in view, any satellite helps.
 
 ### Code that depends on the elevation
 
@@ -813,6 +813,7 @@ fix GLONASS.
 [romero-2020]: appendix-e-bibliography.md#romero-2020
 [schaer-2018]: appendix-e-bibliography.md#schaer-2018
 [sleewaegen-2012]: appendix-e-bibliography.md#sleewaegen-2012
+[steigenberger-2013]: appendix-e-bibliography.md#steigenberger-2013
 [teunissen-2019]: appendix-e-bibliography.md#teunissen-2019
 [teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
 [wanninger-2012]: appendix-e-bibliography.md#wanninger-2012
