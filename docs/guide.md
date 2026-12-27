@@ -186,9 +186,9 @@ signals. With broadcast ephemerides the group delays of the message are applied 
 files, only in the new messages in RINEX 4 files. `spp_auto` and `pygnsslab spp` load such a file by themselves if you ask for these signals
 (`bands={"C": ("1", "5")}`); otherwise use `dl.nav(day, version=4)` or `--nav-version 4`. Without the delays a constellation is left out,
 with a message; if there is no other one, the position is computed with delays of zero, also with a message.
-Median 3D error of 144 epochs on 2026-06-15, with version 0.7.0 and now:
+Median 3D error of 144 epochs on 2026-06-15, with version 0.7.0 and since 0.8.0:
 
-| signals | KIR8, 0.7.0 | now | WTZR, 0.7.0 | now |
+| signals | KIR8, 0.7.0 | 0.8.0 | WTZR, 0.7.0 | 0.8.0 |
 |---|---:|---:|---:|---:|
 | GPS L1, L5 | 8.4 m | 1.7 m | 10.0 m | 2.4 m |
 | BeiDou B1C, B2a | 22.6 m | 1.2 m | 19.3 m | 1.6 m |
