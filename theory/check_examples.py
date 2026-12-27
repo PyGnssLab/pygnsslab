@@ -25,16 +25,17 @@ NUMBER = re.compile(r"(?<![\w.])[-+]?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?")
 
 def same(printed: str, expected: str) -> bool:
     """Whether two outputs agree: the same words, and numbers that differ by
-    not more than one unit of the last digit (processors and versions of NumPy
-    round differently)."""
-    if printed.split() == expected.split():
-        return True
-    if NUMBER.sub("#", printed).split() != NUMBER.sub("#", expected).split():
+    not more than one unit of the last decimal (processors and versions of NumPy
+    round differently); whole numbers are equal.  Spaces do not count: a zero
+    printed as ``-0.`` moves the columns of an array."""
+    words = [re.sub(r"\s+", "", NUMBER.sub("#", text)) for text in (printed, expected)]
+    if words[0] != words[1]:
         return False
     for a, b in zip(NUMBER.findall(printed), NUMBER.findall(expected)):
-        digits, _, power = b.lower().partition("e")
-        unit = 10.0 ** (int(power or 0) - len(digits.partition(".")[2]))
-        if abs(float(a) - float(b)) > max(1.01 * unit, 1e-9 * abs(float(b))):
+        (da, _, _), (db, _, power) = a.lower().partition("e"), b.lower().partition("e")
+        decimals = max(len(d.partition(".")[2]) for d in (da, db))
+        unit = 1.01 * 10.0 ** (int(power or 0) - decimals) if decimals else 0.0
+        if abs(float(a) - float(b)) > max(unit, 1e-9 * abs(float(b))):
             return False
     return True
 
