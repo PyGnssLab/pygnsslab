@@ -789,6 +789,7 @@ def relative_files(
     config: Optional[RelativeConfig] = None,
     gpt=None,
     velocity: bool = False,
+    ionex=None,
 ) -> PositionSolution:
     """Baseline solution of two observation files.
 
@@ -797,7 +798,8 @@ def relative_files(
     broadcast ones are sufficient.  ``base_position`` are the coordinates
     of the base marker that are held fixed (default: the approximate
     position of its RINEX header).  ``velocity``: also compute the velocity
-    of the rover from its Doppler observations.
+    of the rover from its Doppler observations.  ``ionex``: ionosphere maps
+    (file or loaded) for the difference of the delay between the stations.
     """
     rov, bas = _load("observations", rover), _load("observations", base)
     if _as_list(sp3):
@@ -809,7 +811,7 @@ def relative_files(
     if isinstance(gpt, (str, Path)):
         gpt = _load_gpt(gpt)
     atx = _load("antennas", antex)
-    sol = relative(rov, bas, eph, base_position, atx, config, gpt)
+    sol = relative(rov, bas, eph, base_position, atx, config, gpt, ionex=_tec_map(ionex))
     if velocity:
         _add_velocity(rov, eph, sol, sol.info.get("systems") or "G", getattr(eph, "nav", None))
     return sol
@@ -827,13 +829,15 @@ def relative_auto(
     orbits: str = "broadcast",
     troposphere: str = "vmf3",
     velocity: bool = False,
+    frequencies: int = 2,
+    ionosphere_map: Union[bool, PathLike, None] = None,
 ) -> PositionSolution:
     """Download the data of two stations and compute the baseline.
 
     Parameters
     ----------
     rover, base : station ids
-    systems, mode : shortcuts for the :class:`RelativeConfig` fields
+    systems, mode, frequencies : shortcuts for the :class:`RelativeConfig` fields
         (ignored if ``config`` is given)
     base_position : coordinates of the base that are held fixed; by default
         those of :func:`reference_position` (CODE daily solution or IGS20
@@ -841,9 +845,14 @@ def relative_auto(
     orbits : ``"broadcast"`` or ``"precise"`` (CODE final products)
     troposphere : one of :data:`TROPOSPHERE_MODELS` as in :func:`ppp_auto`
     velocity : also compute the velocity of the rover from Doppler
+    ionosphere_map : use the CODE ionosphere map (or this file) for the
+        difference of the delay between the stations; default: with one
+        frequency
     """
     dl = downloader or Downloader()
-    cfg = config or RelativeConfig(systems=systems, mode=mode)
+    cfg = config or (RelativeConfig.single if frequencies == 1 else RelativeConfig)(systems=systems, mode=mode)
+    if ionosphere_map is None:
+        ionosphere_map = cfg.frequencies == 1
     if orbits == "precise":
         files = dl.ppp_products(date, "COD", default_campaign(cfg.systems), "FIN")
         eph_args = dict(sp3=files["sp3"], clk=files.get("clk"))
@@ -862,7 +871,7 @@ def relative_auto(
         source = "reference coordinates" if base_position is not None else "RINEX header"
     sol = relative_files(
         dl.obs(rover, date), dl.obs(base, date), base_position=base_position, antex=antex, config=cfg, gpt=gpt,
-        velocity=velocity, **eph_args,
+        velocity=velocity, ionex=_tec_map(ionosphere_map or None, date, dl), **eph_args,
     )
     sol.info["orbits"] = orbits
     sol.info["base_position_source"] = source

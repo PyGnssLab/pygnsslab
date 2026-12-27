@@ -506,7 +506,10 @@ def cmd_relative(args) -> int:
     from .pipeline import reference_position, relative_auto, relative_files
     from .positioning.relative import RelativeConfig
 
-    cfg = RelativeConfig(
+    if args.systems is None:
+        args.systems = "GE" if args.frequencies == 1 else "G"
+    use_map = args.gim if args.gim is not None else args.frequencies == 1
+    cfg = (RelativeConfig.single if args.frequencies == 1 else RelativeConfig)(
         systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
         ambiguity_resolution=not args.float, glonass_ar=not args.no_glonass_ar, glonass_ifb=args.glonass_ifb,
         glonass_ifb_rate=tuple(args.glonass_ifb_rate) if args.glonass_ifb_rate else None,
@@ -533,8 +536,16 @@ def cmd_relative(args) -> int:
                 antex = None
         if base_pos is None and args.compare:
             base_pos = reference_position(bas.header.station, date, _downloader(args))
+        ionex = args.ionex
+        if use_map and not ionex:
+            from .download import DownloadError
+
+            try:
+                ionex = _downloader(args).ionex(date)
+            except DownloadError as exc:
+                print(f"no ionosphere map ({exc}); the baseline is computed without it", file=sys.stderr)
         sol = relative_files(rov, bas, nav, args.sp3, args.clk, base_pos, antex, cfg, gpt=_troposphere(args, date),
-                             velocity=args.velocity)
+                             velocity=args.velocity, ionex=ionex)
         station = sol.info.get("station")
     else:
         if not args.date:
@@ -543,11 +554,13 @@ def cmd_relative(args) -> int:
         sol = relative_auto(
             args.rover, args.base, args.date, config=cfg, downloader=_downloader(args), base_position=base_pos,
             orbits="precise" if args.precise else "broadcast", troposphere=_tropo_auto(args, args.date),
-            velocity=args.velocity,
+            velocity=args.velocity, ionosphere_map=args.ionex or use_map,
         )
         station, date = args.rover, args.date
     print(f"rover {sol.info.get('station')}   base {sol.info.get('base_station')}   constellations: {sol.info.get('systems')}"
+          f"   {'one frequency' if sol.info.get('frequencies') == 1 else 'two frequencies'}"
           f"   ionosphere {'estimated' if sol.info.get('estimate_ionosphere') else 'neglected'}"
+          f"{' after correction with the map' if sol.info.get('ionosphere_map') else ''}"
           f"   troposphere {'estimated' if sol.info.get('estimate_troposphere') else 'model'}")
     for name, g in (sol.info.get("glonass") or {}).items():
         rate = g.get("rate")
@@ -1077,8 +1090,13 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("rover", help="RINEX observation file of the rover, or a station id (with --date)")
     r.add_argument("base", help="RINEX observation file of the base station, or a station id")
     r.add_argument("--date", help="day to process when station ids are given")
-    r.add_argument("--systems", default="G", help="constellations, e.g. G, GE")
+    r.add_argument("--systems", default=None, help="constellations, e.g. G, GE (default G, with one frequency GE)")
     r.add_argument("--mode", default="static", choices=("static", "kinematic"), help="motion of the rover")
+    r.add_argument("--frequencies", type=int, default=2, choices=(1, 2),
+                   help="1: use L1 and E1 only, for receivers with one frequency (default 2)")
+    r.add_argument("--gim", action=argparse.BooleanOptionalAction, default=None,
+                   help="take the difference of the ionosphere between the stations from the CODE map (default: with one frequency)")
+    r.add_argument("--ionex", help="IONEX file to use instead of downloading one (implies --gim)")
     r.add_argument("--elevation", type=float, default=10.0, help="elevation mask [deg]")
     r.add_argument("--interval", type=float, default=None, help="decimate the observations to this interval [s]")
     align_opt(r)

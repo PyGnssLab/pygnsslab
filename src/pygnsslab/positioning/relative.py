@@ -30,6 +30,12 @@ so the solution changes gradually from the short-baseline case to an
 ionosphere-free one - also within one kinematic session in which the rover
 approaches or leaves the base - and the ambiguities need the longer to be
 fixed the longer the baseline is.
+With one frequency (:meth:`RelativeConfig.single`) the ionosphere cannot be
+separated from the distance: its difference between the stations can be taken
+from maps, and what remains is described by the same process.  Cycle slips are
+then found from the change of the phase differences between two epochs over all
+satellites.
+
 Further models: troposphere (GPT2w/VMF1 or standard atmosphere/Niell) at
 both ends, receiver antenna offsets and variations, solid Earth tides.
 
@@ -38,6 +44,7 @@ References
 * Teunissen (1995), doi:10.1007/BF00863419
 * Schaffrin and Bock (1988), doi:10.1007/BF02519222
 * Odijk and Teunissen (2008), doi:10.1007/s00190-007-0197-2
+* Odolinski and Teunissen (2017), doi:10.1007/s10291-017-0613-x
 * Rauch et al. (1965), doi:10.2514/3.3166
 
 Full entries: ``docs/references.md``.
@@ -61,7 +68,10 @@ from ..models import troposphere as tropo
 from ..models.gpt import GPT2w
 from ..models.satellite import sagnac_rotate
 from ..orbits.sunmoon import sun_moon_ecef
-from ..preprocess.cycle_slip import SlipConfig, detect_clock_jumps, detect_cycle_slips, repair_clock_jumps
+from ..preprocess.cycle_slip import (
+    SlipConfig, detect_arcs_single, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
+    time_difference_slips,
+)
 from . import glonass as glo
 from .ambiguity import ARConfig, Resolver
 from .observables import SystemSignals, select_signals
@@ -87,6 +97,9 @@ class RelativeConfig:
     #: sampling interval) if they are up to 50 ms off, see
     #: :meth:`~pygnsslab.io.rinex_obs.ObsData.align_epochs`
     align_epochs: bool = False
+    #: number of frequencies: 2, or 1 for receivers that observe L1 and E1
+    #: only (see :meth:`single` for suitable settings)
+    frequencies: int = 2
     #: band digits per constellation, overriding the default pairs
     bands: Dict[str, Sequence[str]] = field(default_factory=dict)
 
@@ -205,6 +218,17 @@ class RelativeConfig:
     max_rejections: int = 8
     min_sats: int = 4
 
+    @classmethod
+    def single(cls, **changes) -> "RelativeConfig":
+        """Settings for receivers with one frequency, or for one such receiver
+        and a base station with two.  ``changes`` are applied to these settings.
+
+        GPS and Galileo together, because the ambiguities are found much later
+        with GPS alone.  The assumed size of the ionospheric delay is
+        what remains if ionosphere maps are used (``ionex`` of :func:`relative`)."""
+        settings = dict(frequencies=1, systems="GE", iono_sigma_ppm=1.5)
+        return cls(**{**settings, **changes})
+
 
 class _Pair:
     """Common observables of the two receivers for one constellation."""
@@ -216,13 +240,13 @@ class _Pair:
         self.bas = bas
         self.sats = rov.sats
         self.bands = rov.bands
-        self.freq = rov.freq                       # (n_sats, 2)
+        self.freq = rov.freq                       # (n_sats, n_bands)
         self.lam = C / rov.freq
         self.slip = None
         self.usable = None
         self.freq_codes = tuple(f"{system}{int(b):02d}" for b in rov.bands)
-        self.pco_rov = np.zeros((2, 3))            # receiver PCO per frequency (E, N, U)
-        self.pco_bas = np.zeros((2, 3))
+        self.pco_rov = np.zeros((len(rov.bands), 3))            # receiver PCO per frequency (E, N, U)
+        self.pco_bas = np.zeros((len(rov.bands), 3))
 
     @property
     def n_sats(self) -> int:
@@ -236,15 +260,16 @@ def _subset(sig: SystemSignals, keep: np.ndarray) -> SystemSignals:
     )
 
 
-def _common_signals(rover: ObsData, base: ObsData, system: str, bands, ephemeris) -> Optional[tuple]:
-    """Signals of one constellation on a band pair both receivers track."""
+def _common_signals(rover: ObsData, base: ObsData, system: str, bands, ephemeris, nb: int = 2) -> Optional[tuple]:
+    """Signals of one constellation on ``nb`` bands both receivers track."""
     trials = [tuple(bands)] if bands else [tuple(p) for p in DEFAULT_BAND_PAIRS.get(system, [])]
+    trials = list(dict.fromkeys(p[:nb] for p in trials))
     # GLONASS channel numbers: the headers may list only some satellites
     channels = glo.channel_table(rover.header, base.header, ephemeris) if system == "R" else None
     for pair in trials:
         a = select_signals(rover, system, pair, require_phase=True, glonass_channels=channels)
         b = select_signals(base, system, pair, require_phase=True, glonass_channels=channels)
-        if a is None or b is None or len(a.bands) < 2 or len(b.bands) < 2:
+        if a is None or b is None or len(a.bands) < nb or len(b.bands) < nb:
             continue
         common = np.array([s for s in a.sats if s in set(b.sats) and ephemeris.has(str(s))])
         if common.size == 0:
@@ -328,14 +353,15 @@ def relative(
     config: Optional[RelativeConfig] = None,
     gpt: Optional[GPT2w] = None,
     initial_position: Optional[np.ndarray] = None,
+    ionex=None,
 ) -> PositionSolution:
     """Position of a rover relative to a base station.
 
     Parameters
     ----------
-    rover, base : observation data (dual-frequency code and phase) with
-        common epochs; a warning tells if their times do not match (see
-        ``config.align_epochs``)
+    rover, base : observation data (code and phase on two frequencies, or on
+        one with :meth:`RelativeConfig.single`) with common epochs; a warning
+        tells if their times do not match (see ``config.align_epochs``)
     ephemeris : broadcast or precise ephemeris
         (:class:`~pygnsslab.orbits.broadcast.BroadcastEphemeris` or
         :class:`~pygnsslab.orbits.precise.PreciseEphemeris`)
@@ -349,6 +375,9 @@ def relative(
         and Niell mapping
     initial_position : a priori rover position (default: single point
         positioning)
+    ionex : ionosphere maps (:class:`~pygnsslab.io.ionex.Ionex` or an object
+        with the same ``slant_delay``).  The difference of the delay between
+        the stations is taken from them, and only what remains is estimated
 
     Returns
     -------
@@ -360,6 +389,11 @@ def relative(
     cfg = config or RelativeConfig()
     if cfg.mode not in ("static", "kinematic"):
         raise ValueError("mode must be 'static' or 'kinematic'")
+    if cfg.frequencies not in (1, 2):
+        raise ValueError("frequencies must be 1 or 2")
+    nb = cfg.frequencies
+    single = nb == 1
+    all_bands = tuple(range(nb))
     if cfg.align_epochs:
         channels = glo.channel_table(rover.header, base.header, ephemeris) if "R" in cfg.systems else None
         rover, base = (o.align_epochs(glonass_channels=channels) for o in (rover, base))
@@ -387,7 +421,7 @@ def relative(
     pairs: List[_Pair] = []
     offset = 0
     for system in cfg.systems:
-        sig = _common_signals(rover, base, system, cfg.bands.get(system), ephemeris)
+        sig = _common_signals(rover, base, system, cfg.bands.get(system), ephemeris, nb)
         if sig is None:
             continue
         pairs.append(_Pair(system, sig[0], sig[1], offset))
@@ -399,6 +433,11 @@ def relative(
         for p in pairs
     }
     if not pairs:
+        if not single:
+            one = [s for s in cfg.systems if _common_signals(rover, base, s, cfg.bands.get(s), ephemeris, 1)]
+            if one:
+                warnings.warn("rover and base have only one frequency in common; RelativeConfig.single() or "
+                              "--frequencies 1 computes the baseline with it", stacklevel=2)
         return sol
     n_jumps = 0
     if cfg.repair_clock_jumps:
@@ -414,8 +453,12 @@ def relative(
                     getattr(p, which).phase = repair_clock_jumps(getattr(p, which).phase, jumps)
     sol.info["clock_jumps"] = n_jumps
     for p in pairs:
-        s1, u1 = detect_cycle_slips(common, p.rov.code, p.rov.phase, p.rov.lli, p.freq, cfg.slip)
-        s2, u2 = detect_cycle_slips(common, p.bas.code, p.bas.phase, p.bas.lli, p.freq, cfg.slip)
+        if single:                                # small slips are found in the loop over the epochs
+            (s1, u1), (s2, u2) = (detect_arcs_single(common, o.code[:, :, 0], o.phase[:, :, 0], o.lli[:, :, 0], cfg.slip)
+                                  for o in (p.rov, p.bas))
+        else:
+            s1, u1 = detect_cycle_slips(common, p.rov.code, p.rov.phase, p.rov.lli, p.freq, cfg.slip)
+            s2, u2 = detect_cycle_slips(common, p.bas.code, p.bas.phase, p.bas.lli, p.freq, cfg.slip)
         p.slip, p.usable = s1 | s2, u1 & u2
     all_sats = np.concatenate([p.sats for p in pairs])
     sol.info["satellites"] = all_sats
@@ -432,7 +475,7 @@ def relative(
     for p in pairs:
         for st, pco in ((st_rov, p.pco_rov), (st_bas, p.pco_bas)):
             if st.antenna is not None:
-                for f in (0, 1):
+                for f in all_bands:
                     neu = st.antenna.pco(p.freq_codes[f])
                     pco[f] = (neu[1], neu[0], neu[2])
     if base_position is not None and np.linalg.norm(base_position) > 1e6:
@@ -477,28 +520,29 @@ def relative(
     # ---- state vector -------------------------------------------------------
     nsys = len(pairs)
     i_clk = 3                                     # one clock per constellation and frequency
-    i_zwd = 3 + 2 * nsys
+    i_zwd = 3 + nb * nsys
     i_ion = i_zwd + (1 if est_zwd else 0)         # ionospheric delay of satellite g: i_ion + g
     n_fixed = i_ion + (n_sat_total if est_ion else 0)
-    n_state = n_fixed + 2 * n_sat_total           # ambiguity of satellite g, band b: n_fixed + 2 g + b
+    n_state = n_fixed + nb * n_sat_total          # ambiguity of satellite g, band b: n_fixed + nb g + b
     ion_init = np.zeros(n_sat_total, dtype=bool)
-    # effect of the delay on the two frequencies (code +, phase -)
-    mu = np.concatenate([np.stack([np.ones(pr.n_sats), (pr.freq[:, 0] / pr.freq[:, 1]) ** 2], axis=1) for pr in pairs])
+    # effect of the delay on the frequencies (code +, phase -)
+    mu = np.concatenate([np.stack([(pr.freq[:, 0] / pr.freq[:, b]) ** 2 if b else np.ones(pr.n_sats) for b in all_bands], axis=1)
+                         for pr in pairs])
     x = np.zeros(n_state)
     p = np.zeros((n_state, n_state))
     x[:3] = x0
     p[0, 0] = p[1, 1] = p[2, 2] = cfg.position_sigma ** 2
     if est_zwd:
         p[i_zwd, i_zwd] = cfg.zwd_sigma ** 2
-    amb_init = np.zeros(2 * n_sat_total, dtype=bool)
+    amb_init = np.zeros(nb * n_sat_total, dtype=bool)
     pending = np.ones(n_sat_total, dtype=bool)
-    arc = np.zeros(2 * n_sat_total, dtype=np.int64)
+    arc = np.zeros(nb * n_sat_total, dtype=np.int64)
     # groups of ambiguities with common receiver biases, and their wavelengths
-    amb_group = np.full(2 * n_sat_total, -1)
-    amb_lam = np.zeros(2 * n_sat_total)
+    amb_group = np.full(nb * n_sat_total, -1)
+    amb_lam = np.zeros(nb * n_sat_total)
     # GLONASS: channel number (NaN for the CDMA systems) and datum integer
-    amb_k = np.full(2 * n_sat_total, np.nan)
-    amb_n0 = np.zeros(2 * n_sat_total)
+    amb_k = np.full(nb * n_sat_total, np.nan)
+    amb_n0 = np.zeros(nb * n_sat_total)
     group_names: List[str] = []
     fdma_groups: Dict[int, dict] = {}              # group -> band, signals, wavelength
     if cfg.glonass_ifb not in glo.IFB_MODES:
@@ -509,7 +553,7 @@ def relative(
             fdma = [glo.is_fdma(pr.system, b_) for b_ in pr.bands]
             if pr.system == "R" and (not cfg.glonass_ar or not all(fdma)):
                 continue
-            for b in (0, 1):
+            for b in all_bands:
                 # receiver biases cancel between two satellites if both
                 # receivers track them with the same pair of signals
                 key = (b, str(pr.rov.phase_names[j, b]), str(pr.bas.phase_names[j, b]))
@@ -520,10 +564,10 @@ def relative(
                     group_names.append(f"{pr.system}:{key[1]}" + ("" if key[1] == key[2] else f"-{key[2]}"))
                     if fdma[b]:
                         fdma_groups[keys[key]] = {"band": pr.bands[b], "rover": key[1], "base": key[2]}
-                amb_group[2 * (pr.offset + j) + b] = keys[key]
-                amb_lam[2 * (pr.offset + j) + b] = pr.lam[j, b]
+                amb_group[nb * (pr.offset + j) + b] = keys[key]
+                amb_lam[nb * (pr.offset + j) + b] = pr.lam[j, b]
                 if fdma[b]:
-                    amb_k[2 * (pr.offset + j) + b] = glo.channel_numbers(pr.freq[j, b], pr.bands[b])
+                    amb_k[nb * (pr.offset + j) + b] = glo.channel_numbers(pr.freq[j, b], pr.bands[b])
     is_fdma = np.isfinite(amb_k)
     # inter-frequency bias rate of each GLONASS group: known from the start
     # (given, header, zero) or estimated (calibrator)
@@ -624,9 +668,9 @@ def relative(
     n_glo_fixed = np.zeros(n_ep, dtype=bool)          # GLONASS part of the fixed solution
     n_glo_rejected = 0                                # joint solutions that disagreed with the CDMA one
     if cfg.record_ambiguities:
-        rec_omc = np.full((n_ep, n_sat_total, 2), np.nan)
-        rec_amb = np.full((n_ep, n_sat_total, 2), np.nan)
-        rec_arc = np.full((n_ep, n_sat_total, 2), -1, dtype=np.int64)
+        rec_omc = np.full((n_ep, n_sat_total, nb), np.nan)
+        rec_amb = np.full((n_ep, n_sat_total, nb), np.nan)
+        rec_arc = np.full((n_ep, n_sat_total, nb), -1, dtype=np.int64)
     fix_last: Optional[tuple] = None
     n_reject = n_reset = 0
     el_mask = np.radians(cfg.elevation_mask)
@@ -636,8 +680,8 @@ def relative(
     def start_arc(xs, ps, gi: int, values, age_ok: bool):
         """New ambiguities of satellite ``gi``; the old ones are kept as
         constants in static mode."""
-        for b in (0, 1):
-            slot = 2 * gi + b
+        for b in all_bands:
+            slot = nb * gi + b
             if keep_arcs and amb_init[slot] and age_ok and amb_group[slot] >= 0 and len(done_slot) < cfg.ar.max_finished_arcs:
                 xs, ps = _append_copy(xs, ps, n_fixed + slot)
                 done_slot.append(slot)
@@ -653,17 +697,27 @@ def relative(
         return xs, ps
 
     first_of_arc = np.zeros(n_sat_total, dtype=np.int64)
+    if single:
+        # phase differences (reduced) of the last epoch, with its position and directions, and
+        # the running variance of their changes: detection of small cycle slips
+        td_prev, td_var = np.full(n_sat_total, np.nan), np.zeros(n_sat_total)
+        td_pos, td_dir = np.zeros((n_sat_total, 3)), np.zeros((n_sat_total, 3))
+        slip_gap, n_slips = effective_max_gap(common, cfg.slip), 0
     smoothing = cfg.smoothing and cfg.mode == "kinematic"
     store, store_bytes = [], 0.0
     reset_now: set = set()                       # states set up anew at this epoch
     ion_phi = 1.0
     common_ns = common.astype("datetime64[ns]").astype(np.int64)
 
+    def ambiguity_slots(g) -> np.ndarray:
+        """Numbers of the ambiguities of the satellites ``g``."""
+        return (nb * np.asarray(g)[:, None] + np.arange(nb)).ravel()
+
     def resolve_epoch(k, x, p, used, arc, n0, resolver, resolver_all, learn: bool):
         """Fixed solution of one epoch from the ambiguities of the satellites
         tracked at it (in static mode all arcs are fixed together at the end)."""
         nonlocal n_glo_rejected
-        slots = np.sort(np.concatenate([2 * used, 2 * used + 1]))
+        slots = np.sort(ambiguity_slots(used))
         slots = slots[amb_group[slots] >= 0]
         res = None
         cdma = slots[~is_fdma[slots]]
@@ -707,7 +761,7 @@ def relative(
             ok = (np.abs(d - np.round(d)) < 1e-3) & (np.abs(dfl - np.round(d)) < 0.35)
             for sl, good_ in zip(m, ok):
                 if good_:
-                    rec_amb[k, sl // 2, sl % 2] = x_fix[n_fixed + sl]
+                    rec_amb[k, sl // nb, sl % nb] = x_fix[n_fixed + sl]
 
     for k in range(n_ep):
         t = common[k]
@@ -728,11 +782,11 @@ def relative(
         loc = g_idx - np.array([pairs[i].offset for i in isys_a])
         sats = all_sats[g_idx].tolist()
         n = g_idx.size
-        code_r = np.empty((n, 2))
-        code_b = np.empty((n, 2))
-        phase_r = np.empty((n, 2))
-        phase_b = np.empty((n, 2))
-        lam = np.empty((n, 2))
+        code_r = np.empty((n, nb))
+        code_b = np.empty((n, nb))
+        phase_r = np.empty((n, nb))
+        phase_b = np.empty((n, nb))
+        lam = np.empty((n, nb))
         for isys, pr in enumerate(pairs):
             m = isys_a == isys
             if m.any():
@@ -782,6 +836,8 @@ def relative(
             disp_r = disp_r + displacement(own_displacements, t, x[:3])
         rho_b, e_b, az_b, el_b, llh_b = st_bas.geometry(xb, spos_b, disp_b)
 
+        ion_map = np.zeros(n)                      # difference of the delays of the map, first frequency
+
         def rover_model(xm):
             """Computed between-receiver differences per band (without clocks)."""
             rho_r, e_r, az_r, el_r, llh_r = st_rov.geometry(xm, spos_r, disp_r)
@@ -791,7 +847,12 @@ def relative(
                 tr, mw = _troposphere(gpt, t, llh_r, el_r, az_r)
                 tb, _ = _troposphere(gpt, t, llh_b, el_b, az_b)
                 base_part = base_part + tr - tb
-            model = np.repeat(base_part[:, None], 2, axis=1)
+            if ionex is not None:
+                q = np.where(good)[0]              # not for satellites without orbit
+                f1 = C / lam[q, 0]
+                ion_map[q] = (ionex.slant_delay(t, llh_r[0], llh_r[1], az_r[q], el_r[q], f1)
+                              - ionex.slant_delay(t, llh_b[0], llh_b[1], az_b[q], el_b[q], f1))
+            model = np.repeat(base_part[:, None], nb, axis=1)
             for isys, pr in enumerate(pairs):
                 m = isys_a == isys
                 if not m.any():
@@ -800,7 +861,7 @@ def relative(
                     if st.antenna is None:
                         continue
                     e_enu = np.stack([np.cos(el_[m]) * np.sin(az_[m]), np.cos(el_[m]) * np.cos(az_[m]), np.sin(el_[m])], axis=1)
-                    for f in (0, 1):
+                    for f in all_bands:
                         corr = -e_enu @ pco[f] + st.antenna.pcv(pr.freq_codes[f], np.pi / 2.0 - el_[m], az_[m])
                         model[m, f] += sign * corr
             return model, e_r, az_r, el_r, mw
@@ -831,6 +892,9 @@ def relative(
             """Observed minus computed differences of code and phase."""
             if est_zwd:
                 model = model + (mw * x[i_zwd])[:, None]
+            if ionex is not None:
+                ion = mu[g_idx] * (ion_map + (x[i_ion + g_idx] if est_ion else 0.0))[:, None]
+                return dcode - model - ion, dphase - model + ion
             if est_ion:
                 ion = mu[g_idx] * x[i_ion + g_idx][:, None]
                 return dcode - model - ion, dphase - model + ion
@@ -840,7 +904,7 @@ def relative(
         present = np.unique(isys_a[idx])
 
         def clocks(pc):
-            out = np.zeros((nsys, 2))
+            out = np.zeros((nsys, nb))
             for i in present:
                 m = idx[isys_a[idx] == i]
                 out[i] = np.median(pc[m], axis=0)
@@ -872,16 +936,39 @@ def relative(
                 pc, pl = prefit(model)
                 clk = clocks(pc)
         for i in present:
-            for b in (0, 1):
-                _reset(x, p, i_clk + 2 * i + b, clk[i, b], cfg.clock_sigma ** 2)
-                reset_now.add(int(i_clk + 2 * i + b))
+            for b in all_bands:
+                _reset(x, p, i_clk + nb * i + b, clk[i, b], cfg.clock_sigma ** 2)
+                reset_now.add(int(i_clk + nb * i + b))
         clk_all = clk[isys_a]
+
+        if single:
+            # small cycle slips: change of the phase differences since the last epoch, the last epoch
+            # referred to the position of this one.  Estimated values of the atmosphere must not
+            # enter, because they jump when the filter learns
+            now = (dphase - model)[:, 0] + ion_map
+            here = x[:3].copy()
+            before = td_prev[g_idx] + np.einsum("ij,ij->i", td_dir[g_idx], here - td_pos[g_idx])
+            since = (common_ns[k] - common_ns[np.maximum(last_epoch[g_idx], 0)]) / 1e9
+            both = use & ~pending[g_idx] & (last_epoch[g_idx] >= 0) & (since <= slip_gap) & np.isfinite(before)
+            if both.sum() >= (5 if cfg.mode == "kinematic" else 3):
+                q = np.where(both)[0]
+                gq = g_idx[q]
+                limit = cfg.slip.single_threshold + cfg.slip.single_rate * float(since[q].max())
+                jumped, misfit = time_difference_slips(now[q] - before[q], e[q],
+                                                       np.maximum(limit, cfg.slip.single_sigma * np.sqrt(td_var[gq])),
+                                                       cfg.mode == "kinematic")
+                pending[gq[jumped]] = True
+                n_slips += int(jumped.sum())
+                # the scatter also learns from the jumps, but slowly
+                seen = np.where(jumped, np.minimum(np.abs(misfit), 2.0 * limit), misfit)
+                td_var[gq] += 0.1 * (seen ** 2 - td_var[gq])
+            td_prev[g_idx[use]], td_pos[g_idx[use]], td_dir[g_idx[use]] = now[use], here, e[use]
 
         # new ambiguities
         pre_phase = pl - clk_all
         for ii in idx:
             gi = g_idx[ii]
-            if pending[gi] or not amb_init[2 * gi]:
+            if pending[gi] or not amb_init[nb * gi]:
                 long_enough = k - first_of_arc[gi] >= 2 and last_epoch[gi] >= 0
                 x, p = start_arc(x, p, gi, pre_phase[ii], long_enough)
                 pending[gi] = False
@@ -890,13 +977,13 @@ def relative(
         # ---- measurement update with outlier rejection ----------------------
         x_pred, p_pred = x.copy(), p.copy()
         m_sat = idx.size
-        use_code = np.ones((m_sat, 2), dtype=bool)
+        use_code = np.ones((m_sat, nb), dtype=bool)
         updated = False
         for attempt in range(cfg.max_rejections + 1):
             x, p = x_pred.copy(), p_pred.copy()
             ns = x.size
             rc_i, rc_b = np.where(use_code)
-            rp_i, rp_b = np.where(np.ones((m_sat, 2), dtype=bool))
+            rp_i, rp_b = np.where(np.ones((m_sat, nb), dtype=bool))
             nc, npb = rc_i.size, rp_i.size
             h = np.zeros((nc + npb, ns))
             z = np.empty(nc + npb)
@@ -904,15 +991,15 @@ def relative(
             rows = np.concatenate([idx[rc_i], idx[rp_i]])
             bands = np.concatenate([rc_b, rp_b])
             h[:, 0:3] = -e[rows]
-            h[np.arange(nc + npb), i_clk + 2 * isys_a[rows] + bands] = 1.0
+            h[np.arange(nc + npb), i_clk + nb * isys_a[rows] + bands] = 1.0
             if est_zwd:
                 h[:, i_zwd] = mw[rows]
             if est_ion:
                 sign = np.concatenate([np.ones(nc), -np.ones(npb)])
                 h[np.arange(nc + npb), i_ion + g_idx[rows]] = sign * mu[g_idx[rows], bands]
-            amb_cols = n_fixed + 2 * g_idx[idx[rp_i]] + rp_b
+            amb_cols = n_fixed + nb * g_idx[idx[rp_i]] + rp_b
             h[np.arange(nc, nc + npb), amb_cols] = 1.0
-            ck = x[i_clk + 2 * isys_a[rows] + bands]
+            ck = x[i_clk + nb * isys_a[rows] + bands]
             z[:nc] = pc[idx[rc_i], rc_b] - ck[:nc]
             z[nc:] = pl[idx[rp_i], rp_b] - ck[nc:] - x[amb_cols]
             r[:nc] = code_sig[idx[rc_i]] ** 2
@@ -967,8 +1054,8 @@ def relative(
         azim[k, used] = az[idx]
         if cfg.record_ambiguities:
             rec_omc[k, used] = omc_now[idx]
-            rec_arc[k, used, 0] = arc[2 * used]
-            rec_arc[k, used, 1] = arc[2 * used + 1]
+            for b in all_bands:
+                rec_arc[k, used, b] = arc[nb * used + b]
         try:
             hh = np.hstack([-e[idx], np.ones((idx.size, 1))])
             sol.pdop[k] = float(np.sqrt(np.trace(np.linalg.inv(hh.T @ hh)[:3, :3])))
@@ -979,7 +1066,7 @@ def relative(
             recent = np.where((last_epoch >= 0) & (common_ns[k] - common_ns[np.maximum(last_epoch, 0)] <= 600e9))[0]
             act = np.concatenate([np.arange(i_ion) if est_ion else np.arange(n_fixed),
                                   i_ion + recent if est_ion else np.zeros(0, dtype=int),
-                                  n_fixed + 2 * recent, n_fixed + 2 * recent + 1])
+                                  n_fixed + ambiguity_slots(recent)])
             act = np.unique(act)
             carried = np.array([int(i) not in reset_now for i in act])
             decay = np.where((act >= i_ion) & (act < n_fixed), ion_phi, 1.0)     # transition since the epoch before
@@ -1044,8 +1131,12 @@ def relative(
     sol.info["estimate_troposphere"] = bool(est_zwd)
     sol.info["troposphere"] = tropo.model_name(gpt) if cfg.troposphere else "off"
     sol.info["estimate_ionosphere"] = bool(est_ion)
+    sol.info["ionosphere_map"] = ionex is not None
     sol.info["rejected_observations"] = n_reject
     sol.info["ambiguity_resets"] = n_reset
+    sol.info["frequencies"] = nb
+    if single:
+        sol.info["cycle_slips"] = n_slips
     sol.info["a_priori"] = x0
     sol.residuals = {"satellites": all_sats, "code": res_code, "phase": res_phase, "elevation": elev, "azimuth": azim}
     if ar_on:
@@ -1106,10 +1197,10 @@ def _consistent(res_all, res, limit: float) -> bool:
 
 def _code_step(xr, v, e, idx, code_sig):
     """One weighted least-squares step of the rover position on the code
-    differences (both frequencies) reduced by the clocks."""
-    h = -np.repeat(e[idx], 2, axis=0)
+    differences (all frequencies) reduced by the clocks."""
+    h = -np.repeat(e[idx], v.shape[1], axis=0)
     y = v[idx].reshape(-1)
-    w = np.repeat(1.0 / code_sig[idx] ** 2, 2)
+    w = np.repeat(1.0 / code_sig[idx] ** 2, v.shape[1])
     try:
         dx = np.linalg.solve((h * w[:, None]).T @ h, (h * w[:, None]).T @ y)
     except np.linalg.LinAlgError:

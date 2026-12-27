@@ -789,7 +789,102 @@ of two different antennas, in the height. When two receivers were connected to t
 The formal standard deviations of static baselines are too small. In a network of 30 baselines of four hours each they had to be multiplied
 by 2.7 to agree with the real differences. [Chapter 22](22-network-adjustment.md) shows how to find such a factor.
 
-## 18.14 Common mistakes
+## 18.14 Receivers with one frequency
+
+Simple receivers observe L1 and E1 only. Everything in this chapter remains valid, but three things are lost with the second frequency: the
+second integer for the same distance, the combination that shows cycle slips, and the possibility to measure the ionosphere.
+
+**The integers.** Section 18.6 gave a success rate of 10 % for one epoch with eight satellites. Two things help. During $m$ epochs the
+ambiguities stay the same, so the noise of the code that they inherit falls to $\sigma_P/\sqrt m$, even if the rover moves. (Reflections
+last for minutes, so $m$ counts the independent epochs, not all.) And a second constellation doubles the number of observations, but not that
+of the coordinates. We calculate both. For the second constellation we turn the first one by 22°.
+
+```python
+def one_frequency(constellations=1, epochs=1, sigma_i=0.0, bands=1):
+    """Success rate, and formal precision [mm] of an epoch with known integers."""
+    blocks, weights, n_amb = [], [], 7 * bands * constellations
+    m = np.concatenate([mu[:bands], -mu[:bands]])                                # code +, phase -
+    for g in range(constellations):                                              # each has its own reference satellite
+        turn = np.radians(22.0 * g)
+        ug = u @ np.array([[np.cos(turn), -np.sin(turn), 0], [np.sin(turn), np.cos(turn), 0], [0, 0, 1]])
+        amb = np.zeros((7 * bands, n_amb))
+        amb[:, 7 * bands * g:7 * bands * (g + 1)] = np.kron(np.diag(lam[:bands]), np.eye(7))
+        blocks.append(np.hstack([np.vstack([-D @ ug] * 2 * bands), np.vstack([np.zeros_like(amb), amb])]))
+        noise = np.diag([s_code ** 2 / epochs] * bands + [s_phase ** 2 / epochs] * bands)
+        weights.append(np.linalg.inv(np.kron(noise, D @ np.diag(var) @ D.T) + sigma_i ** 2 * np.kron(np.outer(m, m), D @ D.T)))
+    Q = np.linalg.inv(sum(A.T @ W @ A for A, W in zip(blocks, weights)))
+    fixed = Q[:3, :3] - Q[:3, 3:] @ np.linalg.solve(Q[3:, 3:], Q[3:, :3])
+    return bootstrap_success_rate(Q[3:, 3:]), 1000 * np.sqrt(np.diag(fixed))
+
+
+print("success rate        epochs:     1      4     16     64")
+for text, constellations in (("8 satellites ", 1), ("16 satellites", 2)):
+    print(f"{text}                ", " ".join(f"{one_frequency(constellations, m)[0]:6.3f}" for m in (1, 4, 16, 64)))
+```
+
+```text
+success rate        epochs:     1      4     16     64
+8 satellites                   0.102  0.759  0.999  1.000
+16 satellites                  0.956  1.000  1.000  1.000
+```
+
+With eight satellites it takes some ten independent epochs, with sixteen a few. This is why one frequency needs a second constellation more
+than anything else. With two constellations, a simple receiver comes close to one with two frequencies and GPS alone (Odolinski and Teunissen,
+2017, for GPS and BeiDou).
+
+**The ionosphere.** With two frequencies the constraint $\sigma_I=kb$ was a help that is not needed in the end: for long baselines the
+fixed solution becomes the ionosphere-free one (18.14). With one frequency nothing in the data separates the delay from the distance.
+Known integers give $L_1=g-I$, and the constraint is all we know of $I$:
+
+```math
+\sigma_g^2=\sigma_L^2+\sigma_I^2=\sigma_L^2+(k\,b)^2 . \tag{18.21}
+```
+
+Compare this with (18.13). There the precision has a limit, here it does not.
+
+```python
+print("sigma_I [mm]   one frequency: success, E N U [mm]       two frequencies: E N U [mm]")
+for sigma_i in (0.0, 0.003, 0.01, 0.03, 0.1):
+    (rate, one), (_, two) = one_frequency(2, 16, sigma_i), one_frequency(2, 16, sigma_i, bands=2)
+    print(f"{1000 * sigma_i:9.0f} {rate:18.3f}   {one[0]:5.1f} {one[1]:5.1f} {one[2]:5.1f} {two[0]:19.1f} {two[1]:5.1f} {two[2]:5.1f}")
+```
+
+```text
+sigma_I [mm]   one frequency: success, E N U [mm]       two frequencies: E N U [mm]
+        0              1.000     1.3   1.1   2.6                 0.9   0.8   1.8
+        3              1.000     2.1   1.8   4.2                 2.0   1.8   4.0
+       10              0.998     4.9   4.7  10.4                 3.3   2.8   6.7
+       30              0.276    13.7  13.4  29.1                 3.8   3.1   7.5
+      100              0.000    37.8  34.8  78.3                 3.9   3.1   7.6
+```
+
+**So with one frequency "fixed" says nothing about the ionosphere.** The integers can be right, and the position is wrong by
+centimetres. And there is a systematic part. Section 18.4 showed that even a uniform ionosphere shortens the baseline by 0.05 to 0.06 ppm for each
+TECU, 2 cm over 10 km on a day with 40 TECU. A model that expects delays around zero cannot know this. A global map can: it does not contain the
+small waves, but the electron content and its slope over hundreds of kilometres. If its difference between the two stations is subtracted, the uniform part
+disappears, and the constraint can be made tighter, because it has to describe the rest only.
+
+**Cycle slips.** The change of the phases between two epochs replaces the missing combination: without a slip the changes of all
+satellites agree with one change of the clock and, if the rover moves, of three coordinates ([chapter 14](14-data-quality.md)). For
+a baseline the test is applied to the single differences between the receivers. That makes it sharper than for a single receiver, since the
+changes of the ionosphere and of the satellite clocks cancel.
+
+**Measured with pygnsslab.** 15 pairs of permanent stations, 224 sessions of two hours that start without any information, L1 and E1 only,
+delays from the global map, $k$ = 1.5 mm/km for the rest:
+
+| length | static: fixed after 5 / 10 / 20 / 60 min [%] | static, after 2 hours, RMS east / north / up [mm] | as if moving, RMS of the fixed epochs [mm] |
+|---|---:|---:|---:|
+| up to 3 km | 94 / 96 / 99 / 100 | 2 / 7 / 8 | 3 / 8 / 11 |
+| 3 to 10 km | 34 / 88 / 100 / 100 | 4 / 5 / 11 | 6 / 7 / 17 |
+| 11 km | 0 / 25 / 100 / 100 | 5 / 4 / 15 | 9 / 9 / 26 |
+| 19 to 24 km | 0 / 0 / 0 / 80 | 52 / 30 / 81 | 13 / 24 / 48 |
+
+Up to ten kilometres one frequency is enough, if one can wait some minutes. (With two frequencies the static sessions end at 2 / 2 / 7 mm for 3 to 10 km and at
+4 / 7 / 19 mm in the last line.) In the last line the sessions are fixed as well, but one in ten is
+more than 3 cm off, at the island of Guam near the magnetic equator by decimetres. That is (18.21). Without the map the
+error in east of a baseline of 22 km was 35 instead of 13 mm, about 1.5 ppm of its length.
+
+## 18.15 Common mistakes
 
 * **A wrong or approximate position of the base.** The rover inherits the error completely, and the solution still says "fixed".
 * **Different reference frames.** If the base has coordinates in the national system ETRS89, the rover gets them too, although the broadcast
@@ -798,6 +893,7 @@ by 2.7 to agree with the real differences. [Chapter 22](22-network-adjustment.md
 * **Mixing signals.** Differences between satellites that are tracked with different signals contain receiver biases.
 * **Antenna type or height missing.** The result is a precise position of the wrong point.
 * **Neglecting the ionosphere because the solution is fixed.** The integers can be right and the baseline still too short by 1 to 2 ppm.
+* **Trusting a fixed solution of a long baseline with one frequency.** Its integers can be right and its position centimetres off.
 * **Longer is not only less accurate.** Up to some tens of kilometres it mainly takes longer.
 * **Calling an epoch good because it is "fixed".** Look at the number of satellites and the standard deviation too.
 
@@ -815,6 +911,8 @@ by 2.7 to agree with the real differences. [Chapter 22](22-network-adjustment.md
   epoch.
 * The weighted ionosphere, $\sigma_I=kb$, connects the short baseline ($\sigma_L/\sqrt2$) with the ionosphere-free solution
   ($2.98\sigma_L$).
+* With one frequency the integers need a second constellation, and "fixed" says nothing about the ionosphere: the error
+  $kb$ stays in the position.
 * The observations of both receivers are used with the satellite positions at their own times of emission. 4 ms correspond to up to 3 m. A
   time tag can be changed if code and phase are changed with it, $P'=P-c\delta$, $\phi'=\phi-f\delta$.
 * A solution with correct integers is a position only if the geometry is sufficient.
@@ -859,12 +957,15 @@ Show that the positions change by less than 0.1 mm. Then change only the time ta
   The position of a moving rover then still belongs to the moment of the measurement, not to the new time tag (section 18.10).
 * Simplifications: only epochs that both files contain are used, nothing is interpolated. Phase wind-up is not modelled. The variance of the
   ionospheric delay does not depend on the elevation.
-* `docs/guide.md`, section 7, and `studies/baselines` contain the options and the tests from which the measured numbers come.
+* `RelativeConfig.single` contains the settings for one frequency (section 18.14): GPS and Galileo, $k$ = 1.5 mm/km and the ionosphere map
+  given as `ionex`. The slips are found by `time_difference_slips` in `preprocess/cycle_slip.py`.
+* `docs/guide.md`, section 7, `studies/baselines` and `studies/single_frequency_baselines` contain the options and the tests from which the measured numbers come.
 
 ## Further reading
 
 * Schaffrin and Bock (1988): the weighted ionosphere, one scheme for all baseline lengths.
 * Odijk and Teunissen (2008): the strength of single-baseline models with several frequencies.
+* Odolinski and Teunissen (2017): baselines of low-cost receivers with one frequency and two constellations.
 * Teunissen (1995): integer estimation, illustrated with baselines.
 * Takasu and Yasuda (2009): an open-source program for the same task.
 * Teunissen and Montenbruck (2017): handbook with chapters on differential positioning.

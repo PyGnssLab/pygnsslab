@@ -203,6 +203,8 @@ code and phase observations:
   found later also fix the epochs before
 * **adjustment of a network of baselines** (`positioning.adjustment`, `pygnsslab adjust`) with outlier test,
   realistic uncertainties and error ellipses
+* **receivers with one frequency** (`--frequencies 1`, also with a base that has two): L1 and E1, the difference of the
+  ionosphere between the stations from the global map; millimetres to a centimetre up to about 10 km after some minutes
 * receiver antenna calibrations at both ends, troposphere model (VMF3,
   GPT3, GPT2w/VMF1 or standard atmosphere), solid Earth tides, cycle slip and outlier handling
   as in PPP
@@ -324,6 +326,7 @@ pygnsslab ppp WTZR --date 2024-04-09 --systems GE --ar --compare    # integer am
 pygnsslab relative WTZZ WTZR --date 2024-04-09 --systems GE --compare   # baseline rover - base
 pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --out track.csv
 pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --smooth --velocity --out track.kml
+pygnsslab relative rover.rnx base.rnx --base-position X Y Z --frequencies 1   # receiver with L1 / E1 only
 pygnsslab relative B.rnx A.rnx --save-baseline net.csv     # collect static baselines ...
 pygnsslab adjust net.csv --fix A X Y Z --remove-outliers    # ... and adjust the network
 pygnsslab relative WTZS WTZ2 --date 2026-10-12 --systems GER --mode kinematic   # GLONASS ambiguities fixed too
@@ -550,6 +553,21 @@ Zero baseline (ZIM3 and ZIM2 share an antenna): 0.1 / 0.1 / 0.2 mm static,
 0.1 / 0.1 / 0.3 mm epoch scatter. Without the ionospheric parameters the
 two longest baselines came out 19 and 62 mm (2 and 1.5 ppm) too short on
 this day near the solar maximum.
+
+**Baselines with one frequency.** 15 pairs of permanent stations on two days that were not used to choose the settings, L1 and E1 only,
+224 sessions of two hours that start without any information
+(`studies/single_frequency_baselines/validate.py`, [study](studies/single_frequency_baselines/README.md)):
+
+| length | static: fixed after 5 / 10 / 20 / 60 min [%] | static, RMS after 2 h, E / N / U [mm] | as if moving: epochs fixed | RMS of the fixed epochs, E / N / U [mm] |
+|---|---:|---:|---:|---:|
+| up to 3 km | 94 / 96 / 99 / 100 | 2 / 7 / 8 | 98 % | 3 / 8 / 11 |
+| 3 to 10 km | 34 / 88 / 100 / 100 | 4 / 5 / 11 | 93 % | 6 / 7 / 17 |
+| 11 km | 0 / 25 / 100 / 100 | 5 / 4 / 15 | 86 % | 9 / 9 / 26 |
+| 19 to 24 km | 0 / 0 / 0 / 80 | 52 / 30 / 81 | 45 % | 13 / 24 / 48 |
+
+Five low-cost receivers with patch antennas 4 to 8 km from the base reach 2 to 9 mm horizontally after two hours; two more with an obstructed
+sky are fixed late or never. With two frequencies the same sessions end at 2 / 2 / 7 mm (3 to 10 km) and 4 / 7 / 19 mm (19 to 24 km). Beyond some 15 km one in ten fixed sessions is more than 3 cm off, and near the
+magnetic equator the errors begin at a few kilometres: with one frequency the ionosphere stays in the position.
 
 **GLONASS ambiguities in baselines.** 12 zero and short baselines (up to
 59 m) between Septentrio, Leica, Javad and Trimble receivers of the EPN,
@@ -802,7 +820,8 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   estimating inter-frequency biases.
 * Relative positioning uses the original frequencies of a dual-frequency
   pair; it is validated up to 103 km (static, four hours). There is no ionosphere-free
-  long-baseline mode, no single-frequency mode and no moving base. The adjustment of a network combines
+  long-baseline mode and no moving base. With one frequency baselines beyond some 15 km are not reliable, near the
+  equator already at some kilometres ([study](studies/single_frequency_baselines/README.md)). The adjustment of a network combines
   finished baselines; correlations between baselines of the same session are not taken into
   account. GLONASS double
   differences are fixed (validated on baselines up to 59 m, static
@@ -832,7 +851,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 384 tests, a few minutes, no network needed
+pytest                 # 394 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 

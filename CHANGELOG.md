@@ -4,6 +4,17 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
+## Unreleased
+
+### Added
+
+- **Baselines with one frequency** (`RelativeConfig.single()`, `relative --frequencies 1`): for receivers that observe L1 and E1
+  only, also with a base station that has two. 4 / 5 / 11 mm (east / north / up) after two hours at 3 to 10 km; not reliable beyond some
+  15 km (`studies/single_frequency_baselines`).
+- `relative(..., ionex=...)`, `--gim`, `--ionex`: the difference of the ionosphere between the stations from a map. Used
+  automatically with one frequency only.
+- A message if rover and base have only one frequency in common; before, the solution was empty without an explanation.
+
 ## 0.6.0 (2026-12-27)
 
 Contains the changes of 0.5.1, which was not released separately.
