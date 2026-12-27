@@ -1,19 +1,21 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pygnsslab"
-version = "0.4.0"
+version = "0.4.1"
 description = "Modular GNSS toolkit: data download, format readers, SPP, PPP(-AR), RTK and network RTK"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "PyGNSSLab" }]
-keywords = ["GNSS", "GPS", "Galileo", "PPP", "RINEX", "SP3", "geodesy", "positioning"]
+keywords = ["GNSS", "GPS", "Galileo", "PPP", "PPP-AR", "RTK", "RINEX", "SP3", "geodesy", "positioning", "ionosphere", "troposphere"]
 classifiers = [
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Topic :: Scientific/Engineering :: GIS",
     "Topic :: Scientific/Engineering :: Physics",
@@ -30,7 +32,10 @@ all = ["pandas>=1.4", "matplotlib>=3.5"]
 pygnsslab = "pygnsslab.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/PyGNSSLab/pygnsslab"
+Homepage = "https://github.com/PyGnssLab/pygnsslab"
+Documentation = "https://github.com/PyGnssLab/pygnsslab/blob/main/docs/guide.md"
+Changelog = "https://github.com/PyGnssLab/pygnsslab/blob/main/CHANGELOG.md"
+Issues = "https://github.com/PyGnssLab/pygnsslab/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]

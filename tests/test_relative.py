@@ -159,7 +159,8 @@ def test_baseline_without_common_data(inputs, zimm_ref):
     t0 = inputs["rover"].epochs[0]
     early = inputs["rover"].select(end=t0 + np.timedelta64(600, "s"))
     late = inputs["base"].select(start=t0 + np.timedelta64(3600, "s"))
-    sol = relative(early, late, inputs["eph"], zimm_ref)
+    with pytest.warns(UserWarning, match="do not overlap"):
+        sol = relative(early, late, inputs["eph"], zimm_ref)
     assert sol.epochs.size == 0 and not sol.valid.any()
     # a constellation the receivers do not track
     sol = relative(inputs["rover"], inputs["base"], inputs["eph"], zimm_ref, config=RelativeConfig(systems="E"))

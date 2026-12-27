@@ -4,7 +4,24 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
-## 0.4.0 (unreleased)
+## 0.4.1 (2026-12-27)
+
+### Added
+
+- **Rover and base with different epoch times** (#13). `relative` and network RTK warn if
+  epochs are lost because the times of the two files differ (10:00:00.996 and 10:00:01), or if
+  the files do not overlap; before, these epochs were left out without a message.
+  `--align-epochs`, `RelativeConfig(align_epochs=True)` and `ObsData.align_epochs()` move the
+  epochs to full seconds and correct code and phase accordingly.
+
+### Changed
+
+- The command line prints warnings as `warning: ...`, without the path of the source file.
+- The licence in the package metadata is an SPDX expression. setuptools announces that it
+  stops accepting the old form on 2027-02-18, so that installing 0.4.0 from its source may fail
+  after that date.
+
+## 0.4.0 (2026-12-27)
 
 ### Added
 

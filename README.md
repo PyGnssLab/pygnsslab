@@ -2,6 +2,11 @@
 
 # pygnsslab
 
+[![tests](https://github.com/PyGnssLab/pygnsslab/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/PyGnssLab/pygnsslab/actions/workflows/tests.yml)
+[![release](https://img.shields.io/github/v/release/PyGnssLab/pygnsslab)](https://github.com/PyGnssLab/pygnsslab/releases)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
+
 A compact, modular GNSS toolkit in pure Python (NumPy only): it **downloads**
 data and products from public archives, **reads** the common GNSS file
 formats, and **computes positions** with single point positioning (SPP),
@@ -43,7 +48,13 @@ between versions are listed in the [changelog](CHANGELOG.md).
 ## Installation
 
 ```bash
-git clone https://github.com/PyGNSSLab/pygnsslab.git
+pip install "pygnsslab[all] @ git+https://github.com/PyGnssLab/pygnsslab.git"   # with matplotlib and pandas
+```
+
+To work on the code:
+
+```bash
+git clone https://github.com/PyGnssLab/pygnsslab.git
 cd pygnsslab
 pip install -e .            # core: needs only numpy
 pip install -e ".[dev]"     # plus pytest, pandas, matplotlib
@@ -770,7 +781,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 285 tests, a few minutes, no network needed
+pytest                 # 291 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
