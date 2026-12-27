@@ -4,6 +4,21 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
+## Unreleased
+
+### Fixed
+
+- **Data with a long sampling interval and an active ionosphere**: the cycle slip detection took changes of the
+  ionosphere for slips and rejected good satellites. In data with more than 45 seconds between the epochs a jump of the
+  geometry-free phase is now a slip only if it also disagrees with the next step (`SlipConfig.gf_look_ahead`; infinite:
+  as before). Observations lost with one epoch every 2 and 5 minutes: 0.7 and 3.4 instead of 4.8 and 17 %.
+  Slips of one cycle are missed more often (`studies/cycle_slips`). Data with shorter intervals give the same results as before.
+- **Uncertainties of velocities from time series** (`timeseries.fit_component`) were too small, because the model let
+  the flicker noise begin with the first position. At 13 stations with one day per month over four years
+  the stated values grow by 4 to 10 %, and the velocities change by 0.05 mm/yr (median) and at most 0.3 mm/yr, half of
+  the uncertainty of that velocity.
+- The examples of the theory book are compared without regard to spaces, which depend on the processor.
+
 ## 0.5.0 (2026-12-27)
 
 ### Added

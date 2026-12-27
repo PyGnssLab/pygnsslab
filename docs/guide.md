@@ -379,7 +379,7 @@ The fields of `PPPConfig` with their defaults:
 | `solid_tides`, `pole_tide`, `ocean_loading`, `windup`, `satellite_antenna`, `receiver_antenna` | True | model switches |
 | `exclude_eclipsed` | False | drop satellites in the Earth's shadow |
 | `repair_clock_jumps` | True | millisecond jumps on code or phase only |
-| `slip` | `SlipConfig()` | cycle slip thresholds |
+| `slip` | `SlipConfig()` | cycle slip thresholds. If a file has a short interval and you process only some of its epochs, slips are searched in these epochs only. With more than 45 s between them the detection looks one step ahead (`gf_look_ahead`), so that an active ionosphere is not taken for slips ([study](../studies/cycle_slips/README.md)) |
 | `outlier_sigma`, `phase_floor`, `code_floor` | 4.0, 0.03, 3.0 | post-fit residual test |
 | `ambiguity_resolution` | False | resolve the integer ambiguities (next section) |
 | `ar` | `ARConfig()` | thresholds of the ambiguity resolution |

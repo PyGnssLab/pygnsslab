@@ -2,6 +2,7 @@
 
 Precise point positioning with ambiguity resolution (GPS and Galileo, products of CODE), as a fixed station and as if
 the station moved, with one epoch every 2 and every 5 minutes, against the coordinates of CODE of the same day.
+The errors are compared at the epochs that both solve; epochs that only one of them solves are counted separately.
 With --slips every satellite gets a slip of one or two cycles about every two hours, on one or on both frequencies.
 
     python positions.py --jobs 4 > results/positions.txt
@@ -61,10 +62,31 @@ def one(task):
         if slips:
             obs = add_slips(obs, np.random.default_rng([STATIONS.index(station), int(day.replace("-", "")), interval]))
         sol = pipeline.ppp_auto(station, day, "GE", mode, config=cfg, downloader=dl, obs=obs)
-        xyz = sol.final_xyz[None] if mode == "static" else sol.xyz[sol.valid]
-        return task, 1e3 * ecef_to_enu(xyz - ref, lat, lon), sol.extra["fixed"][sol.valid].astype(bool), int(np.nansum(sol.n_sat))
+        enu = np.full((sol.epochs.size, 3), np.nan)            # NaN: no position at this epoch
+        enu[sol.valid] = 1e3 * ecef_to_enu(sol.xyz[sol.valid] - ref, lat, lon)
+        if mode == "static":
+            enu = 1e3 * ecef_to_enu(sol.final_xyz - ref, lat, lon)[None]
+        return task, enu, sol.extra["fixed"][sol.valid].astype(bool), int(np.nansum(sol.n_sat))
     except Exception as e:
         return task, None, repr(e), 0
+
+
+def compare(keys, res):
+    """RMS east, north, up [mm] without and with the look-ahead at the epochs that both solve, and what else changes."""
+    old, new = ([res[(*k[:4], a, k[4])] for k in keys] for a in (False, True))
+    e = [np.vstack([r[0] for r in v]) for v in (old, new)]
+    both = np.isfinite(e[0][:, 0]) & np.isfinite(e[1][:, 0])
+    text = []
+    for x, v in zip(e, (old, new)):
+        d, f = np.linalg.norm(x[both], axis=1), np.concatenate([r[1] for r in v])
+        text.append("{:6.1f} {:6.1f} {:6.1f}".format(*np.sqrt(np.mean(x[both] ** 2, axis=0)))
+                    + ("  median {:4.1f}  > 20 cm {:4.1f} %".format(np.median(d), 100 * np.mean(d > 200)) if keys[0][0] == "kinematic" else "")
+                    + f"  fixed {100 * f.mean():5.1f} %  observations {sum(r[2] for r in v):6d}")
+    if keys[0][0] == "kinematic":
+        only = [np.linalg.norm(e[i][np.isfinite(e[i][:, 0]) & ~both], axis=1) for i in (0, 1)]
+        text.append(f"epochs: both {both.sum()}, only without {only[0].size}, only with {only[1].size}"
+                    + (f" (median error {np.median(only[1]) / 1e3:.2f} m)" if only[1].size else ""))
+    return "  |  ".join(text)
 
 
 def main():
@@ -86,28 +108,13 @@ def main():
             res[task] = (enu, fixed, n)
             if not task[4] or (*task[:4], False, args.slips) not in res:
                 continue
-            text = []
-            for a in (False, True):
-                e, f, n = res[(*task[:4], a, args.slips)]
-                d = np.linalg.norm(e, axis=1)
-                text.append("{:6.1f} {:6.1f} {:6.1f}".format(*np.sqrt(np.mean(e ** 2, axis=0)))
-                            + (f"  > 20 cm {100 * np.mean(d > 200):4.1f} %" if task[0] == "kinematic" else "")
-                            + f"  epochs {f.size:3d} fixed {100 * f.mean():5.1f} %  observations {n:6d}")
-            print(f"{task[0]:9s} {task[1]:3d} s  {task[2]}  {task[3]}  " + "  |  ".join(text), flush=True)
-    print("\nall, without | with the look-ahead: RMS and median of the absolute east, north, up [mm]")
+            print(f"{task[0]:9s} {task[1]:3d} s  {task[2]}  {task[3]}  " + compare([(*task[:4], args.slips)], res), flush=True)
+    print("\nall station days together")
     for m in args.modes:
         for i in args.intervals:
-            line = []
-            for a in (False, True):
-                keys = [k for k in res if k[0] == m and k[1] == i and k[4] == a and (*k[:4], not a, args.slips) in res]
-                if not keys:
-                    continue
-                e = np.vstack([res[k][0] for k in keys])
-                f = np.concatenate([res[k][1] for k in keys])
-                d = np.linalg.norm(e, axis=1)
-                line.append("{:6.1f} {:6.1f} {:6.1f}".format(*np.sqrt(np.mean(e ** 2, axis=0))) + "  median {:4.1f} {:4.1f} {:4.1f}".format(*np.median(np.abs(e), axis=0))
-                            + (f"  > 20 cm {100 * np.mean(d > 200):4.1f} %" if m == "kinematic" else "") + f"  epochs {f.size:5d}  fixed {100 * f.mean():5.1f} %  observations {sum(res[k][2] for k in keys)}")
-            print(f"{m:9s} {i:3d} s  " + "  |  ".join(line))
+            keys = [(*k[:4], k[5]) for k in res if k[0] == m and k[1] == i and k[4] and (*k[:4], False, k[5]) in res]
+            if keys:
+                print(f"{m:9s} {i:3d} s  " + compare(keys, res))
 
 
 if __name__ == "__main__":
