@@ -168,14 +168,20 @@ class NetworkAdjustment:
         a, b = np.sqrt(np.maximum(w[::-1], 0.0)) * k
         return float(a), float(b), float(np.degrees(np.arctan2(v[0, 1], v[1, 1])) % 180.0)
 
-    def write_csv(self, path: Union[str, Path]) -> Path:
-        """Coordinates and standard deviations [m] of the stations."""
+    def write_csv(self, path: Union[str, Path], projection=None, geoid=None) -> Path:
+        """Coordinates and standard deviations [m] of the stations; with
+        easting, northing and the height above the geoid if a ``projection``
+        and a ``geoid`` are given (:func:`pygnsslab.projection.map_positions`)."""
+        from ..projection import map_positions
+
         path = Path(path)
+        maps = map_positions(self.xyz, projection, geoid).columns()
         with open(path, "w", newline="") as f:
             w = csv.writer(f)
-            w.writerow(["station", "x", "y", "z", "sigma_east", "sigma_north", "sigma_up", "fixed"])
-            for s, x in zip(self.stations, self.xyz):
-                w.writerow([s] + [f"{v:.4f}" for v in x] + [f"{v:.5f}" for v in self.sigma(s)] + [int(s in self.fixed)])
+            w.writerow(["station", "x", "y", "z", "sigma_east", "sigma_north", "sigma_up", "fixed", *maps])
+            for i, (s, x) in enumerate(zip(self.stations, self.xyz)):
+                w.writerow([s] + [f"{v:.4f}" for v in x] + [f"{v:.5f}" for v in self.sigma(s)] + [int(s in self.fixed)]
+                           + [f"{v[i]:.4f}" for v in maps.values()])
         return path
 
     def summary(self) -> str:

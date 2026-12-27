@@ -127,6 +127,13 @@ class PositionSolution:
         lat, lon, h = ecef_to_geodetic(self.xyz)
         return np.degrees(lat), np.degrees(lon), h
 
+    def map_positions(self, projection="utm", geoid=None):
+        """Easting, northing and height above the geoid per epoch, see
+        :func:`pygnsslab.projection.map_positions`."""
+        from ..projection import map_positions
+
+        return map_positions(self.xyz, projection, geoid)
+
     def enu(self, reference=None) -> np.ndarray:
         """East, north, up [m] relative to ``reference`` (ECEF); the best
         position of the solution is used when no reference is given."""
@@ -150,7 +157,8 @@ class PositionSolution:
             "n": enu.shape[0],
         }
 
-    def to_dataframe(self, reference=None):
+    def to_dataframe(self, reference=None, projection=None, geoid=None):
+        """Table of the epochs; the arguments are those of :meth:`write_csv`."""
         import pandas as pd
 
         lat, lon, h = self.geodetic()
@@ -168,27 +176,39 @@ class PositionSolution:
         if reference is not None:
             enu = self.enu(reference)
             data.update({"east": enu[:, 0], "north": enu[:, 1], "up": enu[:, 2]})
+        if projection is not None or geoid is not None:
+            data.update(self.map_positions(projection, geoid).columns())
         return pd.DataFrame(data, index=pd.Index(self.epochs, name="epoch"))
 
-    def write(self, path, reference=None) -> None:
+    def write(self, path, reference=None, projection=None, geoid=None) -> None:
         """Write the solution in the format given by the extension: ``.kml``
         (Google Earth), ``.gpx``, ``.geojson`` (see :mod:`pygnsslab.io.geo`),
-        anything else as the text file of :meth:`write_csv`."""
+        anything else as the text file of :meth:`write_csv`.  With a ``geoid``
+        KML and GPX get heights above sea level."""
         from ..io import geo
 
         writer = {".kml": geo.write_kml, ".gpx": geo.write_gpx, ".geojson": geo.write_geojson}.get(Path(path).suffix.lower())
         if writer is None:
-            self.write_csv(path, reference)
-        else:
+            self.write_csv(path, reference, projection, geoid)
+        elif writer is geo.write_geojson:
             writer(self, path)
+        else:
+            writer(self, path, geoid=geoid)
 
-    def write_csv(self, path, reference=None) -> None:
-        """Write the epoch solutions to a text file (no pandas needed)."""
+    def write_csv(self, path, reference=None, projection=None, geoid=None) -> None:
+        """Write the epoch solutions to a text file (no pandas needed).
+
+        ``reference`` (ECEF) adds the columns east, north, up; ``projection``
+        (e.g. ``"utm"``) easting and northing, ``geoid`` (e.g. ``"egm2008"``)
+        the height above the geoid, see :func:`pygnsslab.projection.map_positions`.
+        """
         cols = ["epoch", "x", "y", "z", "lat", "lon", "height", "sx", "sy", "sz", "n_sat", "pdop", "rms"]
         lat, lon, h = self.geodetic()
         enu = self.enu(reference) if reference is not None else None
         if enu is not None:
             cols += ["east", "north", "up"]
+        maps = self.map_positions(projection, geoid).columns() if projection is not None or geoid is not None else {}
+        cols += list(maps)
         extra = [k for k, v in self.extra.items() if getattr(v, "ndim", 0) == 1 and v.size == self.epochs.size]
         cols += extra
         with open(path, "w") as fh:
@@ -203,6 +223,7 @@ class PositionSolution:
                 ]
                 if enu is not None:
                     row += [f"{enu[i, 0]:.4f}", f"{enu[i, 1]:.4f}", f"{enu[i, 2]:.4f}"]
+                row += [f"{v[i]:.4f}" for v in maps.values()]
                 for k in extra:
                     val = self.extra[k][i]
                     if self.extra[k].dtype.kind in "biu":
@@ -218,7 +239,8 @@ class PositionSolution:
         n = int(np.isfinite(speed).sum())
         return [f"  horizontal speed from Doppler: median {np.nanmedian(speed):.3f}, largest {np.nanmax(speed):.3f} m/s ({n} epochs)"]
 
-    def summary(self, reference=None) -> str:
+    def summary(self, reference=None, projection=None, geoid=None) -> str:
+        """Text about the solution; the arguments are those of :meth:`write_csv`."""
         v = self.valid
         lines = [f"{self.kind.upper()} solution: {int(v.sum())} of {self.epochs.size} epochs solved"]
         if not v.any():
@@ -227,6 +249,10 @@ class PositionSolution:
         lat, lon, h = ecef_to_geodetic(pos)
         lines.append(f"  position  X {pos[0]:14.4f}  Y {pos[1]:14.4f}  Z {pos[2]:14.4f} m")
         lines.append(f"            lat {np.degrees(lat):.9f} deg  lon {np.degrees(lon):.9f} deg  h {float(h):.4f} m")
+        if projection is not None or geoid is not None:
+            from ..projection import map_positions
+
+            lines += [f"            {t}" for t in map_positions(pos, projection, geoid).lines()]
         if self.final_cov is not None:
             s = np.sqrt(np.diag(self.final_cov))
             lines.append(f"  formal sigma  {s[0]:.4f} {s[1]:.4f} {s[2]:.4f} m")

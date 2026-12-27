@@ -180,11 +180,20 @@ def cmd_crx2rnx(args) -> int:
     return 0
 
 
+def _geoid(args):
+    if args.geoid is None:
+        return None
+    from .geoid import load_geoid
+
+    return load_geoid(args.geoid, _downloader(args))
+
+
 def _finish(sol, args, station, date) -> int:
     ref = _reference(args, station, date)
-    print(sol.summary(ref))
+    geoid = _geoid(args)
+    print(sol.summary(ref, args.map, geoid))
     if args.out:
-        sol.write(args.out, ref)
+        sol.write(args.out, ref, args.map, geoid)
         print(f"solution written to {args.out}")
     if args.plot:
         from . import plot
@@ -411,9 +420,47 @@ def cmd_transform(args) -> int:
     print(f"{args.source} at {decimal_year(args.epoch):.4f} -> {args.target} at {end:.4f}")
     print(f"  X {out[0]:.4f}  Y {out[1]:.4f}  Z {out[2]:.4f} m")
     print(f"  lat {np.degrees(lat):.10f} deg  lon {np.degrees(lon):.10f} deg  h {h:.4f} m")
+    geoid = _geoid(args)
+    if args.map or geoid is not None:
+        from .projection import map_positions
+
+        for text in map_positions(out, args.map, geoid).lines():
+            print(f"  {text}")
     if vel is not None:
         e = 1e3 * ecef_to_enu(vel, lat, lon)
         print(f"  velocity  X {vel[0]:.4f}  Y {vel[1]:.4f}  Z {vel[2]:.4f} m/yr   (east {e[0]:.1f}, north {e[1]:.1f}, up {e[2]:.1f} mm/yr)")
+    return 0
+
+
+def cmd_coords(args) -> int:
+    from .coords import dms_string, ecef_to_geodetic, geodetic_to_ecef
+    from .projection import get_projection, map_positions
+
+    v = [float(x) for x in args.coordinates]
+    geoid = _geoid(args)
+    if args.from_map:
+        lat, lon = (float(x) for x in get_projection(args.from_map).inverse(v[0], v[1]))
+        if not np.isfinite(lat):
+            raise ValueError(f"{v[0]:.3f}, {v[1]:.3f} are not map coordinates of {args.from_map} (easting, northing, height)")
+        h = v[2]
+    elif args.geodetic:
+        lat, lon, h = v
+        if abs(lat) > 90.0 or abs(lon) > 360.0:
+            raise ValueError("--geodetic: latitude and longitude in degrees and the height in metres are expected")
+    else:
+        if np.linalg.norm(v) < 6.0e6:
+            raise ValueError("X Y Z are Earth-fixed coordinates in metres (others: --geodetic, --from-map)")
+        lat, lon, h = (float(q) for q in ecef_to_geodetic(np.array(v)))
+        lat, lon = np.degrees(lat), np.degrees(lon)
+    if args.orthometric:
+        if geoid is None:
+            raise ValueError("--orthometric needs a geoid model (--geoid)")
+        h += float(geoid.height(lat, lon))
+    xyz = geodetic_to_ecef(np.radians(lat), np.radians(lon), h)
+    print(f"X {xyz[0]:.4f}  Y {xyz[1]:.4f}  Z {xyz[2]:.4f} m")
+    print(f"lat {lat:.10f} deg  lon {lon:.10f} deg  h {h:.4f} m")
+    print(f"    {dms_string(np.radians(lat))}   {dms_string(np.radians(lon), False)}")
+    print("\n".join(map_positions(xyz, args.map or "utm", geoid).lines()))
     return 0
 
 
@@ -518,8 +565,19 @@ def cmd_adjust(args) -> int:
         print("  misclosure of the triangles [mm]")
         for names, d in loop_misclosures([r.baseline for r in net.baselines if r.used]):
             print(f"  {' - '.join(names):30s} dX {1e3 * d[0]:7.1f}  dY {1e3 * d[1]:7.1f}  dZ {1e3 * d[2]:7.1f}")
+    geoid = _geoid(args)
+    if args.map or geoid is not None:
+        from .projection import map_positions
+
+        m = map_positions(net.xyz, args.map, geoid)
+        head = ([f"{'easting':>14s} {'northing':>14s}"] if args.map else []) + ([f"{'height above geoid':>19s}"] if geoid is not None else [])
+        title = ", ".join(x for x in (m.projection.name if args.map else "", geoid.name if geoid is not None else "") if x)
+        print(f"  {title} [m]\n  {'station':9s} " + " ".join(head))
+        for i, s in enumerate(net.stations):
+            row = [f"{v[i]:14.4f}" for k, v in m.columns().items() if k != "orthometric_height"]
+            print(f"  {s:9s} " + " ".join(row + ([f"{m.orthometric_height[i]:19.3f}"] if geoid is not None else [])))
     if args.out:
-        print(f"coordinates written to {net.write_csv(args.out)}")
+        print(f"coordinates written to {net.write_csv(args.out, args.map, geoid)}")
     return 0
 
 
@@ -748,7 +806,16 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--campaign", default=None, help="OPS or MGX (default: chosen from the constellations)")
         sp.add_argument("--solution", default=None, help="FIN, RAP or ULT (default: FIN, RAP for WUM)")
 
+    def map_opts(sp):
+        sp.add_argument("--map", metavar="NAME",
+                        help="also give map coordinates: utm, tm (zone of the position), utm35n, tm30 (3-degree zone with the "
+                             "central meridian 30), or tm:<meridian>,<scale>,<false easting>,<false northing>")
+        sp.add_argument("--geoid", nargs="?", const="egm2008-5", metavar="MODEL",
+                        help="also give the height above the geoid: egm2008 (default), egm96, egm84 (downloaded), or a file "
+                             "(.pgm, .gtx, .isg)")
+
     def output_opts(sp):
+        map_opts(sp)
         sp.add_argument("--out", help="write the solution to this file: .kml (Google Earth), .gpx, .geojson, otherwise CSV")
         sp.add_argument("--plot", help="write an overview figure to this file (PNG, PDF or SVG; needs matplotlib)")
         sp.add_argument("--ref", nargs=3, type=float, metavar=("X", "Y", "Z"), help="reference ECEF coordinates [m]")
@@ -914,7 +981,19 @@ def build_parser() -> argparse.ArgumentParser:
     tf.add_argument("--to-epoch", help="epoch of the result (needs --velocity or --plate)")
     tf.add_argument("--velocity", nargs=3, type=float, metavar=("VX", "VY", "VZ"), help="velocity in the source frame [m/yr]")
     tf.add_argument("--plate", help="velocity of a tectonic plate, e.g. EURA, NUBI, NOAM (ITRF2020 plate motion model)")
+    map_opts(tf)
+    common(tf)
     tf.set_defaults(func=cmd_transform)
+
+    cs = sub.add_parser("coords", help="convert coordinates: Earth-fixed, geographic, map (UTM, 3-degree zones), height above the geoid")
+    cs.add_argument("coordinates", nargs=3, type=float, metavar=("X", "Y", "Z"), help="Earth-fixed coordinates [m]")
+    given = cs.add_mutually_exclusive_group()
+    given.add_argument("--geodetic", action="store_true", help="the coordinates are latitude, longitude [deg] and height [m]")
+    given.add_argument("--from-map", metavar="NAME", help="the coordinates are easting, northing and height [m] in this projection, e.g. utm35n, tm30")
+    cs.add_argument("--orthometric", action="store_true", help="the given height is above the geoid (needs --geoid)")
+    map_opts(cs)
+    common(cs)
+    cs.set_defaults(func=cmd_coords)
 
     gb = sub.add_parser("glonass-biases",
                         help="estimate GLONASS satellite phase biases for PPP ambiguity resolution from a network")
@@ -1023,6 +1102,8 @@ def build_parser() -> argparse.ArgumentParser:
     ad.add_argument("--constant-error", type=float, default=0.0, metavar="MM", help="additional constant error [mm]")
     ad.add_argument("--loops", action="store_true", help="also print the misclosures of the triangles")
     ad.add_argument("--out", help="write the coordinates to a CSV file")
+    map_opts(ad)
+    common(ad)
     ad.set_defaults(func=cmd_adjust)
 
     n = sub.add_parser("nrtk", help="network RTK (VRS, FKP or MAC) from a reference station network")

@@ -275,9 +275,13 @@ Methods, accuracy and limits: [docs/timeseries.md](docs/timeseries.md).
 
 ### Reference frames and maps
 
-* `pygnsslab.frames` (`pygnsslab transform`) — coordinates and velocities between ITRF2020 ... ITRF97, their
+* `pygnsslab.frames` (`pygnsslab transform`) — coordinates and velocities between ITRF2020 ... ITRF94, their
   IGS realisations and ETRF2020, 2014, 2000 (ETRS89), and at another epoch with a velocity or the
   ITRF2020 plate motion model
+* `pygnsslab.projection` (`pygnsslab coords`, option `--map` of all positioning commands) — easting and northing in
+  UTM, 3-degree zones and any other Transverse Mercator zone, with scale and meridian convergence; agrees with PROJ to 0.01 µm
+* `pygnsslab.geoid` (option `--geoid`) — heights above sea level with EGM2008, EGM96, EGM84 (downloaded) or
+  a national geoid model from a file (`.gtx`, `.isg`, `.pgm`)
 * `sol.write("track.kml")`, `.gpx`, `.geojson` — solutions for Google Earth, GPS programs, QGIS and web maps
 
 ### Quality check, editing and plots
@@ -754,7 +758,10 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 * PPP with one frequency is limited by errors of the code that do not average out: some centimetres
   even after a day ([study](studies/single_frequency/README.md)). Its ambiguities are not resolved.
 * Transformations between reference frames need a velocity for another epoch; the plate motion model is
-  not valid near plate boundaries. There is no geoid model: all heights are ellipsoidal.
+  not valid near plate boundaries.
+* Map coordinates are Transverse Mercator only (UTM, 3-degree zones); for Lambert and other projections use PROJ with
+  latitude and longitude. Heights are ellipsoidal unless a geoid model is given, and the height above the geoid is only as
+  good as the model: EGM2008 is good to a decimetre at best and does not know the zero of national height systems.
 * Network RTK interpolates the corrections for one rover position per run
   and does not extrapolate (the rover must be inside the network);
   dual-frequency GPS, Galileo (BeiDou with `--bands`), no GLONASS;
@@ -814,7 +821,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 353 tests, a few minutes, no network needed
+pytest                 # 368 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 

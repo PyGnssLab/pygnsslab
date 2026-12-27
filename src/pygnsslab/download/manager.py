@@ -39,6 +39,7 @@ CDDIS = "https://cddis.nasa.gov/archive/gnss"
 IERS = "https://datacenter.iers.org/data/latestVersion"
 VMF = "https://vmf.geo.tuwien.ac.at"
 ZENODO = "https://zenodo.org"
+GEOIDS = "https://downloads.sourceforge.net/project/geographiclib/geoids-distrib"
 
 #: first GPS week with the long product file names
 LONG_NAME_WEEK = 2238
@@ -564,6 +565,29 @@ class Downloader:
         """BLQ file with the ocean tide loading coefficients (FES2014b, from the
         Onsala loading service) of the about 1300 stations that CODE processes."""
         return self.fetch(f"{AIUB}/BSWUSER54/REF/FES2014b.BLQ", "models", "FES2014b.BLQ")
+
+    def geoid(self, model: str = "egm2008-5") -> Path:
+        """Grid of a global geoid model (files of GeographicLib):
+        ``egm2008-5``, ``egm2008-2_5``, ``egm2008-1``, ``egm96-5``, ``egm96-15``,
+        ``egm84-15``, ``egm84-30``.  The number is the spacing in minutes; 5' of
+        EGM2008 is a download of 10 MB, 1' one of 170 MB."""
+        import tarfile
+
+        name = str(model).strip().lower()
+        name = {"egm2008": "egm2008-5", "egm96": "egm96-5", "egm84": "egm84-15"}.get(name, name)
+        if name not in ("egm2008-5", "egm2008-2_5", "egm2008-1", "egm96-5", "egm96-15", "egm84-15", "egm84-30"):
+            raise ValueError(f"unknown geoid model {model!r}: egm2008, egm2008-2_5, egm2008-1, egm96, egm84 or the name of a file")
+        dest = self.cache_dir / "geoid" / f"{name}.pgm"
+        if dest.exists() and dest.stat().st_size > 0:
+            return dest
+        archive = self.fetch(f"{GEOIDS}/{name}.tar.bz2", "geoid")
+        part = dest.with_suffix(".part")
+        with tarfile.open(archive, "r:bz2") as tar, tar.extractfile(f"geoids/{name}.pgm") as src, open(part, "wb") as out:
+            while chunk := src.read(1 << 20):
+                out.write(chunk)
+        part.replace(dest)
+        archive.unlink()
+        return dest
 
     def gpt_grid(self, resolution: int = 5, model: str = "gpt2w") -> Path:
         """Grid file of the empirical troposphere model GPT2w (default) or

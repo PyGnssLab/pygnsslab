@@ -4,6 +4,17 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
+## Unreleased
+
+### Added
+
+- **Map coordinates** (`pygnsslab.projection`, option `--map`): UTM, 3-degree zones and other Transverse Mercator zones, with
+  scale and meridian convergence, for all solutions, networks and CSV files.
+- **Heights above sea level** (`pygnsslab.geoid`, option `--geoid`): EGM2008, EGM96 and EGM84, or a national model from a
+  GTX, ISG or PGM file. KML and GPX files get true heights.
+- Command `coords`: converts single coordinates between Earth-fixed, geographic and map coordinates.
+- Reference frames ITRF96 and ITRF94; `transform` takes `--map` and `--geoid`.
+
 ## 0.5.1 (2026-12-27)
 
 ### Fixed
