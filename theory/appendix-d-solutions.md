@@ -1102,13 +1102,13 @@ print(np.linalg.lstsq(A[:, :2], y, rcond=None)[0], np.linalg.lstsq(A, y, rcond=N
 **24.1** By (24.4) $C=\sqrt{2.1^2+1.4^2}=2.52$ mm. $\mathrm{atan2}(1.4,-2.1)=2.554$ rad (second quadrant: the cosine is negative, the sine positive). Divided by $2\pi$: 0.406 years or 148 days, that is about 28 May.
 
 **24.2** With 52 positions per year, $N=156$ after 3 years and $\sigma_v=\sqrt{12}\cdot5/(3\sqrt{156})=0.46$ mm per year; after 10 years ($N=520$) 0.076 mm per year. Setting $\sigma_v=0.1$ in $\sqrt{12}\cdot5/(T\sqrt{52T})$ gives $T^{3/2}=24.0$ and $T=8.3$ years. For flicker noise the table of section 24.6 gives for 4, 8 and 16 years
-$5\times(0.269,\ 0.124,\ 0.058)=1.35,\ 0.62,\ 0.29$ mm per year. Interpolated with $1/T$: about 1.8 mm per year after 3 years and 0.5 mm per year after 10 years. (Computed directly: 1.86 and 0.49.) For 0.1 mm per year one would need almost 50 years. The simple formula is wrong by a factor of 4 after 3 years and 6 after 10 years: the longer the series,
+$5\times(0.260,\ 0.123,\ 0.059)=1.30,\ 0.62,\ 0.30$ mm per year. Interpolated with $1/T$: about 1.7 mm per year after 3 years and 0.5 mm per year after 10 years. (Computed directly: 1.78 and 0.48.) For 0.1 mm per year one would need almost 50 years. The simple formula is wrong by a factor of 4 after 3 years and 6 after 10 years: the longer the series,
 the more it exaggerates.
 
 **24.3** From (24.10) with $C=6$ mm: 11.5 mm per year for 1 year, 1.1 for 1.5 years, 2.9 for 2 years, 0.7 for 4 years. If at most two years are possible, 1.5 years are better than 2 with respect to the seasonal motion. (With respect to the noise the longer series is better. If the seasonal terms are estimated, as they should be, two years are preferable.)
 
 **24.4** Let $N$ be even and $t_i-\bar t=(i-\frac{N+1}{2})\Delta$. The step adds $g$ to the second half. The numerator is $g\sum_{i>N/2}(t_i-\bar t)$. The second half has $N/2$ values with the mean $N\Delta/4$, so the numerator is $gN^2\Delta/8$. The denominator is $\Delta^2N(N^2-1)/12\approx\Delta^2N^3/12$. The quotient is
-$\frac{12g}{8N\Delta}=1.5g/T$ with $T=N\Delta$. This is (24.28) for $q=\frac12$.
+$\frac{12g}{8N\Delta}=1.5g/T$ with $T=N\Delta$. This is (24.31) for $q=\frac12$.
 
 **24.5** From (24.17) with $\kappa=1$: $h_0=1$, $h_1=\frac12$, $h_2=\frac12\cdot\frac{1.5}{2}=\frac38$. With the rows $(1,0,0)$, $(\frac12,1,0)$, $(\frac38,\frac12,1)$ of $\mathbf U$ the scalar products are
 
@@ -1120,9 +1120,9 @@ For random walk all $h_i=1$. Row $i$ of $\mathbf U$ consists of $i$ ones followe
 
 **24.6** (a) $1.5\cdot8/3=4.0$ mm per year; spoilt slopes: $1/(3-1)$, that is 50 %, the limit of what a median can bear. (b) $1.5\cdot8/10=1.2$ mm per year; spoilt slopes $1/9$, that is 11 %. A long series protects against single steps in both methods.
 
-**24.7** One possible result (random numbers `default_rng(24)`, noise that began 600 weeks before the series): scatter 3.9 mm, stated with white noise 0.085 mm per year, true scatter of the velocities 0.54 mm per year, a factor of 6. With flicker noise 0.45 is stated and 0.53 is found; the exact value with the past included is 0.51. With daily positions over four
+**24.7** One possible result (random numbers `default_rng(24)`, noise that began 600 weeks before the series): scatter 3.9 mm, stated with white noise 0.085 mm per year, true scatter of the velocities 0.54 mm per year, a factor of 6. With flicker noise 0.51 is stated and 0.52 is found. With daily positions over four
 years the factor was 9. It is smaller here because there are fewer positions; it would grow with the length of the series, because white noise promises $T^{-3/2}$ and flicker noise only about $T^{-1}$.
 
-**24.8** With `rng = np.random.default_rng(7)`, without outliers, and steps of $+10$ mm at 21.9 and $-10$ mm at 22.9: least squares 13.26 (clean series 12.43), median of slopes 12.77 (clean 12.41). By (24.28) the two steps contribute to a straight line $\frac{60}{4}(0.475\cdot0.525-0.725\cdot0.275)=+0.75$ mm per year: they nearly cancel, because both are
+**24.8** With `rng = np.random.default_rng(7)`, without outliers, and steps of $+10$ mm at 21.9 and $-10$ mm at 22.9: least squares 13.26 (clean series 12.43), median of slopes 12.77 (clean 12.41). By (24.31) the two steps contribute to a straight line $\frac{60}{4}(0.475\cdot0.525-0.725\cdot0.275)=+0.75$ mm per year: they nearly cancel, because both are
 close to the middle and have opposite signs. For the median, one third of all slopes is 10 mm per year too large, one third 10 too small, and only one third is good. The median still lies among the good ones because the errors are symmetrical. But the spread of the slopes is large, and the stated uncertainty rises from 0.7 to 6.0 mm per year. It
 says honestly that something is wrong. The least-squares fit without noise model would not say so.

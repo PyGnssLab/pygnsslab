@@ -11,11 +11,11 @@ LAT, LON = np.radians(47.0), np.radians(8.0)
 XYZ = np.array(geodetic_to_ecef(LAT, LON, 500.0))
 
 
-def _flicker(n, rng):
-    psi = np.ones(n + 1000)
-    for i in range(1, psi.size):
-        psi[i] = psi[i - 1] * (i - 0.5) / i
-    return np.convolve(psi, rng.normal(size=psi.size))[: psi.size][1000:]
+def _flicker(n, rng, past=10000):
+    """Flicker noise that began ``past`` days before the first value."""
+    m, k = n + past, np.arange(1, n + past)
+    psi = np.cumprod(np.concatenate([[1.0], (k - 0.5) / k]))
+    return np.fft.irfft(np.fft.rfft(psi, 2 * m) * np.fft.rfft(rng.normal(size=m), 2 * m), 2 * m)[past:m]
 
 
 def _series(days, velocity=(0.021, 0.015, -0.002), step=None, noise=0.0, seed=1, antenna=None):
@@ -74,15 +74,35 @@ def test_step_at_an_antenna_change_and_outlier():
 def test_uncertainty_accounts_for_correlated_noise():
     t = 22.95 + np.arange(0, 1461, 7) / 365.25
     error, stated, white = [], [], []
-    for seed in range(40):
+    for seed in range(120):
         rng = np.random.default_rng(seed)
-        y = 0.0015 * _flicker(1461, rng)[::7] + rng.normal(0, 0.001, t.size)
+        y = 0.0015 * _flicker(1461, rng)[::7] + rng.normal(0, 0.002, t.size)
         fit = fit_component(t, y)
         error.append(fit.velocity)
         stated.append(fit.velocity_sigma)
         white.append(fit_component(t, y, flicker=0.0).velocity_sigma)
     rms = np.sqrt(np.mean(np.square(error)))
-    assert 0.6 < rms / np.median(stated) < 1.7 and rms > 1.7 * np.median(white)
+    assert 0.85 < rms / np.median(stated) < 1.25 and rms > 1.7 * np.median(white)
+
+
+def test_flicker_noise_has_a_past():
+    """The variance of the difference of two values is that of a noise that
+    began long ago, for any spacing of the epochs."""
+    from pygnsslab.timeseries import _flicker as covariance
+
+    day = np.array([0, 1, 5, 6, 40, 400])
+    c = covariance(22.0 + day / 365.25)
+    d = np.diag(c)[:, None] + np.diag(c)[None, :] - 2 * c
+    k = np.arange(1, 1_000_000)
+    psi = np.cumprod(np.concatenate([[1.0], (k - 0.5) / k]))
+    lags = [1, 4, 34, 394]
+    direct = [np.sum(psi[:n] ** 2) + np.sum((psi[n:] - psi[:-n]) ** 2) for n in lags]
+    got = [d[0, 1], d[1, 2], d[3, 4], d[3, 5]]
+    assert np.allclose(np.array(got) / got[0], np.array(direct) / direct[0], rtol=1e-4)
+    # nothing but flicker noise: the matrix is regular
+    t = 22.0 + np.arange(0, 1461, 30) / 365.25
+    fit = fit_component(t, 0.01 * (t - 24.0) + 1e-3 * np.sin(np.arange(t.size) ** 2), flicker=1.0)
+    assert np.isfinite(fit.velocity_sigma) and abs(fit.velocity - 0.01) < 4 * fit.velocity_sigma
 
 
 def test_robust_velocity():

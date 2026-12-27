@@ -259,24 +259,25 @@ def _design(t, steps, periods, t0: float) -> np.ndarray:
 
 
 def _flicker(t) -> np.ndarray:
-    """Covariance of flicker noise at the epochs, mean variance 1 after the
-    removal of a constant."""
+    """Covariance of flicker noise at the epochs, apart from a constant; mean
+    variance 1 about the mean value.
+
+    The noise of a station did not begin with the first position.  With an
+    infinite past its variance is infinite, but the variance of the difference
+    of two positions ``k`` days apart is not::
+
+        4 / pi * (1 + 1/3 + 1/5 + ... + 1/(2 k - 1))
+
+    for innovations of variance 1 per day (integral of the spectrum
+    ``1 / |2 sin(w/2)|`` of fractionally integrated noise with d = 1/2).  This
+    is enough, because an offset is always estimated.  For the same reason any
+    constant may be added; 1 keeps the matrix regular.
+    """
     day = np.round((t - t[0]) * _YEAR).astype(int)
-    unit = max(int(np.gcd.reduce(np.diff(np.unique(day)))) if np.unique(day).size > 1 else 1, 1)
-    # a coarser grid is enough for long series: the noise is scale-invariant
-    while day[-1] / unit > 3000:
-        unit += 1
-    k = np.round(day / unit).astype(int)
-    n = int(k[-1]) + 1
-    psi = np.ones(n)
-    for i in range(1, n):
-        psi[i] = psi[i - 1] * (i - 0.5) / i
-    lower = np.zeros((k.size, n))                      # rows of the Toeplitz matrix at the epochs
-    for r, i in enumerate(k):
-        lower[r, : i + 1] = psi[i::-1]
-    cov = lower @ lower.T
-    c = cov - cov.mean(axis=0) - cov.mean(axis=1)[:, None] + cov.mean()
-    return cov / np.mean(np.diag(c))
+    lag = np.abs(day[:, None] - day[None, :])
+    gamma = np.concatenate([[0.0], 4.0 / np.pi * np.cumsum(1.0 / (2.0 * np.arange(1, lag.max() + 1) - 1.0))])[lag]
+    cov = -0.5 * (gamma - gamma.mean(axis=0) - gamma.mean(axis=1)[:, None] + gamma.mean())
+    return cov / np.mean(np.diag(cov)) + 1.0
 
 
 def _solve(a, y, var):

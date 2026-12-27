@@ -67,9 +67,9 @@ about 3 mm as in a height, one known step):
 
 | positions | error of the velocity | stated | error of the size of a step |
 |---|---:|---:|---:|
-| one day per month | 1.04 mm/yr | 1.10 | 2.2 mm |
-| one day per week | 0.82 mm/yr | 0.78 | 1.7 mm |
-| every day | 0.75 mm/yr | 0.66 | 1.2 mm |
+| one day per month | 1.06 mm/yr | 0.99 | 2.3 mm |
+| one day per week | 0.84 mm/yr | 0.81 | 1.6 mm |
+| every day | 0.72 mm/yr | 0.71 | 1.1 mm |
 
 **The length of the series matters more.** With less than about 2.5 years the seasonal
 motion falsifies the velocity (Blewitt and Lavallée 2002); the summary says so.
@@ -105,9 +105,11 @@ like a step, so check the date.
 mixture of white and flicker noise. With white noise alone the standard deviation of the
 velocity of a daily series would be five times too small. The share of flicker noise is
 estimated from the series; as short series determine it badly, the result is the mean over
-all shares, weighted with their likelihood. The model lets the noise begin with the first position,
-although it has been there before; the stated standard deviations of velocities are therefore 5 to 14 %
-too small (simulated, [chapter 24](../theory/24-time-series.md) of the theory book).
+all shares, weighted with their likelihood. The model takes into account that the noise
+began long before the first position ([chapter 24](../theory/24-time-series.md) of the theory book). In
+simulations the stated standard deviations of velocities are right within 3 % for daily positions. With
+one day per month the share of flicker noise remains uncertain: they are up to 20 % too small if there is much
+flicker noise, and too large if there is little (`studies/coordinate_series/results/simulation.txt`).
 
 **Outliers** farther than five robust standard deviations from the model are left out.
 

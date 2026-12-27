@@ -76,10 +76,10 @@ def velocities():
     A = np.column_stack([np.ones(n), t - t.mean()] + [f(2 * np.pi * t / p) for p in (1, 0.5) for f in (np.cos, np.sin)])
     h = coefficients(1, n + past)
     Y = np.column_stack([1.5 * np.convolve(h, rng.normal(size=n + past))[past:n + past] + rng.normal(0, 2.0, n) for _ in range(300)])
-    U = np.zeros((n, n))
-    for i in range(n):
-        U[i, : i + 1] = h[i::-1]
-    WA = np.linalg.solve(4 * np.eye(n) + 2.25 * U @ U.T, A)
+    lag = np.abs(np.arange(n)[:, None] - np.arange(n)[None, :])                         # (24.21), (24.22)
+    D = np.concatenate([[0.0], 4 / np.pi * np.cumsum(1 / (2.0 * np.arange(1, n) - 1))])[lag]
+    J = -0.5 * (D - D.mean(axis=0) - D.mean(axis=1)[:, None] + D.mean())
+    WA = np.linalg.solve(4 * np.eye(n) + 2.25 * J, A)
     Q = np.linalg.inv(A.T @ WA)
     v = 12 + (Q @ WA.T @ Y)[1]
     white = 3.0 * np.sqrt(np.linalg.inv(A.T @ A)[1, 1])
