@@ -1,0 +1,22 @@
+kinematic baselines to BOLG, 2025-11-27, GPS+Galileo, twelve windows of 2 h each, RMS against the EPN daily coordinates [mm]
+rover     km  mask            all epochs E     N     U    fixed  fixed epochs E     N     U  > 5 cm hor.
+MSEL    23.1    10  filter            19.2  18.1  48.6    92.2%             3.8   4.7  13.3      0 of 2655
+MSEL    23.1    10  smoothed           3.7   4.6  11.4   100.0%             3.7   4.6  11.4      0 of 2880
+MOPS    35.4    10  filter            23.9  19.7  58.0    89.0%             4.1   5.0  12.5      0 of 2563
+MOPS    35.4    10  smoothed           4.0   4.8  11.3   100.0%             4.0   4.8  11.3      0 of 2880
+CIMO    62.5    10  filter            28.5  20.7  49.0    85.4%             3.9   5.8  15.2      0 of 2459
+CIMO    62.5    10  smoothed           3.8   5.6  13.8   100.0%             3.8   5.6  13.8      0 of 2880
+PRAT    71.3    10  filter            29.3  23.6  70.8    84.7%             5.4   6.9  18.8      0 of 2438
+PRAT    71.3    10  smoothed           5.1   7.4  17.0   100.0%             5.1   7.4  17.0      0 of 2879
+MSEL    23.1    30  filter            25.8  26.2  58.5    88.2%             4.6   5.8  24.9      0 of 2540
+MSEL    23.1    30  smoothed           4.5   5.7  21.8    94.7%             4.3   5.5  20.8      0 of 2727
+MOPS    35.4    30  filter            30.6  30.2  71.4    84.5%             4.9   6.2  33.1      0 of 2435
+MOPS    35.4    30  smoothed           8.5   6.1  25.1    90.1%             4.8   5.7  24.8      0 of 2595
+CIMO    62.5    30  filter            31.5  30.5  79.1    80.0%             5.0   6.6  38.6      0 of 2304
+CIMO    62.5    30  smoothed           6.2   7.0  30.9    88.8%             4.6   6.3  30.9      0 of 2556
+PRAT    71.3    30  filter            48.5  30.5 117.8    78.4%             6.7   8.8  70.6      0 of 2259
+PRAT    71.3    30  smoothed           8.6  10.4  61.0    88.8%             6.7   8.6  61.2      0 of 2556
+all             10  filter            25.5  20.6  57.3    87.8%             4.3   5.7  15.1      0 of 10115
+all             10  smoothed           4.2   5.7  13.6   100.0%             4.2   5.7  13.6      0 of 11519
+all             30  filter            35.2  29.4  84.6    82.8%             5.3   6.9  44.5      0 of 9538
+all             30  smoothed           7.2   7.5  38.0    90.6%             5.2   6.7  37.6      0 of 10434

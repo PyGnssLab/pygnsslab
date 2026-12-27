@@ -450,7 +450,7 @@ def cmd_relative(args) -> int:
         systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
         ambiguity_resolution=not args.float, glonass_ar=not args.no_glonass_ar, glonass_ifb=args.glonass_ifb,
         glonass_ifb_rate=tuple(args.glonass_ifb_rate) if args.glonass_ifb_rate else None,
-        align_epochs=args.align_epochs,
+        align_epochs=args.align_epochs, smoothing=args.smooth,
     )
     base_pos = np.array(args.base_position, dtype=float) if args.base_position else None
     if Path(args.rover).exists() and Path(args.base).exists():
@@ -473,7 +473,8 @@ def cmd_relative(args) -> int:
                 antex = None
         if base_pos is None and args.compare:
             base_pos = reference_position(bas.header.station, date, _downloader(args))
-        sol = relative_files(rov, bas, nav, args.sp3, args.clk, base_pos, antex, cfg, gpt=_troposphere(args, date))
+        sol = relative_files(rov, bas, nav, args.sp3, args.clk, base_pos, antex, cfg, gpt=_troposphere(args, date),
+                             velocity=args.velocity)
         station = sol.info.get("station")
     else:
         if not args.date:
@@ -482,6 +483,7 @@ def cmd_relative(args) -> int:
         sol = relative_auto(
             args.rover, args.base, args.date, config=cfg, downloader=_downloader(args), base_position=base_pos,
             orbits="precise" if args.precise else "broadcast", troposphere=_tropo_auto(args, args.date),
+            velocity=args.velocity,
         )
         station, date = args.rover, args.date
     print(f"rover {sol.info.get('station')}   base {sol.info.get('base_station')}   constellations: {sol.info.get('systems')}"
@@ -491,7 +493,34 @@ def cmd_relative(args) -> int:
         rate = g.get("rate")
         text = "not determined" if rate is None else f"{1000.0 * rate:+.1f} mm per channel"
         print(f"GLONASS {name}: inter-frequency bias rate {text} ({g.get('source')})")
+    if args.save_baseline:
+        from .positioning.adjustment import Baseline, write_baselines
+
+        if sol.final_xyz is None:
+            print("error: --save-baseline needs a static solution", file=sys.stderr)
+            return 2
+        write_baselines(args.save_baseline, [Baseline.from_solution(sol, label=str(sol.epochs[0])[:16])])
+        print(f"baseline added to {args.save_baseline}")
     return _finish(sol, args, station, date)
+
+
+def cmd_adjust(args) -> int:
+    from .positioning.adjustment import adjust_network, loop_misclosures, read_baselines
+
+    def positions(items):
+        return {name: np.array([float(v) for v in xyz], dtype=float) for name, *xyz in items or ()}
+
+    baselines = read_baselines(args.baselines)
+    net = adjust_network(baselines, positions(args.fix), positions(args.approximate), args.remove_outliers, args.limit,
+                         args.relative_error * 1e-6, args.constant_error * 1e-3)
+    print(net.summary())
+    if args.loops:
+        print("  misclosure of the triangles [mm]")
+        for names, d in loop_misclosures([r.baseline for r in net.baselines if r.used]):
+            print(f"  {' - '.join(names):30s} dX {1e3 * d[0]:7.1f}  dY {1e3 * d[1]:7.1f}  dZ {1e3 * d[2]:7.1f}")
+    if args.out:
+        print(f"coordinates written to {net.write_csv(args.out)}")
+    return 0
 
 
 def _bands(items) -> dict:
@@ -949,6 +978,10 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--elevation", type=float, default=10.0, help="elevation mask [deg]")
     r.add_argument("--interval", type=float, default=None, help="decimate the observations to this interval [s]")
     align_opt(r)
+    r.add_argument("--save-baseline", metavar="FILE", help="add the static baseline to a file for the adjustment of a network (command adjust)")
+    r.add_argument("--smooth", action="store_true",
+                   help="kinematic mode: smooth forward and backward and fix the ambiguities from the smoothed states")
+    r.add_argument("--velocity", action="store_true", help="also compute the velocity of the rover from its Doppler observations")
     r.add_argument("--base-position", nargs=3, type=float, metavar=("X", "Y", "Z"),
                    help="ECEF coordinates of the base marker [m] (default: reference coordinates or RINEX header)")
     r.add_argument("--float", action="store_true", help="do not resolve the integer ambiguities")
@@ -969,6 +1002,20 @@ def build_parser() -> argparse.ArgumentParser:
     output_opts(r)
     common(r)
     r.set_defaults(func=cmd_relative)
+
+    ad = sub.add_parser("adjust", help="least-squares adjustment of a network of baselines")
+    ad.add_argument("baselines", help="file of baselines, see relative --save-baseline")
+    ad.add_argument("--fix", nargs=4, action="append", metavar=("STATION", "X", "Y", "Z"),
+                    help="station that is held fixed, with its coordinates [m]; may be repeated")
+    ad.add_argument("--approximate", nargs=4, action="append", metavar=("STATION", "X", "Y", "Z"),
+                    help="approximate coordinates of a station of a network without fixed stations")
+    ad.add_argument("--remove-outliers", action="store_true", help="leave out baselines that contradict the others")
+    ad.add_argument("--limit", type=float, default=3.29, help="of the standardised residuals (default 3.29)")
+    ad.add_argument("--relative-error", type=float, default=0.0, metavar="PPM", help="additional error proportional to the length [mm/km]")
+    ad.add_argument("--constant-error", type=float, default=0.0, metavar="MM", help="additional constant error [mm]")
+    ad.add_argument("--loops", action="store_true", help="also print the misclosures of the triangles")
+    ad.add_argument("--out", help="write the coordinates to a CSV file")
+    ad.set_defaults(func=cmd_adjust)
 
     n = sub.add_parser("nrtk", help="network RTK (VRS, FKP or MAC) from a reference station network")
     n.add_argument("rover", help="RINEX observation file of the rover, or a station id (with --date)")

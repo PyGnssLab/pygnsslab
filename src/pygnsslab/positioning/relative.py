@@ -56,7 +56,7 @@ from ..preprocess.cycle_slip import SlipConfig, detect_clock_jumps, detect_cycle
 from . import glonass as glo
 from .ambiguity import ARConfig, Resolver
 from .observables import SystemSignals, select_signals
-from .ppp import _append_copy, _reset, _thin
+from .ppp import _append_copy, _reset, _rts_smooth, _thin
 from .solution import PositionSolution
 from .spp import SPPConfig, spp
 
@@ -116,6 +116,19 @@ class RelativeConfig:
     #: not depend on the distance to the (virtual) base, so a value of a few
     #: centimetres with ``iono_sigma_ppm=0`` describes it
     iono_sigma_floor: float = 1e-4
+
+    # ---- smoothing ----------------------------------------------------------
+    #: kinematic mode: run a Rauch-Tung-Striebel smoother after the forward
+    #: filter, so that every epoch uses the data of the whole session, and
+    #: resolve the ambiguities from the smoothed states (for post-processing)
+    smoothing: bool = False
+    #: do without the smoother if it needs more than this much memory [bytes]
+    smoothing_memory_limit: float = 2.0e9
+    #: an epoch of the smoothed solution counts as fixed only if its position is
+    #: determined at least this well (3-D standard deviation, m).  The
+    #: ambiguities are known from later epochs even where too few satellites
+    #: are tracked for a position, e.g. at the end of a tunnel
+    smoothing_fix_sigma: float = 0.10
 
     # ---- models -----------------------------------------------------------
     troposphere: bool = True
@@ -609,6 +622,7 @@ def relative(
                 done_arc.append(int(arc[slot]))
                 done_n0.append(float(amb_n0[slot]))
             _reset(xs, ps, n_fixed + slot, values[b], cfg.ambiguity_sigma ** 2)
+            reset_now.add(n_fixed + slot)
             if is_fdma[slot]:
                 # datum integer of the new arc (see :mod:`.glonass`)
                 amb_n0[slot] = np.round(values[b] / amb_lam[slot])
@@ -617,8 +631,46 @@ def relative(
         return xs, ps
 
     first_of_arc = np.zeros(n_sat_total, dtype=np.int64)
+    smoothing = cfg.smoothing and cfg.mode == "kinematic"
+    store, store_bytes = [], 0.0
+    reset_now: set = set()                       # states set up anew at this epoch
+    ion_phi = 1.0
+    common_ns = common.astype("datetime64[ns]").astype(np.int64)
 
-    def _record(k, x_fix, slots):
+    def resolve_epoch(k, x, p, used, arc, n0, resolver, resolver_all, learn: bool):
+        """Fixed solution of one epoch from the ambiguities of the satellites
+        tracked at it (in static mode all arcs are fixed together at the end)."""
+        nonlocal n_glo_rejected
+        slots = np.sort(np.concatenate([2 * used, 2 * used + 1]))
+        slots = slots[amb_group[slots] >= 0]
+        res = None
+        cdma = slots[~is_fdma[slots]]
+        if cdma.size > cfg.ar.min_fixed:
+            res = resolver.fix_direct(x, p, n_fixed + cdma, cdma, arc[cdma], amb_group[cdma], amb_lam[cdma])
+        if fdma_groups and slots.size > cdma.size:
+            if learn and res is not None and calibrators:
+                calibrate(res, slots[is_fdma[slots]], int(common_ns[k]))
+            sl = slots[rates_known(slots)]
+            if sl.size > cdma.size and sl.size > cfg.ar.min_fixed:
+                res_all = resolver_all.fix_direct(x, p, n_fixed + sl, sl, arc[sl], amb_group[sl], amb_lam[sl],
+                                                  fdma=fdma_args(sl, n0[sl]))
+                if res_all is not None and (res is None or res_all.n_fixed > res.n_fixed):
+                    if res is None or _consistent(res_all, res, cfg.glonass_consistency):
+                        res = res_all
+                        n_glo_fixed[k] = 1
+                    else:
+                        n_glo_rejected += 1
+        if res is None:
+            return None
+        fix_xyz[k] = res.x[:3]
+        fix_cov[k] = res.cov_position
+        ar_n[k] = res.n_fixed
+        ar_ratio[k] = res.ratio
+        if cfg.record_ambiguities:
+            _record(k, x, res.x, slots)
+        return res.x[:3].copy(), res.cov_position.copy()
+
+    def _record(k, x, x_fix, slots):
         """Store the observed minus computed phases of the epoch and the
         ambiguities that the fixed solution made integer (relative to the
         reference of their group)."""
@@ -690,6 +742,7 @@ def relative(
             ii = i_ion + np.where(ion_init)[0]
             dtk = float((t - t_prev).astype(np.int64)) / 1e9
             phi = np.exp(-dtk / cfg.iono_correlation_time)
+            ion_phi = float(phi)
             x[ii] *= phi
             p[ii, :] *= phi
             p[:, ii] *= phi
@@ -767,6 +820,7 @@ def relative(
             xr = _code_step(x[:3].copy(), pc - clk[isys_a], e, idx, code_sig)
             for i in range(3):
                 _reset(x, p, i, xr[i], cfg.position_sigma ** 2)
+                reset_now.add(i)
             model, e, az, el, mw = rover_model(xr)
             pc, pl = prefit(model)
             clk = clocks(pc)
@@ -779,6 +833,7 @@ def relative(
             for gi in g_idx[idx]:
                 if not ion_init[gi] or float((t - common[last_epoch[gi]]).astype(np.int64)) > 600e9:
                     _reset(x, p, i_ion + gi, 0.0, ion_sigma(length) ** 2)
+                    reset_now.add(int(i_ion + gi))
                     ion_init[gi] = True
                     new_ion = True
             if new_ion:
@@ -787,6 +842,7 @@ def relative(
         for i in present:
             for b in (0, 1):
                 _reset(x, p, i_clk + 2 * i + b, clk[i, b], cfg.clock_sigma ** 2)
+                reset_now.add(int(i_clk + 2 * i + b))
         clk_all = clk[isys_a]
 
         # new ambiguities
@@ -886,40 +942,47 @@ def relative(
             sol.pdop[k] = float(np.sqrt(np.trace(np.linalg.inv(hh.T @ hh)[:3, :3])))
         except np.linalg.LinAlgError:
             pass
+        if smoothing:
+            # the ambiguities of the satellites tracked recently and the common states
+            recent = np.where((last_epoch >= 0) & (common_ns[k] - common_ns[np.maximum(last_epoch, 0)] <= 600e9))[0]
+            act = np.concatenate([np.arange(i_ion) if est_ion else np.arange(n_fixed),
+                                  i_ion + recent if est_ion else np.zeros(0, dtype=int),
+                                  n_fixed + 2 * recent, n_fixed + 2 * recent + 1])
+            act = np.unique(act)
+            carried = np.array([int(i) not in reset_now for i in act])
+            decay = np.where((act >= i_ion) & (act < n_fixed), ion_phi, 1.0)     # transition since the epoch before
+            ix = np.ix_(act, act)
+            store.append((k, act, x[act].copy(), p[ix].copy(), x_pred[act].copy(), p_pred[ix].copy(), carried,
+                          (arc.copy(), amb_n0.copy()), decay))
+            store_bytes += 16.0 * act.size * act.size
+            if store_bytes > cfg.smoothing_memory_limit:
+                smoothing = False
+                store.clear()
+                sol.info["smoothing_skipped"] = "memory limit exceeded"
         if ar_on:
-            # epoch-wise: the ambiguities of the satellites tracked now (in
-            # static mode all arcs are fixed together at the end)
-            slots = np.sort(np.concatenate([2 * used, 2 * used + 1]))
-            slots = slots[amb_group[slots] >= 0]
-            res = None
-            cdma = slots[~is_fdma[slots]]
-            if cdma.size > cfg.ar.min_fixed:
-                res = resolver.fix_direct(x, p, n_fixed + cdma, cdma, arc[cdma], amb_group[cdma], amb_lam[cdma])
-            if fdma_groups and slots.size > cdma.size:
-                if res is not None and calibrators:
-                    calibrate(res, slots[is_fdma[slots]], int(t.astype("datetime64[ns]").astype(np.int64)))
-                sl = slots[rates_known(slots)]
-                if sl.size > cdma.size and sl.size > cfg.ar.min_fixed:
-                    res_all = resolver_all.fix_direct(x, p, n_fixed + sl, sl, arc[sl], amb_group[sl], amb_lam[sl],
-                                                      fdma=fdma_args(sl, amb_n0[sl]))
-                    if res_all is not None and (res is None or res_all.n_fixed > res.n_fixed):
-                        if res is None or _consistent(res_all, res, cfg.glonass_consistency):
-                            res = res_all
-                            n_glo_fixed[k] = 1
-                        else:
-                            n_glo_rejected += 1
-            if res is not None:
-                fix_xyz[k] = res.x[:3]
-                fix_cov[k] = res.cov_position
-                ar_n[k] = res.n_fixed
-                ar_ratio[k] = res.ratio
-                fix_last = (res.x[:3].copy(), res.cov_position.copy())
-                if cfg.record_ambiguities:
-                    _record(k, res.x, slots)
-            else:
-                fix_last = None
+            fix_last = resolve_epoch(k, x, p, used, arc, amb_n0, resolver, resolver_all, True)
+        reset_now.clear()
 
     valid = sol.valid
+    if smoothing and len(store) > 1:
+        sol.info["forward_xyz"] = sol.xyz.copy()
+        if ar_on:
+            sol.info["forward_fixed"] = np.isfinite(fix_xyz[:, 0]) & valid
+            fix_xyz[:], fix_cov[:], ar_n[:], ar_ratio[:], n_glo_fixed[:] = np.nan, np.nan, 0, np.nan, False
+        n_glo_rejected = 0
+        back, back_all = Resolver(cfg.ar, static=False), Resolver(cfg.ar, static=False)
+        for k, act, xs, ps, (arc_k, n0_k) in _rts_smooth(store):
+            sol.xyz[k] = xs[:3]
+            sol.cov[k] = ps[:3, :3]
+            sol.sigma[k] = np.sqrt(np.maximum(np.diag(ps[:3, :3]), 0.0))
+            if ar_on:
+                x_all, p_all = np.zeros(n_state), np.zeros((n_state, n_state))
+                x_all[act] = xs
+                p_all[np.ix_(act, act)] = ps
+                resolve_epoch(k, x_all, p_all, np.where(np.isfinite(elev[k]))[0], arc_k, n0_k, back, back_all, False)
+                if not np.trace(fix_cov[k]) <= cfg.smoothing_fix_sigma ** 2:
+                    fix_xyz[k], fix_cov[k], ar_n[k], ar_ratio[k], n_glo_fixed[k] = np.nan, np.nan, 0, np.nan, False
+        sol.info["smoothed"] = True
     float_final = (x[:3].copy(), p[:3, :3].copy()) if valid.any() else None
     if keep_arcs and done_slot and valid.any():
         # final position: the ambiguities of all arcs of the session together
