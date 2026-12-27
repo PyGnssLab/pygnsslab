@@ -14,7 +14,11 @@ country better, can be read from a file:
 
 * ``.pgm`` : grids of GeographicLib,
 * ``.gtx`` : NOAA VDatum, also used by PROJ,
-* ``.isg`` : format of the International Service for the Geoid (versions 1 and 2).
+* ``.isg`` : format of the International Service for the Geoid (versions 1 and 2),
+* any other format, and any other model, that is registered in
+  :data:`pygnsslab.extensions.geoid_formats` and :data:`pygnsslab.extensions.geoids`.
+
+Everywhere a geoid model is any object with ``height(lat, lon)``.
 
 ``H`` is only as good as the model.  EGM2008 is accurate to about a
 decimetre where dense gravity data exist and to several decimetres in
@@ -40,6 +44,7 @@ from typing import Union
 
 import numpy as np
 
+from . import extensions
 from .io.common import FormatError, read_bytes
 
 #: model used if none is named
@@ -144,9 +149,25 @@ def _keys(t):
     return (((-0.5 * t + 1.0) * t - 0.5) * t, (1.5 * t - 2.5) * t * t + 1.0, ((-1.5 * t + 2.0) * t + 0.5) * t, (0.5 * t - 0.5) * t * t)
 
 
+def _global_model(name: str):
+    """Loader of a global model for :data:`pygnsslab.extensions.geoids`."""
+    return lambda downloader: read_geoid(downloader.geoid(name))
+
+
+def geoid_height(model, lat, lon) -> np.ndarray:
+    """Geoid height [m] of any model; NaN where it has none."""
+    return np.asarray(model.height(lat, lon), dtype=float)
+
+
 def read_geoid(path: Union[str, Path], name: str = None) -> Geoid:
     """Read a geoid grid; the format is recognised from the contents."""
     path = Path(path)
+    extensions.load_installed()
+    for _, fmt in extensions.geoid_formats.own():
+        from .io import file_head
+
+        if fmt.detect(file_head(path), path):
+            return fmt.read(path)
     raw = read_bytes(path)
     name = name or re.sub(r"\.(gz|z|bz2|zip)$", "", path.name, flags=re.IGNORECASE).rsplit(".", 1)[0]
     if raw[:2] == b"P5":
@@ -230,8 +251,10 @@ def _read_isg(text: str, name: str) -> Geoid:
 def load_geoid(model: Union[str, Path, Geoid] = DEFAULT_MODEL, downloader=None) -> Geoid:
     """A geoid model from a file, or by the name of a global model, which is
     downloaded: ``"egm2008"`` (5' grid), ``"egm2008-1"``, ``"egm2008-2_5"``,
-    ``"egm96"``, ``"egm84"``."""
-    if isinstance(model, Geoid):
+    ``"egm96"``, ``"egm84"``, or of a registered one
+    (:data:`pygnsslab.extensions.geoids`).  An object with ``height(lat, lon)`` is
+    returned as it is."""
+    if hasattr(model, "height"):
         return model
     path = Path(model)
     if path.is_file():
@@ -240,4 +263,9 @@ def load_geoid(model: Union[str, Path, Geoid] = DEFAULT_MODEL, downloader=None) 
         raise FileNotFoundError(f"geoid model {path} not found")
     from .download import Downloader
 
-    return read_geoid((downloader or Downloader()).geoid(str(model)))
+    dl = downloader or Downloader()
+    try:
+        load = extensions.geoids.get(str(model))
+    except ValueError:
+        return read_geoid(dl.geoid(str(model)))              # the other resolutions of the global models
+    return load(dl)

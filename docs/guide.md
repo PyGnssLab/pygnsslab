@@ -1548,7 +1548,7 @@ both get heights above the geoid. Without it the KML track is drawn on the groun
 The packages depend on each other in one direction only:
 
 ```
-constants, gnss, gtime, coords
+constants, gnss, gtime, coords, extensions
    └─ io            readers return plain data objects, no processing
    └─ download      knows archives and file names, nothing about formats
    └─ orbits        consume io objects, expose state(sats, t, dt)
@@ -1558,27 +1558,15 @@ constants, gnss, gtime, coords
    └─ pipeline, cli convenience layers
 ```
 
-* **A new file format**: add a module in `pygnsslab/io` with a `read_*`
-  function returning a small class or dataclass, export it in
-  `io/__init__.py`, and add it to `detect_format` if it can be recognised.
-* **A new orbit source**: any object with `has(sat)`, `state(sats, t, dt,
-  velocity)`, `name` and `reference_point` can be passed to `spp`, `ppp`,
-  `ppp_uc`, `relative` and the network functions.
-* **Other ionosphere information for uncombined PPP**: `ppp_uc` uses the
-  map through `ionex.vtec(t, lat, lon)`, `ionex.height`,
-  `ionex.base_radius` (and optionally `ionex.rms`); an object with these
-  attributes (a regional model, network corrections) can be passed as
-  `ionex`.
-* **Another network interpolation**: `NetworkCorrections.at` dispatches on
-  the method name; a new model needs weights per pattern of available
-  stations (see `_weights`) and an entry in `network.METHODS`.
-* **A new correction model**: write a function in `pygnsslab/models` and add
-  its contribution where the engine builds the range corrections (the
-  section "range corrections" in `positioning/ppp.py`), behind a
-  `PPPConfig` switch.
-* **A new archive**: add URL patterns in `download/manager.py`; the
-  `_from_listing` and `_first_existing` helpers cover archives with and
-  without directory listings.
-* **A new engine** (for example ambiguity resolution or baselines) can build
-  on `positioning.observables.select_signals`, the cycle slip detector, the
-  orbit providers and the model functions without touching the readers.
+Own models, file formats, data archives and methods are connected without changing pygnsslab: [extending.md](extending.md)
+describes the extension points with an example for each, and how the same lists are used to add something to pygnsslab
+itself. In short: wherever a name is accepted, an own object or function is accepted too; registered with
+`extensions.<kind>.register(name, ...)` it works by name, and with `--plugin FILE` on the command line.
+
+```
+pygnsslab extensions                                     # what can be extended, and what is available
+pygnsslab --plugin mine.py ppp WTZR --date 2024-04-09 --geoid mygeoid --set slip.detector=mydetector
+```
+
+A complete engine of your own can build on `positioning.observables.select_signals`, the cycle slip detector, the orbit providers
+and the model functions without touching the readers.

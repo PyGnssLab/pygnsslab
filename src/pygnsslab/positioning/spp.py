@@ -11,11 +11,11 @@ Full entries: ``docs/references.md``.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence, Union
 
 import numpy as np
 
-from .. import gtime
+from .. import extensions, gtime
 from ..constants import C
 from ..coords import azimuth_elevation, ecef_to_geodetic
 from ..gnss import iono_free_coefficients
@@ -26,6 +26,7 @@ from ..models import troposphere as tropo_model
 from ..models.satellite import sagnac_rotate
 from .observables import SystemSignals, select_signals
 from .solution import PositionSolution
+from .user_models import corrections, functions
 
 
 @dataclass
@@ -39,10 +40,13 @@ class SPPConfig:
     #: ``"iono-free"`` (dual-frequency), ``"klobuchar"`` (single-frequency
     #: with the broadcast model), ``"ionex"`` (single-frequency with a
     #: global ionosphere map), ``"none"`` or ``"auto"`` (dual-frequency
-    #: where two bands are available, otherwise Klobuchar)
-    ionosphere: str = "auto"
-    #: ``"saastamoinen"`` or ``"none"``
-    troposphere: str = "saastamoinen"
+    #: where two bands are available, otherwise Klobuchar).  Also an own
+    #: model for single-frequency data: its name, or an object with ``delay``
+    #: (:data:`pygnsslab.extensions.ionosphere`)
+    ionosphere: Union[str, object] = "auto"
+    #: ``"saastamoinen"``, ``"none"`` or a model with ``delay``, e.g. from
+    #: :func:`pygnsslab.pipeline.troposphere_model`
+    troposphere: Union[str, object] = "saastamoinen"
     #: a priori standard deviation of a zenith pseudorange [m]
     code_sigma: float = 0.5
     #: additional factor on the code standard deviation per constellation
@@ -57,6 +61,13 @@ class SPPConfig:
     max_pdop: float = 20.0
     #: band digits per constellation, overriding the automatic choice
     bands: Dict[str, Sequence[str]] = field(default_factory=dict)
+    #: own corrections of the code: names or functions
+    #: (:data:`pygnsslab.extensions.corrections`)
+    corrections: Sequence[Union[str, Callable]] = ()
+
+
+#: built-in values of :attr:`SPPConfig.ionosphere`
+IONOSPHERE_OPTIONS = ("auto", "iono-free", "klobuchar", "ionex", "none")
 
 
 def _lsq(h: np.ndarray, v: np.ndarray, w: np.ndarray):
@@ -102,8 +113,16 @@ def spp(
         do not need them, their group delays are applied
     """
     cfg = config or SPPConfig()
-    if cfg.ionosphere not in ("auto", "iono-free", "klobuchar", "ionex", "none"):
-        raise ValueError(f"unknown ionosphere option {cfg.ionosphere!r}")
+    own_iono = None
+    if not (isinstance(cfg.ionosphere, str) and cfg.ionosphere in IONOSPHERE_OPTIONS):
+        try:
+            own_iono = extensions.ionosphere.resolve(cfg.ionosphere)
+        except ValueError:
+            known = ", ".join(IONOSPHERE_OPTIONS + tuple(extensions.ionosphere.names()))
+            raise ValueError(f"unknown ionosphere option {cfg.ionosphere!r}; available: {known}") from None
+    if isinstance(cfg.troposphere, str) and cfg.troposphere not in ("saastamoinen", "none"):
+        raise ValueError(f"unknown troposphere option {cfg.troposphere!r}: 'saastamoinen', 'none' or a model")
+    own_corrections = functions(extensions.corrections, cfg.corrections)
     if cfg.ionosphere == "ionex" and ionex is None:
         raise ValueError("ionosphere='ionex' needs the ionex argument")
     channels = dict(obs.header.glonass_slots)
@@ -152,6 +171,8 @@ def spp(
         signals.append(sig)
         if len(sig.bands) >= 2 and cfg.ionosphere in ("iono-free", "auto"):
             modes.append("if")
+        elif own_iono is not None:
+            modes.append("model")
         elif cfg.ionosphere == "ionex":
             modes.append("ionex")
         elif cfg.ionosphere in ("klobuchar", "auto"):
@@ -210,7 +231,7 @@ def spp(
             sys_list.append(np.full(p.size, isys))
             f_list.append(np.stack([sig.freq[ok, 0], sig.freq[ok, -1]], axis=1))
             scale_list.append(scale * cfg.system_weight.get(sig.system, 1.0))
-            band_list.append(np.full(p.size, {"klobuchar": 1, "ionex": 2}.get(mode, 0)))
+            band_list.append(np.full(p.size, {"klobuchar": 1, "ionex": 2, "model": 3}.get(mode, 0)))
         if len(sats) < cfg.min_sats:
             continue
         p = np.concatenate(p_list)
@@ -275,13 +296,21 @@ def spp(
                     if cfg.troposphere == "saastamoinen":
                         zhd, zwd = tropo_model.zenith_delays(lat, hgt)
                         trop = (zhd + zwd) * tropo_model.simple_mapping(el)
+                    elif cfg.troposphere != "none":
+                        trop = tropo_model.model_delay(cfg.troposphere, t, lat, lon, hgt, el, az).total
                     kl = iono_mode[idx] == 1
                     if kl.any() and klob is not None:
                         ion[kl] = iono_model.klobuchar(t, lat, lon, az[kl], el[kl], klob[0], klob[1], freqs[idx[kl], 0])
                     gm = iono_mode[idx] == 2
                     if gm.any():
                         ion[gm] = ionex.slant_delay(t, lat, lon, az[gm], el[gm], freqs[idx[gm], 0])
+                    om = iono_mode[idx] == 3
+                    if om.any():
+                        ion[om] = own_iono.delay(t, lat, lon, az[om], el[om], freqs[idx[om], 0])
                 model = rho + clock[sys_idx[idx]] - C * clk[idx] + trop + ion
+                if own_corrections and have_pos:
+                    cc = corrections(own_corrections, t, [sats[i] for i in idx], az, el, freqs[idx])[0]
+                    model = model + ca[idx] * cc[:, 0] + cb[idx] * cc[:, 1]
                 v = p[idx] - model
                 sgm = cfg.code_sigma * scale[idx] / np.maximum(np.sin(el), 0.1)
                 w = 1.0 / (sgm * sgm)

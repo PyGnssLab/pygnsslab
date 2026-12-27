@@ -7,7 +7,7 @@ from typing import Dict, Optional
 
 import numpy as np
 
-from .. import gtime
+from .. import extensions, gtime
 from ..coords import ecef_to_enu, ecef_to_geodetic
 
 
@@ -183,17 +183,19 @@ class PositionSolution:
     def write(self, path, reference=None, projection=None, geoid=None) -> None:
         """Write the solution in the format given by the extension: ``.kml``
         (Google Earth), ``.gpx``, ``.geojson`` (see :mod:`pygnsslab.io.geo`),
-        anything else as the text file of :meth:`write_csv`.  With a ``geoid``
-        KML and GPX get heights above sea level."""
-        from ..io import geo
-
-        writer = {".kml": geo.write_kml, ".gpx": geo.write_gpx, ".geojson": geo.write_geojson}.get(Path(path).suffix.lower())
-        if writer is None:
+        a registered one (:data:`pygnsslab.extensions.writers`), anything else
+        as the text file of :meth:`write_csv`.  With a ``geoid`` KML and GPX get
+        heights above sea level."""
+        extensions.load_installed()
+        suffix = Path(path).suffix.lower()
+        if suffix in dict(extensions.writers.own()):
+            extensions.writers.get(suffix)(self, path, reference=reference, projection=projection, geoid=geoid)
+        elif suffix not in extensions.writers:
             self.write_csv(path, reference, projection, geoid)
-        elif writer is geo.write_geojson:
-            writer(self, path)
+        elif suffix == ".geojson":                               # needs heights above the ellipsoid
+            extensions.writers.get(suffix)(self, path)
         else:
-            writer(self, path, geoid=geoid)
+            extensions.writers.get(suffix)(self, path, geoid=geoid)
 
     def write_csv(self, path, reference=None, projection=None, geoid=None) -> None:
         """Write the epoch solutions to a text file (no pandas needed).

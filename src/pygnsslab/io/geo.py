@@ -90,9 +90,9 @@ def _altitudes(geoid, lon, lat, h):
     """Heights above the geoid, ``None`` without a model or outside of it."""
     if geoid is None:
         return None
-    from ..geoid import load_geoid
+    from ..geoid import geoid_height, load_geoid
 
-    out = load_geoid(geoid).orthometric(lat, lon, h)
+    out = h - geoid_height(load_geoid(geoid), lat, lon)
     return out if np.isfinite(out).all() else None
 
 

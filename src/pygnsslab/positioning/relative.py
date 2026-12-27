@@ -47,11 +47,11 @@ from __future__ import annotations
 
 import warnings
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence, Union
 
 import numpy as np
 
-from .. import gtime
+from .. import extensions, gtime
 from ..constants import C
 from ..coords import azimuth_elevation, ecef_to_geodetic, enu_to_ecef
 from ..gnss import DEFAULT_BAND_PAIRS
@@ -67,6 +67,7 @@ from .ambiguity import ARConfig, Resolver
 from .observables import SystemSignals, select_signals
 from .ppp import _append_copy, _reset, _rts_smooth, _thin
 from .solution import PositionSolution
+from .user_models import corrections, displacement, functions
 from .spp import SPPConfig, spp
 
 
@@ -101,6 +102,10 @@ class RelativeConfig:
     #: additional factors per constellation
     code_factor: Dict[str, float] = field(default_factory=lambda: {"R": 3.0})
     phase_factor: Dict[str, float] = field(default_factory=dict)
+    #: increase of the errors towards the horizon: ``"sine"``
+    #: (``sqrt(1 + 1 / sin(el)^2)``), or an own function of the elevation
+    #: (:data:`pygnsslab.extensions.elevation_weights`)
+    elevation_weighting: Union[str, Callable] = "sine"
     position_sigma: float = 100.0
     #: kinematic mode: random-walk noise of the position [m/sqrt(s)]; ``None``
     #: re-initialises the position at every epoch (no dynamics assumed)
@@ -143,6 +148,11 @@ class RelativeConfig:
     troposphere: bool = True
     solid_tides: bool = True
     receiver_antenna: bool = True
+    #: own corrections of the observations and own displacements of the
+    #: stations: names or functions (:data:`pygnsslab.extensions.corrections`,
+    #: :data:`pygnsslab.extensions.displacements`)
+    corrections: Sequence[Union[str, Callable]] = ()
+    displacements: Sequence[Union[str, Callable]] = ()
 
     # ---- ambiguity resolution ---------------------------------------------
     ambiguity_resolution: bool = True
@@ -412,6 +422,9 @@ def relative(
 
     # ---- stations -----------------------------------------------------------
     st_rov, st_bas = _Station(rover, antex, cfg), _Station(base, antex, cfg)
+    el_scale = None if cfg.elevation_weighting == "sine" else extensions.elevation_weights.resolve(cfg.elevation_weighting)
+    own_corrections = functions(extensions.corrections, cfg.corrections)
+    own_displacements = functions(extensions.displacements, cfg.displacements)
     sol.info["antennas"] = {
         "rover": st_rov.antenna.type if st_rov.antenna is not None else None,
         "base": st_bas.antenna.type if st_bas.antenna is not None else None,
@@ -764,6 +777,9 @@ def relative(
             gmst = float(gtime.gmst(t, 0.0))
             disp_b = tides.solid_earth_tide(xb, sun, moon, gmst)
             disp_r = tides.solid_earth_tide(x[:3], sun, moon, gmst)
+        if own_displacements:
+            disp_b = disp_b + displacement(own_displacements, t, xb)
+            disp_r = disp_r + displacement(own_displacements, t, x[:3])
         rho_b, e_b, az_b, el_b, llh_b = st_bas.geometry(xb, spos_b, disp_b)
 
         def rover_model(xm):
@@ -796,13 +812,20 @@ def relative(
         if use.sum() < cfg.min_sats:
             continue
         idx = np.where(use)[0]
-        sig_scale = np.sqrt(2.0 * (1.0 + 1.0 / np.maximum(np.sin(np.minimum(el, el_b)), 0.05) ** 2))
+        if el_scale is None:
+            sig_scale = np.sqrt(2.0 * (1.0 + 1.0 / np.maximum(np.sin(np.minimum(el, el_b)), 0.05) ** 2))
+        else:
+            sig_scale = np.sqrt(2.0) * el_scale(np.minimum(el, el_b))
         fac_c = np.array([cfg.code_factor.get(pairs[i].system, 1.0) for i in isys_a])
         fac_p = np.array([cfg.phase_factor.get(pairs[i].system, 1.0) for i in isys_a])
         code_sig = code_sigma * fac_c * sig_scale
         phase_sig = cfg.phase_sigma * fac_p * sig_scale
         dcode = code_r - code_b
         dphase = phase_r - phase_b
+        if own_corrections:
+            (cc_r, cp_r), (cc_b, cp_b) = (corrections(own_corrections, t, sats, a_, e_, C / lam) for a_, e_ in ((az, el), (az_b, el_b)))
+            dcode = dcode - (cc_r - cc_b)
+            dphase = dphase - (cp_r - cp_b)
 
         def prefit(model):
             """Observed minus computed differences of code and phase."""

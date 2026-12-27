@@ -237,6 +237,7 @@ def total_electron_content(
     elevation_mask: float = 20.0,
     max_sigma: float = 1.0,
     node_interval: float = 1800.0,
+    mapping=None,
 ) -> TotalElectronContent:
     """TEC from the slant delays of an uncombined PPP solution.
 
@@ -247,13 +248,16 @@ def total_electron_content(
     calibration : ``"local"``: the receiver biases are estimated together with
         a model of the vertical TEC around the station (quadratic in latitude
         and solar longitude of the pierce points, piecewise linear in time);
-        or a global map (:class:`~pygnsslab.io.ionex.Ionex`) that the slant
-        values are fitted to with one bias per constellation
+        or a global map (:class:`~pygnsslab.io.ionex.Ionex`, or any object with
+        ``vtec(t, latitude, longitude)``) that the slant values are fitted to with one bias per constellation
     elevation_mask : degrees, for the calibration and the results
     max_sigma : largest formal standard deviation of a slant value [TECU];
         leaves out the first minutes, before the ambiguities are known
     node_interval : spacing of the time nodes of the local model [s]
+    mapping : own mapping function (elevation [rad]) -> slant over vertical
+        TEC; default: :func:`slant_factor`
     """
+    slant_over_vertical = mapping or slant_factor
     rec = solution.residuals or {}
     if "ionosphere" not in rec:
         raise ValueError("the solution has no slant ionospheric delays (only uncombined PPP solutions do)")
@@ -270,13 +274,13 @@ def total_electron_content(
     lon = float(ecef_to_geodetic(solution.position)[1])
     lat = float(np.arcsin(solution.position[2] / np.linalg.norm(solution.position)))       # geocentric, as in the maps
     plat, plon = pierce_point(lat, lon, np.nan_to_num(az), np.where(ok, el, np.pi / 2.0), _SHELL_HEIGHT, _RADIUS)
-    mf = slant_factor(np.where(ok, el, np.pi / 2.0))
+    mf = slant_over_vertical(np.where(ok, el, np.pi / 2.0))
     ns = solution.epochs.astype("datetime64[ns]").astype(np.int64)
     t = (ns - ns[0]) / 1e9
     k, j = np.where(ok)
     names = [s for s in dict.fromkeys(systems) if (systems[j] == s).any()]
     column = np.array([names.index(s) if s in names else -1 for s in systems])
-    if isinstance(calibration, Ionex):
+    if hasattr(calibration, "vtec"):
         model = np.empty(k.size)
         for e in np.unique(k):
             m = k == e

@@ -327,6 +327,7 @@ def partial_lambda(
     info: Optional[dict] = None,
     critical: Optional[Callable[[int, float], float]] = None,
     sigma_scale: float = 1.0,
+    search: Optional[Callable] = None,
 ) -> Optional[Tuple[np.ndarray, np.ndarray, float, float]]:
     """Partial ambiguity resolution in the decorrelated space.
 
@@ -340,7 +341,9 @@ def partial_lambda(
     ``info`` is a dictionary it receives the Z-transformation (``"z"``) and
     the best solution of the largest subset, accepted or not (``"largest"``,
     a tuple ``(zt, z)`` as below).  ``sigma_scale`` multiplies the standard
-    deviations for the computation of the success rates.
+    deviations for the computation of the success rates.  ``search`` replaces
+    the integer search: a function like :func:`lambda_search`, called with
+    the decorrelated ambiguities of the subset and their covariance.
 
     Returns
     -------
@@ -371,8 +374,13 @@ def partial_lambda(
     if start.size == 0:
         return None
     cap = max(10.0, 3.0 * ratio)
+    qz = None if search is None else z.T @ q @ z
     for s in range(int(start[0]), n - max(min_size, 1) + 1):
-        cand, score, complete = _search(low[s:, s:], d[s:], zs[s:], 2, max_loops=20000, ratio_cap=cap)
+        if search is None:
+            cand, score, complete = _search(low[s:, s:], d[s:], zs[s:], 2, max_loops=20000, ratio_cap=cap)
+        else:
+            rows, score = search(zs[s:], qz[s:, s:], 2)
+            cand, score, complete = np.asarray(rows, dtype=float).T, np.asarray(score, dtype=float), True
         if not complete or score.size == 0:
             continue
         # no second candidate inside the capped ellipsoid: the ratio exceeds the cap

@@ -10,8 +10,10 @@ the scale on it and the constants added to the coordinates:
 * 3-degree zones, scale 1, easting + 500 km, as used for large scales, for
   example in Turkey (TUREF / TM27 ... TM45).
 
-Other projections (Lambert, oblique Mercator) are not included; PROJ and its
-Python package ``pyproj`` compute them from latitude and longitude.
+Other projections (Lambert, oblique Mercator) are not included, but any object
+with ``forward(lat, lon)`` and ``inverse(easting, northing)`` can be used, also
+by name (:data:`pygnsslab.extensions.projections`), for example one that calls
+PROJ through its Python package ``pyproj``.
 
 Method: ellipsoid -> sphere with the conformal latitude, Transverse Mercator of
 the sphere, and a series that makes the scale on the central meridian constant
@@ -38,6 +40,7 @@ from typing import List, Optional, Tuple
 
 import numpy as np
 
+from . import extensions
 from .constants import WGS84_A, WGS84_F
 from .coords import ecef_to_geodetic
 
@@ -193,6 +196,22 @@ def tm(central_meridian: float) -> TransverseMercator:
     return TransverseMercator(float(central_meridian), 1.0, 500000.0, 0.0, f"TM{float(central_meridian):g}")
 
 
+def _registered(name) -> bool:
+    try:
+        extensions.projections.get(name)
+    except ValueError:
+        return False
+    return True
+
+
+def _zone_utm(lat=None, lon=None) -> TransverseMercator:
+    return get_projection("utm", lat, lon)
+
+
+def _zone_tm(lat=None, lon=None) -> TransverseMercator:
+    return get_projection("tm", lat, lon)
+
+
 def get_projection(name, lat: float = None, lon: float = None) -> TransverseMercator:
     """Projection from its name.
 
@@ -200,10 +219,15 @@ def get_projection(name, lat: float = None, lon: float = None) -> TransverseMerc
     ``"utm35"``, ``"utm35n"``, ``"utm23s"`` : a UTM zone; without N or S the hemisphere of ``lat``
     ``"tm30"``, ``"tm-75"`` : central meridian 30 E, 75 W; scale 1
     ``"tm:9,0.9999,600000,0"`` : central meridian, scale, false easting and northing
+    any other name : registered in :data:`pygnsslab.extensions.projections`
+
+    An object with ``forward`` and ``inverse`` is returned as it is.
     """
-    if isinstance(name, TransverseMercator):
+    if hasattr(name, "forward"):
         return name
     text = str(name).strip().lower().replace(" ", "")
+    if str(name) in dict(extensions.projections.own()) or (not text.startswith(("utm", "tm")) and _registered(name)):
+        return extensions.projections.get(name)(lat, lon)
     try:
         if text.startswith("tm:"):
             v = [float(x) for x in text[3:].split(",")]
@@ -229,10 +253,16 @@ def get_projection(name, lat: float = None, lon: float = None) -> TransverseMerc
     except ValueError as exc:
         if str(exc).startswith("UTM"):
             raise
-        raise ValueError(f"unknown projection {name!r}; examples: utm, utm35n, tm, tm30, tm:9,0.9999,600000,0") from None
+        own = "".join(f", {n}" for n, _ in extensions.projections.own())
+        raise ValueError(f"unknown projection {name!r}; examples: utm, utm35n, tm, tm30, tm:9,0.9999,600000,0{own}") from None
     if lon is not None and abs((lon - p.central_meridian + 180.0) % 360.0 - 180.0) > 15.0:
         raise ValueError(f"{p.name} is far away from the longitude {lon:.2f}: 'utm' or 'tm' choose the zone of the position")
     return p
+
+
+def model_name(model) -> str:
+    """Name of a projection or a geoid model for output."""
+    return str(getattr(model, "name", None) or type(model).__name__)
 
 
 @dataclass
@@ -262,14 +292,16 @@ class MapPositions:
         """Text for a single position."""
         out = []
         if self.projection is not None:
-            out.append(f"{self.projection.name}   E {float(self.easting):.4f}  N {float(self.northing):.4f} m   "
-                       f"(scale {float(self.scale):.8f}, convergence {float(self.convergence):.5f} deg)")
+            text = f"{model_name(self.projection)}   E {float(self.easting):.4f}  N {float(self.northing):.4f} m"
+            if self.scale is not None:
+                text += f"   (scale {float(self.scale):.8f}, convergence {float(self.convergence):.5f} deg)"
+            out.append(text)
         if self.geoid is not None:
             if np.isfinite(self.geoid_height):
                 out.append(f"height above the geoid  H {float(self.orthometric_height):.3f} m   "
-                           f"({self.geoid.name}: N {float(self.geoid_height):.3f} m)")
+                           f"({model_name(self.geoid)}: N {float(self.geoid_height):.3f} m)")
             else:
-                out.append(f"the geoid model {self.geoid.name} does not cover this position")
+                out.append(f"the geoid model {model_name(self.geoid)} does not cover this position")
         return out
 
 
@@ -295,12 +327,17 @@ def map_positions(xyz, projection=None, geoid=None) -> MapPositions:
             la, lo, _ = ecef_to_geodetic(middle)
             where = {"lat": float(np.degrees(la)), "lon": float(np.degrees(lo))}
         out.projection = get_projection(projection, **where)
+        a, f = getattr(out.projection, "a", WGS84_A), getattr(out.projection, "f", WGS84_F)
+        if (a, f) != (WGS84_A, WGS84_F):                         # the ellipsoid of the map
+            lat, lon = (np.degrees(v) for v in ecef_to_geodetic(xyz, a, f)[:2])
         out.easting, out.northing = out.projection.forward(lat, lon)
-        out.convergence, out.scale = out.projection.factors(lat, lon)
+        if hasattr(out.projection, "factors"):
+            out.convergence, out.scale = out.projection.factors(lat, lon)
+        lat, lon = (np.degrees(v) for v in ecef_to_geodetic(xyz)[:2])
     if geoid is not None:
-        from .geoid import load_geoid
+        from .geoid import geoid_height, load_geoid
 
         out.geoid = load_geoid(geoid)
-        out.geoid_height = np.asarray(out.geoid.height(lat, lon))
+        out.geoid_height = geoid_height(out.geoid, lat, lon)
         out.orthometric_height = h - out.geoid_height
     return out

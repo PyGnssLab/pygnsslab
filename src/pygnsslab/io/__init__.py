@@ -28,6 +28,7 @@ compressed files; the compression is detected from the content.
 
 from __future__ import annotations
 
+from .. import extensions
 from .antex import Antenna, Antex, CombinedAntex, read_antex
 from .bias import BiasData, read_bias
 from .blq import read_blq
@@ -48,20 +49,15 @@ __all__ = [
     "Antenna", "Antex", "BiasData", "ClockData", "CombinedAntex", "ERP", "EphemerisTable", "FormatError",
     "Ionex", "Orbex", "read_orbex",
     "MetData", "NavData", "ObsData", "ObsHeader", "SP3", "SinexSolution", "TropoSolution",
-    "crx_to_rnx", "crx_to_rnx_lines", "decompress_file", "detect_format", "read", "read_antex",
+    "crx_to_rnx", "crx_to_rnx_lines", "decompress_file", "detect_format", "read", "read_antex", "read_as",
     "merge_obs", "read_bias", "read_blq", "read_erp", "read_ionex", "read_leap_seconds", "read_lines",
     "read_rinex_clk", "read_rinex_met", "read_rinex_nav", "read_rinex_obs", "read_sinex",
     "read_sinex_blocks", "read_sinex_tro", "read_sp3", "read_text", "write_rinex_obs",
 ]
 
 
-def detect_format(path) -> str:
-    """Identify a GNSS file from its first lines.
-
-    Returns one of ``"rinex_obs"``, ``"rinex_nav"``, ``"rinex_met"``,
-    ``"rinex_clk"``, ``"sp3"``, ``"antex"``, ``"sinex"``, ``"sinex_tro"``,
-    ``"bias"``, ``"ionex"``, ``"erp"``, ``"blq"``, ``"orbex"`` or ``"unknown"``.
-    """
+def file_head(path) -> bytes:
+    """The first 4096 bytes of a file, decompressed."""
     import gzip
 
     # read only the beginning of the file: SINEX files can be huge
@@ -77,6 +73,34 @@ def detect_format(path) -> str:
     else:
         with open(path, "rb") as fh:
             head = fh.read(4096)
+    return head
+
+
+def _own_format(path, content=None, head=None):
+    """Name and description of the registered format of a file, or ``None``
+    (:data:`pygnsslab.extensions.formats`)."""
+    extensions.load_installed()
+    for name, fmt in extensions.formats.own():
+        if content is not None and fmt.content != content:
+            continue
+        head = file_head(path) if head is None else head
+        if fmt.detect(head, path):
+            return name, fmt
+    return None
+
+
+def detect_format(path) -> str:
+    """Identify a GNSS file from its first lines.
+
+    Returns one of ``"rinex_obs"``, ``"rinex_nav"``, ``"rinex_met"``,
+    ``"rinex_clk"``, ``"sp3"``, ``"antex"``, ``"sinex"``, ``"sinex_tro"``,
+    ``"bias"``, ``"ionex"``, ``"erp"``, ``"blq"``, ``"orbex"``, the name of a
+    registered format or ``"unknown"``.
+    """
+    head = file_head(path)
+    own = _own_format(path, head=head)
+    if own is not None:
+        return own[0]
     lines = head.decode("ascii", "replace").splitlines()
     if not lines:
         return "unknown"
@@ -131,9 +155,44 @@ _READERS = {
 }
 
 
+#: reader used for each content of :data:`pygnsslab.extensions.CONTENTS`
+#: unless a registered format recognises the file
+_CONTENT_READERS = {
+    "observations": read_rinex_obs,
+    "navigation": read_rinex_nav,
+    "orbits": read_sp3,
+    "clocks": read_rinex_clk,
+    "antennas": read_antex,
+    "biases": read_bias,
+    "earth rotation": read_erp,
+    "attitude": read_orbex,
+    "ionosphere maps": read_ionex,
+    "meteorology": read_rinex_met,
+    "ocean loading": read_blq,
+    "coordinates": read_sinex,
+}
+
+
 def read(path):
     """Read any supported GNSS file, detecting its format from the content."""
+    own = _own_format(path)
+    if own is not None:
+        return own[1].read(path)
     kind = detect_format(path)
     if kind == "unknown":
         raise FormatError(f"cannot identify the format of {path}")
     return _READERS[kind](path)
+
+
+def read_as(content: str, *paths):
+    """Read files of which it is known what they contain, e.g.
+    ``read_as("observations", path)``.
+
+    ``content`` is one of :data:`pygnsslab.extensions.CONTENTS`.  A format
+    registered in :data:`pygnsslab.extensions.formats` for this content is used
+    if it recognises the first file, otherwise the usual reader.
+    """
+    if content not in _CONTENT_READERS:
+        raise ValueError(f"unknown content {content!r}; one of {', '.join(_CONTENT_READERS)}")
+    own = _own_format(paths[0], content)
+    return own[1].read(*paths) if own is not None else _CONTENT_READERS[content](*paths)

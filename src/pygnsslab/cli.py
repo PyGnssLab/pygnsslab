@@ -12,6 +12,7 @@ Commands
 ``ppp-uc``    uncombined multi-frequency PPP(-AR), optionally with a global ionosphere map
 ``relative``  baseline between two receivers (RTK in post-processing)
 ``nrtk``      network RTK (VRS, FKP or MAC) from a reference station network
+``extensions``  what can be extended with own models, formats and methods
 """
 
 from __future__ import annotations
@@ -23,11 +24,30 @@ from typing import List, Optional
 
 import numpy as np
 
+from . import extensions
+
 
 def _downloader(args):
     from .download import Downloader
 
-    return Downloader(getattr(args, "cache", None), verbose=not getattr(args, "quiet", False))
+    return Downloader(getattr(args, "cache", None), verbose=not getattr(args, "quiet", False), archive=getattr(args, "archive", None) or "bkg")
+
+
+def _observations(path):
+    from .io import read_as
+
+    return read_as("observations", path)
+
+
+def _navigation(*paths):
+    from .io import read_as
+
+    return read_as("navigation", *paths)
+
+
+def _with_settings(config, args):
+    """The configuration with what was given with ``--set``."""
+    return extensions.apply_settings(config, getattr(args, "set", None) or [])
 
 
 def _troposphere(args, date):
@@ -81,10 +101,10 @@ def _reference(args, station: Optional[str], date) -> Optional[np.ndarray]:
     if getattr(args, "ref", None):
         return np.array(args.ref, dtype=float)
     if getattr(args, "ref_sinex", None):
-        from .io.sinex import read_sinex
+        from .io import read_as
 
         if station:
-            return read_sinex(args.ref_sinex).coordinates(station, date)
+            return read_as("coordinates", args.ref_sinex).coordinates(station, date)
     if getattr(args, "compare", False) and station and date is not None:
         from .pipeline import reference_position
 
@@ -142,11 +162,10 @@ def cmd_info(args) -> int:
 
 
 def cmd_qc(args) -> int:
-    from .io.rinex_obs import read_rinex_obs
     from .preprocess.quality import quality_check
 
     for path in args.files:
-        report = quality_check(read_rinex_obs(path), args.systems)
+        report = quality_check(_observations(path), args.systems)
         print(report.summary())
         if args.satellites:
             print()
@@ -155,10 +174,9 @@ def cmd_qc(args) -> int:
 
 
 def cmd_convert(args) -> int:
-    from .io.rinex_obs import read_rinex_obs
     from .io.rinex_writer import write_rinex_obs
 
-    obs = read_rinex_obs(args.file)
+    obs = _observations(args.file)
     if args.systems or args.start or args.end or args.interval or args.satellites:
         obs = obs.select(
             systems=args.systems, start=args.start, end=args.end, interval=args.interval, satellites=args.satellites
@@ -207,12 +225,11 @@ def cmd_spp(args) -> int:
     from .pipeline import spp_auto, spp_files
     from .positioning.spp import SPPConfig
 
-    cfg = SPPConfig(systems=args.systems, elevation_mask=args.elevation, ionosphere=args.ionosphere)
+    cfg = _with_settings(SPPConfig(systems=args.systems, elevation_mask=args.elevation, ionosphere=args.ionosphere), args)
     target = args.target
     if Path(target).exists():
-        from .io.rinex_obs import read_rinex_obs
 
-        obs = read_rinex_obs(target)
+        obs = _observations(target)
         nav = args.nav or [_downloader(args).nav(obs.epochs[0])]
         ionex = args.ionex
         if cfg.ionosphere == "ionex" and not ionex:
@@ -248,28 +265,26 @@ def cmd_ppp(args) -> int:
         osb_matching=args.osb_matching, glonass_ar=not args.no_glonass_ar,
         glonass_wl_rate=args.glonass_wl_rate, glonass_ifb_rate=args.glonass_ifb_rate,
     )
+    _with_settings(cfg, args)
     target = args.target
     gbias = args.glonass_biases
     if Path(target).exists():
         if args.sp3:
-            from .io.rinex_obs import read_rinex_obs
 
-            target = read_rinex_obs(target)
+            target = _observations(target)
             gpt = _troposphere(args, target.epochs[0])
             if "R" in cfg.systems and args.nav:
-                from .io.rinex_nav import read_rinex_nav
                 from .positioning.glonass import channel_table
 
-                target.header.glonass_slots = channel_table(target.header, read_rinex_nav(*args.nav))
+                target.header.glonass_slots = channel_table(target.header, _navigation(*args.nav))
             sol = ppp_files(
                 target, args.sp3, args.clk, args.antex, (args.bias or []) + (gbias or []) or None, args.erp, _blq(args),
                 cfg, gpt=gpt, attitude=args.attitude, satellite_antex=args.sat_antex,
                 second_order=_second_order(args, target.epochs[0]),
             )
         else:
-            from .io.rinex_obs import read_rinex_obs
 
-            obs = read_rinex_obs(target)
+            obs = _observations(target)
             sol = ppp_auto(
                 obs.header.station, obs.epochs[0], ac=args.ac, campaign=args.campaign, solution=args.solution,
                 config=cfg, downloader=_downloader(args), obs=obs, blq=args.blq, troposphere=_tropo_auto(args, obs.epochs[0]),
@@ -307,10 +322,9 @@ def cmd_ppp(args) -> int:
 def _station_day(args):
     """Station id, day and observations of a target that is a file or a
     station id with ``--date``."""
-    from .io.rinex_obs import read_rinex_obs
 
     if Path(args.target).exists():
-        obs = read_rinex_obs(args.target)
+        obs = _observations(args.target)
         return obs.header.station, obs.epochs[0], obs
     if not args.date:
         raise ValueError("give an observation file, or a station id together with --date")
@@ -355,14 +369,12 @@ def cmd_tec(args) -> int:
 def cmd_roti(args) -> int:
     from . import plot
     from .atmosphere import roti
-    from .io.rinex_nav import read_rinex_nav
-    from .io.rinex_obs import read_rinex_obs
     from .orbits.broadcast import BroadcastEphemeris
 
     station, date, obs = _station_day(args)
     dl = _downloader(args)
-    obs = obs if obs is not None else read_rinex_obs(dl.obs(station, date))
-    nav = read_rinex_nav(*(args.nav or [dl.nav(obs.epochs[0])]))
+    obs = obs if obs is not None else _observations(dl.obs(station, date))
+    nav = _navigation(*(args.nav or [dl.nav(obs.epochs[0])]))
     return _write(roti(obs, BroadcastEphemeris(nav), systems=args.systems, window=60.0 * args.window,
                        elevation_mask=args.elevation), plot.roti, args)
 
@@ -434,6 +446,7 @@ def cmd_transform(args) -> int:
 
 def cmd_coords(args) -> int:
     from .coords import dms_string, ecef_to_geodetic, geodetic_to_ecef
+    from .geoid import geoid_height
     from .projection import get_projection, map_positions
 
     v = [float(x) for x in args.coordinates]
@@ -455,7 +468,7 @@ def cmd_coords(args) -> int:
     if args.orthometric:
         if geoid is None:
             raise ValueError("--orthometric needs a geoid model (--geoid)")
-        h += float(geoid.height(lat, lon))
+        h += float(geoid_height(geoid, lat, lon))
     xyz = geodetic_to_ecef(np.radians(lat), np.radians(lon), h)
     print(f"X {xyz[0]:.4f}  Y {xyz[1]:.4f}  Z {xyz[2]:.4f} m")
     print(f"lat {lat:.10f} deg  lon {lon:.10f} deg  h {h:.4f} m")
@@ -499,11 +512,11 @@ def cmd_relative(args) -> int:
         glonass_ifb_rate=tuple(args.glonass_ifb_rate) if args.glonass_ifb_rate else None,
         align_epochs=args.align_epochs, smoothing=args.smooth,
     )
+    _with_settings(cfg, args)
     base_pos = np.array(args.base_position, dtype=float) if args.base_position else None
     if Path(args.rover).exists() and Path(args.base).exists():
-        from .io.rinex_obs import read_rinex_obs
 
-        rov, bas = read_rinex_obs(args.rover), read_rinex_obs(args.base)
+        rov, bas = _observations(args.rover), _observations(args.base)
         date = rov.epochs[0] if rov.n_epochs else None
         dl = None
         nav = args.nav
@@ -567,11 +580,11 @@ def cmd_adjust(args) -> int:
             print(f"  {' - '.join(names):30s} dX {1e3 * d[0]:7.1f}  dY {1e3 * d[1]:7.1f}  dZ {1e3 * d[2]:7.1f}")
     geoid = _geoid(args)
     if args.map or geoid is not None:
-        from .projection import map_positions
+        from .projection import map_positions, model_name
 
         m = map_positions(net.xyz, args.map, geoid)
         head = ([f"{'easting':>14s} {'northing':>14s}"] if args.map else []) + ([f"{'height above geoid':>19s}"] if geoid is not None else [])
-        title = ", ".join(x for x in (m.projection.name if args.map else "", geoid.name if geoid is not None else "") if x)
+        title = ", ".join(model_name(x) for x in (m.projection, geoid) if x is not None)
         print(f"  {title} [m]\n  {'station':9s} " + " ".join(head))
         for i, s in enumerate(net.stations):
             row = [f"{v[i]:14.4f}" for k, v in m.columns().items() if k != "orthometric_height"]
@@ -613,6 +626,7 @@ def cmd_ppp_uc(args) -> int:
         cfg = UCPPPConfig.single(**kw)
     else:
         cfg = UCPPPConfig.fast(**kw) if args.fast_ar else UCPPPConfig(**kw)
+    _with_settings(cfg, args)
     use_map = args.ionex or bool(args.gim)
     target = args.target
     window = args.start is not None or args.end is not None
@@ -623,23 +637,20 @@ def cmd_ppp_uc(args) -> int:
         target = str(_downloader(args).obs(target, args.date))
     if Path(target).exists():
         if window:
-            from .io.rinex_obs import read_rinex_obs
 
-            target = read_rinex_obs(target).select(start=args.start, end=args.end)
+            target = _observations(target).select(start=args.start, end=args.end)
             if target.n_epochs == 0:
                 print("error: no epochs between --start and --end", file=sys.stderr)
                 return 1
         if args.sp3:
-            from .io.rinex_obs import read_rinex_obs
 
             if isinstance(target, str):
-                target = read_rinex_obs(target)
+                target = _observations(target)
             gpt = _troposphere(args, target.epochs[0])
             ionex = args.ionex
             if args.gim and not ionex:
-                from .io.rinex_obs import read_rinex_obs
 
-                first = target.epochs[0] if not isinstance(target, str) else read_rinex_obs(target).epochs[0]
+                first = target.epochs[0] if not isinstance(target, str) else _observations(target).epochs[0]
                 ionex = _downloader(args).ionex(first)
             sol = ppp_uc_files(
                 target, args.sp3, args.clk, args.antex, args.bias, args.erp, cfg, gpt=gpt, attitude=args.attitude,
@@ -647,9 +658,8 @@ def cmd_ppp_uc(args) -> int:
                 second_order=_second_order(args, target.epochs[0]),
             )
         else:
-            from .io.rinex_obs import read_rinex_obs
 
-            obs = target if not isinstance(target, str) else read_rinex_obs(target)
+            obs = target if not isinstance(target, str) else _observations(target)
             sol = ppp_uc_auto(
                 obs.header.station, obs.epochs[0], ac=args.ac, campaign=args.campaign, solution=args.solution,
                 config=cfg, downloader=_downloader(args), obs=obs, ionosphere_map=use_map,
@@ -688,16 +698,15 @@ def cmd_nrtk(args) -> int:
     if missing:
         print(f"error: no band pair for constellation(s) {''.join(missing)}; give e.g. --bands C26", file=sys.stderr)
         return 2
-    cfg = NetworkConfig(systems=args.systems, bands=bands, elevation_mask=args.elevation, interval=args.interval)
+    cfg = _with_settings(NetworkConfig(systems=args.systems, bands=bands, elevation_mask=args.elevation, interval=args.interval), args)
     rcfg = rover_config(systems=args.systems, mode=args.mode, elevation_mask=args.elevation, bands=bands,
                         iono_sigma=args.iono_sigma, ambiguity_resolution=not args.float, interval=args.interval,
                         align_epochs=args.align_epochs)
     rpos = np.array(args.rover_position, dtype=float) if args.rover_position else None
     files = [args.rover, args.master, *args.aux]
     if all(Path(f).exists() for f in files):
-        from .io.rinex_obs import read_rinex_obs
 
-        rov = read_rinex_obs(args.rover)
+        rov = _observations(args.rover)
         date = rov.epochs[0] if rov.n_epochs else None
         dl = None
         nav = args.nav
@@ -712,8 +721,8 @@ def cmd_nrtk(args) -> int:
                 antex = (dl or _downloader(args)).antex(date)
             except DownloadError:
                 antex = None
-        master = read_rinex_obs(args.master)
-        aux = [read_rinex_obs(a) for a in args.aux]
+        master = _observations(args.master)
+        aux = [_observations(a) for a in args.aux]
         names = [master.header.station] + [a.header.station for a in aux]
         coords = args.coordinates or station_coordinates(names, date, _downloader(args))
         sol = network_rtk_files(
@@ -760,15 +769,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = argparse.ArgumentParser(prog="pygnsslab", description="GNSS data handling and positioning toolkit")
     p.add_argument("--version", action="version", version=f"pygnsslab {__version__}")
+    p.add_argument("--plugin", metavar="FILE", help="load a Python file or module with own models, formats and methods "
+                                                    "(may be repeated; allowed at any place; docs/extending.md)")
     sub = p.add_subparsers(dest="command", required=True)
 
     def common(sp):
         sp.add_argument("--cache", help="data cache directory (default: $PYGNSSLAB_DATA or ~/.pygnsslab)")
         sp.add_argument("-q", "--quiet", action="store_true", help="do not print downloads")
+        sp.add_argument("--archive", metavar="NAME",
+                        help="archive of observations and navigation files (" + ", ".join(extensions.archives.names())
+                             + "; default bkg), or a folder on this computer")
 
     def tropo_opts(sp):
         g = sp.add_argument_group("troposphere")
-        g.add_argument("--troposphere", default="vmf3", choices=("vmf3", "vmf3-site", "gpt3", "gpt2w", "niell"),
+        g.add_argument("--troposphere", default="vmf3", choices=extensions.troposphere.names(),
                        help="a priori model (default vmf3; falls back to gpt3 when the files of the day are not yet published): vmf3 = VMF3 grid + GRAD gradients (TU Wien, files of the day), "
                             "vmf3-site = site-wise VMF3 of listed stations (grid for others), gpt3 = empirical "
                             "GPT3 + VMF3 mapping + gradients, gpt2w = empirical GPT2w + VMF1, "
@@ -816,6 +830,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     def output_opts(sp):
         map_opts(sp)
+        sp.add_argument("--set", nargs="+", metavar="NAME=VALUE", action="extend",
+                        help="any other setting of the configuration, e.g. outlier_sigma=5 slip.gf_threshold=0.05 "
+                             "(docs/guide.md lists them)")
         sp.add_argument("--out", help="write the solution to this file: .kml (Google Earth), .gpx, .geojson, otherwise CSV")
         sp.add_argument("--plot", help="write an overview figure to this file (PNG, PDF or SVG; needs matplotlib)")
         sp.add_argument("--ref", nargs=3, type=float, metavar=("X", "Y", "Z"), help="reference ECEF coordinates [m]")
@@ -868,7 +885,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--nav", nargs="+", help="navigation file(s); downloaded if omitted")
     s.add_argument("--systems", default="GREC")
     s.add_argument("--elevation", type=float, default=10.0, help="elevation mask [deg]")
-    s.add_argument("--ionosphere", default="auto", choices=("auto", "iono-free", "klobuchar", "ionex", "none"),
+    s.add_argument("--ionosphere", default="auto", choices=["auto", "iono-free", "klobuchar", "ionex", "none"] + extensions.ionosphere.names(),
                    help="ionosphere handling; 'ionex' uses a global ionosphere map on one frequency")
     s.add_argument("--ionex", help="IONEX file for --ionosphere ionex (downloaded if omitted)")
     s.add_argument("--velocity", action="store_true", help="also compute the velocity from the Doppler observations")
@@ -1007,7 +1024,7 @@ def build_parser() -> argparse.ArgumentParser:
     gb.add_argument("--step", type=float, default=3600.0, help="spacing of the narrow-lane bias knots [s]")
     gb.add_argument("--window", type=float, default=300.0, help="length of the bias windows in the file [s]")
     gb.add_argument("--jobs", type=int, default=1, help="stations processed in parallel")
-    gb.add_argument("--troposphere", default="vmf3", choices=("vmf3", "gpt3", "gpt2w", "niell"),
+    gb.add_argument("--troposphere", default="vmf3", choices=[n for n in extensions.troposphere.names() if n != "vmf3-site"],
                     help="a priori troposphere model (default vmf3)")
     common(gb)
     gb.set_defaults(func=cmd_glonass_biases)
@@ -1111,7 +1128,7 @@ def build_parser() -> argparse.ArgumentParser:
     n.add_argument("--master", required=True, help="master station: observation file or station id")
     n.add_argument("--aux", nargs="+", required=True, help="auxiliary stations: observation files or station ids")
     n.add_argument("--date", help="day to process when station ids are given")
-    n.add_argument("--method", default="vrs", choices=("vrs", "fkp", "mac"),
+    n.add_argument("--method", default="vrs", choices=extensions.network_methods.names(),
                    help="vrs: virtual reference station; fkp: area correction parameters; "
                         "mac: master-auxiliary concept (default vrs)")
     n.add_argument("--systems", default="GE", help="constellations (default GE; GLONASS is not supported)")
@@ -1138,16 +1155,49 @@ def build_parser() -> argparse.ArgumentParser:
     output_opts(n)
     common(n)
     n.set_defaults(func=cmd_nrtk)
+    x = sub.add_parser("extensions", help="list the extension points with the built-in and own models, formats and methods")
+    x.add_argument("--own", action="store_true", help="only what plugins have added")
+    x.set_defaults(func=cmd_extensions)
+    for name, command in extensions.commands.own():
+        c = sub.add_parser(name, help=extensions.commands.description(name))
+        command.add_arguments(c)
+        common(c)
+        c.set_defaults(func=command.run)
     return p
+
+
+def _plugins(argv: List[str]) -> List[str]:
+    """Load the plugins named with ``--plugin`` (allowed at any place) and
+    return the other arguments."""
+    rest, k = [], 0
+    while k < len(argv):
+        name, sign, value = argv[k].partition("=")
+        if name == "--plugin":
+            if not sign:
+                k += 1
+                if k == len(argv):
+                    raise ValueError("--plugin needs the name of a file or module")
+                value = argv[k]
+            extensions.load(value)
+        else:
+            rest.append(argv[k])
+        k += 1
+    extensions.load_installed()
+    return rest
+
+
+def cmd_extensions(args) -> int:
+    print(extensions.describe(args.own))
+    return 0
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     import warnings
 
-    args = build_parser().parse_args(argv)
     form = warnings.formatwarning
     warnings.formatwarning = lambda message, *_, **__: f"warning: {message}\n"
     try:
+        args = build_parser().parse_args(_plugins(list(sys.argv[1:] if argv is None else argv)))
         return int(args.func(args) or 0)
     except KeyboardInterrupt:
         return 130

@@ -21,16 +21,21 @@ Full entries: ``docs/references.md``.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Callable, Optional, Union
 
 import numpy as np
 
+from .. import extensions
 from ..constants import C
 
 
 @dataclass
 class SlipConfig:
     """Thresholds of the cycle slip detector."""
+
+    #: name of the detector, or an own function
+    #: (:data:`pygnsslab.extensions.slip_detectors`); it gets this object
+    detector: Union[str, Callable] = "geometry-free"
 
     #: a gap longer than this starts a new arc [s]
     max_gap: float = 180.0
@@ -105,7 +110,8 @@ def detect_cycle_slips(
     freq: np.ndarray,
     config: Optional[SlipConfig] = None,
 ):
-    """Flag the epochs at which a new ambiguity arc starts.
+    """Flag the epochs at which a new ambiguity arc starts, with the detector
+    named in ``config`` (default: :func:`geometry_free_detector`).
 
     Parameters
     ----------
@@ -122,6 +128,12 @@ def detect_cycle_slips(
         and the arc is long enough
     """
     cfg = config or SlipConfig()
+    return extensions.slip_detectors.resolve(cfg.detector)(epochs, code, phase, lli, freq, cfg)
+
+
+def geometry_free_detector(epochs, code, phase, lli, freq, cfg: SlipConfig):
+    """Tests of the geometry-free and the Melbourne-Wübbena combination, gaps
+    and loss-of-lock flags; arguments and results of :func:`detect_cycle_slips`."""
     n_ep, n_sat = code.shape[:2]
     valid = np.isfinite(code).all(axis=2) & np.isfinite(phase).all(axis=2)
     gf = geometry_free(phase)

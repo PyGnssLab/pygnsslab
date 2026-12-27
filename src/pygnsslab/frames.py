@@ -18,6 +18,11 @@ The parameters are those of the EPSG Geodetic Parameter Dataset (codes in
 them.  The IGS realisations are aligned to the ITRF of the same number and are
 treated as equal to it (:data:`ALIASES`).
 
+Other frames, for example a national datum, are added as :class:`Similarity`, or as
+any object with the same two methods, in :data:`pygnsslab.extensions.frames`;
+velocity fields that are better than the motion of a rigid plate in
+:data:`pygnsslab.extensions.velocity_fields`.
+
 References
 ----------
 * Altamimi et al. (2023a), doi:10.1007/s00190-023-01738-w
@@ -34,7 +39,7 @@ from typing import Dict, Optional, Tuple
 
 import numpy as np
 
-from . import gtime
+from . import extensions, gtime
 
 _REFERENCE_EPOCH = 2015.0
 _MAS = np.pi / 180.0 / 3600.0 / 1000.0
@@ -86,10 +91,14 @@ def frame_name(name: str) -> str:
     """Name of the ITRF or ETRF realisation, e.g. ``"IGS20"`` -> ``"ITRF2020"``."""
     key = str(name).upper().replace(" ", "")
     key = ALIASES.get(key, key)
-    if key not in PARAMETERS:
-        known = ", ".join(list(PARAMETERS) + ["IGS20", "IGS14", "IGS08"])
-        raise ValueError(f"unknown reference frame {name!r} (known: {known})")
-    return key
+    if key in PARAMETERS:
+        return key
+    try:
+        extensions.frames.get(name)
+    except ValueError:
+        known = ", ".join(list(PARAMETERS) + ["IGS20", "IGS14", "IGS08"] + extensions.frames.names())
+        raise ValueError(f"unknown reference frame {name!r} (known: {known})") from None
+    return str(name)
 
 
 def decimal_year(epoch) -> float:
@@ -111,9 +120,16 @@ def _matrix(p) -> np.ndarray:
 
 
 def _from_itrf2020(frame: str, xyz: np.ndarray, year: float, velocity, inverse: bool):
+    if frame not in PARAMETERS:
+        own = extensions.frames.get(frame)
+        return (own.to_itrf2020 if inverse else own.from_itrf2020)(xyz, year, velocity)
     _, value, rate = PARAMETERS[frame]
-    value, rate = np.asarray(value), np.asarray(rate)
-    now = value + rate * (year - _REFERENCE_EPOCH)
+    return _similarity(value, rate, _REFERENCE_EPOCH, xyz, year, velocity, inverse)
+
+
+def _similarity(value, rate, epoch: float, xyz: np.ndarray, year: float, velocity, inverse: bool):
+    value, rate = np.asarray(value, dtype=float), np.asarray(rate, dtype=float)
+    now = value + rate * (year - epoch)
     m, mr = _matrix(now), _matrix(rate)
     if inverse:
         out = np.linalg.solve(np.eye(3) + m, (xyz - now[:3] * 1e-3).T).T
@@ -124,20 +140,56 @@ def _from_itrf2020(frame: str, xyz: np.ndarray, year: float, velocity, inverse: 
     return out, v
 
 
-def plate_velocity(xyz, plate: str) -> np.ndarray:
+class Similarity:
+    """A reference frame given by a Helmert transformation.
+
+    Parameters
+    ----------
+    parameters : from ``base`` to this frame at ``epoch``: three translations
+        [mm], scale [1e-9], three rotations [mas]
+    rates : their change per year
+    base : frame the parameters start from (any known frame)
+    convention : of the rotations: ``"position_vector"`` (IERS) or
+        ``"coordinate_frame"`` (opposite sign)
+    """
+
+    def __init__(self, parameters, rates=(0.0,) * 7, epoch: float = _REFERENCE_EPOCH, base: str = "ITRF2020",
+                 convention: str = "position_vector"):
+        if convention not in ("position_vector", "coordinate_frame"):
+            raise ValueError("convention must be 'position_vector' or 'coordinate_frame'")
+        sign = np.array([1.0] * 4 + [1.0 if convention == "position_vector" else -1.0] * 3)
+        self.parameters, self.rates = (sign * np.asarray(v, dtype=float) for v in (parameters, rates))
+        self.epoch, self.base = decimal_year(epoch), base
+
+    def from_itrf2020(self, xyz, year: float, velocity=None):
+        x, v = _from_itrf2020(frame_name(self.base), np.asarray(xyz, dtype=float), year, velocity, inverse=False)
+        return _similarity(self.parameters, self.rates, self.epoch, x, year, v, inverse=False)
+
+    def to_itrf2020(self, xyz, year: float, velocity=None):
+        x, v = _similarity(self.parameters, self.rates, self.epoch, np.asarray(xyz, dtype=float), year, velocity, inverse=True)
+        return _from_itrf2020(frame_name(self.base), x, year, v, inverse=True)
+
+
+def plate_velocity(xyz, plate) -> np.ndarray:
     """Velocity [m/yr] in ITRF2020 of a point that moves with a tectonic
-    plate (:data:`PLATES`, e.g. ``"EURA"``).
+    plate (:data:`PLATES`, e.g. ``"EURA"``), or in an own velocity field: a
+    function or a name of :data:`pygnsslab.extensions.velocity_fields`.
 
     Near plate boundaries (all of Turkey, Greece, Italy ...) and for the height
     the real motion is different.
     """
     key = str(plate).upper()
     if key not in PLATES:
-        raise ValueError(f"unknown plate {plate!r} (known: {', '.join(PLATES)})")
+        try:
+            field = extensions.velocity_fields.resolve(plate)
+        except ValueError:
+            known = ", ".join(list(PLATES) + extensions.velocity_fields.names())
+            raise ValueError(f"unknown plate {plate!r} (known: {known})") from None
+        return np.asarray(field(np.asarray(xyz, dtype=float)), dtype=float)
     return np.cross(np.asarray(PLATES[key]) * _MAS, np.asarray(xyz, dtype=float))
 
 
-def transform(xyz, source: str, target: str, epoch, velocity=None, plate: Optional[str] = None, target_epoch=None):
+def transform(xyz, source: str, target: str, epoch, velocity=None, plate=None, target_epoch=None):
     """Coordinates in another reference frame, and at another epoch.
 
     Parameters
@@ -146,8 +198,8 @@ def transform(xyz, source: str, target: str, epoch, velocity=None, plate: Option
     source, target : frames, e.g. ``"IGS20"`` and ``"ETRF2000"``
     epoch : epoch of the coordinates (date or decimal year)
     velocity : velocity in the source frame [m/yr], same shape as ``xyz``
-    plate : use the velocity of this tectonic plate instead
-        (:func:`plate_velocity`)
+    plate : use the velocity of this tectonic plate, or of an own velocity
+        field, instead (:func:`plate_velocity`)
     target_epoch : epoch the result shall refer to; needs a velocity.
         Default: ``epoch``
 

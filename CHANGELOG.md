@@ -14,6 +14,17 @@ change between minor versions).
   GTX, ISG or PGM file. KML and GPX files get true heights.
 - Command `coords`: converts single coordinates between Earth-fixed, geographic and map coordinates.
 - Reference frames ITRF96 and ITRF94; `transform` takes `--map` and `--geoid`.
+- **Extension points** (`pygnsslab.extensions`, `docs/extending.md`): own models, file formats, archives, weights, methods and
+  engines are used wherever a built-in one is, as an object or by name, from a plugin file or package (`--plugin`). The
+  built-in ones are in the same lists. Command `extensions`.
+- `corrections` and `displacements` of the configurations: own corrections of code and phase, and own movements of the station.
+- `ObsData.from_records`: observations from any source. The functions of `pipeline` accept loaded objects instead of files.
+- `--set NAME=VALUE` changes any setting on the command line; `--archive` chooses the archive or a folder with data.
+- `Downloader(archive=...)`; files in a folder of this computer are used where they are.
+
+### Changed
+
+- `SPPConfig.troposphere` refuses unknown names; before, they switched the troposphere off without a message.
 
 ## 0.5.1 (2026-12-27)
 

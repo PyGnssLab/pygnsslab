@@ -34,10 +34,11 @@ Full entries: ``docs/references.md``.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
+from .. import extensions
 from .lambda_ar import LambdaError, fixed_failure_ratio, partial_lambda
 
 #: default of :attr:`ARConfig.max_misfit` in the PPP engines
@@ -54,8 +55,13 @@ class ARConfig:
     #: acceptance threshold of the ratio test (second best / best);
     #: ``"ffrt"``: threshold for a fixed failure rate of 0.001, which depends
     #: on the number of ambiguities and their success rate
-    #: (:func:`.lambda_ar.fixed_failure_ratio`)
-    ratio: Union[float, str] = 3.0
+    #: (:func:`.lambda_ar.fixed_failure_ratio`).  Also the name of an own
+    #: threshold (:data:`pygnsslab.extensions.ratio_thresholds`) or a function
+    #: (number of ambiguities, success rate) -> threshold
+    ratio: Union[float, str, Callable] = 3.0
+    #: integer search: ``"lambda"``, or an own one
+    #: (:data:`pygnsslab.extensions.integer_search`)
+    search: Union[str, Callable] = "lambda"
     #: ``ratio="ffrt"``: the simulated thresholds assume that there are no other
     #: errors than those described by the covariance matrix.  Real success
     #: rates are lower than the formal ones: the threshold is computed for at
@@ -104,7 +110,7 @@ class ARConfig:
     #: too small) and such wrong ones 470 to 1310.  ``None``: 200 in the PPP
     #: engines (:data:`PPP_MAX_MISFIT`), no limit in relative positioning
     max_misfit: Optional[float] = None
-    #: with ``ratio="ffrt"``: where the geometry is so weak that the formal
+    #: with ``ratio="ffrt"`` or an own threshold: where the geometry is so weak that the formal
     #: standard deviation (3D) of the fixed position exceeds ``weak_sigma``
     #: [m], the ratio must reach ``weak_ratio``.  In the tests nearly all
     #: wrong integers were accepted in this situation
@@ -349,10 +355,13 @@ class Resolver:
 
     def __init__(self, cfg: ARConfig, static: bool = False, ppp: bool = False):
         self.cfg = cfg
+        #: threshold as a function of the number of ambiguities, or None
+        self.critical = extensions.ratio_thresholds.resolve(cfg.ratio) if isinstance(cfg.ratio, str) or callable(cfg.ratio) else None
+        self.search = None if cfg.search == "lambda" else extensions.integer_search.resolve(cfg.search)
         self.max_misfit = cfg.max_misfit if cfg.max_misfit is not None else PPP_MAX_MISFIT if ppp else np.inf
         self.max_sigma_factor = (
             cfg.max_sigma_factor if cfg.max_sigma_factor is not None
-            else 1.5 if static else 1.25 if cfg.ratio == "ffrt" else 1.1
+            else 1.5 if static else 1.25 if self.critical is not None else 1.1
         )
         self._key = None          # identification of the last ambiguity set
         self._a = None            # its float narrow-lane values
@@ -371,9 +380,11 @@ class Resolver:
         self.held = False         # the last result used held integers
 
     def _threshold(self, size: int, success: float) -> float:
-        """Threshold of the ratio test with ``ratio="ffrt"``."""
+        """Threshold of the ratio test if it depends on the ambiguities."""
         cfg = self.cfg
-        return max(fixed_failure_ratio(size, min(success, cfg.ratio_success)), cfg.ratio_floor)
+        if self.critical is fixed_failure_ratio:
+            return max(fixed_failure_ratio(size, min(success, cfg.ratio_success)), cfg.ratio_floor)
+        return float(self.critical(size, success))
 
     def reset(self) -> None:
         """Forget the integers of earlier epochs."""
@@ -655,7 +666,7 @@ class Resolver:
         cfg = self.cfg
         res = self._condition(x, p, ia, dm, self._constraints, check=True)
         if (
-            res is not None and self.cfg.ratio == "ffrt" and res.ratio < cfg.weak_ratio
+            res is not None and self.critical is not None and res.ratio < cfg.weak_ratio
             and np.trace(res.cov_position) > cfg.weak_sigma ** 2
         ):
             # weak geometry: only integers with a clear ratio
@@ -688,16 +699,17 @@ class Resolver:
         # 2. integer least squares for the others
         rest = np.where(free)[0]
         info: dict = {}
-        variable = self.cfg.ratio == "ffrt" and not strict
+        variable = self.critical is not None and not strict
         self._largest = (rows, vals) if idx1 else None
         if rest.size:
             z0 = self._z if same_set and self._z is not None and self._z.shape[0] == rest.size else None
             try:
                 res = partial_lambda(
                     a2[rest], q2[np.ix_(rest, rest)], cfg.success_rate,
-                    cfg.weak_ratio if self.cfg.ratio == "ffrt" else self.cfg.ratio,
+                    cfg.weak_ratio if self.critical is not None else cfg.ratio,
                     max(cfg.min_fixed - len(idx1), 1), z0=z0, info=info,
                     critical=self._threshold if variable else None, sigma_scale=cfg.sigma_scale,
+                    search=self.search,
                 )
             except (LambdaError, np.linalg.LinAlgError):
                 res = None
