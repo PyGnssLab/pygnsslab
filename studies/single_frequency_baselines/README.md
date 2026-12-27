@@ -52,7 +52,7 @@ The same sessions without the map (`--variant nomap`):
 
 | length | RMS after 2 h, without / with the map [mm] | fixed epochs more than 5 cm off, without / with |
 |---|---:|---:|
-| up to 3 km | 2 / 5 / 9 - 2 / 7 / 8 | 14 / 17 |
+| up to 3 km | 2 / 5 / 9 - 2 / 7 / 8 | 15 / 17 |
 | 3 to 10 km | 8 / 7 / 11 - 4 / 5 / 11 | 0 / 0 |
 | 11 km | 11 / 7 / 16 - 5 / 4 / 15 | 0 / 0 |
 | 19 to 24 km | 56 / 35 / 82 - 52 / 30 / 81 | 1457 / 510 |
