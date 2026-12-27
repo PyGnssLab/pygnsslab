@@ -338,10 +338,10 @@ the difference to the daily coordinates of CODE in north changed as follows:
 
 | north minus CODE | without | with correction |
 |---|---:|---:|
-| Cocos Islands, Kourou, Libreville, Port Vila [mm] | 3.1, 3.4, 3.2, 4.6 | 0.0, 1.0, 0.7, 2.3 |
+| Cocos Islands, Kourou, Libreville, Port Vila [mm] | 3.0, 3.3, 3.2, 4.7 | -0.1, 1.0, 0.7, 2.3 |
 | eight other stations [mm] | 0.3 to 1.8 | -0.4 to 1.3 |
 | RMS of the twelve stations [mm] | 2.3 | 0.9 |
-| correlation with the TEC, Cocos Islands | 0.71 | 0.07 |
+| correlation with the TEC, Cocos Islands | 0.71 | 0.04 |
 
 East and height hardly change.
 

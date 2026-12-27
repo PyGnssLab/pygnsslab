@@ -587,13 +587,13 @@ and with little flicker noise it is too large. Thirty times more computing time 
 
 | | east | north | up |
 |---|---:|---:|---:|
-| difference of the velocities, RMS [mm/yr] | 0.14 | 0.23 | 0.51 |
-| difference of the daily positions, scatter [mm] | 1.1 | 1.2 | 3.8 |
+| difference of the velocities, RMS [mm/yr] | 0.12 | 0.24 | 0.61 |
+| difference of the daily positions, scatter [mm] | 1.1 | 1.1 | 3.7 |
 
-The two are not independent, as they use the same orbits and clocks. The velocities of the frame IGS20 are independent, but were determined from data before 2021. The differences to them were 0.5, 0.5 and 0.6 mm per year (median of the absolute values), a little more than the stated uncertainties. Three stations deviated by more than 4 mm per year. All three have reasons in the ground: Port Vila (earthquakes),
+The two are not independent, as they use the same orbits and clocks. The velocities of the frame IGS20 are independent, but were determined from data before 2021. The differences to them were 0.5, 0.5 and 0.8 mm per year (median of the absolute values), in the horizontal components one and a half times the stated uncertainties. Three stations deviated by more than 4 mm per year. All three have reasons in the ground: Port Vila (earthquakes),
 Reykjavik (volcanic unrest since 2023) and Höfn (faster uplift).
 
-**A model error can look like motion.** At stations near the equator the north component was 3 to 5 mm too far north. The cause was the second-order effect of the ionosphere ([chapter 10](10-ionosphere.md)), which had not been corrected. As the activity of the Sun changes over the years, such an error changes, too, and becomes a false velocity, here up to 0.5 mm per year.
+**A model error can look like motion.** At stations near the equator the north component was 3 to 5 mm too far north. The cause was the second-order effect of the ionosphere ([chapter 10](10-ionosphere.md)), which had not been corrected. As the activity of the Sun changes over the years, such an error changes, too, and becomes a false velocity, here up to 0.4 mm per year.
 
 ## 24.13 Common mistakes
 
@@ -611,7 +611,7 @@ Reykjavik (volcanic unrest since 2023) and Höfn (faster uplift).
 * Daily positions, rotated into east, north and up, are described by offset, velocity, annual and semi-annual oscillation and steps. The model is linear.
 * With white noise $\sigma_v=\sqrt{12}\sigma/(T\sqrt N)$. Real coordinates contain flicker noise. Then the length of the series decides, and the number of positions matters little.
 * A seasonal motion of the amplitude $C$ can falsify the velocity by up to $6C/(\pi T^2)$. Series should be longer than 2.5 years.
-* Power-law noise is white noise passed through $(1-B)^{-\kappa/2}$. Its coefficients follow from $h_i=h_{i-1}(i-1+\kappa/2)/i$, its covariance matrix is $\mathbf J=\mathbf U\mathbf U^\top$.
+* Power-law noise is white noise passed through $(1-B)^{-\kappa/2}$. Its coefficients follow from $h_i=h_{i-1}(i-1+\kappa/2)/i$, its covariance matrix is $\mathbf J=\mathbf U\mathbf U^\top$. For flicker noise that began long ago the matrix follows from the variance of differences, (24.21).
 * The share of flicker noise is estimated by maximum likelihood; for short series one averages over all shares, weighted with their likelihood.
 * The median of the slopes of pairs one year apart is a robust second estimate. It needs no model of the seasons and tolerates outliers and single steps.
 * A forgotten step $g$ falsifies the velocity by up to $1.5g/T$.

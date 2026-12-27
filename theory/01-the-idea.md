@@ -542,7 +542,7 @@ reason of section 1.4 and because of the troposphere. (In one hour with real-val
 move and give new directions.
 
 Repeated over years, daily positions show the motion of the ground. At twelve stations the velocities from four
-years of PPP, one day per month, agreed with those of the analysis centre CODE to 0.14, 0.23 and 0.51 mm per year (east, north, up; not an independent comparison, because the orbits and clocks were
+years of PPP, one day per month, agreed with those of the analysis centre CODE to 0.12, 0.24 and 0.61 mm per year (east, north, up; not an independent comparison, because the orbits and clocks were
 those of CODE). This is the drift of continents,
 measured with the principle of thunder and lightning. [Chapter 24](24-time-series.md) shows how.
 

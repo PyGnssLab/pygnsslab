@@ -4,7 +4,7 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
-## Unreleased
+## 0.5.1 (2026-12-27)
 
 ### Fixed
 
@@ -19,6 +19,8 @@ change between minor versions).
   the flicker noise begin with the first position. At 13 stations with one day per month over four years
   the stated values grow by 4 to 10 %, and the velocities change by 0.05 mm/yr (median) and at most 0.3 mm/yr, half of
   the uncertainty of that velocity.
+- The validation of the time series was repeated with this version: 612 daily positions of 13 stations. Scatter against
+  CODE 1.1 / 1.1 / 3.7 instead of 1.1 / 1.2 / 3.8 mm; velocities against CODE 0.12 / 0.24 / 0.61 instead of 0.14 / 0.23 / 0.51 mm/yr.
 - The examples of the theory book are compared without regard to spaces, which depend on the processor.
 
 ## 0.5.0 (2026-12-27)
