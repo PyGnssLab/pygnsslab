@@ -42,7 +42,8 @@ of them are up to date:
 - [ ] **Sources**: the publication or standard in the docstring of the module and in `docs/references.md`, looked up at its
       publisher. Values from own measurements are marked as such.
 - [ ] **User guide** (`docs/`), **README** (features, command line, limitations) and **changelog**.
-- [ ] **Theory book** (`theory/`): the derivation, an example, an exercise, and the entry under "Where this is used".
+- [ ] **Theory book** (`theory/`): the derivation, an example, an exercise, and the entry under "Where this is used". Statements that are not
+      derived or measured need a citation in the text, `(Marini, 1972)`; `python theory/citations.py --write` links it with the bibliography.
 - [ ] **Website** ([pygnsslab.github.io](https://github.com/PyGnssLab/pygnsslab.github.io)): the overview, the limits, and the
       pages of the theory book (`tools/build_book.mjs`).
 

@@ -14,7 +14,7 @@ The ionosphere-free combination is simple and robust. It has four disadvantages.
 3. **More than two frequencies** do not fit in naturally. With three frequencies there are several ionosphere-free combinations, whose errors are correlated.
 4. **One frequency** is not enough for a combination.
 
-The alternative is old in geodesy: do not eliminate an unknown, estimate it. Then every observation enters the adjustment with its own, simple noise (Schönemann et al., 2011).
+The alternative is old in geodesy: do not eliminate an unknown, estimate it. Then every observation enters the adjustment with its own, simple noise ([Schönemann et al., 2011][schonemann-2011]).
 
 ## 16.2 The equations
 
@@ -89,7 +89,7 @@ ionosphere and biases  changes the observations by at most 0.0
 ### Choosing a datum
 
 The same happens in levelling. Height differences do not tell the height of the first point. We fix one point, call its height zero, and all others are heights *relative to it*. A rank defect is removed by fixing as many unknowns as the defect counts.
-The choice is called an *S-basis*. It changes the meaning of the remaining unknowns but not the fit to the observations and not the position.
+The choice is called an *S-basis* ([Odijk et al., 2016][odijk-2016]). It changes the meaning of the remaining unknowns but not the fit to the observations and not the position.
 
 Here the usual choice is $b_{r,1}=b_{r,2}=0$. What do we then estimate instead of $c dt_r$ and $I^s$? We look for $\tilde t$ and $\tilde I^s$ such that the codes on both frequencies are the same as before:
 
@@ -120,7 +120,7 @@ L_j^s=g^s+\tilde t-\mu_j\tilde I^s+\lambda_j\omega^s+\tilde A_j^s,\qquad \tilde 
 The additional terms do not depend on the satellite. They shift all ambiguities of one frequency by the same amount. In the *difference between two satellites* they cancel, and with the phase biases of the satellites from the product this difference is $\lambda_j$ times an integer. That is why the integer methods of
 [chapter 19](19-ppp-ar.md) work with differences between satellites that were tracked with the same signals.
 
-Odijk et al. (2016) derive such lists of lumped parameters for uncombined models. The method is always the same: find the null space, fix as many unknowns, compute what the others then contain.
+[Odijk et al. (2016)][odijk-2016] derive such lists of lumped parameters for uncombined models. The method is always the same: find the null space, fix as many unknowns, compute what the others then contain.
 
 ## 16.4 Is the result the same as before?
 
@@ -326,13 +326,13 @@ P_3^s=g^s+\tilde t+\mu_3\tilde I^s+\delta_3,\qquad \delta_3=b_{r,3}-b_{IF}-\mu_3
 The constant $\delta_3$ is the same for all satellites of a constellation, and it must be an additional unknown. Whoever forgets it forces metres into clock and ionosphere. In the phase it disappears in the ambiguity.
 
 **What the third frequency gives.** For the float solution little: section 16.2 showed 2.55 instead of 2.98 for the noise. The attraction is in the integers. L2 and L5 are close together, and the difference of their phases has a wavelength of $c/(f_2-f_5)=5.86$ m, the *extra-wide lane*. The code is good to some decimetres, a small fraction of
-this wavelength, so the integer $N_2-N_5$ is known after an epoch or two. With this integer the next combination, the wide lane of 0.86 m, becomes easier, and so on down to the single ambiguities (Geng and Bock, 2013). [Chapter 19](19-ppp-ar.md) follows this ladder.
+this wavelength, so the integer $N_2-N_5$ is known after an epoch or two. With this integer the next combination, the wide lane of 0.86 m, becomes easier, and so on down to the single ambiguities ([Geng and Bock, 2013][geng-bock-2013]). [Chapter 19](19-ppp-ar.md) follows this ladder.
 
 **When the third frequency varies.** The clocks of the products belong to the ionosphere-free combination of the first two frequencies. This assumes that the delay differences between the frequencies *inside the satellite* are constant. For the L5 signal of the GPS satellites of Block IIF they are not. The apparent clock
-from L1 and L5 differs from that of L1 and L2 by up to more than 10 cm, and the difference varies within hours with the illumination by the Sun (Montenbruck et al., 2012). It is called *inter-frequency clock bias*.
+from L1 and L5 differs from that of L1 and L2 by 10 to 40 cm from peak to peak, and the difference varies within hours with the illumination by the Sun ([Montenbruck et al., 2012][montenbruck-2012]). It is called *inter-frequency clock bias*.
 An L5 phase with such an error is not a constant plus an integer any more. Measured with pygnsslab at three stations on one day, the difference of the two apparent clocks changed by 3 to 16 cm within some hours, which is 2 to 12 cm in the L5 phase, compared with about 1 cm at most for the other GPS satellites. There are three ways to deal with it:
 
-* The bias product contains the variation. That of Wuhan University gives a phase bias every 15 minutes. The software applies it epoch by epoch, and at most 2 cm remain.
+* The bias product contains the variation. That of Wuhan University ([Geng et al., 2022a][geng-2022a]) gives a phase bias every 15 minutes. The software applies it epoch by epoch, and at most 2 cm remain.
 * The product has only one value per day: leave the L5 phase of these satellites out,
 * or let their L5 ambiguity change slowly as a random walk and do not try to fix it to an integer.
 
@@ -340,7 +340,7 @@ An L5 phase with such an error is not a constant plus an integer any more. Measu
 
 ## 16.7 External information about the ionosphere
 
-A global ionosphere map gives the vertical electron content at any place and time. With it we can predict the slant delay $I_{\text{map}}=\frac{\kappa}{f_1^2}V_{\text{map}}F(E)$. In the filter the prediction is a *pseudo-observation*: not measured by the receiver, but with a value and a standard deviation like any other observation.
+A global ionosphere map gives the vertical electron content at any place and time. With it we can predict the slant delay $I_{\text{map}}=\frac{\kappa}{f_1^2}V_{\text{map}}F(E)$. In the filter the prediction is a *pseudo-observation* ([Schaffrin and Bock, 1988][schaffrin-bock-1988]): not measured by the receiver, but with a value and a standard deviation like any other observation.
 
 One must be careful with the datum. The map describes the true ionosphere $I^s$. The filter estimates $\tilde I^s=I^s+d$, (16.3). So the equation is
 
@@ -350,7 +350,7 @@ I_{\text{map}}^s=\tilde I^s-d+\varepsilon_{\text{map}},\qquad \sigma_{\text{map}
 
 with $d$, one per constellation, as another unknown. It would be a serious mistake to leave $d$ out. The map would then pull all delays by metres.
 
-How good must the map be to be useful? A code observation has a noise of 0.3 m, and the ionosphere-free code of about 1 m. A piece of information about the ionosphere helps if it is better than what the filter finds out by itself within some epochs. The global maps are good to 2 to 5 TECU, that is 0.3 to 0.8 m in the vertical direction and more on a slant
+How good must the map be to be useful? A code observation has a noise of 0.3 m, and the ionosphere-free code of about 1 m. A piece of information about the ionosphere helps if it is better than what the filter finds out by itself within some epochs. The global maps are good to a few TECU ([chapter 10](10-ionosphere.md)); 2 to 5 TECU are 0.3 to 0.8 m in the vertical direction and more on a slant
 path. The simulation shows what this gives, and what better information would give. The constraint acts at every epoch, as if its errors were independent, so the values are optimistic:
 
 ```python
@@ -374,7 +374,7 @@ none                                                77.2    38.9    19.8     5.0
 
 *Simulated convergence with information about the ionosphere at every epoch. Information of 8 cm and better removes the noise penalty of the ionosphere-free code from the beginning.*
 
-Even under this optimistic assumption a map with 3 TECU improves the position after ten minutes only by a quarter. Information of a few centimetres, as a *network of reference stations* provides it, halves the errors, and it helps the search for the integers most. This is the idea of PPP-RTK and one reason why uncombined engines exist ([chapter 21](21-network-rtk.md)). Measured with pygnsslab, the global map
+Even under this optimistic assumption a map with 3 TECU improves the position after ten minutes only by a quarter. Information of a few centimetres, as a *network of reference stations* provides it, halves the errors, and it helps the search for the integers most. This is the idea of PPP-RTK ([Wübbena et al., 2005][wubbena-2005]) and one reason why uncombined engines exist ([chapter 21](21-network-rtk.md)). Measured with pygnsslab, the global map
 did not shorten the time to the first fix at all (15.8 minutes with, 15.3 minutes without).
 
 By default the software uses the map only when the delay of a satellite is set up, not at every epoch. The errors of a map are the same for hours. An error that is repeated a hundred times and treated as independent gets a hundred times too much weight.
@@ -395,7 +395,7 @@ The ionosphere has opposite signs in the two equations. Their mean does not cont
 G=\frac{P+L}2=g+c\,dt_r+\frac{A+\lambda\,\omega}2+\frac{\varepsilon_P+\varepsilon_L}2 . \tag{16.9}
 ```
 
-This combination is known as GRAPHIC, for *group and phase ionospheric calibration* (Yunck, 1993). It is ionosphere-free with one frequency. The noise is half of that of the code, since the noise of the phase is negligible: $\sigma_G=\sigma_P/2$. The price is an ambiguity, as with a phase.
+This combination is known as GRAPHIC, for *group and phase ionospheric calibration* ([Yunck, 1993][yunck-1993]). It is ionosphere-free with one frequency. The noise is half of that of the code, since the noise of the phase is negligible: $\sigma_G=\sigma_P/2$. The price is an ambiguity, as with a phase.
 
 By the theorem of section 16.4 this is all that the two observations can say about the position if nothing is known about the ionosphere. Two observations, one unknown $I$ per epoch, so $\mathbf B$ has one row, and (16.9) is this row. Here the equivalence is exact, without any condition:
 
@@ -438,7 +438,7 @@ We know more about the ionosphere than nothing. The map gives the delay to some 
 I_k=M_k+t_k\,o_k+g_k . \tag{16.10}
 ```
 
-$M_k$ is the slant delay of the map at epoch $k$. $o_k$ is an offset of the vertical electron content above the station, common to all satellites, in TECU. $t_k=\frac{\kappa}{f_1^2}F(E_k)$ is the slant delay of one TECU. $g_k$ is the remaining difference of this satellite. The offset is a random walk. The rest $g$ is a *Gauss-Markov
+$M_k$ is the slant delay of the map at epoch $k$. $o_k$ is an offset of the vertical electron content above the station, common to all satellites, in TECU. $t_k=\frac{\kappa}{f_1^2}F(E_k)$ is the slant delay of one TECU. $g_k$ is the remaining difference of this satellite (similar to [Shi et al., 2012][shi-2012]). The offset is a random walk. The rest $g$ is a *Gauss-Markov
 process* ([chapter 5](05-kalman-filter.md), section 5.5):
 
 ```math
@@ -462,7 +462,7 @@ What do we gain from the short-term stability? Over 30 seconds the process (16.1
 ### The wet delay
 
 With one frequency three things are hard to distinguish: the error of the vertical electron content, which is multiplied by the mapping function of the ionosphere, the wet delay, multiplied by $1/\sin E$, and the height. The noise of (16.9) is too large to separate them. So the zenith wet delay is kept close to the model of the
-troposphere: an initial standard deviation of 2 cm instead of 30 cm and hardly any process noise. A troposphere model that uses weather data is good to 1 or 2 cm at the zenith, an empirical one to about 4 cm ([chapter 9](09-troposphere.md)). If one knows something, one should say so.
+troposphere: an initial standard deviation of 2 cm instead of 30 cm and hardly any process noise. A troposphere model that uses weather data is good to 1 or 2 cm at the zenith, an empirical one to about 4 cm ([Böhm et al., 2015][bohm-2015]; [chapter 9](09-troposphere.md)). If one knows something, one should say so.
 
 ### Cycle slips
 
@@ -474,7 +474,7 @@ this correction would look like a jump of all satellites, and the test would fin
 
 ### Errors that do not average out
 
-How accurate can this be after a whole day? The noise averages out. But the code also has errors that depend on the *direction* of the satellite: reflections from the surroundings and the properties of the antenna. The satellites repeat their tracks, and such errors repeat with them.
+How accurate can this be after a whole day? The noise averages out. But the code also has errors that depend on the *direction* of the satellite: reflections from the surroundings and the properties of the antenna ([Wanninger et al., 2017][wanninger-2017]). The satellites repeat their tracks, and such errors repeat with them.
 
 Suppose the error of the code is $e(\mathbf u)$. With two frequencies the code only helps to find the ambiguities at the beginning. Later the phase dominates with a weight that is $10^4$ times larger, and code errors of decimetres shift the position by a millimetre. With one frequency the code is needed *at all times*,
 because the ionosphere can only be separated by the difference of code and phase. In (16.9) the error enters with the factor $\tfrac12$. A code error of the form $e=a u_E$, 10 cm too long in the east and 10 cm too short in the west, looks like a displacement:
@@ -637,11 +637,26 @@ Simplifications of the software: a forward filter only, without smoother. The ra
 
 ## Further reading
 
-* Schönemann et al. (2011): processing of the original observations in a multi-GNSS analysis.
-* Odijk et al. (2016): which parameters can be estimated in uncombined models, worked out with the theory of S-systems.
-* Geng and Bock (2013): PPP with three frequencies and ambiguity resolution.
-* Geng et al. (2022a, 2022b): phase biases for all frequencies, from Wuhan University.
-* Montenbruck et al. (2012): the variations of the L5 signal of Block IIF.
-* Yunck (1993, 1996): the combination of code and phase with one frequency.
-* Shi et al. (2012): the ionosphere in single-frequency PPP as a process with constraints.
-* Hernández-Pajares et al. (2009): the global ionosphere maps of the IGS and their quality.
+* [Schönemann et al. (2011)][schonemann-2011]: processing of the original observations in a multi-GNSS analysis.
+* [Odijk et al. (2016)][odijk-2016]: which parameters can be estimated in uncombined models, worked out with the theory of S-systems.
+* [Geng and Bock (2013)][geng-bock-2013]: PPP with three frequencies and ambiguity resolution.
+* [Geng et al. (2022a)][geng-2022a], [Geng et al. (2022b)][geng-2022b]: phase biases for all frequencies, from Wuhan University.
+* [Montenbruck et al. (2012)][montenbruck-2012]: the variations of the L5 signal of Block IIF.
+* [Yunck (1993)][yunck-1993], [Yunck (1996)][yunck-1996]: the combination of code and phase with one frequency.
+* [Shi et al. (2012)][shi-2012]: the ionosphere in single-frequency PPP as a process with constraints.
+* [Hernández-Pajares et al. (2009)][hernandez-pajares-2009]: the global ionosphere maps of the IGS and their quality.
+
+[bohm-2015]: appendix-e-bibliography.md#bohm-2015
+[geng-2022a]: appendix-e-bibliography.md#geng-2022a
+[geng-2022b]: appendix-e-bibliography.md#geng-2022b
+[geng-bock-2013]: appendix-e-bibliography.md#geng-bock-2013
+[hernandez-pajares-2009]: appendix-e-bibliography.md#hernandez-pajares-2009
+[montenbruck-2012]: appendix-e-bibliography.md#montenbruck-2012
+[odijk-2016]: appendix-e-bibliography.md#odijk-2016
+[schaffrin-bock-1988]: appendix-e-bibliography.md#schaffrin-bock-1988
+[schonemann-2011]: appendix-e-bibliography.md#schonemann-2011
+[shi-2012]: appendix-e-bibliography.md#shi-2012
+[wanninger-2017]: appendix-e-bibliography.md#wanninger-2017
+[wubbena-2005]: appendix-e-bibliography.md#wubbena-2005
+[yunck-1993]: appendix-e-bibliography.md#yunck-1993
+[yunck-1996]: appendix-e-bibliography.md#yunck-1996

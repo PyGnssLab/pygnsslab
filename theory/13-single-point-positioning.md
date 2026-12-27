@@ -7,7 +7,7 @@ algorithm that you can program in fifty lines. It joins what the chapters before
 equations ([chapter 8](08-observation-equations.md)), and the delays in the troposphere
 ([chapter 9](09-troposphere.md)) and the ionosphere ([chapter 10](10-ionosphere.md)).
 
-*Single point positioning* (SPP) means: one receiver, one epoch, code observations only. The result is good to about a
+*Single point positioning* (SPP) means: one receiver, one epoch, code observations only ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 21). The result is good to about a
 metre. All precise methods of the later chapters start from it.
 
 ## 13.1 The question as equations
@@ -183,11 +183,11 @@ We compute $dt^s$ first with the time without its correction, then once more. Th
 $10^{-10}$ s per second, so one repetition is enough.
 
 **2. Position and clock of the satellite** at $t_{\text{em}}$, from the broadcast ephemeris ([chapter 7](07-orbits.md)). The
-clock includes the periodic relativistic term.
+clock includes the periodic relativistic term ([IS-GPS-200][is-gps-200]).
 
 **3. The group delay.** The broadcast clock refers to a certain combination of signals, for GPS to the ionosphere-free
 combination of L1 and L2. For this combination no correction is needed. Whoever uses L1 alone must subtract the
-group delay $T_{GD}$ of the message from the clock (IS-GPS-200):
+group delay $T_{GD}$ of the message from the clock ([IS-GPS-200][is-gps-200]):
 
 ```math
 dt^s_{L1} = dt^s - T_{GD},\qquad dt^s_{Lj} = dt^s-\mu_j\,T_{GD}. \tag{13.10}
@@ -205,7 +205,7 @@ by up to about 40 m. The position is wrong by 35 m to the east at the equator, b
 **5. Distance and direction**, $\rho$ and $\mathbf u$, and from them elevation and azimuth. Satellites below the *elevation mask*
 (by default 10°) are left out. This is possible only from the second iteration on, when there is a reasonable position.
 
-**6. The troposphere.** Without weather data a standard atmosphere and the formulas of Saastamoinen give
+**6. The troposphere.** Without weather data a standard atmosphere and the formulas of [Saastamoinen (1972)][saastamoinen-1972] give
 the zenith delay, and a simple mapping function the slant one ([chapter 9](09-troposphere.md)). Some decimetres of error
 remain at low elevation.
 
@@ -222,7 +222,7 @@ In principle the steps 4 to 8 depend on the position of the receiver and are rep
 ## 13.4 Weights
 
 Not all pseudoranges are equally good. A signal from a low satellite crosses more atmosphere, whose models are imperfect. The
-antenna receives it with less gain, and reflections from the surroundings are stronger. The common and simple description is
+antenna receives it with less gain, and reflections from the surroundings are stronger. The common and simple description ([Dach et al., 2015][dach-2015], section 7.4.3) is
 
 ```math
 \sigma(E)=\frac{\sigma_0}{\sin E},\qquad w=\frac1{\sigma^2(E)} . \tag{13.12}
@@ -263,7 +263,7 @@ $\mathbf G$ contains nothing but directions. We rotate its position part to east
 -\mathbf u^s \;\to\; \bigl(-\cos E\sin\alpha,\;-\cos E\cos\alpha,\;-\sin E\bigr). \tag{13.15}
 ```
 
-The square roots of sums of diagonal elements are the *dilutions of precision*:
+The square roots of sums of diagonal elements are the *dilutions of precision* ([Kaplan and Hegarty, 2017][kaplan-hegarty-2017], chapter 11):
 
 ```math
 \begin{aligned}
@@ -408,7 +408,7 @@ reasons why the systems have more than the minimum number of satellites and why 
 ## 13.6 More than one constellation
 
 GPS, Galileo, GLONASS and BeiDou each keep their own system time, and the receiver delays their signals differently. One clock
-unknown for all would force these differences into the position. The remedy is one clock unknown for every constellation. With GPS and Galileo
+unknown for all would force these differences into the position. The remedy is one clock unknown for every constellation ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 21). With GPS and Galileo
 the design matrix becomes
 
 ```math
@@ -434,12 +434,12 @@ There are four possibilities.
 
 | treatment | noise factor | systematic error | when |
 |---|---:|---|---|
-| ionosphere-free combination | 2.98 (L1/L2), 2.59 (L1/L5) | below a centimetre | two frequencies |
+| ionosphere-free combination | 2.98 (L1/L2), 2.59 (L1/L5) | up to about a centimetre | two frequencies |
 | broadcast model (Klobuchar) | 1 | about half of the delay remains, metres by day | one frequency, real time |
-| global map (IONEX) | 1 | some decimetres to a metre | one frequency, later |
+| global map (IONEX) | 1 | some decimetres to a metre ([Øvstedal, 2002][ovstedal-2002]) | one frequency, later |
 | none | 1 | the full delay | only as a test |
 
-The broadcast model was designed to remove about half of the delay (Klobuchar, 1987). The choice is a trade between noise and bias. At
+The broadcast model was designed to remove about half of the delay ([Klobuchar, 1987][klobuchar-1987]). The choice is a trade between noise and bias. At
 night, when the delay is small, the single-frequency position can have a smaller scatter than the ionosphere-free one, as we will see with real data. By
 day and in years with an active Sun the ionosphere-free combination is far better.
 
@@ -463,7 +463,7 @@ $\sigma$ and should not be lost for a deviation of 3 m, which does little harm.
 
 The test needs redundancy. With four satellites and four unknowns all residuals are zero, whatever the errors are. With five, one can see that something is wrong but
 not always which satellite it is: the residual vector has only one degree of freedom, and its direction is given by the geometry. From six satellites on, one bad satellite can be
-identified. This idea is known as *receiver autonomous integrity monitoring* (RAIM). [Chapter 14](14-data-quality.md) treats
+identified. This idea is known as *receiver autonomous integrity monitoring* (RAIM; [Kaplan and Hegarty, 2017][kaplan-hegarty-2017], chapter 11). [Chapter 14](14-data-quality.md) treats
 tests in general, with the redundancy of each observation taken into account.
 
 ```python
@@ -658,7 +658,7 @@ With one frequency the biases decide everything. Without them the result is wors
 
 ## 13.10 What limits the accuracy
 
-The *user equivalent range error* is the sum of all errors that remain in one pseudorange, projected on the range. Independent errors add quadratically:
+The *user equivalent range error* is the sum of all errors that remain in one pseudorange, projected on the range ([Kaplan and Hegarty, 2017][kaplan-hegarty-2017], chapter 10). Independent errors add quadratically:
 
 | source, typical size [m] | two frequencies | one frequency, broadcast model |
 |---|---:|---:|
@@ -678,7 +678,7 @@ get rid of the noise and the multipath of the code we need the carrier phase.
 ## 13.11 Smoothing the code with the phase
 
 The carrier phase measures the *change* of the distance to millimetres. Its unknown constant is the ambiguity. The code measures the distance itself, but with noise. We combine them. If the
-phase tells how the range changed since the last epoch, the old code observations can be carried forward to the present one and averaged. This is the *Hatch filter*. With $P_k$ and
+phase tells how the range changed since the last epoch, the old code observations can be carried forward to the present one and averaged. This is the *Hatch filter* ([Hatch, 1982][hatch-1982]). With $P_k$ and
 $L_k$ in metres:
 
 ```math
@@ -737,7 +737,7 @@ certain each ambiguity is, and learns from the motion of the satellites. Smoothe
 ### What the receiver measures
 
 When a source of waves comes closer, more wave crests arrive per second than were sent. The tracking loop of the receiver follows the carrier and reports the
-difference between the received and the nominal frequency, the Doppler shift $D$, positive when the satellite approaches. The phase in metres grows with the distance,
+difference between the received and the nominal frequency, the Doppler shift $D$, positive when the satellite approaches ([Romero, 2020][romero-2020]). The phase in metres grows with the distance,
 so the relation is
 
 ```math
@@ -751,7 +751,7 @@ which is the time derivative of the phase equation. The ambiguity is a constant 
 *One pass of a simulated satellite over a receiver at rest at 47° north. While the satellite approaches, the range becomes shorter and the received frequency is higher than the
 nominal one; near the highest point the range rate passes through zero.*
 
-The size of the terms: $\dot\rho$ is up to 800 m/s for a receiver at rest. The clock drift of a receiver with a quartz oscillator is some metres to some hundreds of metres per second. The satellite clock drifts by
+The size of the terms: $\dot\rho$ is up to 800 m/s for a receiver at rest. The clock drift of a receiver with a quartz oscillator is some metres to some hundreds of metres per second ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 5). The satellite clock drifts by
 $10^{-12}$ to $10^{-11}$ s/s, that is 0.3 to 3 mm/s. The troposphere changes by $T_z\cos E \dot E/\sin^2E$: with $\dot E=10^{-4}$ rad/s this is 0.4 mm/s at 45° and 8 mm/s at 10°.
 
 ### The change of the distance
@@ -787,7 +787,7 @@ a receiver at rest with a perfect clock. Then, for every satellite,
 -\lambda D^s-m^s=-\mathbf u^s\cdot\mathbf v_r+c\,\dot{dt}_r+\varepsilon . \tag{13.29}
 ```
 
-This has exactly the form of (13.4). The design matrix is the same as for the position, and four satellites are enough. No iteration is needed because the equation is linear in $\mathbf v_r$. (We neglect the product of the velocity
+This has exactly the form of (13.4). The design matrix is the same as for the position, and four satellites are enough ([Kaplan and Hegarty, 2017][kaplan-hegarty-2017], section 2.6; [Wieser, 2007][wieser-2007]). No iteration is needed because the equation is linear in $\mathbf v_r$. (We neglect the product of the velocity
 of the receiver and $\mathbf u\cdot\dot{\mathbf r}^s/c$, 0.1 mm/s for a car.) All constellations share *one* clock drift. An inter-system bias is a constant, and the derivative of a constant is zero.
 
 ### The trick of the software
@@ -876,7 +876,7 @@ position   10 m too high: velocity E N U [ 12.0043 -20.0023   0.4948] m/s, clock
 * **The time of emission.** Subtracting $\rho/c$ from the time tag instead of $P/c$ is wrong by the receiver clock error. With 1 ms the satellite is up to 4 m off, and not in the same direction for all satellites.
 * **Signs.** If the clock of the receiver is ahead, the pseudorange is too long (+). If the clock of the satellite is ahead, it is too short (−). The row of the design matrix has $-\mathbf u$ when $\mathbf u$ points to the satellite.
 * **DOP is not accuracy.** It is a factor. An excellent PDOP does not help against a reflection of 50 m.
-* **The group delay** is needed for one frequency and must not be applied to the combination to which the clock refers (GPS: P(Y) on L1 and L2; Galileo: E1 with the partner of the message). Every *other* combination needs it, multiplied by the factors of the combination: GPS L1 and L5, or any pair of BeiDou, whose clock refers to B3I alone. Without it, positions from B1C and B2a are wrong by 20 m, with it by 1 to 2 m (median, 3D, two stations on one day).
+* **The group delay** is needed for one frequency and must not be applied to the combination to which the clock refers (GPS: P(Y) on L1 and L2; Galileo: E1 with the partner of the message). Every *other* combination needs it, multiplied by the factors of the combination: GPS L1 and L5, or any pair of BeiDou, whose clock refers to B3I alone ([BeiDou ICD][beidou-icd]). Without it, positions from B1C and B2a are wrong by 20 m, with it by 1 to 2 m (median, 3D, two stations on one day).
 * **A good formal accuracy** proves nothing about errors that all satellites share or that repeat. The formal sigma knows only what we told it with $\sigma_0$.
 * **Doppler from phase differences.** The difference of two phases divided by the interval is the mean velocity over the interval. The Doppler observation belongs to one epoch, or to the time just before it, depending on the receiver.
 
@@ -920,9 +920,21 @@ neglected (its radial part, 1 to 3 m, goes mostly into the clock). With the broa
 
 ## Further reading
 
-* IS-GPS-200 (2022): the definition of the broadcast message, the time of emission and the group delay.
-* Klobuchar (1987): the broadcast model of the ionosphere.
-* Kaplan and Hegarty (2017): textbook; its section 2.6 treats the velocity.
-* Teunissen and Montenbruck (2017): the standard handbook, for every topic of this chapter.
-* Øvstedal (2002): what is possible with one frequency and precise products.
-* Wieser (2007): velocity from GPS and its accuracy.
+* [IS-GPS-200][is-gps-200] (2022): the definition of the broadcast message, the time of emission and the group delay.
+* [Klobuchar (1987)][klobuchar-1987]: the broadcast model of the ionosphere.
+* [Kaplan and Hegarty (2017)][kaplan-hegarty-2017]: textbook; its section 2.6 treats the velocity.
+* [Teunissen and Montenbruck (2017)][teunissen-montenbruck-2017]: the standard handbook, for every topic of this chapter.
+* [Øvstedal (2002)][ovstedal-2002]: what is possible with one frequency and precise products.
+* [Wieser (2007)][wieser-2007]: velocity from GPS and its accuracy.
+
+[beidou-icd]: appendix-e-bibliography.md#beidou-icd
+[dach-2015]: appendix-e-bibliography.md#dach-2015
+[hatch-1982]: appendix-e-bibliography.md#hatch-1982
+[is-gps-200]: appendix-e-bibliography.md#is-gps-200
+[kaplan-hegarty-2017]: appendix-e-bibliography.md#kaplan-hegarty-2017
+[klobuchar-1987]: appendix-e-bibliography.md#klobuchar-1987
+[ovstedal-2002]: appendix-e-bibliography.md#ovstedal-2002
+[romero-2020]: appendix-e-bibliography.md#romero-2020
+[saastamoinen-1972]: appendix-e-bibliography.md#saastamoinen-1972
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
+[wieser-2007]: appendix-e-bibliography.md#wieser-2007

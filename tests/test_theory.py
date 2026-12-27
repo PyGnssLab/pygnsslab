@@ -61,6 +61,20 @@ def test_formulas_can_be_shown_on_github():
             assert not re.search(r"\\[,;:!{}_]", formula), f"{p.name}: {formula}"
 
 
+def test_citations():
+    """Every citation is linked with its entry of the bibliography, every entry with the sections that cite it."""
+    spec = importlib.util.spec_from_file_location("citations", BOOK / "citations.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.run() == []                             # otherwise: python theory/citations.py --write
+    sources = module.bibliography()
+    assert len(sources) > 170 and sources["pi-1997"] == ("Pi et al.", "1997") and sources["is-gps-200"] == ("IS-GPS-200", "")
+    link = module._linker(sources)
+    assert link("(Pi et al.,\n1997) and Pi et al. (1997), $x$ `Marini (1972)`") == (
+        "([Pi et al.,\n1997][pi-1997]) and [Pi et al. (1997)][pi-1997], $x$ `Marini (1972)`")
+    assert module.PLAIN.findall("Nobody and Noone (1999) and (Nobody, 2001)") == ["Nobody and Noone (1999)", "Nobody, 2001"]
+
+
 def _checker():
     spec = importlib.util.spec_from_file_location("check_examples", BOOK / "check_examples.py")
     module = importlib.util.module_from_spec(spec)

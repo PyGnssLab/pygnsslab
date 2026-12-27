@@ -223,7 +223,7 @@ the table says so, confirmed on others.
 * International Association of Oil & Gas Producers (IOGP), EPSG Geodetic Parameter Dataset. <https://epsg.org>
 * International Service for the Geoid, ISG format specifications. <https://www.isgeoid.polimi.it/Geoid/format_specs.html>
 * IS-GPS-200, NAVSTAR GPS Space Segment/Navigation User Interfaces, Revision N, 2022. <https://www.gps.gov/sites/default/files/2025-07/IS-GPS-200N.pdf>
-* IS-GPS-705, NAVSTAR GPS Space Segment/User Segment L5 Interfaces, Revision J, 2022. <https://www.gps.gov/technical/icwg/IS-GPS-705J.pdf>
+* IS-GPS-705, NAVSTAR GPS Space Segment/User Segment L5 Interfaces, Revision J, 2022. <https://www.gps.gov/sites/default/files/2025-07/IS-GPS-705J.pdf>
 * ISRO, Indian Regional Navigation Satellite System Signal in Space ICD for Standard Positioning Service, Version 1.1, 2017. <https://www.isro.gov.in/media_isro/pdf/SateliteNavigation/irnss_sps_icd_version1.1-2017.pdf>
 * Johnston G, Riddell A, Hausler G (2017) The International GNSS Service. In: Teunissen PJG, Montenbruck O (eds) Springer Handbook of Global Navigation Satellite Systems, 967-982. [doi:10.1007/978-3-319-42928-1_33](https://doi.org/10.1007/978-3-319-42928-1_33)
 * Kalman RE (1960) A new approach to linear filtering and prediction problems. J Basic Eng 82(1):35-45. [doi:10.1115/1.3662552](https://doi.org/10.1115/1.3662552)

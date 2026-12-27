@@ -52,7 +52,7 @@ A first estimate of the size: if the whole atmosphere were compressed to a layer
 be about 8 km thick. With $N=290$ this gives $290\times10^{-6}\times 8000\ \text{m} = 2.3$ m. This is the right number already.
 
 **The troposphere is not dispersive.** For frequencies below some 15 GHz the refractivity of air does not depend on the
-frequency. Code and phase on all GNSS frequencies are delayed by exactly the same amount. This has two consequences. No combination of
+frequency. Code and phase on all GNSS frequencies are delayed by exactly the same amount ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 6). This has two consequences. No combination of
 frequencies can eliminate the delay, as it is possible for the ionosphere ([chapter 10](10-ionosphere.md)). And
 the delay looks like a change of the distance, so that it can be confused with the height of the antenna.
 
@@ -78,7 +78,7 @@ With the partial pressure $P_d$ of the dry air, the partial pressure $e$ of the 
 N = k_1\frac{P_d}{T} + k_2\frac{e}{T} + k_3\frac{e}{T^2} . \tag{9.4}
 ```
 
-The form follows from the physics above. The constants must be measured in the laboratory. Frequently used values are those of (Thayer, 1974):
+The form follows from the physics above. The constants must be measured in the laboratory. Frequently used values are those of [Thayer (1974)][thayer-1974]:
 
 | constant | value | belongs to |
 |---|---|---|
@@ -86,7 +86,7 @@ The form follows from the physics above. The constants must be measured in the l
 | $k_2$ | 64.79 K/hPa | water vapour, induced dipoles |
 | $k_3$ | 377 600 K²/hPa | water vapour, permanent dipole |
 
-Other laboratories and averages differ a little; (Rüeger, 2002) discusses them and prefers $k_1=77.689$ K/hPa. The
+Other laboratories and averages differ a little; ([Rüeger, 2002][rueger-2002]) discusses them and prefers $k_1=77.689$ K/hPa. The
 difference of 0.11 % is 2.5 mm in the zenith delay. We will meet it again in section 9.12.
 
 Air also contains droplets of water and crystals of ice. A gram of water delays the signal several times less as droplets than as vapour, because the charges on the surface of a droplet shield its inside from
@@ -112,7 +112,7 @@ is the work of the permanent dipole.
 
 We want to integrate (9.4) over the height. The first term contains the partial pressure of the dry air, which nobody measures. A
 barometer measures the total pressure $P = P_d + e$. The following rearrangement brings the total density into the formula. It is due to
-(Davis et al., 1985).
+([Davis et al., 1985][davis-1985]).
 
 The ideal gas law, written for one kilogram of gas, is
 
@@ -185,7 +185,7 @@ g(\varphi,h) \approx 9.8062\,\bigl(1-0.00265\cos2\varphi - 0.31\times10^{-6}\,h\
 
 with $h$ in metres. As this function is linear in $h$, its weighted mean is its value at the centre of mass of the column. For a station at sea level the centre
 of mass is 7.3 km above the ground. For a higher station it moves up too, but by only about 0.9 m for every metre, because the
-air above a high station is colder and therefore more compact. With $h_c = 7300\ \text{m}+0.9 h$ we obtain
+air above a high station is colder and therefore more compact. With $h_c = 7300\ \text{m}+0.9 h$ ([Saastamoinen, 1972][saastamoinen-1972]) we obtain
 
 ```math
 \begin{aligned}
@@ -195,7 +195,7 @@ g_m &= 9.8062\,\bigl(1-0.00265\cos2\varphi-0.31\times10^{-6}\,(7300+0.9\,h)\bigr
 ```
 
 Now we insert the numbers into (9.9). The unit hPa in $k_1$ and in $P_0$ cancels, and we get $10^{-6}\times77.604\times287.05/9.784=0.0022768$ m/hPa. The result is
-the formula that is called after Saastamoinen (1972), here with the constant in the form of (Davis et al., 1985):
+the formula that is called after [Saastamoinen (1972)][saastamoinen-1972], here with the constant in the form of [Davis et al. (1985)][davis-1985]:
 
 ```math
 \text{ZHD} = \frac{0.0022768\,P_0}{1-0.00266\cos2\varphi-0.28\times10^{-6}\,h} \tag{9.11}
@@ -246,7 +246,7 @@ winds the air is accelerated. Normally the error stays below 1 mm.
 ## 9.5 A standard atmosphere
 
 Often there is no barometer. The oldest substitute is a **standard atmosphere**: a fixed profile that corresponds to average conditions at
-middle latitudes. It assumes a pressure of 1013.25 hPa and a temperature of 15 °C at sea level, and a temperature that falls by $\beta=6.5$ K per kilometre.
+middle latitudes. It assumes a pressure of 1013.25 hPa and a temperature of 15 °C at sea level, and a temperature that falls by $\beta=6.5$ K per kilometre ([U.S. Standard Atmosphere, 1976][us-standard-atmosphere-1976]).
 
 The pressure as a function of the height follows from the hydrostatic equation. We divide (9.7) by the gas law $P=\rho_tR_dT$:
 
@@ -290,7 +290,7 @@ The zenith wet delay (ZWD) is the integral of the wet part of (9.6):
 ```
 
 There is no law like (9.7) for the vapour, because it is not in equilibrium: water evaporates, rises, condenses and falls down again. A humid layer can lie
-above dry air. A measurement at the ground therefore says little about the integral. We can only assume a typical profile. (Askne and Nordius, 1987) use a power
+above dry air. A measurement at the ground therefore says little about the integral. We can only assume a typical profile. [Askne and Nordius (1987)][askne-nordius-1987] use a power
 of the pressure:
 
 ```math
@@ -317,10 +317,10 @@ so that the second integral is the first one divided by $T_m$. The result is
 \text{ZWD} = 10^{-6}\left(k_2'+\frac{k_3}{T_m}\right)\frac{R_d}{(\lambda+1)\,g_m}\;e_0 . \tag{9.19}
 ```
 
-$T_m$ is lower than the temperature at the ground, typically by 10 to 15 K. It returns in [chapter 23](23-atmosphere-sounding.md), where the
+$T_m$ is lower than the temperature at the ground, typically by 10 to 15 K ([Bevis et al., 1992][bevis-1992]). It returns in [chapter 23](23-atmosphere-sounding.md), where the
 wet delay is converted into an amount of water.
 
-Saastamoinen gives a formula of the same kind that needs only values at the ground:
+Saastamoinen gives a formula of the same kind that needs only values at the ground ([Saastamoinen, 1972][saastamoinen-1972]):
 
 ```math
 \text{ZWD} = 0.002277\left(\frac{1255}{T}+0.05\right)e_0 . \tag{9.20}
@@ -344,12 +344,12 @@ Tm = 274.5 K; ZWD: integral 0.0867 m, Askne and Nordius 0.0868 m, Saastamoinen 0
 As the profile of the example has the form (9.16), the formula must agree with the integral. In reality the error of both formulas is several centimetres,
 because (9.16) is only an average.
 
-Order of magnitude of the ZWD: about 1 to 5 cm in polar and desert air, 10 to 20 cm in Europe, 30 to 40 cm in the humid tropics. It can change by
+Order of magnitude of the ZWD: about 1 to 5 cm in polar and desert air, 10 to 20 cm in Europe, 30 to 40 cm in the humid tropics ([Bevis et al., 1992][bevis-1992]). It can change by
 several centimetres within hours when a front passes. The hydrostatic delay is ten times larger, but it is known from the pressure to some millimetres and changes
 slowly. The wet delay is small, but it is the problem.
 
 How does it change with the height of the station? From (9.16) and the decrease of the pressure one obtains an exponential function with a scale height of 2 to
-2.5 km. A common rule is
+2.5 km. A common rule is ([Kouba, 2008][kouba-2008])
 
 ```math
 \text{ZWD}(h) = \text{ZWD}(H)\,e^{-(h-H)/2000\,\text m} . \tag{9.21}
@@ -426,8 +426,8 @@ m(E) = \cfrac{1}{\sin E+\cfrac{a}{\sin E+\cfrac{b}{\sin E+\cfrac{c}{\sin E+\cdot
 a=\frac{H}{R},\quad b=\frac{2H}{R},\quad c=\frac{3H}{R} . \tag{9.26}
 ```
 
-(Marini, 1972) used this form for an arbitrary profile that depends only on the height; then $a$, $b$, $c$ are no longer tied to one scale height. Only three
-coefficients are kept in practice. Finally, a mapping function has to be 1 in the zenith, by definition. One divides by the value for $\sin E=1$:
+[Marini (1972)][marini-1972] used this form for an arbitrary profile that depends only on the height; then $a$, $b$, $c$ are no longer tied to one scale height. Only three
+coefficients are kept in practice. Finally, a mapping function has to be 1 in the zenith, by definition. One divides by the value for $\sin E=1$ ([Niell, 1996][niell-1996]):
 
 ```math
 m(E) = \frac{1+\cfrac{a}{1+\cfrac{b}{1+c}}}{\sin E+\cfrac{a}{\sin E+\cfrac{b}{\sin E+c}}} . \tag{9.27}
@@ -519,7 +519,7 @@ vacuum elevation   m hydrostatic   m wet   1/sin E   bending [m]
        2.730          15.5313      17.6447   20.993       0.610
 ```
 
-By convention the bending is counted with the hydrostatic part, as in the example. A ray that arrives under 5° is 0.18° steeper than the straight line. The straight line must go to the satellite and not to the upper edge of the air: nearly all of the bending happens
+By convention the bending is counted with the hydrostatic part ([Boehm et al., 2006][boehm-2006]), as in the example. A ray that arrives under 5° is 0.18° steeper than the straight line. The straight line must go to the satellite and not to the upper edge of the air: nearly all of the bending happens
 in the lowest kilometres, and with the end at a height of 100 km the angle and the bending would come out 10 to 20 % too small.
 
 ![Slant factors at low elevations](figures/ch09-mapping.svg)
@@ -531,7 +531,7 @@ in the lowest kilometres, and with the end at a height of 100 km the angle and t
 Tracing rays for every observation would be laborious. One traces some rays, fits (9.27) to them once, and distributes only $a$, $b$, $c$. The models
 differ in what these coefficients depend on.
 
-**Niell** (1996) fitted them to standard profiles. The hydrostatic coefficients are tabulated for five latitudes with a mean value and an annual oscillation. For $a$, and in the same way
+**NMF.** [Niell (1996)][niell-1996] fitted them to standard profiles. The hydrostatic coefficients are tabulated for five latitudes with a mean value and an annual oscillation. For $a$, and in the same way
 for $b$ and $c$,
 
 ```math
@@ -550,7 +550,7 @@ adds, for the hydrostatic part,
 
 where $m_{\text{ht}}$ is (9.27) with $a=2.53\times10^{-5}$, $b=5.49\times10^{-3}$, $c=1.14\times10^{-3}$. At 5° the correction is 0.022 per kilometre, i.e. 5 cm of delay. The wet part is not corrected.
 
-**VMF1**, the Vienna Mapping Function 1 (Boehm et al., 2006), takes $a$ from the weather of the day. The idea is simple. Of the three coefficients, $a$ has by far the greatest influence. So fix $b$ and $c$ with good average values, trace *one*
+**VMF1**, the Vienna Mapping Function 1 ([Boehm et al., 2006][boehm-2006]), takes $a$ from the weather of the day. The idea is simple. Of the three coefficients, $a$ has by far the greatest influence. So fix $b$ and $c$ with good average values, trace *one*
 ray at a low elevation (3.3°) through the numerical weather model, and solve (9.27) for the $a$ with which the function gives exactly this delay. That is a linear equation. With $s=\sin E$,
 $\beta_s=s+b/(s+c)$ and $\beta_1=1+b/(1+c)$, the equation $m (s+a/\beta_s)=1+a/\beta_1$ yields
 
@@ -582,11 +582,11 @@ elevation  19.95: error of the hydrostatic slant delay  -0.5 mm
 
 One ray is enough to keep the error of the slant delay below 1 cm at all elevations, although the fraction has three coefficients. The value of $a$ is realistic, too: the table of Niell gives 0.00125 for 45° latitude.
 
-**VMF3** (Landskron and Böhm, 2018a) is the successor. The $a$ come from rays at 3° in eight azimuths, again every six hours. The $b$ and $c$ are no longer constant but depend on place and season: they are given by an expansion in
+**VMF3** ([Landskron and Böhm, 2018a][landskron-bohm-2018a]) is the successor. The $a$ come from rays at 3°, again every six hours. The $b$ and $c$ are no longer constant but depend on place and season: they are given by an expansion in
 spherical harmonics up to degree 12 (functions that describe patterns on a sphere as sine and cosine do on a line; more on them in [chapter 10](10-ionosphere.md)), with a mean value, an annual and a semi-annual term for each harmonic. They were
 fitted once to ray-traced delays at many elevations and never change.
 
-**GPT2w** (Böhm et al., 2015) and **GPT3** (Landskron and Böhm, 2018a) are the *empirical* relatives for users without access to weather data. They contain a global grid of mean values, annual and semi-annual amplitudes for pressure, temperature, humidity, lapse
+**GPT2w** ([Böhm et al., 2015][bohm-2015]) and **GPT3** ([Landskron and Böhm, 2018a][landskron-bohm-2018a]) are the *empirical* relatives for users without access to weather data. They contain a global grid of mean values, annual and semi-annual amplitudes for pressure, temperature, humidity, lapse
 rate, $T_m$, $\lambda$ and the coefficients $a$. For any quantity $X$ of a grid point
 
 ```math
@@ -604,11 +604,11 @@ From these the ZHD follows with (9.11), the ZWD with (9.19), the mapping functio
 
 ## 9.9 From the grid to the station
 
-Products like VMF3 are given at the points of a grid, 1° by 1°, at 0, 6, 12 and 18 h. Our station lies between the points, at another height, at another time. The order of the steps matters.
+Products like VMF3 are given at the points of a grid, 1° by 1°, at 0, 6, 12 and 18 h ([Landskron and Böhm, 2018a][landskron-bohm-2018a]). Our station lies between the points, at another height, at another time. The order of the steps matters.
 
 1. **Time.** At each of the four points around the station, interpolate linearly between the two epochs around the observation.
 2. **Height.** Bring the zenith delays of each point from the height $H$ of the grid point to the height $h$ of the station. This must come *before* the horizontal interpolation, because
-   neighbouring points can differ by more than 1000 m, and 1000 m are 25 cm of hydrostatic delay. The hydrostatic delay goes the way over the pressure (Kouba, 2008): invert (9.11) to get the pressure at $H$, move it with the law (9.12),
+   neighbouring points can differ by more than 1000 m, and 1000 m are 25 cm of hydrostatic delay. The hydrostatic delay goes the way over the pressure ([Kouba, 2008][kouba-2008]): invert (9.11) to get the pressure at $H$, move it with the law (9.12),
 
    ```math
    p(h) = p(H)\,\bigl(1-2.26\times10^{-5}\,(h-H)\bigr)^{5.225} , \tag{9.33}
@@ -675,7 +675,7 @@ The delays at the grid points differ by up to 21 cm, because the points lie at d
 
 ## 9.10 Horizontal gradients
 
-So far the delay depended only on the elevation. In reality the atmosphere is thicker towards the equator than towards the pole, and a weather front makes one side of the sky more humid than the other.
+So far the delay depended only on the elevation. In reality the atmosphere is thicker towards the equator than towards the pole, and a weather front makes one side of the sky more humid than the other ([Landskron and Böhm, 2018b][landskron-bohm-2018b]).
 
 Suppose that the refractivity changes linearly in a horizontal direction. At the height $h$ and the horizontal distance $\mathbf x$ from the station it is
 
@@ -706,7 +706,7 @@ We compare this with $G/(s^2+C) = \dfrac{G}{s^2}\left(1-\dfrac{C}{s^2}+\dots\rig
 m_g(E) = \frac{1}{\sin E\tan E+C},\qquad C = \frac{3}{2R}\,\frac{\int g\,h^2dh}{\int g\,h\,dh} . \tag{9.36}
 ```
 
-This is the **gradient mapping function** of (Chen and Herring, 1997). For an exponential profile with the scale height $H_g$ we get $C=3H_g/R$. Usual values are $C=0.0031$ for hydrostatic gradients ($H_g=6.6$ km), $C=0.0007$ for wet ones ($H_g=1.5$ km), and $C=0.0032$ if only one kind is used.
+This is the **gradient mapping function** of [Chen and Herring (1997)][chen-herring-1997]. For an exponential profile with the scale height $H_g$ we get $C=3H_g/R$. Usual values are $C=0.0031$ for hydrostatic gradients ($H_g=6.6$ km), $C=0.0007$ for wet ones ($H_g=1.5$ km), and $C=0.0032$ if only one kind is used.
 
 A second way to look at it: tilt the whole atmosphere by a small angle $\delta$ towards the satellite. The ray then has the elevation $E-\delta$ relative to the layers. With $m=1/\sin E$ the delay changes by $-\delta m'(E) \text{ZTD}=\delta \text{ZTD}\cos E/\sin^2E$, which is
 again the factor $\cot E/\sin E$. So a gradient is the zenith delay times the tilt: $G=\delta \text{ZTD}$. A gradient of 1 mm corresponds to a tilt of 0.025°.
@@ -728,7 +728,7 @@ T = m_h(E)\,\text{ZHD} + m_w(E)\,Z_w + m_g(E)\,(G_n\cos\alpha+G_e\sin\alpha) \ta
 with ZHD from a model and $Z_w$, and often $G_n$ and $G_e$, as parameters. The design matrix gets the column $\partial T/\partial Z_w=m_w(E)$. The estimated $Z_w$ also absorbs the error of the hydrostatic delay, though with the wrong mapping function. For this reason ZTD $=$ ZHD $+Z_w$ is reliable, whereas the two parts are only as
 good as the model of the ZHD.
 
-**It changes with time.** The air does not stand still. In a filter $Z_w$ gets process noise as a random walk ([chapter 5](05-kalman-filter.md)):
+**It changes with time.** The air does not stand still. In a filter $Z_w$ gets process noise as a random walk ([Kouba, 2015][kouba-2015], section 4; [chapter 5](05-kalman-filter.md)):
 
 ```math
 Z_w(t+\Delta t) = Z_w(t)+\eta,\qquad \sigma_\eta^2 = q^2\,\Delta t . \tag{9.38}
@@ -792,14 +792,14 @@ The table contains the main facts about troposphere and height:
 * The fourth one: if $Z_w$ is estimated, less than 2 mm remain. They come from the difference between hydrostatic and wet mapping function.
 * The second one: the price. With a mask of 7° the standard deviation of the height doubles because of the additional unknown, with 20° it is multiplied by 3.7.
 * The last two: an error of the mapping function goes into the height in any case. The estimation does not help, because the parameter has the wrong form. In this example about a seventh of the slant error at 5° arrives in the height. The lower the mask, the
-  worse. This is why good mapping functions matter.
+  worse. This is why good mapping functions matter ([Davis et al., 1985][davis-1985]).
 
 In kinematic positioning, where every epoch has its own height, the separation relies on the $Z_w$ that the filter carries over from the previous epochs. In relative positioning over a few kilometres the delays of the two stations are almost equal and cancel ([chapter 18](18-baselines.md)); a difference of the *heights* of the
 stations remains and must be modelled.
 
 ## 9.12 How good are the models?
 
-Measured with pygnsslab: the ZTD of each model at some 300 stations of the world was compared every hour, during one week in November and one in July 2025, with the ZTD that the analysis centre CODE had estimated from GNSS data (docs/troposphere.md).
+Measured with pygnsslab: the ZTD of each model at some 300 stations of the world was compared every hour, during one week in November and one in July 2025, with the ZTD that the analysis centre CODE had estimated from GNSS data ([Dach et al., 2026][dach-2026]) (docs/troposphere.md).
 
 | model | RMS November [mm] | RMS July [mm] | mean difference November / July [mm] |
 |---|---:|---:|---:|
@@ -809,7 +809,7 @@ Measured with pygnsslab: the ZTD of each model at some 300 stations of the world
 | GPT2w | 40.3 | 42.0 | +3.1 / −7.9 |
 | standard atmosphere | 103.4 | 129.1 | −41.9 / −92.7 |
 
-The climate models are three times better than the standard atmosphere, and the weather model is again three times better. What remains with GPT3, 4 cm, is the weather. Its gradients also explain only a part of the real ones: the correlation with the gradients estimated by CODE is 0.44 and 0.30, for those of the weather model 0.69 and 0.66.
+The climate models are three times better than the standard atmosphere, and the weather model is again three times better. What remains with GPT3, 4 cm, is the weather. Its gradients ([Landskron and Böhm, 2018b][landskron-bohm-2018b]) also explain only a part of the real ones: the correlation with the gradients estimated by CODE is 0.44 and 0.30, for those of the weather model 0.69 and 0.66.
 
 How much of it arrives in the position? In daily static solutions with estimated $Z_w$ and gradients, at 12 stations on 14 days, the RMS error of the height was
 
@@ -871,11 +871,30 @@ A last remark on the pressure. The hydrostatic delays of VMF3 are 0.11 % larger 
 
 ## Further reading
 
-* Saastamoinen (1972): the classical derivation of the zenith delays.
-* Davis et al. (1985): the separation into hydrostatic and wet part, and the influence of mapping errors.
-* Marini (1972): the continued fraction.
-* Niell (1996), Boehm et al. (2006), Landskron and Böhm (2018a): the three generations of mapping functions used here; Kouba (2008) for the use of the grids.
-* Askne and Nordius (1987): the wet delay from ground data. Böhm et al. (2015): GPT2w.
-* Chen and Herring (1997), Landskron and Böhm (2018b): horizontal gradients.
-* Thayer (1974), Rüeger (2002): the constants of the refractivity.
-* Teunissen and Montenbruck (2017): the handbook, with a chapter on the atmosphere.
+* [Saastamoinen (1972)][saastamoinen-1972]: the classical derivation of the zenith delays.
+* [Davis et al. (1985)][davis-1985]: the separation into hydrostatic and wet part, and the influence of mapping errors.
+* [Marini (1972)][marini-1972]: the continued fraction.
+* [Niell (1996)][niell-1996], [Boehm et al. (2006)][boehm-2006], [Landskron and Böhm (2018a)][landskron-bohm-2018a]: the three generations of mapping functions used here; [Kouba (2008)][kouba-2008] for the use of the grids.
+* [Askne and Nordius (1987)][askne-nordius-1987]: the wet delay from ground data. [Böhm et al. (2015)][bohm-2015]: GPT2w.
+* [Chen and Herring (1997)][chen-herring-1997], [Landskron and Böhm (2018b)][landskron-bohm-2018b]: horizontal gradients.
+* [Thayer (1974)][thayer-1974], [Rüeger (2002)][rueger-2002]: the constants of the refractivity.
+* [Teunissen and Montenbruck (2017)][teunissen-montenbruck-2017]: the handbook, with a chapter on the atmosphere.
+
+[askne-nordius-1987]: appendix-e-bibliography.md#askne-nordius-1987
+[bevis-1992]: appendix-e-bibliography.md#bevis-1992
+[boehm-2006]: appendix-e-bibliography.md#boehm-2006
+[bohm-2015]: appendix-e-bibliography.md#bohm-2015
+[chen-herring-1997]: appendix-e-bibliography.md#chen-herring-1997
+[dach-2026]: appendix-e-bibliography.md#dach-2026
+[davis-1985]: appendix-e-bibliography.md#davis-1985
+[kouba-2008]: appendix-e-bibliography.md#kouba-2008
+[kouba-2015]: appendix-e-bibliography.md#kouba-2015
+[landskron-bohm-2018a]: appendix-e-bibliography.md#landskron-bohm-2018a
+[landskron-bohm-2018b]: appendix-e-bibliography.md#landskron-bohm-2018b
+[marini-1972]: appendix-e-bibliography.md#marini-1972
+[niell-1996]: appendix-e-bibliography.md#niell-1996
+[rueger-2002]: appendix-e-bibliography.md#rueger-2002
+[saastamoinen-1972]: appendix-e-bibliography.md#saastamoinen-1972
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
+[thayer-1974]: appendix-e-bibliography.md#thayer-1974
+[us-standard-atmosphere-1976]: appendix-e-bibliography.md#us-standard-atmosphere-1976

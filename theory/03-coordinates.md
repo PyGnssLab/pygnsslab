@@ -10,7 +10,7 @@ Our example throughout the chapter is the antenna WTZR at the geodetic observato
 ## 3.1 Coordinates that rotate with the Earth
 
 To describe a point with three numbers we need an origin and three axes. For points on the Earth it is convenient if the axes are attached to the Earth, so that a house has the same
-coordinates today and tomorrow. The system used in satellite navigation is called **Earth-centred, Earth-fixed**, ECEF:
+coordinates today and tomorrow. The system used in satellite navigation is called **Earth-centred, Earth-fixed**, ECEF ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 2):
 
 * the origin is the centre of mass of the whole Earth, including the oceans and the atmosphere; this is the point around which the satellites move;
 * the Z axis points to the north pole;
@@ -39,7 +39,7 @@ f = \frac{a-b}{a} , \tag{3.1}
 e^2 = \frac{a^2 - b^2}{a^2} . \tag{3.2}
 ```
 
-With $b = a(1-f)$ from (3.1) we find the relation $e^2 = 1 - (1-f)^2 = f(2-f)$. The ellipsoid of WGS 84, which is used for GPS and nearly everything else, has
+With $b = a(1-f)$ from (3.1) we find the relation $e^2 = 1 - (1-f)^2 = f(2-f)$. The ellipsoid of WGS 84, which is used for GPS and nearly everything else ([EPSG Geodetic Parameter Dataset][epsg]), has
 
 ```math
 a = 6\,378\,137\ \text{m}, \quad \frac1f = 298.257\,223\,563, \quad b = 6\,356\,752.314\ \text{m}, \quad e^2 = 0.006\,694\,380 .
@@ -165,7 +165,7 @@ Coordinates in degrees with five decimals are good for one metre. For millimetre
 ## 3.4 Back from Cartesian coordinates
 
 The other direction is more difficult: given $X, Y, Z$, find $\varphi$ and $h$. In (3.7) the unknown latitude appears in $R_N$ and in the sine and cosine, and the equations cannot
-be solved for it in a simple way. There are closed formulas and very good approximations, such as that of Bowring (1976). Here we use the simplest method, a **fixed-point iteration**.
+be solved for it in a simple way. There are closed formulas and very good approximations, such as that of [Bowring (1976)][bowring-1976]. Here we use the simplest method, a **fixed-point iteration**.
 
 From (3.7), $p = (R_N+h)\cos\varphi$ and $Z = (R_N + h)\sin\varphi - e^2R_N\sin\varphi$. We bring the last term to the left side and divide the second equation by the first. The factor $R_N + h$ cancels:
 
@@ -342,7 +342,7 @@ in the sky, the vernal equinox. The ECEF axes are turned against it by the angle
 \mathbf r_{\text{ECEF}} = \mathbf R_3(\theta)\,\mathbf r_{\text{inertial}} , \qquad \theta = \text{GMST}, \qquad \dot\theta = \omega_E .
 ```
 
-This is accurate enough for the directions of the Sun and the Moon. For orbits at the level of centimetres one must also know that the axis of the Earth is not at rest. In space it moves on a cone, once around in 26 000 years, with small additional oscillations
+This is accurate enough for the directions of the Sun and the Moon. For orbits at the level of centimetres one must also know that the axis of the Earth is not at rest ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 2). In space it moves on a cone, once around in 26 000 years, with small additional oscillations
 (precession and nutation). And the Earth's crust moves with respect to its axis, so that the pole walks on a curve with a diameter of some ten metres, with periods of one year and of about 14 months (**polar motion**). The analysis centres take all this into account when they convert their orbits to ECEF. The user is left with only one rotation: during
 the travel time $\tau$ of a signal the ECEF axes turn by $\omega_E\tau$, about $5\times10^{-6}$ rad ([chapter 7](07-orbits.md)).
 
@@ -351,7 +351,7 @@ the travel time $\tau$ of a signal the ECEF axes turn by $\omega_E\tau$, about $
 GNSS gives the height $h$ above the ellipsoid. A map shows the height $H$ above the sea level. The two differ by up to 100 m, and confusing them is one of the most frequent mistakes in practice.
 
 Water flows from high to low. That is a statement about gravity, not about geometry. The surface that the sea would take at rest, continued under the land, is called the **geoid**. It is everywhere perpendicular to the plumb line, and since the masses in the
-Earth are unevenly distributed, it has bumps and hollows. With respect to the ellipsoid it reaches from about $-106$ m south of India to about $+85$ m near New Guinea. With the **geoid height** $h_g$ above the ellipsoid (often written $N$),
+Earth are unevenly distributed, it has bumps and hollows. With respect to the ellipsoid it reaches from about $-106$ m south of India to about $+85$ m near New Guinea ([Pavlis et al., 2012][pavlis-2012]). With the **geoid height** $h_g$ above the ellipsoid (often written $N$),
 
 ```math
 H = h - h_g . \tag{3.20}
@@ -359,11 +359,11 @@ H = h - h_g . \tag{3.20}
 
 In central Europe $h_g$ is some 40 to 50 m. The ellipsoidal height of WTZR is 666 m; its height above the sea is lower by this amount. A second consequence is that two points with the same ellipsoidal height are not necessarily level: water in a canal between them can flow.
 
-**Geoid models.** To convert heights one needs a table of $h_g$. It is computed from measurements of gravity: satellites feel the large bumps of the field, gravimeters on land and the height of the sea surface show the small ones. The result is published as a sum of spherical harmonics or as a grid. The global model EGM2008 (Pavlis et al., 2012) resolves details down to about
+**Geoid models.** To convert heights one needs a table of $h_g$. It is computed from measurements of gravity: satellites feel the large bumps of the field, gravimeters on land and the height of the sea surface show the small ones. The result is published as a sum of spherical harmonics or as a grid. The global model EGM2008 ([Pavlis et al., 2012][pavlis-2012]) resolves details down to about
 10 km. Where good gravity data exist, it agrees with levelled heights to 5 to 10 cm; in mountains and in regions without data the errors are larger. National models are better, and they contain one thing that no gravity measurement can supply: the zero of the national height system, which was once defined by the mean water level at some harbour and
 differs from the global geoid by up to several decimetres. For heights that must fit an official map use the model of the country.
 
-Between the nodes of the grid one interpolates. With the four surrounding values (bilinear) the error of a 5' grid of EGM2008 is 12 mm on average, with sixteen values and a cubic formula (Keys, 1981) 4 mm, both measured at 500 000 points with values computed directly from the harmonics.
+Between the nodes of the grid one interpolates. With the four surrounding values (bilinear) the error of a 5' grid of EGM2008 is 12 mm on average, with sixteen values and a cubic formula ([Keys, 1981][keys-1981]) 4 mm, both measured at 500 000 points with values computed directly from the harmonics.
 
 ```python
 from pygnsslab.geoid import load_geoid
@@ -421,7 +421,7 @@ A sum $A\cos x + B\sin x$ is a single wave with the amplitude $\sqrt{A^2+B^2}$ a
 \theta_{\max} = \tfrac12\mathrm{atan2}\left(2\sigma_{en},\ \sigma_n^2-\sigma_e^2\right) . \tag{3.23}
 ```
 
-They are the eigenvalues of the $2\times2$ covariance matrix, and $\theta_{\max}$ belongs to the eigenvector of the larger one. The ellipse with the semi-axes $\sigma_{\max}$ and $\sigma_{\min}$ in these directions is the **standard error ellipse**.
+They are the eigenvalues of the $2\times2$ covariance matrix, and $\theta_{\max}$ belongs to the eigenvector of the larger one. The ellipse with the semi-axes $\sigma_{\max}$ and $\sigma_{\min}$ in these directions is the **standard error ellipse** ([Ghilani, 2017][ghilani-2017], chapter 19).
 
 Which probability does it have? Measure the errors along the two axes in units of their standard deviations. Then we have two independent normally distributed numbers with the standard deviation 1, and the ellipse is a circle with the radius $k = 1$. The probability density of the
 distance $r$ from the centre is $r e^{-r^2/2}$ (the density $\tfrac{1}{2\pi}e^{-r^2/2}$ times the circumference $2\pi r$). The probability to be inside the radius $k$ is
@@ -485,14 +485,14 @@ its orbit, observed for a long time, shows where this point is. The orientation 
 
 Two terms must be distinguished.
 
-* A **reference system** is the definition on paper: the origin is the centre of mass of the Earth, the scale is that of the SI metre, the orientation is that of an older system, and it must not rotate with respect to the crust of the Earth as a whole.
+* A **reference system** is the definition on paper: the origin is the centre of mass of the Earth, the scale is that of the SI metre, the orientation is that of an older system, and it must not rotate with respect to the crust of the Earth as a whole ([Petit and Luzum, 2010][petit-luzum-2010], chapter 4).
 * A **reference frame** is the realisation: a list of real points with numbers, namely their coordinates at a certain epoch and their velocities. Anybody who measures with respect to these points works in the frame.
 
 The definition never changes, but the realisation is renewed when more and better data are available. The international system is the ITRS, and its realisations carry the year of the last data: ITRF97, ITRF2000, ..., ITRF2014, ITRF2020.
 
 ### How the ITRF is made
 
-ITRF2020 combines the results of four space techniques (Altamimi et al., 2023a). Radio telescopes observe distant quasars (VLBI), lasers measure distances to satellites (SLR), and the
+ITRF2020 combines the results of four space techniques ([Altamimi et al., 2023a][altamimi-2023a]). Radio telescopes observe distant quasars (VLBI), lasers measure distances to satellites (SLR), and the
 satellite systems GNSS and DORIS contribute a dense network. Each has its strength. The paths of the laser satellites are controlled by gravity more purely than those of the others, therefore SLR determines the centre of mass, the origin. SLR and VLBI determine the
 scale. GNSS connects everything, because its stations are everywhere. The stations at one observatory are connected by local surveying.
 
@@ -506,12 +506,12 @@ and, new in recent versions, also seasonal motions and the slow movement after l
 
 ### How the user gets into the frame
 
-The International GNSS Service selects good GNSS stations from the ITRF and publishes its own realisation for them: IGS20 belongs to ITRF2020 and has been used since 27 November 2022, IGS14 belonged to ITRF2014. The differences between an IGS frame and its ITRF are at the level of
+The International GNSS Service selects good GNSS stations from the ITRF and publishes its own realisation for them ([Kouba, 2015][kouba-2015], section 5.3.2): IGS20 belongs to ITRF2020 and has been used since 27 November 2022, IGS14 belonged to ITRF2014. The updates IGb20 (since February 2025) and IGc20 (announced in November 2025) contain new coordinates of single stations, but no change of origin, scale and orientation ([IGS, 2024][igs-2024]; [IGS, 2025][igs-2025]). The differences between an IGS frame and its ITRF are at the level of
 the station uncertainties, and we treat them as equal. The analysis centres calculate orbits and satellite clocks with the coordinates of these stations.
 
 * In **precise point positioning** the orbits and clocks carry the frame to the user. The position is in the frame of the products, for example IGS20, **at the epoch of the observations**.
 * In **relative positioning** the base station carries the frame. The rover gets the frame and the epoch in which the coordinates of the base are given. If they are wrong by 10 cm, the rover is wrong by 10 cm, however well the baseline is determined.
-* In **single point positioning** the orbits of the navigation message carry the frame. For GPS this is WGS 84. Its present realisations agree with the ITRF to a few centimetres, which is far below the accuracy of the method.
+* In **single point positioning** the orbits of the navigation message carry the frame. For GPS this is WGS 84. Its present realisations agree with the ITRF to a few centimetres ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 2), which is far below the accuracy of the method.
 
 So the epoch belongs to the coordinates as the unit belongs to a number. "WTZR has $X$ = 4 075 580.242 m" is incomplete. "WTZR has $X$ = 4 075 580.242 m in IGS20 at the epoch 2024.27" is a complete statement.
 
@@ -520,7 +520,7 @@ So the epoch belongs to the coordinates as the unit belongs to a number. "WTZR h
 ### Seven parameters
 
 Two frames are two descriptions of the same points. What can differ? The origin (three translations), the orientation of the axes (three rotations) and the length of the metre (one scale). A transformation that allows exactly these differences leaves the shape of figures unchanged. It is called
-**similarity transformation** or Helmert transformation:
+**similarity transformation** or Helmert transformation ([Petit and Luzum, 2010][petit-luzum-2010], chapter 4):
 
 ```math
 \mathbf x_2 = \mathbf T + (1 + D)\,\mathbf R\,\mathbf x_1 . \tag{3.26}
@@ -562,7 +562,7 @@ A small rotation is a cross product with the vector of the rotation angles. We i
 
 ### The trap: two conventions for the sign
 
-We have rotated the points and left the axes where they are. Somebody else may leave the points and rotate the axes. Turning the axes by a positive angle changes the coordinates in the same way as turning the points by the negative angle. Both descriptions are in use, with the same symbols and names:
+We have rotated the points and left the axes where they are. Somebody else may leave the points and rotate the axes. Turning the axes by a positive angle changes the coordinates in the same way as turning the points by the negative angle. Both descriptions are in use, with the same symbols and names ([EPSG Geodetic Parameter Dataset][epsg]):
 
 * **position vector convention**: points are rotated, matrix as in (3.28). It is used by the ITRF, by this book and by pygnsslab.
 * **coordinate frame convention**: axes are rotated, all signs in the matrix are opposite.
@@ -580,7 +580,7 @@ A mistake here doubles the rotation instead of removing it. For our European exa
 
 ### Fourteen parameters
 
-The frames are realised by moving stations, and their origins, scales and orientations can drift with respect to each other. So each of the seven parameters gets a rate, and there are fourteen numbers, valid for a reference epoch $t_P$:
+The frames are realised by moving stations, and their origins, scales and orientations can drift with respect to each other. So each of the seven parameters gets a rate ([Altamimi and Collilieux, 2024][altamimi-collilieux-2024]), and there are fourteen numbers, valid for a reference epoch $t_P$:
 
 ```math
 P(t) = P(t_P) + \dot P\,(t - t_P) , \qquad P \in \{T_X, T_Y, T_Z, D, R_X, R_Y, R_Z\} . \tag{3.30}
@@ -601,7 +601,7 @@ Transformations between two frames A and B, for which no direct parameters exist
 
 ## 3.10 The plates move
 
-The crust of the Earth consists of some large and many small plates that move over the mantle by a few centimetres per year. In the ITRF, which does not rotate with any of them, the coordinates of every station therefore change. WTZR moves by 20 mm to the
+The crust of the Earth consists of some large and many small plates that move over the mantle by a few centimetres per year ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 37). In the ITRF, which does not rotate with any of them, the coordinates of every station therefore change. WTZR moves by 20 mm to the
 east and 15 mm to the north every year.
 
 A stiff plate on a sphere can move in only one way: it rotates about an axis through the centre of the Earth. This is a theorem of Euler, and a consequence of the fact that a motion that preserves distances and keeps the centre fixed is a rotation. We already have the
@@ -611,7 +611,7 @@ formula. In the time $\Delta t$ the plate turns by the small angle vector $\bold
 \mathbf v = \boldsymbol\omega\times\mathbf x = \begin{pmatrix}\omega_Y Z - \omega_Z Y\\ \omega_Z X - \omega_X Z\\ \omega_X Y - \omega_Y X\end{pmatrix} . \tag{3.32}
 ```
 
-(Here $\boldsymbol\omega$ is the rotation vector of the plate, not the phase wind-up.) Three numbers describe the horizontal motion of a whole continent. They are determined from the measured velocities of stations far from the plate boundaries. For ITRF2020 this has been done for 13 plates (Altamimi et al., 2023b).
+(Here $\boldsymbol\omega$ is the rotation vector of the plate, not the phase wind-up.) Three numbers describe the horizontal motion of a whole continent. They are determined from the measured velocities of stations far from the plate boundaries. For ITRF2020 this has been done for 13 plates ([Altamimi et al., 2023b][altamimi-2023b]).
 
 **Example.** The Eurasian plate has $\boldsymbol\omega = (-0.085, -0.519, 0.753)$ mas per year. In radians this is $(-4.121, -25.162, 36.506)\times10^{-10}$ per year. For WTZR
 
@@ -625,15 +625,15 @@ v_Z &= (-4.121\cdot931\,854 + 25.162\cdot4\,075\,580)\times10^{-10} = \phantom{-
 
 With (3.15) this is 19.9 mm to the east, 15.0 mm to the north and 0.05 mm up. A rotation cannot move a point up on a sphere; the small rest comes from the flattening.
 
-The model has limits. Near the boundaries the plates are not stiff. All of Turkey, Greece and Italy, for example, move differently from the interior of Eurasia. And vertical motion is not contained at all. For precise work one uses the velocity of the station itself, from a coordinate
+The model has limits. Near the boundaries the plates are not stiff. Large parts of Turkey, Greece and Italy, for example, move differently from the interior of Eurasia ([McClusky et al., 2000][mcclusky-2000]; [Nocquet and Calais, 2003][nocquet-calais-2003]). And vertical motion is not contained at all. For precise work one uses the velocity of the station itself, from a coordinate
 time series ([chapter 24](24-time-series.md)). At six European stations the model agrees with the published horizontal velocities to 1 mm per year (measured with pygnsslab, see its documentation).
 
 ## 3.11 A frame that moves with Europe: ETRS89
 
 For a land register it is a nuisance if the coordinates of all houses change by 2.5 cm every year. Therefore Europe has a system of its own, **ETRS89**. It was defined to coincide with the ITRS at the epoch 1989.0 and to move with the stable part of the Eurasian plate from
-then on. Its realisations are called ETRF, for example ETRF2000, ETRF2014 and ETRF2020 (Altamimi and Collilieux, 2024). In ETRS89 the interior of Europe is at rest. Many national coordinate systems in Europe rest on it. Other continents have done the same for their plates.
+then on. Its realisations are called ETRF, for example ETRF2000, ETRF2014 and ETRF2020 ([Altamimi and Collilieux, 2024][altamimi-collilieux-2024]). In ETRS89 the interior of Europe is at rest. Many national coordinate systems in Europe rest on it. Other continents have done the same for their plates.
 
-The transformation from ITRF2020 to ETRF2020 shows the idea in pure form. Its parameters, for the reference epoch 2015.0, are zero except for the rotations:
+The transformation from ITRF2020 to ETRF2020 shows the idea in pure form. Its parameters, for the reference epoch 2015.0, are zero except for the rotations ([Altamimi and Collilieux, 2024][altamimi-collilieux-2024]):
 
 | | $R_X$ | $R_Y$ | $R_Z$ |
 |---|---:|---:|---:|
@@ -655,7 +655,7 @@ The older ETRF2000 has in addition translations and a scale, because it is conne
 
 ### Another frame, same epoch
 
-WTZR was determined on 9 April 2024 in IGS20. We want ETRF2000. The parameters from ITRF2020 to ETRF2000 at 2015.0 and their rates per year are, from the EPSG dataset (a public collection of the parameters of coordinate transformations),
+WTZR was determined on 9 April 2024 in IGS20. We want ETRF2000. The parameters from ITRF2020 to ETRF2000 at 2015.0 and their rates per year ([Altamimi and Collilieux, 2024][altamimi-collilieux-2024]) are, from the [EPSG Geodetic Parameter Dataset][epsg] (a public collection of the parameters of coordinate transformations),
 
 | | $T_X$ [mm] | $T_Y$ [mm] | $T_Z$ [mm] | $D$ [ppb] | $R_X$ [mas] | $R_Y$ [mas] | $R_Z$ [mas] |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -733,12 +733,12 @@ ITRF2014 at 2010.0:  [4075580.4598  931853.8865 4801568.1839]
   difference to pygnsslab [mm]: 0.0
 ```
 
-The two frames ITRF2020 and ITRF2014 differ by only 4 mm at this place. Forgetting the epoch would cost 14.27 years times 25 mm, that is 36 cm.
+The two frames ITRF2020 and ITRF2014 differ by only 4 mm at this place ([Altamimi et al., 2023a][altamimi-2023a]). Forgetting the epoch would cost 14.27 years times 25 mm, that is 36 cm.
 
 ## 3.13 Coordinates on a map
 
 A surveyor wants neither X, Y, Z nor angles, but two numbers in metres on a plane: an **easting** $E$ and a **northing** $N$ (in this section these letters do not mean elevation and ambiguity). The surface of an ellipsoid cannot be spread out on a plane without distortion; try it with the peel of an orange. One can choose, however, what is to be preserved. For surveying one preserves the *angles*: a small triangle keeps its shape and only changes its
-size. Such a map is called **conformal**.
+size. Such a map is called **conformal** ([Snyder, 1987][snyder-1987]).
 
 ### A first conformal map
 
@@ -777,7 +777,7 @@ on a line. The result is the **Transverse Mercator projection**, also named afte
 
 ### How to compute it
 
-The function $G(\varphi(q))$ is not elementary. Krüger (1912) found the way in two steps.
+The function $G(\varphi(q))$ is not elementary. [Krüger (1912)][kruger-1912] found the way in two steps.
 
 *Step 1: a sphere.* Define a latitude $\chi$ by $q=\mathrm{artanh}(\sin\chi)$, the formula (3.35) for a sphere ($e=0$). This **conformal latitude** differs from $\varphi$ by at most 0.19°. On a sphere of radius 1 the meridian distance is simply $\chi$, so $F$ is the function $\chi(q)$, $\sin\chi=\tanh q$, now with a complex argument. Its result $\zeta'=\xi'+\mathrm i\eta'$ can be separated into
 
@@ -797,7 +797,7 @@ On the right the complex number $\zeta'$ has taken the place of $\chi$; that is 
 E=E_0+k_0R_m\eta,\qquad N=N_0+k_0R_m\xi . \tag{3.39}
 ```
 
-$k_0$ is the scale on the central meridian, $E_0$ and $N_0$ are constants that avoid negative numbers. With more terms of the series the errors are only some nanometres up to 3900 km from the central meridian (Karney, 2011).
+$k_0$ is the scale on the central meridian, $E_0$ and $N_0$ are constants that avoid negative numbers. With more terms of the series the errors are only some nanometres up to 3900 km from the central meridian ([Karney, 2011][karney-2011]).
 
 ### Zones
 
@@ -806,7 +806,7 @@ $k_0$ is the scale on the central meridian, $E_0$ and $N_0$ are constants that a
 | UTM (Universal Transverse Mercator), zones 1 to 60 | 6° | 0.9996 | 500 km | 0, in the south 10 000 km |
 | 3-degree zones, for example TM30 in Turkey | 3° | 1 | 500 km | 0 |
 
-UTM zone $Z$ has the central meridian $6Z-183$ degrees. An easting without the zone is worthless: every zone contains the point $E=600$ km, $N=4500$ km.
+UTM zone $Z$ has the central meridian $6Z-183$ degrees ([EPSG Geodetic Parameter Dataset][epsg]). An easting without the zone is worthless: every zone contains the point $E=600$ km, $N=4500$ km.
 
 ### Scale and direction
 
@@ -818,7 +818,7 @@ k\approx k_0\left(1+\frac{y^2}{2R^2}\right) . \tag{3.40}
 
 At 50, 100 and 180 km this is 31, 123 and 400 parts per million. Now the number 0.9996 of UTM becomes clear: the scale is 400 ppm too small in the middle and correct at 180 km, so that the error stays within about 0.1 % over 6°. With 3-degree zones and $k_0=1$ it is at most about 200 ppm at 40° latitude.
 
-The meridians are curved lines on the map, except the central one. The angle between true north and the northing axis is the **meridian convergence** $\gamma$, the angle of $F'$. Approximately
+The meridians are curved lines on the map, except the central one. The angle between true north and the northing axis is the **meridian convergence** ([Karney, 2011][karney-2011]) $\gamma$, the angle of $F'$. Approximately
 
 ```math
 \gamma\approx\Delta\lambda_g\sin\varphi , \tag{3.41}
@@ -949,11 +949,30 @@ Solutions are in [appendix D](appendix-d-solutions.md).
 
 ## Further reading
 
-* Altamimi et al. (2023a): how ITRF2020 was made.
-* Altamimi et al. (2023b): the plate motion model.
-* Altamimi and Collilieux (2024): definition of ETRS89 and the parameters between ITRF and ETRF.
+* [Altamimi et al. (2023a)][altamimi-2023a]: how ITRF2020 was made.
+* [Altamimi et al. (2023b)][altamimi-2023b]: the plate motion model.
+* [Altamimi and Collilieux (2024)][altamimi-collilieux-2024]: definition of ETRS89 and the parameters between ITRF and ETRF.
 * EPSG: the dataset with the parameters of coordinate transformations.
 * Petit and Luzum (eds) (2010): the conventions of the terrestrial reference system.
-* Bowring (1976): a fast formula for the latitude.
-* Karney (2011) and Krüger (1912): the Transverse Mercator projection.
-* Pavlis et al. (2012): the geoid model EGM2008.
+* [Bowring (1976)][bowring-1976]: a fast formula for the latitude.
+* [Karney (2011)][karney-2011] and [Krüger (1912)][kruger-1912]: the Transverse Mercator projection.
+* [Pavlis et al. (2012)][pavlis-2012]: the geoid model EGM2008.
+
+[altamimi-2023a]: appendix-e-bibliography.md#altamimi-2023a
+[altamimi-2023b]: appendix-e-bibliography.md#altamimi-2023b
+[altamimi-collilieux-2024]: appendix-e-bibliography.md#altamimi-collilieux-2024
+[bowring-1976]: appendix-e-bibliography.md#bowring-1976
+[epsg]: appendix-e-bibliography.md#epsg
+[ghilani-2017]: appendix-e-bibliography.md#ghilani-2017
+[igs-2024]: appendix-e-bibliography.md#igs-2024
+[igs-2025]: appendix-e-bibliography.md#igs-2025
+[karney-2011]: appendix-e-bibliography.md#karney-2011
+[keys-1981]: appendix-e-bibliography.md#keys-1981
+[kouba-2015]: appendix-e-bibliography.md#kouba-2015
+[kruger-1912]: appendix-e-bibliography.md#kruger-1912
+[mcclusky-2000]: appendix-e-bibliography.md#mcclusky-2000
+[nocquet-calais-2003]: appendix-e-bibliography.md#nocquet-calais-2003
+[pavlis-2012]: appendix-e-bibliography.md#pavlis-2012
+[petit-luzum-2010]: appendix-e-bibliography.md#petit-luzum-2010
+[snyder-1987]: appendix-e-bibliography.md#snyder-1987
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017

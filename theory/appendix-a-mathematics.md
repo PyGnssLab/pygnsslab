@@ -205,7 +205,7 @@ A triangular system is solved at once by substitution, as at the end of the elim
 \mathbf M=\mathbf G\,\mathbf G^\top . \tag{A.14}
 ```
 
-This is the **Cholesky decomposition**, a kind of square root. We find $\mathbf G$ by multiplying out and comparing:
+This is the **Cholesky decomposition** ([Koch, 1999][koch-1999]), a kind of square root. We find $\mathbf G$ by multiplying out and comparing:
 
 ```math
 \begin{pmatrix}g_{11}&0\\g_{21}&g_{22}\end{pmatrix}\begin{pmatrix}g_{11}&g_{21}\\0&g_{22}\end{pmatrix}
@@ -419,7 +419,7 @@ If no such function is known, one adds up. The **trapezoidal rule** replaces the
 
 ### Mean and variance
 
-Measure a distance a hundred times, and you get a hundred slightly different numbers. We cannot predict the next one, but we can say something about the set of all possible ones. A **random variable** $x$ is described by a probability density $p(x)$: the probability of a value between $a$ and $b$ is $\int_a^bp(x)dx$.
+Measure a distance a hundred times, and you get a hundred slightly different numbers. We cannot predict the next one, but we can say something about the set of all possible ones. A **random variable** $x$ is described by a probability density $p(x)$ ([Koch, 1999][koch-1999]): the probability of a value between $a$ and $b$ is $\int_a^bp(x)dx$.
 
 The **expectation** $\mathrm{E}(x)$ is the mean over all possible values. The **variance** is the mean squared deviation from it, and its square root is the **standard deviation** $\sigma$:
 
@@ -485,7 +485,7 @@ Its diagonal contains the variances. It is symmetric, because $\sigma_{xy}=\sigm
 
 ## A.15 Propagation of covariances
 
-This is the most used formula of the book. Let $\mathbf z=\mathbf B\mathbf x+\mathbf b$ be calculated from random quantities $\mathbf x$ with the covariance matrix $\mathbf Q_x$. The expectation is a sum, so constant factors can be taken out: $\mathrm{E}(\mathbf z)=\mathbf B\boldsymbol\mu+\mathbf b$. The deviation is $\mathbf z-\mathrm{E}(\mathbf z)=\mathbf B(\mathbf x-\boldsymbol\mu)$, and
+This is the most used formula of the book ([Ghilani, 2017][ghilani-2017], chapter 6). Let $\mathbf z=\mathbf B\mathbf x+\mathbf b$ be calculated from random quantities $\mathbf x$ with the covariance matrix $\mathbf Q_x$. The expectation is a sum, so constant factors can be taken out: $\mathrm{E}(\mathbf z)=\mathbf B\boldsymbol\mu+\mathbf b$. The deviation is $\mathbf z-\mathrm{E}(\mathbf z)=\mathbf B(\mathbf x-\boldsymbol\mu)$, and
 
 ```math
 \mathbf Q_z=\mathrm{E}\left(\mathbf B(\mathbf x-\boldsymbol\mu)(\mathbf x-\boldsymbol\mu)^\top\mathbf B^\top\right)=\mathbf B\,\mathbf Q_x\,\mathbf B^\top . \tag{A.37}
@@ -529,7 +529,7 @@ simulation [[3.39, 2.49], [2.49, 5.64]]
 
 ## A.16 Three distributions for squares
 
-Residuals are judged by the sum of their squares. The following distributions tell which sums are to be expected.
+Residuals are judged by the sum of their squares. The following distributions tell which sums are to be expected ([Koch, 1999][koch-1999]).
 
 **Chi-square.** Let $z_1,\dots,z_n$ be independent and normally distributed with the mean 0 and the variance 1. The sum of their squares has the chi-square distribution with $n$ **degrees of freedom**:
 
@@ -555,7 +555,7 @@ For two degrees of freedom the distribution has a simple form, $P(\chi_2^2<x)=1-
 | 1 % | 6.63 | 9.21 | 11.34 | 13.28 | 23.2 | 135.8 |
 | 0.1 % | 10.83 | 13.82 | 16.27 | 18.47 | 29.6 | 149.4 |
 
-A good approximation without tables is that of Wilson and Hilferty (1931): the cube root of $\chi_n^2/n$ is nearly normally distributed. If $k$ is the limit of the normal distribution for the same probability (1.645 for 5 %), then
+A good approximation without tables is that of [Wilson and Hilferty (1931)][wilson-hilferty-1931]: the cube root of $\chi_n^2/n$ is nearly normally distributed. If $k$ is the limit of the normal distribution for the same probability (1.645 for 5 %), then
 
 ```math
 \chi^2_n\approx n\left(1-\frac{2}{9n}+k\sqrt{\frac{2}{9n}}\right)^3 . \tag{A.42}
@@ -685,6 +685,10 @@ In geodesy the usual cure is to calculate with *differences from approximate val
 
 ## Further reading
 
-* Koch (1999): the statistics of linear models with all proofs.
-* Ghilani (2017): the same for surveyors, with many worked examples.
-* Wilson and Hilferty (1931): the approximation of the chi-square distribution.
+* [Koch (1999)][koch-1999]: the statistics of linear models with all proofs.
+* [Ghilani (2017)][ghilani-2017]: the same for surveyors, with many worked examples.
+* [Wilson and Hilferty (1931)][wilson-hilferty-1931]: the approximation of the chi-square distribution.
+
+[ghilani-2017]: appendix-e-bibliography.md#ghilani-2017
+[koch-1999]: appendix-e-bibliography.md#koch-1999
+[wilson-hilferty-1931]: appendix-e-bibliography.md#wilson-hilferty-1931

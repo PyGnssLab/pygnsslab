@@ -18,7 +18,7 @@ At several places the influence on the height is estimated with least squares as
 An ideal antenna would have a phase centre in the strict sense: its phase would be the same on every sphere around this point. Real antennas do not have such a point. The phase front that belongs to them is dented by some
 millimetres. In addition, the position depends on the frequency, because the antenna consists of resonating elements that act differently at different wavelengths.
 
-The way out is a description in two parts:
+The way out is a description in two parts ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 17):
 
 * a **phase centre offset** (PCO): a vector $\mathbf a$ from the ARP to a mean phase centre, one for each frequency, given in north, east and up;
 * **phase centre variations** (PCV): small corrections $v(z,\alpha)$ for the remaining dependence on the direction, tabulated over the zenith angle and the azimuth.
@@ -45,12 +45,12 @@ shortens the way of a signal from the zenith by 9 cm. Hence
 \rho_{\text{phase centre}} = \rho-\mathbf a\cdot\mathbf u+v(z,\alpha) . \tag{11.2}
 ```
 
-The sign of the PCV is a convention. In the files of the IGS a positive $v$ makes the observed distance longer. The exchange format is called **ANTEX** (Rothacher and Schmid, 2010). It contains, for each type of antenna, the PCO in millimetres for every frequency and a table of the PCV, usually every 5° in zenith angle and azimuth; a row marked NOAZI is the
+The sign of the PCV is a convention. In the files of the IGS a positive $v$ makes the observed distance longer. The exchange format is called **ANTEX** ([Rothacher and Schmid, 2010][rothacher-schmid-2010]). It contains, for each type of antenna, the PCO in millimetres for every frequency and a table of the PCV, usually every 5° in zenith angle and azimuth; a row marked NOAZI is the
 mean over all azimuths. Between the entries one interpolates bilinearly.
 
 The type of the antenna includes its **radome**, the protecting cover. A cover delays the signal like a very dense atmosphere. The same antenna with and without radome differs by up to some centimetres in height.
 
-How are such tables measured? A robot tilts and turns the antenna in the field while it receives the real satellites next to a fixed reference antenna, or the antenna is turned in an echo-free chamber opposite to a transmitter. The IGS publishes mean values of several specimens of each type.
+How are such tables measured? A robot tilts and turns the antenna in the field while it receives the real satellites next to a fixed reference antenna, or the antenna is turned in an echo-free chamber opposite to a transmitter ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 17). The IGS publishes mean values of several specimens of each type ([Schmid et al., 2016][schmid-2016]).
 
 We compute a correction by hand.
 
@@ -114,7 +114,7 @@ Neglected variations of about one centimetre become up to four centimetres in he
 
 ## 11.3 Satellite antennas
 
-The orbits of the analysis centres describe the motion of the **centre of mass**, because this is the point to which the laws of motion apply. The antenna is one to three metres away from it. The offset vector is given in a coordinate system that is fixed to the body of the satellite: $z$ is the axis of the antenna and points to the Earth, $y$ is the axis around which the solar panels turn, $x$ completes the
+The orbits of the analysis centres describe the motion of the **centre of mass**, because this is the point to which the laws of motion apply. The antenna is one to three metres away from it. The offset vector is given in a coordinate system that is fixed to the body of the satellite ([Rothacher and Schmid, 2010][rothacher-schmid-2010]; [Montenbruck et al., 2015][montenbruck-2015]): $z$ is the axis of the antenna and points to the Earth, $y$ is the axis around which the solar panels turn, $x$ completes the
 right-handed system. How this system is oriented in space is the subject of the next section. With its unit vectors $\mathbf e_x$, $\mathbf e_y$, $\mathbf e_z$ and the offset $(a_x,a_y,a_z)$ the phase centre is at
 
 ```math
@@ -147,7 +147,7 @@ print(f"z offset of all satellites wrong by 1 m: height changes by {1000 * effec
 z offset of all satellites wrong by 1 m: height changes by 49 mm
 ```
 
-A common error of 1 m in all satellites changes all heights by 5 cm, that is the scale of the whole network by about 8 parts in $10^9$. The satellite offsets are therefore not measured by single users. They are estimated from global networks, together with a reference frame that fixes the scale.
+A common error of 1 m in all satellites changes all heights by 5 cm, that is the scale of the whole network by about 8 parts in $10^9$ ([Zhu et al., 2003][zhu-2003]). The satellite offsets are therefore not measured by single users. They are estimated from global networks, together with a reference frame that fixes the scale.
 
 **Orbits, clocks and antenna file belong together.** The analysis centre has estimated its satellite clocks with a certain set of offsets. If the user takes other values, the difference $\delta a_z$ appears in his observations. For a float solution this is not serious: a constant goes into the ambiguity. But an ambiguity that is to be fixed to an integer must not contain foreign constants. An example from practice: the offsets of the GPS satellite G28 were revised after
 April 2024.
@@ -165,7 +165,7 @@ print(f"change of the z offset: L1 {1000 * change[0]:.1f} mm, L2 {1000 * change[
 change of the z offset: L1 16.0 mm, L2 8.9 mm, ionosphere-free 27 mm = 0.25 narrow-lane cycles
 ```
 
-A quarter of a cycle is enough to make the ambiguities of this satellite useless ([chapter 19](19-ppp-ar.md)). So one uses the version of the antenna file that was valid when the products were computed, at least for the satellites.
+A quarter of a cycle is enough to make the ambiguities of this satellite useless ([chapter 19](19-ppp-ar.md)). So one uses the version of the antenna file that was valid when the products were computed, at least for the satellites ([Kouba, 2015][kouba-2015], section 5.3.3).
 
 ## 11.4 How a satellite orients itself: yaw steering
 
@@ -183,7 +183,7 @@ A navigation satellite has two duties. Its antenna must point to the Earth, and 
    ```
 3. The third axis completes the system: $\mathbf e_x=\mathbf e_y\times\mathbf e_z$. It lies in the plane of Earth, satellite and Sun and points to the side of the Sun.
 
-The satellite has to turn around its $z$-axis all the time to keep this orientation. This is called **yaw steering**. To see how much it turns, we use two angles. The **beta angle** $\beta$ is the elevation of the Sun above the plane of the orbit. The angle $\mu$ is the position of the satellite in its orbit, counted from *orbit midnight*, the point farthest from the Sun. $\mu=180^\circ$ is *orbit noon*.
+The satellite has to turn around its $z$-axis all the time to keep this orientation. This is called **yaw steering** ([Bar-Sever, 1996][bar-sever-1996]; [Montenbruck et al., 2015][montenbruck-2015]). To see how much it turns, we use two angles. The **beta angle** $\beta$ is the elevation of the Sun above the plane of the orbit. The angle $\mu$ is the position of the satellite in its orbit, counted from *orbit midnight*, the point farthest from the Sun. $\mu=180^\circ$ is *orbit noon*.
 
 Let $\mathbf t$ be the direction of the motion, $\mathbf h$ the normal of the orbit and $\hat{\mathbf r}$ the radial direction. We want the components of the Sun direction along these axes. The Sun is so far away that its direction from the satellite equals that from the Earth. Its part in the orbital plane has the length $\cos\beta$ and points from the Earth to orbit noon, i.e. against $\hat{\mathbf r}$ at midnight. When the satellite has moved by $\mu$:
 
@@ -237,7 +237,7 @@ With a large $\beta$ the yaw angle swings gently. If $\beta$ is small, it stays 
 
 *Left: orbit seen from above, with the $x$-axis (orange), the $z$-axis (black) and the panels (blue) for a small positive beta angle. At noon and midnight the $x$-axis points out of the page; it has to change from one side to the other. The shadow of the Earth is grey. Right: yaw angle (11.8) for three beta angles.*
 
-A GPS satellite moves with $\dot\mu=0.0084$°/s. For $\beta=1^\circ$ it would have to turn with 0.48°/s. The reaction wheels manage only some 0.1 to 0.2°/s, depending on the type. So for $\lvert\beta\rvert$ below some degrees the satellite lags behind during the **noon turn** and the **midnight turn**, for minutes up to half an hour, and its real orientation differs from (11.8) by up to 180°.
+A GPS satellite moves with $\dot\mu=0.0084$°/s. For $\beta=1^\circ$ it would have to turn with 0.48°/s. The reaction wheels manage only some 0.1 to 0.2°/s, depending on the type ([Kouba, 2009][kouba-2009]). So for $\lvert\beta\rvert$ below some degrees the satellite lags behind during the **noon turn** and the **midnight turn**, for minutes up to half an hour, and its real orientation differs from (11.8) by up to 180°.
 
 At midnight there is another problem. The satellite may be in the shadow of the Earth. It is, if the angle between its direction and the direction opposite to the Sun is smaller than the angular radius of the Earth, $\arcsin(6378/26560)=13.9^\circ$:
 
@@ -245,15 +245,15 @@ At midnight there is another problem. The satellite may be in the shadow of the 
 \cos\beta\cos\mu > \cos13.9^\circ \quad(\text{cylindrical shadow}). \tag{11.10}
 ```
 
-This occurs only when $\lvert\beta\rvert<13.9^\circ$, in two *eclipse seasons* of several weeks per year, and it lasts up to 55 minutes. In the dark the Sun sensors see nothing, and the satellite follows some internal programme that depends on its type. (Bar-Sever, 1996) and (Kouba, 2009) developed models for the GPS types; (Montenbruck et al., 2015) give an overview for all systems.
+This occurs only when $\lvert\beta\rvert<13.9^\circ$, in two *eclipse seasons* of several weeks per year, and it lasts up to 55 minutes. In the dark the Sun sensors see nothing, and the satellite follows some internal programme that depends on its type. [Bar-Sever (1996)][bar-sever-1996] and [Kouba (2009)][kouba-2009] developed models for the GPS types; ([Montenbruck et al., 2015][montenbruck-2015]) give an overview for all systems.
 
-Some satellites avoid the fast turns altogether. In **orbit-normal mode** the $y$-axis stays perpendicular to the plane of the orbit, i.e. $\psi=0$. BeiDou-2 and early QZSS satellites change to it when $\lvert\beta\rvert$ gets small, geostationary satellites use it always. The panels are then not perfectly illuminated.
+Some satellites avoid the fast turns altogether. In **orbit-normal mode** the $y$-axis stays perpendicular to the plane of the orbit, i.e. $\psi=0$. BeiDou-2 and early QZSS satellites change to it when $\lvert\beta\rvert$ gets small, geostationary satellites use it always ([Montenbruck et al., 2015][montenbruck-2015]). The panels are then not perfectly illuminated.
 
-What does a wrong yaw angle do? A horizontal offset of 0.4 m, as Block IIF satellites have, turns with the satellite. Seen under the nadir angle of up to 14°, it changes the distance by up to 0.4 m $\times\sin14^\circ$ = 10 cm. And the phase wind-up changes by the whole angle, as we will see in section 11.7.
+What does a wrong yaw angle do? A horizontal offset of 0.4 m, as Block IIF satellites have ([Montenbruck et al., 2015][montenbruck-2015]), turns with the satellite. Seen under the nadir angle of up to 14°, it changes the distance by up to 0.4 m $\times\sin14^\circ$ = 10 cm. And the phase wind-up changes by the whole angle, as we will see in section 11.7.
 
 ## 11.6 Attitude files and quaternions
 
-The safest way is to use the orientation that the analysis centre itself has used. It is published in **ORBEX** files (Loyer et al., 2021), for every satellite every 30 seconds, as four numbers: a **quaternion**.
+The safest way is to use the orientation that the analysis centre itself has used. It is published in **ORBEX** files ([Loyer et al., 2021][loyer-2021]), for every satellite every 30 seconds, as four numbers: a **quaternion**.
 
 A rotation in space has three degrees of freedom. Three angles describe it, but for certain directions they become undefined, as the longitude does at the pole. A rotation matrix has no such places but nine elements. A quaternion is the compromise. Every rotation can be performed as a single turn by an angle $\theta$ about a fixed axis with the unit vector $\mathbf n$ (Euler's theorem). One writes
 
@@ -332,7 +332,7 @@ The satellite turns too, by yaw steering and because it moves around the Earth. 
 
 ### The geometry
 
-A circularly polarised antenna can be modelled as two **crossed dipoles** along $x$ and $y$, fed with the same signal but with a delay of a quarter of a period in $y$. We want the phase that such a receiver measures when the transmitter is of the same kind and both are oriented arbitrarily (Wu et al., 1993).
+A circularly polarised antenna can be modelled as two **crossed dipoles** along $x$ and $y$, fed with the same signal but with a delay of a quarter of a period in $y$. We want the phase that such a receiver measures when the transmitter is of the same kind and both are oriented arbitrarily ([Wu et al., 1993][wu-1993]).
 
 Let $\mathbf k$ be the unit vector from the satellite to the receiver. Only the components perpendicular to $\mathbf k$ propagate. In the plane perpendicular to $\mathbf k$ we represent vectors by complex numbers, where a multiplication by $i$ is a rotation by 90° about $\mathbf k$, i.e. $i \mathbf v \widehat= \mathbf k\times\mathbf v$. Let $X'$ and $Y'$ be the projections of the axes of the satellite, $X$ and $Y$ those of the receiver.
 
@@ -448,11 +448,11 @@ Over the whole pass (the table shows every ninth value) the effect varies by hal
 
 *Wind-up of the simulated pass, in cycles and as an error of the ionosphere-free phase. Dashed: the same for a satellite whose $x$-axis always points in the direction of motion.*
 
-During a noon turn the satellite turns by up to 180° in half an hour, which is half a cycle or 5 cm. If the model turns in the wrong direction, the error is a full cycle. That is why the yaw attitude matters for ambiguity resolution, and why a satellite is sometimes left out during its turn.
+During a noon turn the satellite turns by up to 180° in half an hour, which is half a cycle or 5 cm. If the model turns in the wrong direction, the error is a full cycle. That is why the yaw attitude matters for ambiguity resolution ([Loyer et al., 2021][loyer-2021]), and why a satellite is sometimes left out during its turn ([Kouba, 2015][kouba-2015], section 5.1.2).
 
 ## 11.8 Multipath: the geometry
 
-A signal can reach the antenna directly and, in addition, after a reflection at the ground, a wall or a car. The receiver measures the sum of both. This is **multipath**. It is the largest error that no model removes, because it depends on every detail of the surroundings.
+A signal can reach the antenna directly and, in addition, after a reflection at the ground, a wall or a car. The receiver measures the sum of both. This is **multipath** ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 15). It is the largest error that no model removes, because it depends on every detail of the surroundings.
 
 The simplest case is a horizontal reflecting ground, a height $h$ below the antenna. The reflected ray behaves as if it were received by a mirrored antenna at the depth $h$ below the ground. The mirror image is $2h$ below the real antenna, and the additional way is the projection of this distance onto the ray:
 
@@ -494,7 +494,7 @@ For longer detours the late sample lies on the *rising* side of the reflected tr
 e = a\cos\theta\,\frac d2\qquad\left(\delta>\tfrac d2+e,\ \text{up to about one chip}\right) . \tag{11.21}
 ```
 
-(exercise 11.7). So the error of the code is limited by the spacing of the samples. A simple receiver with $d$ = 1 chip of the C/A code (293 m) can be wrong by 70 m for $a=0.5$. With $d=0.1$ chips it is 7 m. Signals with a high chip rate have a short chip and therefore a smaller range of dangerous detours. Reflections that arrive later than one chip plus $d/2$, at most one and a half chips, have no effect.
+(exercise 11.7). So the error of the code is limited by the spacing of the samples. A simple receiver with $d$ = 1 chip of the C/A code (293 m) can be wrong by 70 m for $a=0.5$. With $d=0.1$ chips it is 7 m. This is the idea of the *narrow correlator* ([Van Dierendonck et al., 1992][van-dierendonck-1992]). Signals with a high chip rate have a short chip and therefore a smaller range of dangerous detours. Reflections that arrive later than one chip plus $d/2$, at most one and a half chips, have no effect.
 
 For the ground reflection below a tripod $\delta$ is small and (11.20) applies: decimetres up to a metre. The ratio to the phase error is about 100. This is the reason why one trusts the phase.
 
@@ -532,7 +532,7 @@ While the satellite rises, $\delta$ changes and the error oscillates. One oscill
 
 A tripod gives periods of about 10 minutes; a wall at a distance of 50 m gives some 15 seconds. This is an important result: **the reflection from nearby surfaces is not noise that averages out in a few minutes.** Averaging over a session helps only if the session is much longer than the period.
 
-A second consequence concerns the days. The geometry of GPS satellites and the ground repeats after one sidereal day, 4 minutes earlier every day. So the multipath of a permanent station repeats, too. It does not disappear in the mean of many days. One can use this: the residuals of yesterday, shifted by 4 minutes, are a prediction for today. Galileo repeats only after 10 days, BeiDou MEO after 7, GLONASS after 8 days.
+A second consequence concerns the days. The geometry of GPS satellites and the ground repeats after one sidereal day, 4 minutes earlier every day. So the multipath of a permanent station repeats, too. It does not disappear in the mean of many days. One can use this: the residuals of yesterday, shifted by 4 minutes, are a prediction for today ([Genrich and Bock, 1992][genrich-bock-1992]). More exactly, each satellite has its own shift ([Choi et al., 2004][choi-2004]). Galileo repeats only after 10 days, BeiDou MEO after 7, GLONASS after 8 days ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapters 8 to 10).
 
 ![Multipath errors during a pass](figures/ch11-multipath-error.svg)
 
@@ -542,7 +542,7 @@ A second consequence concerns the days. The geometry of GPS satellites and the g
 
 * **The site.** An antenna close to the ground or far above it, free from walls and metal. Nothing else helps as much.
 * **The polarisation.** If a signal hits the ground steeply, the reflection turns right-hand polarisation into left-hand polarisation. An antenna that rejects the latter suppresses it. This does not work for grazing incidence, at low elevations.
-* **Choke rings** or a large ground plane. The concentric grooves, a little deeper than a quarter of a wavelength, prevent waves from travelling along the surface of the antenna, and lower the sensitivity for signals from below the horizon.
+* **Choke rings** or a large ground plane. The concentric grooves, a little deeper than a quarter of a wavelength, prevent waves from travelling along the surface of the antenna, and lower the sensitivity for signals from below the horizon ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 17).
 * **The receiver:** narrow spacing and more elaborate discriminators reduce (11.21) but not (11.20).
 * **The elevation mask** and weights.
 
@@ -550,7 +550,7 @@ A second consequence concerns the days. The geometry of GPS satellites and the g
 
 Multipath and antenna have one property in common: their error is a function of the direction to the satellite. On a fixed site this function hardly changes. So even after a whole day there remains a mean error in every direction, and the least squares solution converts it into a constant error of the coordinates.
 
-For the phase these are millimetres. The code has variations of the group delay with the direction, similar to the PCV but of some decimetres; in most calibrations they are missing. In precise positioning with two frequencies the code only gives the level of the clock, and its errors hardly matter. In positioning with *one* frequency, the difference between code and phase is needed all the time to separate the ionosphere
+For the phase these are millimetres. The code has variations of the group delay with the direction, similar to the PCV but of some decimetres ([Wanninger et al., 2017][wanninger-2017]); in most calibrations they are missing. In precise positioning with two frequencies the code only gives the level of the clock, and its errors hardly matter. In positioning with *one* frequency, the difference between code and phase is needed all the time to separate the ionosphere
 ([chapter 16](16-uncombined-ppp.md)), and directional errors of the code enter the coordinates.
 
 Measured with pygnsslab (studies/single_frequency/README.md): static PPP with one frequency over 24 hours has an RMS error of 24, 25 and 61 mm in east, north and up. At some stations the error is the same on every day. When the code was replaced by a code without multipath and antenna effects, constructed from the phases of two frequencies, the errors of the station SUTM changed from
@@ -613,9 +613,25 @@ The usual compromise consists of two parts. Observations below a *mask* are not 
 
 ## Further reading
 
-* Rothacher and Schmid (2010): the ANTEX format.
-* Montenbruck et al. (2015): geometry and attitude of all GNSS satellites, with the definitions of the body axes.
-* Bar-Sever (1996), Kouba (2009): yaw attitude of GPS satellites at noon and midnight. Loyer et al. (2021): exchange of attitude quaternions.
-* Wu et al. (1993): phase wind-up.
-* Petit and Luzum (2010), Kouba (2015): the corrections in the context of precise positioning.
-* Teunissen and Montenbruck (2017): the handbook, with chapters on antennas and on multipath.
+* [Rothacher and Schmid (2010)][rothacher-schmid-2010]: the ANTEX format.
+* [Montenbruck et al. (2015)][montenbruck-2015]: geometry and attitude of all GNSS satellites, with the definitions of the body axes.
+* [Bar-Sever (1996)][bar-sever-1996], [Kouba (2009)][kouba-2009]: yaw attitude of GPS satellites at noon and midnight. [Loyer et al. (2021)][loyer-2021]: exchange of attitude quaternions.
+* [Wu et al. (1993)][wu-1993]: phase wind-up.
+* [Petit and Luzum (2010)][petit-luzum-2010], [Kouba (2015)][kouba-2015]: the corrections in the context of precise positioning.
+* [Teunissen and Montenbruck (2017)][teunissen-montenbruck-2017]: the handbook, with chapters on antennas and on multipath.
+
+[bar-sever-1996]: appendix-e-bibliography.md#bar-sever-1996
+[choi-2004]: appendix-e-bibliography.md#choi-2004
+[genrich-bock-1992]: appendix-e-bibliography.md#genrich-bock-1992
+[kouba-2009]: appendix-e-bibliography.md#kouba-2009
+[kouba-2015]: appendix-e-bibliography.md#kouba-2015
+[loyer-2021]: appendix-e-bibliography.md#loyer-2021
+[montenbruck-2015]: appendix-e-bibliography.md#montenbruck-2015
+[petit-luzum-2010]: appendix-e-bibliography.md#petit-luzum-2010
+[rothacher-schmid-2010]: appendix-e-bibliography.md#rothacher-schmid-2010
+[schmid-2016]: appendix-e-bibliography.md#schmid-2016
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
+[van-dierendonck-1992]: appendix-e-bibliography.md#van-dierendonck-1992
+[wanninger-2017]: appendix-e-bibliography.md#wanninger-2017
+[wu-1993]: appendix-e-bibliography.md#wu-1993
+[zhu-2003]: appendix-e-bibliography.md#zhu-2003

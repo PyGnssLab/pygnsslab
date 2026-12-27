@@ -35,7 +35,7 @@ Newton's law says: two masses attract each other with a force that is proportion
 ```
 
 where $\mathbf r$ is the vector from the Earth's centre to the satellite. The vector $-\mathbf r/r$ is the direction towards the Earth, the factor $GM/r^2$ the size. $GM$ is the product of the gravitational constant and the
-mass of the Earth. It is known much better than $G$ or $M$ separately:
+mass of the Earth. It is known much better than $G$ or $M$ separately ([Petit and Luzum, 2010][petit-luzum-2010], chapter 1):
 
 ```math
 GM = 3.986004418\times10^{14}\ \text{m}^3/\text{s}^2 .
@@ -57,7 +57,7 @@ surface of the Earth curves away below it. For a circular orbit, the attraction 
 
 ### What stays constant
 
-Equation (7.2) is a differential equation. We could solve it with a computer, step by step (we shall do so later). But two quantities do not change with time, and they give us the shape of the orbit without any integration.
+Equation (7.2) is a differential equation. We could solve it with a computer, step by step (we shall do so later). But two quantities do not change with time, and they give us the shape of the orbit without any integration ([Montenbruck and Gill, 2000][montenbruck-gill-2000], chapter 2).
 
 **The angular momentum** (per unit mass) is $\mathbf h = \mathbf r\times\dot{\mathbf r}$. Its derivative is
 
@@ -270,7 +270,7 @@ For a GPS satellite the difference reaches 1.9 km/s. We shall need (7.17) twice 
 
 ## 7.6 The real orbit: perturbations
 
-If (7.2) were the whole truth, six numbers would describe the orbit for all time. In fact, there are more forces. They are small compared with the main term of 0.565 m/s², but they act all the time.
+If (7.2) were the whole truth, six numbers would describe the orbit for all time. In fact, there are more forces. They are small compared with the main term of 0.565 m/s², but they act all the time ([Montenbruck and Gill, 2000][montenbruck-gill-2000], chapter 3).
 
 | cause | acceleration at GPS height [m/s²] | remark |
 |---|---|---|
@@ -293,7 +293,7 @@ V = \frac{GM}{r}\Big[1 - J_2\Big(\frac{a_e}{r}\Big)^2\,\frac{3\sin^2\varphi'-1}{
 \tag{7.18}
 ```
 
-with $J_2 = 1.0826\times10^{-3}$, the equatorial radius $a_e$ and the geocentric latitude $\varphi'$. (Where this comes from: any gravity field can be expanded in a series of spherical harmonics, and this is its first and by far largest term. We do not derive the series.) We need the gradient. Written with
+with $J_2 = 1.0826\times10^{-3}$, the equatorial radius $a_e$ and the geocentric latitude $\varphi'$ ([Petit and Luzum, 2010][petit-luzum-2010], chapter 1). (Where this comes from: any gravity field can be expanded in a series of spherical harmonics, and this is its first and by far largest term. We do not derive the series.) We need the gradient. Written with
 $z$, the second part is $-\tfrac12 GM J_2a_e^2 (3z^2r^{-5} - r^{-3})$. With $\partial r/\partial x = x/r$ we get
 
 ```math
@@ -328,7 +328,7 @@ The orbital plane of a GPS satellite turns to the west by 0.039° per day, or 14
 With several forces there is no closed formula any more. We integrate the equations of motion step by step. We write position and velocity in one vector $\mathbf s = (\mathbf r,\dot{\mathbf r})$. Its derivative $\dot{\mathbf s} = \mathbf f(\mathbf s) = (\dot{\mathbf r},\ddot{\mathbf r})$ is
 known: the velocity is in the vector itself, the acceleration follows from the position.
 
-The simplest method takes a step $\Delta t$ with the derivative at its beginning (Euler). It is bad, because the derivative changes during the step. The classical **Runge-Kutta method** evaluates the derivative four times, at the beginning, twice in the middle and at the end:
+The simplest method takes a step $\Delta t$ with the derivative at its beginning (Euler). It is bad, because the derivative changes during the step. The classical **Runge-Kutta method** ([Montenbruck and Gill, 2000][montenbruck-gill-2000], chapter 4) evaluates the derivative four times, at the beginning, twice in the middle and at the end:
 
 ```math
 \begin{aligned}
@@ -394,7 +394,7 @@ moment and leaves the integration to the user (section 7.8).
 
 ### The idea
 
-The control segment of each system tracks its satellites, determines their orbits and predicts them. Then it fits a slightly deformed Kepler orbit to a few hours of the prediction. The parameters are uploaded, and the satellite broadcasts them. A new set comes every two hours (GPS), every hour (BeiDou) or more often (Galileo).
+The control segment of each system tracks its satellites, determines their orbits and predicts them. Then it fits a slightly deformed Kepler orbit to a few hours of the prediction. The parameters are uploaded, and the satellite broadcasts them. A new set comes every two hours (GPS), every hour (BeiDou) or more often (Galileo; [IS-GPS-200][is-gps-200]; [BeiDou ICD][beidou-icd]).
 
 The deformed orbit has 16 parameters:
 
@@ -421,7 +421,7 @@ $a C_{us}$ = 262 m along the orbit.
 
 ### The algorithm
 
-These are the steps for the position at the time $t$, given in seconds of the GPS week (IS-GPS-200). We have derived most of them already.
+These are the steps for the position at the time $t$, given in seconds of the GPS week ([IS-GPS-200][is-gps-200]). We have derived most of them already.
 
 1. Semi-major axis, mean motion and time since the reference epoch:
 
@@ -545,7 +545,7 @@ position: [ 11825639.256 -10368746.13   21241532.057]
 
 Follow the numbers once with a pocket calculator, at least for the first two lines. After that you will never again consider an ephemeris a mystery.
 
-Now we compare with the software, and with the precise orbit of the analysis centre CODE, which is accurate to a few centimetres:
+Now we compare with the software, and with the precise orbit of the analysis centre CODE ([Dach et al., 2026][dach-2026]), which is accurate to a few centimetres:
 
 ```python
 from pygnsslab import io
@@ -597,12 +597,12 @@ best in the radial direction, which matters most. The scatter is largest along t
 
 ### Which record?
 
-A navigation file contains many records per satellite. A good rule for GPS is to take the healthy one whose reference time $t_{oe}$ is closest to $t$. The fit is valid for two hours before and after it. Galileo and BeiDou predict from $t_{oe}$ into the future, so the latest record with $t_{oe}\le t$ is taken. Outside the interval the error grows quickly,
+A navigation file contains many records per satellite. A good rule for GPS is to take the healthy one whose reference time $t_{oe}$ is closest to $t$. The fit is valid for two hours before and after it ([IS-GPS-200][is-gps-200]). Galileo and BeiDou predict from $t_{oe}$ into the future, so the latest record with $t_{oe}\le t$ is taken. Outside the interval the error grows quickly,
 because a deformed ellipse is no orbit model for the long term. Records contain an *issue of data* (IODE): a number that changes with every new set. All parts of a set must have the same issue.
 
 ### Galileo, BeiDou, QZSS, NavIC
 
-They use the same algorithm with small differences (Galileo OS SIS ICD; BeiDou ICD; IS-QZSS-PNT; NavIC ICD):
+They use the same algorithm with small differences ([Galileo OS SIS ICD][galileo-icd]; [BeiDou ICD][beidou-icd]; [IS-QZSS-PNT][is-qzss-pnt]; [NavIC ICD][navic-icd]):
 
 | | GPS, QZSS, NavIC | Galileo | BeiDou |
 |---|---|---|---|
@@ -615,7 +615,7 @@ The 14 s of BeiDou are a frequent source of errors. A satellite moves 40 to 55 k
 
 ### Geostationary satellites of BeiDou
 
-If the inclination is nearly zero, the node is poorly defined: two planes that almost coincide intersect somewhere, and a tiny tilt moves the line of intersection by many degrees. A fit of $\Omega_0$, $i_0$ and $\omega_p$ becomes unstable. For its geostationary satellites BeiDou therefore uses a trick (BeiDou ICD). The orbit is described
+If the inclination is nearly zero, the node is poorly defined: two planes that almost coincide intersect somewhere, and a tiny tilt moves the line of intersection by many degrees. A fit of $\Omega_0$, $i_0$ and $\omega_p$ becomes unstable. For its geostationary satellites BeiDou therefore uses a trick ([BeiDou ICD][beidou-icd]). The orbit is described
 in an auxiliary frame that is tilted by $5^\circ$ against the equator. In this frame the inclination is about 5° and everything is well defined.
 
 The user computes steps 1 to 5 as usual. In step 6 the Earth rotation during $t_k$ is left out,
@@ -665,7 +665,7 @@ corrections cost fuel.
 
 ## 7.8 GLONASS: a state vector and an integrator
 
-GLONASS broadcasts every 30 minutes no elements, but the position, the velocity and the acceleration caused by Moon and Sun, all in Earth-fixed coordinates, for the middle of the interval. The user integrates the equations of motion for at most 15 minutes forwards or backwards (GLONASS ICD, 2008).
+GLONASS broadcasts every 30 minutes no elements, but the position, the velocity and the acceleration caused by Moon and Sun, all in Earth-fixed coordinates, for the middle of the interval. The user integrates the equations of motion for at most 15 minutes forwards or backwards ([GLONASS ICD][glonass-icd], 2008).
 
 The coordinates are Earth-fixed, so Newton's law needs two additional terms. We differentiate (7.17) once more. If $\mathbf v$ is the Earth-fixed velocity, the acceleration in space is
 
@@ -735,7 +735,7 @@ integrated  120 min, distance from the broadcast position there:  63.17 m
 Half the step reduces the error by a factor of 16, as promised. With 60 s it is half a millimetre. The integration itself is not the problem. But the starting values have errors, and the force model is simplified. After 30 minutes we arrive some metres beside the position of the next record, after two hours 60 m. The error grows with
 the square of the time. This is the reason for the limit of 15 minutes.
 
-GLONASS time is linked to UTC and has leap seconds ([chapter 2](02-time.md)). SBAS satellites broadcast position, velocity and acceleration as well, but the user computes a simple polynomial of degree 2 in time.
+GLONASS time is linked to UTC and has leap seconds ([chapter 2](02-time.md)). SBAS satellites broadcast position, velocity and acceleration as well, but the user computes a simple polynomial of degree 2 in time ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 12).
 
 ## 7.9 The clock of the satellite
 
@@ -752,7 +752,7 @@ $t_{oc}$ is the reference time of the clock data. The coefficients are the offse
 
 ### Relativity: the periodic part
 
-A clock in a satellite runs differently from one on the ground. It moves, which slows it down, and it is higher in the gravity field, which speeds it up. Chapter 2 derives the constant part. The manufacturers compensate it by a slightly lower nominal frequency. But the orbit is not exactly circular. Near the perigee the
+A clock in a satellite runs differently from one on the ground. It moves, which slows it down, and it is higher in the gravity field, which speeds it up. Chapter 2 derives the constant part. The manufacturers compensate it by a slightly lower nominal frequency ([IS-GPS-200][is-gps-200]). But the orbit is not exactly circular. Near the perigee the
 satellite is faster *and* deeper in the gravity field, both slow the clock down. Near the apogee it is the reverse. This gives a term with the period of one revolution, which the user must compute.
 
 To first order a clock with the velocity $v$ at the distance $r$ shows, compared with coordinate time,
@@ -774,7 +774,7 @@ The constant part is contained in the nominal frequency and in $a_{f1}$. We inte
 \tag{7.33}
 ```
 
-In the last steps we used $n = \sqrt{GM/a^3}$. The constant $F = -2\sqrt{GM}/c^2 = -4.442807633\times10^{-10}$ $\mathrm{s\cdot m}^{-1/2}$ is the one of IS-GPS-200.
+In the last steps we used $n = \sqrt{GM/a^3}$. The constant $F = -2\sqrt{GM}/c^2 = -4.442807633\times10^{-10}$ $\mathrm{s\cdot m}^{-1/2}$ is the one of [IS-GPS-200][is-gps-200].
 
 There is a second form without orbital elements. In the plane, $\mathbf r\cdot\dot{\mathbf r} = x\dot x+y\dot y$. Inserting (7.9) and (7.14) and simplifying gives $\mathbf r\cdot\dot{\mathbf r} = na^2e\sin\mathcal E = \sqrt{GM a} e\sin\mathcal E$. A comparison with (7.33) shows
 
@@ -810,12 +810,12 @@ clock error of G05: -168.451868 us, pygnsslab -168.451868 us, precise -168.45164
 broadcast - precise clock: -0.07 m
 ```
 
-The two forms differ by some picoseconds. The reason is not the derivation, but the orbit: (7.34) contains the perturbations, which (7.33) ignores. GLONASS makes an exception. Its broadcast clock parameters already contain the relativistic term, so nothing is added. Files with precise clocks do *not* contain it, for no system: by convention the
+The two forms differ by some picoseconds. The reason is not the derivation, but the orbit: (7.34) contains the perturbations, which (7.33) ignores. GLONASS makes an exception. Its broadcast clock parameters already contain the relativistic term, so nothing is added. Files with precise clocks do *not* contain it, for no system ([Kouba, 2015][kouba-2015], section 5.3.4): by convention the
 user adds (7.34).
 
 ### Group delays: to which signal does the clock belong?
 
-The signals of one satellite do not leave the antenna exactly at the same time. The electronics delay each of them differently, by some nanoseconds. "The" clock error of a satellite is therefore only defined together with a signal. For GPS the broadcast clock refers to the ionosphere-free combination (chapter 8) of the P(Y) codes on L1 and L2. Users of
+The signals of one satellite do not leave the antenna exactly at the same time. The electronics delay each of them differently, by some nanoseconds. "The" clock error of a satellite is therefore only defined together with a signal. For GPS the broadcast clock refers to the ionosphere-free combination (chapter 8) of the P(Y) codes on L1 and L2 ([IS-GPS-200][is-gps-200]). Users of
 that combination need no correction. All others do.
 
 Let $\tau_1$ and $\tau_2$ be the delays of the two signals. The delay of the combination is, with $\gamma = (f_1/f_2)^2$,
@@ -833,15 +833,15 @@ The delay of the L1 signal compared with it is
 ```
 
 $T_{GD}$ is the **timing group delay** of the message, for G05 $-10.7$ ns, or $-3.2$ m. A signal that leaves later looks like one of a satellite whose clock is slow. So a user of the L1 code alone uses the clock error $dt^s-T_{GD}$, a user of L2 alone $dt^s-\gamma T_{GD}$. For the ionosphere-free combination the
-corrections cancel, as they must. Galileo has two such values, BGD(E1,E5a) for the clock of the F/NAV message and BGD(E1,E5b) for that of I/NAV. The clock of BeiDou refers to the single signal B3I; $T_{GD1}$ and $T_{GD2}$ are the delays of B1I and B2I against it.
+corrections cancel, as they must. Galileo has two such values, BGD(E1,E5a) for the clock of the F/NAV message and BGD(E1,E5b) for that of I/NAV ([Galileo OS SIS ICD][galileo-icd]). The clock of BeiDou refers to the single signal B3I; $T_{GD1}$ and $T_{GD2}$ are the delays of B1I and B2I against it ([BeiDou ICD][beidou-icd]).
 
-**Newer signals.** $T_{GD}$ belongs to the P(Y) code. For the civil signals of GPS the new messages (CNAV) contain a further constant each, the **inter-signal correction** $\text{ISC}_i=\tau_1-\tau_i$, the delay of L1 P(Y) minus that of the signal $i$. The clock for a user of this signal alone is (IS-GPS-200, IS-GPS-705)
+**Newer signals.** $T_{GD}$ belongs to the P(Y) code. For the civil signals of GPS the new messages (CNAV) contain a further constant each, the **inter-signal correction** $\text{ISC}_i=\tau_1-\tau_i$, the delay of L1 P(Y) minus that of the signal $i$. The clock for a user of this signal alone is ([IS-GPS-200][is-gps-200], [IS-GPS-705][is-gps-705])
 
 ```math
 dt^s_i = dt^s-T_{GD}+\text{ISC}_i , \qquad i = \text{L1 C/A},\ \text{L2C},\ \text{L5 I},\ \text{L5 Q} .
 ```
 
-For L5 there is no substitute: (7.35) holds for L1 and L2 only, and with $T_{GD}$ alone, even scaled with the frequencies, positions from L1 and L5 are wrong by 8 to 10 m. BeiDou sends the delays of its new signals in its new messages, too: $T_{GD}$ of B1C, B2a and B2b against B3I, for the pilot components, and an ISC for the data components of B1C and B2a. Taken as zero they cost about 20 m. All these messages are contained in RINEX 4 files only, not in RINEX 3.
+For L5 there is no substitute: (7.35) holds for L1 and L2 only, and with $T_{GD}$ alone, even scaled with the frequencies, positions from L1 and L5 are wrong by 8 to 10 m. BeiDou sends the delays of its new signals in its new messages, too: $T_{GD}$ of B1C, B2a and B2b against B3I, for the pilot components, and an ISC for the data components of B1C and B2a ([BeiDou ICD][beidou-icd]). Taken as zero they cost about 20 m. All these messages are contained in RINEX 4 files only, not in RINEX 3 ([Gini and Hauschild, 2024][gini-hauschild-2024]).
 
 The constant is applied to P(Y) or, approximately, to the C/A code. For more signals and more accuracy one uses bias files, see [chapter 8](08-observation-equations.md).
 
@@ -929,8 +929,8 @@ rotation changes the distance by 12.5565 m, formula (7.39): 12.5565 m
 
 ### Where they come from
 
-The International GNSS Service (IGS) collects the observations of a worldwide network of stations. Its analysis centres reverse the task of positioning: the stations are (nearly) known, and the unknowns are the orbits, the clocks of the satellites and stations, the rotation of the Earth and much more. The orbits
-obey the equations of motion with all the forces of section 7.6; some parameters describe the pressure of the sunlight. The results are published as files (Kouba, 2015). For GPS, (Johnston et al., 2017) list these accuracies:
+The International GNSS Service (IGS) collects the observations of a worldwide network of stations. Its analysis centres reverse the task of positioning: the stations are (nearly) known, and the unknowns are the orbits, the clocks of the satellites and stations, the rotation of the Earth and much more ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 34). The orbits
+obey the equations of motion with all the forces of section 7.6 ([Yunck, 1996][yunck-1996]); some parameters describe the pressure of the sunlight. The results are published as files ([Kouba, 2015][kouba-2015]). For GPS, ([Johnston et al., 2017][johnston-2017]) list these accuracies:
 
 | product | available after | orbit | satellite clock, RMS | satellite clock, standard deviation |
 |---|---|---|---|---|
@@ -945,7 +945,7 @@ smaller number counts for the phase and the larger one for the code. A predicted
 
 The single analysis centres publish products of their own, many of them for all constellations.
 
-The **SP3** format (Hilla, 2016) gives for each satellite the coordinates in kilometres and the clock error in microseconds, every 15 or every 5 minutes:
+The **SP3** format ([Hilla, 2016][hilla-2016]) gives for each satellite the coordinates in kilometres and the clock error in microseconds, every 15 or every 5 minutes:
 
 ```
 *  2024  4  8 23  0  0.00000000
@@ -953,7 +953,7 @@ PG01  17987.489704  11055.892095 -16675.413688    178.742269
 PG02   7665.258546  13746.552036 -20955.612118   -456.621938
 ```
 
-Four conventions are important:
+Four conventions are important ([Kouba, 2015][kouba-2015], section 5):
 
 * The positions are those of the **centre of mass** of the satellite, because this is the point that moves according to the equations of motion. The signal comes from the antenna, one to three metres away. [Chapter 11](11-antennas.md) shows how to get from one to the other.
 * The frame is a realisation of the ITRS, for example IGS20, and Earth-fixed at each epoch.
@@ -995,7 +995,7 @@ From the second point follows a trick. Before interpolating we remove the rotati
 \tag{7.42}
 ```
 
-and interpolate the $\mathbf r'_j$. Now the coordinates describe the orbit in a frame that does not turn, and at the time $t$ this frame coincides with the Earth-fixed one. So no back rotation is needed. Schenewerk (2003) compares strategies of this kind.
+and interpolate the $\mathbf r'_j$. Now the coordinates describe the orbit in a frame that does not turn, and at the time $t$ this frame coincides with the Earth-fixed one. So no back rotation is needed. [Schenewerk (2003)][schenewerk-2003] compares strategies of this kind.
 
 From the first point follows a rule: **use the files of three days**. For the first observation of a day, 00:00, the window needs five nodes from the day before, and at the end of the day five from the day after.
 
@@ -1049,7 +1049,7 @@ The **velocity** is obtained by interpolating at two close times and dividing th
 
 ### Interpolation of clocks
 
-A clock is not an orbit. No differential equation keeps it smooth. An atomic clock makes small random steps all the time, similar to a drunken walker, and a polynomial of high degree through such points would swing wildly. For clocks we use the nearest two values and a straight line. The error then depends on the distance of the nodes and on the quality of
+A clock is not an orbit. No differential equation keeps it smooth. An atomic clock makes small random steps all the time ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 5), similar to a drunken walker, and a polynomial of high degree through such points would swing wildly. For clocks we use the nearest two values and a straight line. The error then depends on the distance of the nodes and on the quality of
 the clock:
 
 ```python
@@ -1069,9 +1069,9 @@ nodes every   interpolation error [mm]:  best   median   worst satellite
    900 s                               2.4      5.5    68.1   (G26, G17)
 ```
 
-With 5 minutes between the values the median error is 4 mm, but satellites with older clocks reach some centimetres. That is much more than the noise of the phase. This is why precise point positioning uses clock files with values every 30 s or even every 5 s.
+With 5 minutes between the values the median error is 4 mm, but satellites with older clocks reach some centimetres. That is much more than the noise of the phase. This is why precise point positioning uses clock files with values every 30 s or even every 5 s ([Kouba, 2015][kouba-2015]).
 
-Orbits and clocks must come from the same source. An analysis centre estimates both together, and a small radial error of the orbit is compensated by its clock. Mixing the orbit of one centre with the clock of another destroys this compensation.
+Orbits and clocks must come from the same source ([Kouba, 2015][kouba-2015], section 5.3). An analysis centre estimates both together, and a small radial error of the orbit is compensated by its clock. Mixing the orbit of one centre with the clock of another destroys this compensation.
 
 ## 7.13 What the observer sees
 
@@ -1122,7 +1122,7 @@ orbits must be corrected more often.
 ## 7.14 Sun and Moon
 
 Some models of the later chapters need the positions of the Sun and the Moon: the tides of the solid Earth ([chapter 12](12-tides.md)), the orientation of the satellites, which turn their solar panels to the Sun ([chapter 11](11-antennas.md)), and the question whether a satellite is in the shadow of the Earth. None of them needs high accuracy. The tidal
-displacement is about 30 cm and proportional to $1/d^3$. An error of the distance $d$ of 0.1 % changes it by 0.3 %, or 1 mm. So short series are enough (Montenbruck and Gill, 2000).
+displacement is about 30 cm and proportional to $1/d^3$. An error of the distance $d$ of 0.1 % changes it by 0.3 %, or 1 mm. So short series are enough ([Montenbruck and Gill, 2000][montenbruck-gill-2000]).
 
 **The Sun** is easy, because we have all the tools. Seen from the Earth, it moves on a Kepler ellipse with the eccentricity $e$ = 0.0167. For small $e$ we can solve Kepler's equation by a series. To the first order $\mathcal E = M+e\sin M$, and (7.11) gives $\nu = M+2e\sin M+\tfrac54e^2\sin2M+\dots$ (exercise 7.6 for the first term). This
 difference between true and mean anomaly is the *equation of the centre*. In degrees $2e$ = 1.915° and $\tfrac54e^2$ = 0.020°. Also from (7.10), $r = a(1+\tfrac12e^2-e\cos M-\tfrac12e^2\cos2M)$. These are exactly the numbers that the formulas for the Sun contain. With the time $T$ in centuries (36 525 days) since 1 January 2000, 12:00 (TT):
@@ -1226,10 +1226,28 @@ Simplifications: the software uses the orbits and clocks of the legacy messages 
 
 ## Further reading
 
-* Montenbruck and Gill (2000): the textbook on satellite orbits, with force models, numerical integration and the series for Sun and Moon.
-* IS-GPS-200, the Galileo OS SIS ICD, the BeiDou ICDs, the GLONASS ICD (2008): the user algorithms in the original.
-* Kouba (2015): how to use the products of the IGS, with the necessary corrections.
-* Hilla (2016): the SP3 format.
-* Schenewerk (2003): comparison of interpolation methods for orbits.
-* Yunck (1996): how orbits are determined from observations.
-* Teunissen and Montenbruck (2017): chapters on orbits, clocks and relativity.
+* [Montenbruck and Gill (2000)][montenbruck-gill-2000]: the textbook on satellite orbits, with force models, numerical integration and the series for Sun and Moon.
+* [IS-GPS-200][is-gps-200], the [Galileo OS SIS ICD][galileo-icd], the [BeiDou ICD][beidou-icd], the [GLONASS ICD][glonass-icd]: the user algorithms in the original.
+* [Kouba (2015)][kouba-2015]: how to use the products of the IGS, with the necessary corrections.
+* [Hilla (2016)][hilla-2016]: the SP3 format.
+* [Schenewerk (2003)][schenewerk-2003]: comparison of interpolation methods for orbits.
+* [Yunck (1996)][yunck-1996]: how orbits are determined from observations.
+* [Teunissen and Montenbruck (2017)][teunissen-montenbruck-2017]: chapters on orbits, clocks and relativity.
+
+[beidou-icd]: appendix-e-bibliography.md#beidou-icd
+[dach-2026]: appendix-e-bibliography.md#dach-2026
+[galileo-icd]: appendix-e-bibliography.md#galileo-icd
+[gini-hauschild-2024]: appendix-e-bibliography.md#gini-hauschild-2024
+[glonass-icd]: appendix-e-bibliography.md#glonass-icd
+[hilla-2016]: appendix-e-bibliography.md#hilla-2016
+[is-gps-200]: appendix-e-bibliography.md#is-gps-200
+[is-gps-705]: appendix-e-bibliography.md#is-gps-705
+[is-qzss-pnt]: appendix-e-bibliography.md#is-qzss-pnt
+[johnston-2017]: appendix-e-bibliography.md#johnston-2017
+[kouba-2015]: appendix-e-bibliography.md#kouba-2015
+[montenbruck-gill-2000]: appendix-e-bibliography.md#montenbruck-gill-2000
+[navic-icd]: appendix-e-bibliography.md#navic-icd
+[petit-luzum-2010]: appendix-e-bibliography.md#petit-luzum-2010
+[schenewerk-2003]: appendix-e-bibliography.md#schenewerk-2003
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
+[yunck-1996]: appendix-e-bibliography.md#yunck-1996

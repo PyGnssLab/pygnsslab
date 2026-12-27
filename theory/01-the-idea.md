@@ -20,7 +20,7 @@ listening. The method needs three things: a signal whose speed is known, the mom
 moment at which it arrived.
 
 Satellite navigation is this method with radio waves. A **GNSS** (global navigation satellite system) consists of
-some 24 to 45 satellites that carry precise clocks and send signals all the time. The
+some 24 to 45 satellites that carry precise clocks and send signals all the time ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 1). The
 systems with satellites around the whole Earth are GPS (United States), GLONASS (Russia), Galileo (European Union) and BeiDou (China); QZSS (Japan)
 and NavIC (India) serve a region. Every signal says, in a coded form explained in [chapter 6](06-signals.md), at which moment it left the satellite.
 The receiver notes when it arrives. The difference is the travel time $\tau$, and
@@ -29,11 +29,11 @@ The receiver notes when it arrives. The difference is the travel time $\tau$, an
 \rho = c\,\tau \tag{1.1}
 ```
 
-is the distance between satellite and receiver. Radio waves travel at the speed of light, $c$ = 299 792 458 m/s exactly in a
+is the distance between satellite and receiver. Radio waves travel at the speed of light ([Petit and Luzum, 2010][petit-luzum-2010], chapter 1), $c$ = 299 792 458 m/s exactly in a
 vacuum.
 
 The speed of light makes the task hard. The satellites of GPS are about 26 560 km from the centre of the
-Earth, that is some 20 200 km above the ground. From a satellite straight above us the signal needs 67 milliseconds, from
+Earth, that is some 20 200 km above the ground ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 7). From a satellite straight above us the signal needs 67 milliseconds, from
 one at the horizon 86 milliseconds. To know the distance to one metre, we have to know the travel time to
 
 ```math
@@ -159,7 +159,7 @@ receiver clock by $dt_r$, so what they show is
 t^s = t^s_{\text{true}} + dt^s, \qquad t_r = t_{r,\text{true}} + dt_r . \tag{1.4}
 ```
 
-The receiver can only form the difference of the readings. Multiplied by $c$ this is the **pseudorange**, "false distance":
+The receiver can only form the difference of the readings. Multiplied by $c$ this is the **pseudorange**, "false distance" ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 19):
 
 ```math
 \begin{aligned}
@@ -218,7 +218,7 @@ the same 3 km, which corresponds to a clock error of 10 microseconds. Only with 
 
 ### The equations are not linear
 
-We now solve the example of the figure completely. The method is the one that real receivers and all programs use;
+We now solve the example of the figure completely. The method is the one that real receivers and all programs use ([Kaplan and Hegarty, 2017][kaplan-hegarty-2017], chapter 2);
 in reality there are only more satellites and one more dimension.
 
 Three transmitters stand at known places (coordinates in kilometres), and we measure three pseudoranges:
@@ -416,7 +416,7 @@ determinant of $\mathbf A$ is $\pm\sin\gamma$, the area of the parallelogram bet
 ```
 
 At a right angle the factor is 1.4, at 30 degrees 2.8, at 10 degrees 8.1, and if both transmitters are in the same direction it is
-infinite. The factor is called *dilution of precision*, DOP. [Chapter 13](13-single-point-positioning.md) treats it for satellites and with the clock.
+infinite. The factor is called *dilution of precision*, DOP ([Kaplan and Hegarty, 2017][kaplan-hegarty-2017], chapter 11). [Chapter 13](13-single-point-positioning.md) treats it for satellites and with the clock.
 
 ![Two pairs of rings; where they cross at a right angle the common area is small, where they cross at a small angle it is long](figures/ch01-geometry.svg)
 
@@ -428,8 +428,8 @@ the common area is long.*
 
 Equation (1.5) is too simple. The signal comes through the atmosphere, the satellite is not exactly where we think it
 is, the Earth turns while the signal is on its way. Each of these effects is an additional term in the equation, and each has its chapter. The table lists them
-with their size, as an effect on the measured distance. The values are common orders of magnitude, not exact limits. A *precise product* is a file with
-orbits or clocks that an analysis centre has computed afterwards from the data of a worldwide network of stations.
+with their size, as an effect on the measured distance. The values are common orders of magnitude, not exact limits ([Kouba, 2015][kouba-2015]; [Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapters 6 and 19). A *precise product* is a file with
+orbits or clocks that an analysis centre has computed afterwards from the data of a worldwide network of stations ([Johnston et al., 2017][johnston-2017]).
 
 | what | size | treated in |
 |---|---|---|
@@ -477,12 +477,12 @@ The positioning methods differ in which way they choose for which term.
 **Single point positioning** uses the code, the orbits and clocks that the satellites send themselves, and models for the rest. One receiver and one moment are enough.
 
 **Precise point positioning (PPP)** also uses a single receiver, but code and phase, and orbits and clocks that analysis centres have computed from the data of a worldwide
-network of stations (Zumberge et al., 1997; Kouba and Héroux, 2001). All other effects of the table must be modelled to the centimetre
+network of stations ([Zumberge et al., 1997][zumberge-1997]; [Kouba and Héroux, 2001][kouba-heroux-2001]). All other effects of the table must be modelled to the centimetre
 or estimated. The ambiguities are estimated too, and this takes time: the satellites have to move across the sky before the
 unknowns separate from each other. If the products also contain the phase biases of the satellites, the ambiguities can be fixed to
-integers, and the method is called PPP-AR (ambiguity resolution).
+integers, and the method is called PPP-AR (ambiguity resolution; [Ge et al., 2008][ge-2008]; [Laurichesse et al., 2009][laurichesse-2009]; [Collins et al., 2010][collins-2010]).
 
-**Relative positioning** uses a second receiver at a known place, the *base*. The receiver whose position is wanted is called the *rover*, even if it stands still. Write down equation (1.5) for both receivers $r$ and $b$
+**Relative positioning** uses a second receiver at a known place, the *base*. The receiver whose position is wanted is called the *rover*, even if it stands still ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 26). Write down equation (1.5) for both receivers $r$ and $b$
 and the same satellite, and subtract:
 
 ```math
@@ -492,10 +492,10 @@ P^s_r - P^s_b = (\rho^s_r - \rho^s_b) + c\,(dt_r - dt_b) . \tag{1.15}
 The error of the satellite clock is gone, whatever its size. The other terms do not cancel exactly, but both signals have come almost the same way. The delays
 in the atmosphere are nearly equal if the receivers are a few kilometres apart. An error of the satellite position
 changes both distances by nearly the same amount too; the remaining effect on the position is about the error times the ratio of
-the distance between the receivers to the distance to the satellite. With a satellite misplaced by 2 m and receivers 10 km apart this is
+the distance between the receivers to the distance to the satellite ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 26). With a satellite misplaced by 2 m and receivers 10 km apart this is
 $2\ \text{m}\times 10/20\thinspace 000 = 1$ mm. The price is the second receiver, and the coordinates are only as good as those of the base.
 
-**Network RTK** (RTK stands for real-time kinematic, relative positioning of a moving receiver at once) surrounds the user with several reference stations and interpolates the remaining errors between them, so that the
+**Network RTK** (RTK stands for real-time kinematic, relative positioning of a moving receiver at once) surrounds the user with several reference stations and interpolates the remaining errors between them ([Wübbena et al., 2001][wubbena-2001]; [Landau et al., 2002][landau-2002]), so that the
 distance to the next station matters less.
 
 | | single point | PPP | PPP-AR | baseline | network RTK |
@@ -542,7 +542,7 @@ reason of section 1.4 and because of the troposphere. (In one hour with real-val
 move and give new directions.
 
 Repeated over years, daily positions show the motion of the ground. At twelve stations the velocities from four
-years of PPP, one day per month, agreed with those of the analysis centre CODE to 0.12, 0.24 and 0.61 mm per year (east, north, up; not an independent comparison, because the orbits and clocks were
+years of PPP, one day per month, agreed with those of the analysis centre CODE ([Dach et al., 2026][dach-2026]) to 0.12, 0.24 and 0.61 mm per year (east, north, up; not an independent comparison, because the orbits and clocks were
 those of CODE). This is the drift of continents,
 measured with the principle of thunder and lightning. [Chapter 24](24-time-series.md) shows how.
 
@@ -640,6 +640,20 @@ The package follows the order of this book:
 
 * Teunissen and Montenbruck (eds) (2017): handbook that covers all subjects of this book in depth.
 * Kaplan and Hegarty (eds) (2017): systems, signals and receivers from the view of an engineer.
-* Zumberge et al. (1997): the article that introduced precise point positioning.
-* Kouba and Héroux (2001): PPP with the products of the International GNSS Service, and the corrections that it needs.
-* Johnston et al. (2017): the network of stations and the products on which precise positioning rests.
+* [Zumberge et al. (1997)][zumberge-1997]: the article that introduced precise point positioning.
+* [Kouba and Héroux (2001)][kouba-heroux-2001]: PPP with the products of the International GNSS Service, and the corrections that it needs.
+* [Johnston et al. (2017)][johnston-2017]: the network of stations and the products on which precise positioning rests.
+
+[collins-2010]: appendix-e-bibliography.md#collins-2010
+[dach-2026]: appendix-e-bibliography.md#dach-2026
+[ge-2008]: appendix-e-bibliography.md#ge-2008
+[johnston-2017]: appendix-e-bibliography.md#johnston-2017
+[kaplan-hegarty-2017]: appendix-e-bibliography.md#kaplan-hegarty-2017
+[kouba-2015]: appendix-e-bibliography.md#kouba-2015
+[kouba-heroux-2001]: appendix-e-bibliography.md#kouba-heroux-2001
+[landau-2002]: appendix-e-bibliography.md#landau-2002
+[laurichesse-2009]: appendix-e-bibliography.md#laurichesse-2009
+[petit-luzum-2010]: appendix-e-bibliography.md#petit-luzum-2010
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
+[wubbena-2001]: appendix-e-bibliography.md#wubbena-2001
+[zumberge-1997]: appendix-e-bibliography.md#zumberge-1997

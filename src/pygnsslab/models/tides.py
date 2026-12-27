@@ -37,7 +37,8 @@ def solid_earth_tide(xyz, sun, moon, gmst: Optional[float] = None, remove_perman
     Implements step 1 of the conventional model in the time domain (degree 2
     and 3 tides of Moon and Sun with latitude dependent Love and Shida
     numbers) and the dominant frequency dependent correction of step 2 (the
-    K1 diurnal term).  The neglected terms are at the level of 1-2 mm.
+    K1 diurnal term).  The neglected terms are 1.7 mm (RMS) and at most 5 mm in
+    the height, and nearly zero in the mean of a day.
 
     Parameters
     ----------

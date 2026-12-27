@@ -10,7 +10,7 @@ We build on the double differences of [chapter 18](18-baselines.md), on the inte
 ## 21.1 Why a baseline has a length limit
 
 A baseline works because two receivers close to each other see the same errors. The signals travel through the same air, and the difference of the observations is free of it. The farther the receivers are apart, the
-less true this is. What remains in the double difference are the *distance-dependent errors*:
+less true this is. What remains in the double difference are the *distance-dependent errors* ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 26):
 
 | error | typical size in a double difference | depends on the frequency |
 |---|---|---|
@@ -49,8 +49,8 @@ A network attacks the problem at its root. It does not estimate the errors at th
 You want to know the temperature in your garden, but you have no thermometer. There are weather stations in the villages around. If the village to the west reports 20° and the one to the east 22°, and you live halfway,
 you guess 21°. You do not know why it is warmer in the east. You only assume that the temperature changes evenly in between.
 
-Network RTK does the same with the errors of the satellite signals. In place of the villages there are reference stations with known coordinates, in place of the temperature the error of the phase of each satellite. One station, usually the
-one nearest to the user, is chosen as the *master*. The others are called *auxiliary stations*. There are three steps:
+Network RTK does the same with the errors of the satellite signals ([Wübbena et al., 2001][wubbena-2001]). In place of the villages there are reference stations with known coordinates, in place of the temperature the error of the phase of each satellite. One station, usually the
+one nearest to the user, is chosen as the *master*. The others are called *auxiliary stations* ([Euler et al., 2001][euler-2001]). There are three steps:
 
 1. The network determines the errors of the baselines from the master to the auxiliary stations.
 2. The errors are interpolated to the position of the rover.
@@ -97,7 +97,7 @@ $e^s_a+\lambda M_a$ with some unknown integer $M_a$. After the interpolation wit
 ```
 
 With a *single* station and the weight 1 this would be an integer number of cycles and would disappear in the rover's own ambiguity. With several stations and fractional weights it is not an integer any more. The integers of the rover are destroyed. All
-stations must therefore refer to the same integer count for every satellite, that of the master. One says that the corrections are *on a common ambiguity level* (Euler et al., 2001).
+stations must therefore refer to the same integer count for every satellite, that of the master. One says that the corrections are *on a common ambiguity level* ([Euler et al., 2001][euler-2001]).
 
 ### The clock, and the pivot satellite
 
@@ -137,7 +137,7 @@ For the orbit errors this is true by (21.1). For the atmosphere it is an assumpt
 
 ### The linear combination
 
-We count the master as station 0 with $\mathbf x_0=\mathbf 0$ and $r_0=0$ and seek weights $\alpha_0,\alpha_1,\dots,\alpha_n$ for all stations. Han and Rizos (1996) stated the conditions:
+We count the master as station 0 with $\mathbf x_0=\mathbf 0$ and $r_0=0$ and seek weights $\alpha_0,\alpha_1,\dots,\alpha_n$ for all stations. [Han and Rizos (1996)][han-rizos-1996] stated the conditions:
 
 ```math
 \sum_{i=0}^n\alpha_i=1,\qquad \sum_{i=0}^n\alpha_i\mathbf x_i=\mathbf x_u,\qquad \sum_{i=0}^n\alpha_i^2=\min \tag{21.10}
@@ -190,7 +190,7 @@ and the correction of the rover is
 \hat e_u=\mathbf x_u\cdot\hat{\mathbf g}=\mathbf w^\top\mathbf r,\qquad \mathbf w^\top=\mathbf x_u^\top(\mathbf X^\top\mathbf X)^{-1}\mathbf X^\top \tag{21.16}
 ```
 
-The two gradients of every satellite are called *area correction parameters*, or FKP after the German word *Flächenkorrekturparameter* (Wübbena et al., 2001).
+The two gradients of every satellite are called *area correction parameters*, or FKP after the German word *Flächenkorrekturparameter* ([Wübbena et al., 2001][wubbena-2001]).
 
 ### The triangle
 
@@ -200,7 +200,7 @@ The simplest method uses only the master and two auxiliary stations $a$ and $b$ 
 w_a\mathbf x_a+w_b\mathbf x_b=\mathbf x_u,\qquad \hat e_u=w_ar_a+w_br_b \tag{21.17}
 ```
 
-Two equations, two unknowns. The rover lies inside the triangle exactly if $w_a\ge0$, $w_b\ge0$ and $w_a+w_b\le1$. If several triangles contain the rover, one takes the smallest. This is how the corrections of the *master-auxiliary concept* (MAC) are used here (Euler et al., 2001).
+Two equations, two unknowns. The rover lies inside the triangle exactly if $w_a\ge0$, $w_b\ge0$ and $w_a+w_b\le1$. If several triangles contain the rover, one takes the smallest. This is how the corrections of the *master-auxiliary concept* (MAC) are used here ([Euler et al., 2001][euler-2001]).
 
 ### With three stations all are equal
 
@@ -310,7 +310,7 @@ I=\frac{r_1-r_2}{\mu_2-1},\qquad n=r_1+I \tag{21.21}
 This is the geometry-free and the ionosphere-free combination of [chapter 8](08-observation-equations.md) in another form. The split has three uses.
 
 * **The code.** The rover also needs corrections for the code, where the ionosphere has the opposite sign: $n+I$ and $n+\mu_2I$. One could interpolate the codes of the stations, but their noise is a hundred times larger. The phases give the code corrections for nothing.
-* **Different rates.** The ionosphere can change within seconds, the troposphere and the orbits change slowly. A service can send the dispersive part often and the non-dispersive part rarely.
+* **Different rates.** The ionosphere can change within seconds, the troposphere and the orbits change slowly. A service can send the dispersive part often and the non-dispersive part rarely ([Euler et al., 2001][euler-2001]).
 * **Different models.** The two parts are spread differently in space. They can be interpolated in different ways, or the rover can give them different uncertainties.
 
 ## 21.7 How the corrections reach the rover
@@ -325,7 +325,7 @@ The interpolation can be done in the computing centre or in the receiver of the 
 
 ### The virtual station
 
-VRS is the most convenient one for the user, because his receiver needs no knowledge of networks (Landau et al., 2002). It receives the data of a station that does not exist and processes a baseline of a few metres. How are such observations made?
+VRS is the most convenient one for the user, because his receiver needs no knowledge of networks ([Landau et al., 2002][landau-2002]). It receives the data of a station that does not exist and processes a baseline of a few metres. How are such observations made?
 
 Take the phase of the master $m$ and ask what a receiver with the *same clock, the same biases and the same ambiguities* would have observed at the virtual position $v$. Clock, biases and ambiguities stay as they are. The distance, the model of the troposphere and the distance-dependent errors change:
 
@@ -466,7 +466,7 @@ the smallest noise, but here noise is not the problem. This is not a law; for ot
 
 ## 21.9 What was measured
 
-The method was tested with pygnsslab on seven permanent stations in the Po Valley: a master and six auxiliary stations 23 to 136 km away from it (studies/po_valley_rtk_ppp/README.md). An eighth station, 35 km from the master, played the rover. Three days in November 2025, close to the maximum of solar activity, were cut into 36 sessions of two hours, each started without any knowledge. The rover was also
+The method was tested with pygnsslab on seven permanent stations in the Po Valley: a master and six auxiliary stations 23 to 136 km away from it (studies/po_valley_rtk_ppp/README.md). An eighth station, 35 km from the master, played the rover. Three days in November 2025, a time of high solar activity, were cut into 36 sessions of two hours, each started without any knowledge. The rover was also
 processed as if it were a network station, so its true errors are known.
 
 **The corrections.** Error of the phase on L1 at the rover, all epochs and satellites:
@@ -524,11 +524,11 @@ L^s_{m,j}-\rho^s_m=c\,dt_m-c\,dt^s+T^s_m-\mu_jI^s_m+\lambda_jN^s_{m,j}+\beta_{m,
 ```
 
 This one number contains *all* errors of the satellite $s$ as they are seen near the station: clock, orbit, atmosphere, biases. If the rover subtracts it from its own observation, it has formed the single difference. In other words, a difference to a base station is the same as an undifferenced observation with a correction from one
-station. Zou et al. (2013) built a network RTK with such undifferenced corrections. The rover then works as in PPP, with ambiguities that are integers relative to those of the network.
+station. [Zou et al. (2013)][zou-2013] built a network RTK with such undifferenced corrections. The rover then works as in PPP, with ambiguities that are integers relative to those of the network.
 
-The next step is to separate the sum (21.26) into its parts: satellite clocks and biases, orbits, a map of the ionosphere, a map of the troposphere. This is called *state-space representation*, in contrast to the *observation-space representation*, which transmits the sum. Its advantages: each part can be sent at its own rate, the parts are valid over
+The next step is to separate the sum (21.26) into its parts: satellite clocks and biases, orbits, a map of the ionosphere, a map of the troposphere. This is called *state-space representation* ([Wübbena et al., 2005][wubbena-2005]), in contrast to the *observation-space representation*, which transmits the sum. Its advantages: each part can be sent at its own rate, the parts are valid over
 large areas, and one stream of data serves any number of users. PPP with integers that also receives the ionosphere and the troposphere of a regional network is called **PPP-RTK**. It combines the short waiting time of network RTK with the wide validity of PPP. Which of the parts in (21.26) can really be separated, and which only in combination, is a question of the theory of
-estimability (Odijk et al., 2016), which we met in chapters [16](16-uncombined-ppp.md) and [19](19-ppp-ar.md).
+estimability ([Odijk et al., 2016][odijk-2016]), which we met in chapters [16](16-uncombined-ppp.md) and [19](19-ppp-ar.md).
 
 | | needs | first fix | limited by |
 |---|---|---|---|
@@ -592,9 +592,18 @@ Simplifications of the software: it works on files, not in real time; the correc
 
 ## Further reading
 
-* Han and Rizos (1996): the linear combination of the reference stations.
-* Wübbena et al. (2001): network techniques and area correction parameters.
-* Euler et al. (2001): the master-auxiliary concept and the common ambiguity level.
-* Landau et al. (2002): virtual reference stations.
-* Zou et al. (2013): network RTK without differences.
-* Odijk et al. (2016): which parameters a network and its PPP-RTK users can estimate.
+* [Han and Rizos (1996)][han-rizos-1996]: the linear combination of the reference stations.
+* [Wübbena et al. (2001)][wubbena-2001]: network techniques and area correction parameters.
+* [Euler et al. (2001)][euler-2001]: the master-auxiliary concept and the common ambiguity level.
+* [Landau et al. (2002)][landau-2002]: virtual reference stations.
+* [Zou et al. (2013)][zou-2013]: network RTK without differences.
+* [Odijk et al. (2016)][odijk-2016]: which parameters a network and its PPP-RTK users can estimate.
+
+[euler-2001]: appendix-e-bibliography.md#euler-2001
+[han-rizos-1996]: appendix-e-bibliography.md#han-rizos-1996
+[landau-2002]: appendix-e-bibliography.md#landau-2002
+[odijk-2016]: appendix-e-bibliography.md#odijk-2016
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
+[wubbena-2001]: appendix-e-bibliography.md#wubbena-2001
+[wubbena-2005]: appendix-e-bibliography.md#wubbena-2005
+[zou-2013]: appendix-e-bibliography.md#zou-2013

@@ -14,7 +14,7 @@ The coordinates in a catalogue are those of a point that moves only slowly, with
 \mathbf r(t) = \mathbf r_0+\dot{\mathbf r}\,(t-t_0)+\Delta\mathbf r_{\text{tide}}(t)+\Delta\mathbf r_{\text{pole}}(t)+\Delta\mathbf r_{\text{ocean}}(t)+\dots \tag{12.1}
 ```
 
-The corrections $\Delta\mathbf r$ are computed with models that all users have agreed on: the **IERS Conventions** (Petit and Luzum, 2010). In the processing, the marker coordinates $\mathbf r_0$ are the unknowns. For every epoch the corrections are added before the distance to the satellite is computed.
+The corrections $\Delta\mathbf r$ are computed with models that all users have agreed on: the **IERS Conventions** ([Petit and Luzum, 2010][petit-luzum-2010]). In the processing, the marker coordinates $\mathbf r_0$ are the unknowns. For every epoch the corrections are added before the distance to the satellite is computed.
 
 | cause | size | periods |
 |---|---|---|
@@ -80,7 +80,7 @@ The Earth is not an ocean, but it is not rigid either. Under the tidal force it 
 u_r = h_2\,\frac{W_2}{g},\qquad \mathbf u_{\text{horizontal}} = \frac{l_2}{g}\,\nabla_\zeta W_2 , \tag{12.6}
 ```
 
-where $\nabla_\zeta$ is the derivative along the unit sphere. For a rigid body $h_2=l_2=0$. A surface that follows the equilibrium tide has $h_2=1$. (If the whole Earth were fluid, the number would be even larger, because the displaced masses attract each other. We neglected this in (12.5).) The numbers of the real Earth follow from models of its interior, which seismology provides, and they are confirmed by measurements: $h_2\approx0.61$, $l_2\approx0.085$. So the ground moves by 60 % of the equilibrium tide.
+where $\nabla_\zeta$ is the derivative along the unit sphere. For a rigid body $h_2=l_2=0$. A surface that follows the equilibrium tide has $h_2=1$. (If the whole Earth were fluid, the number would be even larger, because the displaced masses attract each other. We neglected this in (12.5).) The numbers of the real Earth follow from models of its interior, which seismology provides, and they are confirmed by measurements: $h_2\approx0.61$, $l_2\approx0.085$ ([Petit and Luzum, 2010][petit-luzum-2010], chapter 7). So the ground moves by 60 % of the equilibrium tide.
 
 To write the result as a vector we need the derivative of $\cos\zeta=\hat{\mathbf r}\cdot\hat{\mathbf r}_b$ along the sphere. If the point moves by the small horizontal vector $\mathbf t$, then $\cos\zeta$ changes by $\mathbf t\cdot\hat{\mathbf r}_b$. The gradient is therefore the horizontal part of $\hat{\mathbf r}_b$, that is $\hat{\mathbf r}_b-\cos\zeta \hat{\mathbf r}$. With $dP_2/d\cos\zeta=3\cos\zeta$:
 
@@ -92,7 +92,7 @@ The sum goes over Moon and Sun. In the IERS Conventions this formula is called *
 
 Three refinements belong to it.
 
-**Latitude.** Because of the flattening and the rotation of the Earth the numbers depend slightly on the latitude (Mathews et al., 1997):
+**Latitude.** Because of the flattening and the rotation of the Earth the numbers depend slightly on the latitude ([Mathews et al., 1997][mathews-1997]):
 
 ```math
 h_2 = 0.6078-0.0006\,P_2(\sin\varphi),\qquad l_2=0.0847+0.0002\,P_2(\sin\varphi) . \tag{12.8}
@@ -106,17 +106,17 @@ h_2 = 0.6078-0.0006\,P_2(\sin\varphi),\qquad l_2=0.0847+0.0002\,P_2(\sin\varphi)
 
 It reaches about 1.7 mm for the Moon and is negligible for the Sun.
 
-**Resonance (step 2).** The Earth has a liquid core, which can rotate about a slightly different axis than the mantle. This possible motion has a period of nearly one day in the Earth-fixed system. Tides with periods close to it excite it, and for them the Love number is different: for the largest one, the constituent $K_1$, $h_2$ is 0.52 instead of 0.61. The conventions correct this for each constituent separately. The correction for $K_1$ is by far the largest:
+**Resonance (step 2).** The Earth has a liquid core, which can rotate about a slightly different axis than the mantle. This possible motion has a period of nearly one day in the Earth-fixed system. Tides with periods close to it excite it, and for them the Love number is different ([Mathews et al., 1997][mathews-1997]): for the largest one, the constituent $K_1$, $h_2$ is 0.52 instead of 0.61. The conventions correct this for each constituent separately. The correction for $K_1$ is by far the largest ([Kouba, 2015][kouba-2015], section 5.2.1):
 
 ```math
 \Delta u_r = -0.0253\,\sin\varphi\cos\varphi\,\sin(\theta_G+\lambda_g)\ \text{m} \tag{12.10}
 ```
 
-with the Greenwich sidereal time $\theta_G$. The maximum is 13 mm at the latitude 45°. All other corrections of step 2, and small parts that lag in time because the Earth is not perfectly elastic, are together about 1 to 2 mm. We do not derive the resonance; the numbers come from the conventions.
+with the Greenwich sidereal time $\theta_G$. The maximum is 13 mm at the latitude 45°. We do not derive the resonance. The coefficient, 0.025 in [Kouba (2015)][kouba-2015], goes back to older Love numbers. Table 7.3a of the conventions ([Petit and Luzum, 2010][petit-luzum-2010]) has 12.00 mm for $K_1$, to be multiplied by $\sin2\varphi$; that is a coefficient of 0.0240 and at most 0.7 mm less. The table has ten more rows, and small parts that lag in time because the Earth is not perfectly elastic. We leave them out. In the height at 45° they are 1.7 mm (RMS) and at most 5 mm; in the mean of a whole day less than 0.1 mm remains.
 
 ## 12.5 Computing the tide of a day
 
-We need the positions of the Sun and the Moon. For tides an accuracy of 1 % is enough: 1 % of 30 cm is 3 mm. Short series of trigonometric functions fulfil this. The Sun moves on an ellipse, and the largest term of its longitude is the difference between this motion and a uniform one. The Moon is disturbed strongly by the Sun and needs more terms (Montenbruck and Gill, 2000). $l$, $l'$, $F$, $D$ are the angles from which all theories of the motion of the Moon are built: mean anomaly of Moon and Sun, distance of the Moon from its node, and from the Sun.
+We need the positions of the Sun and the Moon. For tides an accuracy of 1 % is enough: 1 % of 30 cm is 3 mm. Short series of trigonometric functions fulfil this. The Sun moves on an ellipse, and the largest term of its longitude is the difference between this motion and a uniform one. The Moon is disturbed strongly by the Sun and needs more terms ([Montenbruck and Gill, 2000][montenbruck-gill-2000]). $l$, $l'$, $F$, $D$ are the angles from which all theories of the motion of the Moon are built: mean anomaly of Moon and Sun, distance of the Moon from its node, and from the Sun.
 
 ```python
 import numpy as np
@@ -201,7 +201,7 @@ The height changes by 36 cm within hours. This day is one day after a new moon (
 
 *Displacement by the solid Earth tide at 46.9° N, 7.5° E, computed with the functions of the example. Top: height during 16 days, from new moon to full moon. Bottom: the three components on 2024-04-09.*
 
-We compare with pygnsslab, which uses the same formulas with somewhat more exact series, and with the test example that the IERS distributes with its own programme. That programme contains all corrections of step 2.
+We compare with pygnsslab, which uses the same formulas with somewhat more exact series, and with the test example that the IERS distributes with its own programme ([Petit and Luzum, 2010][petit-luzum-2010], chapter 7). That programme contains all corrections of step 2.
 
 ```python
 from pygnsslab import gtime
@@ -259,7 +259,7 @@ In (12.11) the average of the long-period part is not zero. The hour angle drops
 \bar u_r = 0.6078\times(0.36+0.16)\times(-0.381)\,P_2(\sin\varphi)\approx-0.12\,P_2(\sin\varphi)\ \text{m} . \tag{12.12}
 ```
 
-In words: Moon and Sun are always near the plane of the equator, and therefore attract the Earth into a slightly flatter form, for ever. This is the **permanent tide**. The conventions give
+In words: Moon and Sun are always near the plane of the equator, and therefore attract the Earth into a slightly flatter form, for ever. This is the **permanent tide**. The conventions give ([Petit and Luzum, 2010][petit-luzum-2010], chapter 7)
 
 ```math
 \bar u_r = \bigl[-0.1206+0.0001\,P_2(\sin\varphi)\bigr]P_2(\sin\varphi),\qquad
@@ -270,7 +270,7 @@ The poles are 12 cm lower and the equator is 6 cm higher than without Moon and S
 
 Should this constant part be contained in the coordinates or in the correction? Both are possible, and both exist.
 
-* **Tide-free coordinates:** the whole displacement (12.7), including its mean, is a correction. The coordinates describe an Earth without Moon and Sun, which nobody can observe. The international reference frame ITRF and all products of the IGS use this definition, for historical reasons. ("Conventional tide free" is the precise name, because the Earth would respond to a permanent force with other Love numbers than to a periodic one.)
+* **Tide-free coordinates:** the whole displacement (12.7), including its mean, is a correction. The coordinates describe an Earth without Moon and Sun, which nobody can observe. The international reference frame ITRF and all products of the IGS use this definition, for historical reasons ([Petit and Luzum, 2010][petit-luzum-2010]). ("Conventional tide free" is the precise name, because the Earth would respond to a permanent force with other Love numbers than to a periodic one.)
 * **Mean-tide coordinates:** only the variable part is a correction. The coordinates describe the mean position of the point.
 
 At the latitude 47° the two heights differ by 36 mm. If one compares coordinates or heights from different sources, one must know which definition they use.
@@ -323,13 +323,13 @@ u_{\text{east}} &= +9\,\cos\theta\,(m_1\sin\lambda_g-m_2\cos\lambda_g)\ \text{mm
 \end{aligned} \tag{12.15}
 ```
 
-These are the formulas of the conventions. The coordinates of the pole $x_p$, $y_p$ come from the files of the Earth rotation parameters. Their $y$-axis points to 90° *West*. And one counts them from a mean pole, because a permanent displacement shall be part of the coordinates:
+These are the formulas of the conventions ([Petit and Luzum, 2010][petit-luzum-2010], chapter 7). The coordinates of the pole $x_p$, $y_p$ come from the files of the Earth rotation parameters. Their $y$-axis points to 90° *West*. And one counts them from a mean pole, because a permanent displacement shall be part of the coordinates:
 
 ```math
 m_1 = x_p-x_s(t),\qquad m_2=-(y_p-y_s(t)) . \tag{12.16}
 ```
 
-The **secular pole** is a straight line: $x_s=55.0+1.677 (t-2000)$, $y_s=320.5+3.460 (t-2000)$ milliarcseconds, $t$ in years. It replaced an earlier cubic formula in 2018. The change matters: using different mean poles in the software and in the products gives a slowly growing difference of the coordinates. For a pole 0.3″ away from the secular one the height changes by up to 10 mm.
+The **secular pole** is a straight line: $x_s=55.0+1.677 (t-2000)$, $y_s=320.5+3.460 (t-2000)$ milliarcseconds, $t$ in years. It replaced an earlier formula in 2018, which was cubic until 2010 and linear afterwards. The change matters: using different mean poles in the software and in the products gives a slowly growing difference of the coordinates. For a pole 0.3″ away from the secular one the height changes by up to 10 mm.
 
 ```python
 def pole_tide(lat, lon, xp, yp, year):
@@ -355,7 +355,7 @@ pole tide (east, north, up): [-1.53  0.11 -6.13] mm
 pygnsslab                  : [-1.53  0.1  -6.13] mm
 ```
 
-(The software computes the displacement along the ellipsoidal normal, the example along the radius; for effects of this size this does not matter.) Polar motion consists of an annual oscillation and of the free wobble with a period of about 14 months. The two interfere, so that the pole tide becomes large and small again in a cycle of about six years.
+(The software computes the displacement along the ellipsoidal normal, the example along the radius; for effects of this size this does not matter.) Polar motion consists of an annual oscillation and of the free wobble with a period of about 14 months ([Kouba, 2015][kouba-2015], section 5.2.2). The two interfere, so that the pole tide becomes large and small again in a cycle of about six years.
 
 ## 12.9 Ocean tide loading
 
@@ -364,7 +364,7 @@ The oceans respond to the tidal forces in a much more complicated way than the s
 The deformation is calculated in two steps.
 
 1. Seismology and elasticity theory answer the question how the surface moves if a mass of 1 kg is placed at a point. The answer depends only on the distance and is called a **Green's function**. Near the load the ground sinks, and it is pulled towards the load. The effect decreases roughly with the inverse of the distance.
-2. A model of the ocean tides gives the height of the water everywhere at every time, one map per constituent. (Lyard et al., 2021) describe a modern one, obtained from satellite altimetry and hydrodynamics. The displacement of a station is the sum over all surface elements of the oceans:
+2. A model of the ocean tides gives the height of the water everywhere at every time, one map per constituent. [Lyard et al. (2021)][lyard-2021] describe a modern one, obtained from satellite altimetry and hydrodynamics. The displacement of a station is the sum over all surface elements of the oceans:
 
    ```math
    u(\mathbf r,t) = \rho_w\int_{\text{oceans}}G\bigl(\psi(\mathbf r,\mathbf r')\bigr)\,\mathcal Z(\mathbf r',t)\,dA' \tag{12.17}
@@ -372,14 +372,14 @@ The deformation is calculated in two steps.
 
    with the density of the water $\rho_w$, the height of the tide $\mathcal Z$, the distance $\psi$ and the Green's function $G$.
 
-(Scherneck, 1991) and (Bos and Scherneck, 2013) explain this computation. A user need not carry it out. Because the response is linear, a tide with one frequency causes a displacement with the same frequency. For every station and constituent it is sufficient to know an amplitude $A$ and a phase lag $\phi$ for each of three components. Services on the internet compute them for any place (Bos and Scherneck, 2026). They are delivered in the **BLQ** format: six lines of eleven numbers, the amplitudes in metres in the directions *up, west, south*, then the phases in degrees, for the eleven constituents
+[Scherneck (1991)][scherneck-1991] and [Bos and Scherneck (2013)][bos-scherneck-2013] explain this computation. A user need not carry it out. Because the response is linear, a tide with one frequency causes a displacement with the same frequency. For every station and constituent it is sufficient to know an amplitude $A$ and a phase lag $\phi$ for each of three components. Services on the internet compute them for any place ([Bos and Scherneck, 2026][bos-scherneck-2026]). They are delivered in the **BLQ** format: six lines of eleven numbers, the amplitudes in metres in the directions *up, west, south*, then the phases in degrees, for the eleven constituents
 
 | | $M_2$ | $S_2$ | $N_2$ | $K_2$ | $K_1$ | $O_1$ | $P_1$ | $Q_1$ | $M_f$ | $M_m$ | $S_{sa}$ |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | period | 12.42 h | 12.00 h | 12.66 h | 11.97 h | 23.93 h | 25.82 h | 24.07 h | 26.87 h | 13.66 d | 27.55 d | 182.6 d |
 | origin | Moon | Sun | Moon, distance | both, declination | both, declination | Moon | Sun | Moon, distance | Moon, declination | Moon, distance | Sun, declination |
 
-The displacement of a component is
+The displacement of a component is ([Petit and Luzum, 2010][petit-luzum-2010], chapter 7)
 
 ```math
 u(t) = \sum_{j=1}^{11}A_j\cos\bigl(\chi_j(t)-\phi_j\bigr) . \tag{12.18}
@@ -393,7 +393,7 @@ u(t) = \sum_{j=1}^{11}A_j\cos\bigl(\chi_j(t)-\phi_j\bigr) . \tag{12.18}
 
 The angular velocity is $2 (15+0.0411-0.5490)=28.984^\circ$ per hour, that is a period of 12.42 h. This is why high tide comes 50 minutes later every day. $S_2$ is simply $2\cdot15^\circ t$. The others contain $p$, or multiples of $h$ and $s$, and constant multiples of 90° that belong to the convention.
 
-A computation with (12.18) neglects the influence of the plane of the lunar orbit, which turns once in 18.6 years. It changes the amplitudes of some lunar constituents by 4 % ($M_2$) up to 19 % ($O_1$) and more. It also neglects hundreds of small constituents. At stations with a large loading this causes errors of some millimetres. A more complete calculation interpolates the small constituents from the large ones.
+A computation with (12.18) neglects the influence of the plane of the lunar orbit, which turns once in 18.6 years. It changes the amplitudes of some lunar constituents by 4 % ($M_2$) up to 19 % ($O_1$) and more. It also neglects hundreds of small constituents. At stations with a large loading this causes errors of some millimetres. A more complete calculation interpolates the small constituents from the large ones ([Petit and Luzum, 2010][petit-luzum-2010], chapter 7).
 
 ```python
 #              rate [rad/s]  h   s   p   constant [cycles]
@@ -451,8 +451,8 @@ It is tempting to argue that a day contains two high and two low tides, so that 
    \frac{\sin(\omega\mathcal T/2)}{\omega\mathcal T/2} . \tag{12.20}
    ```
 
-   For $M_2$ and 24 h this is 3.5 %. The phase of the rest shifts from day to day by $2\times360^\circ-24\times28.984^\circ=24.4^\circ$, so that the daily coordinates contain a spurious oscillation with a period of 14.8 days. The diurnal and semi-diurnal constituents $K_1$ and $K_2$, whose periods are close to a day and half a day, appear with periods of a year and half a year, exactly like seasonal motions.
-4. **An estimation is not a mean.** A daily solution estimates the height together with the ambiguities and the zenith delay. A periodic error enters the coordinates with weights that depend on the geometry of the satellites, which itself repeats after a sidereal day. The part that remains may be larger than (12.20). (Ray et al., 2008) discuss periodic signals in the coordinates of permanent stations.
+   For $M_2$ and 24 h this is 3.5 %. The phase of the rest shifts from day to day by $2\times360^\circ-24\times28.984^\circ=24.4^\circ$, so that the daily coordinates contain a spurious oscillation with a period of 14.8 days. The diurnal and semi-diurnal constituents $K_1$ and $K_2$, whose periods are close to a day and half a day, appear with periods of a year and half a year, exactly like seasonal motions ([Penna and Stewart, 2003][penna-stewart-2003]).
+4. **An estimation is not a mean.** A daily solution estimates the height together with the ambiguities and the zenith delay. A periodic error enters the coordinates with weights that depend on the geometry of the satellites, which itself repeats after a sidereal day. The part that remains may be larger than (12.20). [Ray et al. (2008)][ray-2008] discuss periodic signals in the coordinates of permanent stations.
 
 ```python
 T_day = 86400.0
@@ -499,11 +499,11 @@ In precise point positioning, where nothing cancels, the full displacement count
 
 ## 12.12 What is not modelled
 
-* **Atmospheric loading.** A high-pressure area presses the crust down, by about 0.3 to 0.5 mm per hPa inland. With pressure variations of 30 hPa this makes about 1 cm in height within days. Close to the sea the effect is smaller, because the water gives way below the higher pressure.
-* **Hydrological loading.** Rain, snow, groundwater and lakes: some millimetres with an annual period in Europe, some centimetres in the Amazon basin or in monsoon regions.
+* **Atmospheric loading.** A high-pressure area presses the crust down, by about 0.3 to 0.5 mm per hPa inland. With pressure variations of 30 hPa this makes about 1 cm in height within days; [Petrov and Boy (2004)][petrov-boy-2004] found up to 2 cm. Close to the sea the effect is smaller, because the water gives way below the higher pressure.
+* **Hydrological loading.** Rain, snow, groundwater and lakes: some millimetres with an annual period in Europe, some centimetres in the Amazon basin or in monsoon regions ([van Dam et al., 2001][van-dam-2001]).
 * **Non-tidal ocean loading.** Wind and currents pile up water: some millimetres near shallow seas.
 
-These effects are irregular, so that they cannot be written as a sum of known oscillations. One needs weather and water data of the actual day. The IERS conventions do not recommend correcting them at the level of the observations; they give a model only for the regular daily and half-daily variation of the air pressure, an effect of about 1 mm. The irregular effects remain in the coordinates, and so do other motions such as the thermal expansion of a pillar. In time series they appear as an annual oscillation, mostly in height, and as a scatter that is correlated over days. [Chapter 24](24-time-series.md) shows how one deals with them. For the interpretation it is good to know that they are not "errors": the station really moved.
+These effects are irregular, so that they cannot be written as a sum of known oscillations. One needs weather and water data of the actual day. The IERS conventions do not recommend correcting them at the level of the observations; they give a model only for the regular daily and half-daily variation of the air pressure, an effect of about 1 mm ([Petit and Luzum, 2010][petit-luzum-2010], chapter 7). The irregular effects remain in the coordinates, and so do other motions such as the thermal expansion of a pillar. In time series they appear as an annual oscillation, mostly in height, and as a scatter that is correlated over days. [Chapter 24](24-time-series.md) shows how one deals with them. For the interpretation it is good to know that they are not "errors": the station really moved.
 
 ## 12.13 Common mistakes
 
@@ -549,12 +549,25 @@ These effects are irregular, so that they cannot be written as a sum of known os
 * `pygnsslab.orbits.sunmoon`: positions of Sun and Moon as in section 12.5. `pygnsslab.io.blq`: reader of the coefficients.
 * `pygnsslab.positioning.ppp` adds the three displacements to the marker coordinates at every epoch. The pole tide needs a file of Earth rotation parameters, ocean loading a BLQ file; without them the correction is skipped.
 * Relative positioning applies the difference of the solid Earth tides between the two stations.
-* Simplifications: of step 2 only the term of $K_1$; no phase lag; eleven constituents without the 18.6-year modulation. The neglected terms of the solid tide are 1 to 2 mm. Atmospheric and hydrological loading are not modelled.
+* Simplifications: of step 2 only the term of $K_1$; no phase lag; eleven constituents without the 18.6-year modulation. The neglected terms of the solid tide are 1.7 mm (RMS) and at most 5 mm in the height, and nearly zero in the mean of a day. Atmospheric and hydrological loading are not modelled.
 
 ## Further reading
 
-* Petit and Luzum (2010), chapter 7: the conventions for all displacements, with the complete step 2.
-* Mathews et al. (1997): the Love numbers and their dependence on latitude and frequency.
-* Montenbruck and Gill (2000): positions of the Sun and the Moon.
-* Scherneck (1991), Bos and Scherneck (2013): ocean loading and Green's functions. Bos and Scherneck (2026): the service for coefficients. Lyard et al. (2021): a model of the ocean tides.
-* Ray et al. (2008): periodic signals in coordinate series.
+* [Petit and Luzum (2010)][petit-luzum-2010], chapter 7: the conventions for all displacements, with the complete step 2.
+* [Mathews et al. (1997)][mathews-1997]: the Love numbers and their dependence on latitude and frequency.
+* [Montenbruck and Gill (2000)][montenbruck-gill-2000]: positions of the Sun and the Moon.
+* [Scherneck (1991)][scherneck-1991], [Bos and Scherneck (2013)][bos-scherneck-2013]: ocean loading and Green's functions. [Bos and Scherneck (2026)][bos-scherneck-2026]: the service for coefficients. [Lyard et al. (2021)][lyard-2021]: a model of the ocean tides.
+* [Ray et al. (2008)][ray-2008]: periodic signals in coordinate series.
+
+[bos-scherneck-2013]: appendix-e-bibliography.md#bos-scherneck-2013
+[bos-scherneck-2026]: appendix-e-bibliography.md#bos-scherneck-2026
+[kouba-2015]: appendix-e-bibliography.md#kouba-2015
+[lyard-2021]: appendix-e-bibliography.md#lyard-2021
+[mathews-1997]: appendix-e-bibliography.md#mathews-1997
+[montenbruck-gill-2000]: appendix-e-bibliography.md#montenbruck-gill-2000
+[penna-stewart-2003]: appendix-e-bibliography.md#penna-stewart-2003
+[petit-luzum-2010]: appendix-e-bibliography.md#petit-luzum-2010
+[petrov-boy-2004]: appendix-e-bibliography.md#petrov-boy-2004
+[ray-2008]: appendix-e-bibliography.md#ray-2008
+[scherneck-1991]: appendix-e-bibliography.md#scherneck-1991
+[van-dam-2001]: appendix-e-bibliography.md#van-dam-2001

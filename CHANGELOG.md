@@ -4,6 +4,18 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
+## Unreleased
+
+### Documentation
+
+- **Theory book: citations in the text.** Methods, formulas and numbers that the book does not derive or measure name their source where they are used,
+  and every citation leads to the bibliography, which lists the sections that use each work. 46 sources were added. `theory/citations.py`
+  makes the links, a test checks them.
+- Corrections in the theory book: the accuracy of a heading improves with the distance of the antennas (summary of chapter 18), the periodic relativistic clock
+  term reaches 15 m (table in chapter 15), the cause of the frequency-dependent phase errors of GLONASS (chapter 6), the rule of the RINEX format for the record
+  `GLONASS COD/PHS/BIS` (chapter 20), the origin of the tidal coefficient of K1 and the size of the tidal terms that are left out (chapter 12; also in the README: 1.7 mm RMS and at most
+  5 mm in the height, not 1 to 2 mm), and some smaller ones.
+
 ## 0.8.0 (2026-12-27)
 
 ### Added

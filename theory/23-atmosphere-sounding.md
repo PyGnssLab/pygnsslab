@@ -6,7 +6,7 @@ it is. It builds on [chapter 9](09-troposphere.md), [chapter 10](10-ionosphere.m
 
 ## 23.1 The principle
 
-A meteorologist who wants to know the water vapour above a town releases a balloon, twice a day at best. A GNSS station measures it continuously, in all weather and without additional cost. The price is that it does not measure a profile, only a sum over the whole height.
+A meteorologist who wants to know the water vapour above a town releases a balloon, twice a day at best. A GNSS station measures it continuously, in all weather and without additional cost ([Bevis et al., 1992][bevis-1992]). The price is that it does not measure a profile, only a sum over the whole height.
 
 | quantity | from | what one must know in addition |
 |---|---|---|
@@ -20,7 +20,7 @@ The table is ordered by the size of the hidden difficulty. The delay by the wate
 
 ### Separating the wet delay
 
-Static PPP gives the zenith total delay (ZTD) at every epoch to some millimetres. [Chapter 9](09-troposphere.md) showed that it is the sum of a hydrostatic and a wet part,
+Static PPP gives the zenith total delay (ZTD) at every epoch to some millimetres. [Chapter 9](09-troposphere.md) showed that it is the sum of a hydrostatic and a wet part ([Saastamoinen, 1972][saastamoinen-1972]; [Davis et al., 1985][davis-1985]),
 
 ```math
 \text{ZTD}=\text{ZHD}+\text{ZWD},\qquad \text{ZHD}=\frac{0.0022768\,P}{1-0.00266\cos2\varphi-0.28\times10^{-6}h}, \tag{23.1}
@@ -60,13 +60,13 @@ Both parts together give
 \text{ZWD}=10^{-6}R_v\left(k_2'+\frac{k_3}{T_m}\right)\text{IWV} . \tag{23.5}
 ```
 
-Usually one does not give the mass but the height of the water if it was condensed on the ground: the *precipitable water vapour* (PWV). With the density of liquid water $\rho_w=1000$ kg/m³, $\text{PWV}=\text{IWV}/\rho_w$. One kilogram per square metre is one millimetre. The result is a proportionality between two lengths:
+Usually one does not give the mass but the height of the water if it was condensed on the ground: the *precipitable water vapour* (PWV). With the density of liquid water $\rho_w=1000$ kg/m³, $\text{PWV}=\text{IWV}/\rho_w$. One kilogram per square metre is one millimetre. The result is a proportionality between two lengths ([Askne and Nordius, 1987][askne-nordius-1987]; [Bevis et al., 1994][bevis-1994]):
 
 ```math
 \text{PWV}=Q\cdot\text{ZWD},\qquad Q=\frac{10^6}{\rho_w\,R_v\,(k_3/T_m+k_2')} . \tag{23.6}
 ```
 
-The constants must be in consistent units. With $k_2'=22.1$ K/hPa $=0.221$ K/Pa and $k_3=3.739\times10^5$ K²/hPa $=3739$ K²/Pa (Bevis et al., 1994) and $T_m=273$ K:
+The constants must be in consistent units. With $k_2'=22.1$ K/hPa $=0.221$ K/Pa and $k_3=3.739\times10^5$ K²/hPa $=3739$ K²/Pa ([Bevis et al., 1994][bevis-1994]) and $T_m=273$ K:
 
 ```math
 \frac{k_3}{T_m}+k_2'=13.70+0.22=13.92\ \text{K/Pa},\qquad Q=\frac{10^6}{1000\cdot461.5\cdot13.92}=0.156 . \tag{23.7}
@@ -107,7 +107,7 @@ $T_m$ is the only place where the profile enters, and only weakly. If $T_m$ is w
 \frac{\delta Q}{Q}=\frac{k_3/T_m}{k_3/T_m+k_2'}\,\frac{\delta T}{T_m}\approx\frac{\delta T}{T_m} : \tag{23.8}
 ```
 
-5 K are 1.8 %, or 0.4 mm of 20 mm. We do not need a balloon for that. The temperature $T_s$ at the ground is enough. Bevis et al. (1992) compared thousands of balloon ascents and found
+5 K are 1.8 %, or 0.4 mm of 20 mm. We do not need a balloon for that. The temperature $T_s$ at the ground is enough. [Bevis et al. (1992)][bevis-1992] compared thousands of balloon ascents and found
 
 ```math
 T_m\approx70.2+0.72\,T_s , \tag{23.9}
@@ -115,7 +115,7 @@ T_m\approx70.2+0.72\,T_s , \tag{23.9}
 
 both in kelvin. Single values scatter around this line by some 5 K. Other sources are
 
-* **an empirical model** such as GPT3, which contains the average seasonal course of $T_m$ on a worldwide grid ([chapter 9](09-troposphere.md)), and
+* **an empirical model** such as GPT3 ([Landskron and Böhm, 2018a][landskron-bohm-2018a]), which contains the average seasonal course of $T_m$ on a worldwide grid ([chapter 9](09-troposphere.md)), and
 * **a weather model.**
 
 ### Where the pressure comes from
@@ -128,11 +128,11 @@ This is the critical input. The software knows two sources.
 P=P_s\,\bigl(1-2.26\times10^{-5}\,\Delta h\bigr)^{5.225} . \tag{23.10}
 ```
 
-**A weather model.** The files of the VMF3 mapping function contain the hydrostatic zenith delay of the weather model of the ECMWF. We divide it by the factor of (23.1) and have the pressure at the antenna. The empirical models are useless here. They know the average pressure of the season, and the real one differs from it by 10 or 20 hPa when the weather changes. That would be up to 7 mm of water.
+**A weather model.** The files of the VMF3 mapping function contain the hydrostatic zenith delay of the weather model of the ECMWF ([Landskron and Böhm, 2018a][landskron-bohm-2018a]). We divide it by the factor of (23.1) and have the pressure at the antenna. The empirical models are useless here. They know the average pressure of the season, and the real one differs from it by 10 or 20 hPa when the weather changes. That would be up to 7 mm of water.
 
 ### A constant and its consequences
 
-Here is a lesson about constants. The factor 0.0022768 in (23.1) is $10^{-6}k_1R_d/g_m$ with $k_1=77.604$ K/hPa. Another published value of this constant is $k_1=77.689$ K/hPa (Rüeger, 2002). The two differ by 0.11 %. For positioning nobody notices the difference, because it goes into the estimated wet delay. But 0.11 % of 2.3 m are 2.5 mm of delay or 0.4 mm of water, always in the same direction.
+Here is a lesson about constants. The factor 0.0022768 in (23.1) is $10^{-6}k_1R_d/g_m$ with $k_1=77.604$ K/hPa ([Thayer, 1974][thayer-1974]). Another published value of this constant is $k_1=77.689$ K/hPa ([Rüeger, 2002][rueger-2002]). The two differ by 0.11 %. For positioning nobody notices the difference, because it goes into the estimated wet delay. But 0.11 % of 2.3 m are 2.5 mm of delay or 0.4 mm of water, always in the same direction.
 
 This is not theory. When the pressure from the hydrostatic delays of VMF3 was compared with that of another weather analysis at 20 stations, it was too high by 0.11 %. This is the ratio of the two constants, $77.689/77.604=1.0011$. The software divides the hydrostatic delays of VMF3 by this ratio before it computes the pressure and the wet delay. The rule behind it: *all constants of a chain must belong together*. The
 constants $k_2'$ and $k_3$ also exist in several versions. Those of the chapter on the troposphere, 16.5 K/hPa and 377 600 K²/hPa, change $Q$ by 0.6 % against those of (23.7), 0.1 mm of 20 mm of water.
@@ -203,7 +203,7 @@ About 15 mm of water stand above the station, 900 m above the sea, on this April
 
 ### Accuracy
 
-Measured with pygnsslab at 20 stations between 79° north and 54° south on two days: the zenith delays agree with those of CODE to 3.6 mm RMS with a median difference of 0.1 mm. The water vapour agrees with the weather analysis ERA5 (Hersbach et al., 2020) to 2.1 mm RMS, again without a systematic difference, at stations that lie within 100 m of the
+Measured with pygnsslab at 20 stations between 79° north and 54° south on two days: the zenith delays agree with those of CODE to 3.6 mm RMS with a median difference of 0.1 mm. The water vapour agrees with the weather analysis ERA5 ([Hersbach et al., 2020][hersbach-2020]) to 2.1 mm RMS, again without a systematic difference, at stations that lie within 100 m of the
 height of the model surface. Part of this difference is the error of ERA5 itself, which does not use ground-based GNSS.
 
 Two findings from this comparison are of general interest. *Integer ambiguities do not improve the zenith delay* (3.7 instead of 3.6 mm). The zenith delay, like the height, depends on the troposphere and the low satellites and not on the ambiguities. And *barometers are not infallible*: the measured pressures were hardly better than those of the weather model (0.6 and 0.7 hPa RMS), and two
@@ -226,7 +226,7 @@ For GPS L1 and L2, $q=0.1051$ m per TECU; for Galileo E1 and E5a, 0.1288 m. This
 
 ### Levelling
 
-We combine the two in the usual way: the phase gives the shape, the average of the code gives the level. For one arc with $n$ epochs,
+We combine the two in the usual way: the phase gives the shape, the average of the code gives the level ([Schaer, 1999][schaer-1999]). For one arc with $n$ epochs,
 
 ```math
 \hat S_k=\frac{(L_1-L_2)_k}q+\frac1n\sum_{i=1}^{n}\frac{(P_2-P_1)_i-(L_1-L_2)_i}q . \tag{23.13}
@@ -263,7 +263,7 @@ G30            1.6 TECU                         -0.01     0.01             -0.02
 
 *Real data of ZIMM, satellite G07. Points: code. Line: phase, shifted by the mean difference (23.13). The satellite sets, so the path through the ionosphere becomes longer. The values still contain the biases of satellite and receiver.*
 
-If the noise of the code was independent from epoch to epoch, the mean of 180 epochs would be good to 0.2 TECU. The means of the two halves differ by more than that in some arcs: multipath changes slowly and does not average out. *Levelling errors* of a few tenths up to some TECU are typical.
+If the noise of the code was independent from epoch to epoch, the mean of 180 epochs would be good to 0.2 TECU. The means of the two halves differ by more than that in some arcs: multipath changes slowly and does not average out. *Levelling errors* of a few tenths up to some TECU are typical; [Ciraolo et al. (2007)][ciraolo-2007] found 1.4 to 5.3 TECU.
 
 ### The other way: uncombined PPP
 
@@ -276,9 +276,9 @@ hundredths of a TECU. The software uses this method. What remains is one unknown
 
 ### The biases
 
-Everything now depends on $B$. The *satellite* biases are known: the analysis centres publish them. The *receiver* bias must be determined for each receiver. A bias of 1 ns between the two codes is $0.2998/0.1051=2.85$ TECU. Biases of 10 ns and more are normal, so without calibration the values are wrong by tens of TECU.
+Everything now depends on $B$. The *satellite* biases are known: the analysis centres publish them ([Dach et al., 2026][dach-2026]). The *receiver* bias must be determined for each receiver. A bias of 1 ns between the two codes is $0.2998/0.1051=2.85$ TECU. Biases of 10 ns and more are normal, so without calibration the values are wrong by tens of TECU.
 
-How can one separate a constant from the electron content? By the elevation. The path through the ionosphere to a low satellite is longer, and if the vertical content was the same everywhere,
+How can one separate a constant from the electron content? By the elevation. The path through the ionosphere to a low satellite is longer, and if the vertical content was the same everywhere ([Schaer, 1999][schaer-1999]),
 
 ```math
 \tilde S^s=F(E^s)\,V+B . \tag{23.15}
@@ -314,7 +314,7 @@ The idea works, but the bias jumps by 4 TECU from one half hour to another. A re
 
 The software offers two ways to do better.
 
-**A local model.** The vertical content around the station is a polynomial in the differences of latitude $x$ and of longitude $y$ of the pierce points:
+**A local model.** The vertical content around the station is a polynomial in the differences of latitude $x$ and of longitude $y$ of the pierce points ([Schaer, 1999][schaer-1999]):
 
 ```math
 V(x,y,t)=a_0+a_1x+a_2y+a_3x^2+a_4xy+a_5y^2 . \tag{23.16}
@@ -323,7 +323,7 @@ V(x,y,t)=a_0+a_1x+a_2y+a_3x^2+a_4xy+a_5y^2 . \tag{23.16}
 The six coefficients change with time: they have values at nodes every 30 minutes, with linear interpolation between them. Weak conditions keep neighbouring nodes similar where the data say nothing. In addition there is one constant bias per constellation for the whole day. The bias is constant and the ionosphere is not, and a day of
 data under changing geometry separates the two. Observations below 20° are not used, because there the mapping function is unreliable. This method needs nothing from outside.
 
-**A global map.** The map gives $V$ at every pierce point. Then $B$ is the median of $\tilde S^s-F(E^s) V_{\text{map}}$ over all satellites and epochs. This is simple and robust, and it ties the result to the level of the map.
+**A global map.** The map gives $V$ at every pierce point ([Hernández-Pajares et al., 2009][hernandez-pajares-2009]). Then $B$ is the median of $\tilde S^s-F(E^s) V_{\text{map}}$ over all satellites and epochs. This is simple and robust, and it ties the result to the level of the map.
 
 ```python
 gim = io.read_ionex(cod + "GIM_sample.INX.gz")
@@ -345,7 +345,7 @@ bias of this receiver according to CODE (other code signal): -11.15 ns
 
 *The estimated slant values of all satellites above 20° between 01:30 and 02:00, against the mapping function. If the ionosphere was the same everywhere, all points would lie on one line. The line cuts the axis far above zero: this is the bias of the receiver. The scatter around the line is not noise. It is the variation of the ionosphere in space.*
 
-The two calibrations differ by about 2 TECU. Three hours at night are little for the local model. With whole days the software was compared with the receiver biases that CODE determines for the same receivers, 12 stations on two days: with the map the scatter of the difference is 0.15 to 0.20 ns for GPS (0.5 TECU) and 0.09 to 0.11 ns for Galileo (0.25 TECU). With the local model it is about 1 ns (2.5 TECU). (CODE
+The two calibrations differ by about 2 TECU. Three hours at night are little for the local model. With whole days the software was compared with the receiver biases that CODE determines for the same receivers ([Dach et al., 2026][dach-2026]), 12 stations on two days: with the map the scatter of the difference is 0.15 to 0.20 ns for GPS (0.5 TECU) and 0.09 to 0.11 ns for Galileo (0.25 TECU). With the local model it is about 1 ns (2.5 TECU). (CODE
 finds the biases together with the map. So the first comparison shows that the slant delays are right, not that the map is.) The vertical content from the local model differs from the map by 1.6 TECU RMS at latitudes above 30° and by 4.3 TECU near the equator, where the ionosphere is too uneven for a polynomial around one station.
 
 ### Negative electrons
@@ -368,7 +368,7 @@ its error grows quickly.
 
 ### Definition and noise
 
-Sometimes not the amount of electrons matters but its variation in space and time. We need only the phases and no calibration. [Chapter 10](10-ionosphere.md) defined the rate of TEC (ROT), (10.26), and its standard deviation in windows of five minutes, the *rate of TEC index* ROTI, (10.27) (Pi et al., 1997).
+Sometimes not the amount of electrons matters but its variation in space and time. We need only the phases and no calibration. [Chapter 10](10-ionosphere.md) defined the rate of TEC (ROT), (10.26), and its standard deviation in windows of five minutes, the *rate of TEC index* ROTI, (10.27; [Pi et al., 1997][pi-1997]).
 
 What does the noise of the phase contribute? $L_1-L_2$ has the noise $\sqrt2 \sigma_L$, the difference of two epochs $2\sigma_L$. With 30 s between the epochs, that is half a minute,
 
@@ -376,7 +376,7 @@ What does the noise of the phase contribute? $L_1-L_2$ has the noise $\sqrt2 \si
 \sigma_{\text{ROT}}=\frac{2\,\sigma_L}{q\,\Delta t}=\frac{2\cdot0.7\ \text{mm}}{0.105\ \text{m/TECU}\cdot0.5\ \text{min}}=0.027\ \text{TECU/min} . \tag{23.18}
 ```
 
-This is the floor: quiet data give 0.02 to 0.05 TECU per minute. The usual threshold for irregularities is 0.5, far above it.
+This is the floor: quiet data give 0.02 to 0.05 TECU per minute. A common threshold for irregularities is 0.5, far above it. [Ma and Maruyama (2006)][ma-maruyama-2006], for example, follow the last remains of a plasma bubble over Japan down to values between 0.5 and 1.
 
 A steady change, like that of a satellite that rises, does not count, because the standard deviation is taken around the mean of the window.
 
@@ -436,9 +436,9 @@ A quiet night in Central Europe: the value is that of the noise.
 ### After sunset at the equator
 
 The strongest irregularities occur near the magnetic equator in the hours after sunset. When the Sun sets, the ions in the lower ionosphere recombine within minutes, while the upper part survives and is lifted by electric fields. Dense plasma then lies above thin plasma, as if water was lying on oil. Such a layering is unstable. Bubbles of thin plasma break through and rise to more than
-1000 km, and within them the density varies on all scales down to metres. The TEC to single satellites drops by tens of TECU within minutes. Signals fluctuate in strength and phase (*scintillation*), and receivers lose lock.
+1000 km, and within them the density varies on all scales down to metres. The TEC to single satellites drops by tens of TECU within minutes. Signals fluctuate in strength and phase (*scintillation*), and receivers lose lock ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 39).
 
-Measured with pygnsslab at Libreville, close to the magnetic equator, on a day in October 2026: between 19 and 21 h ROTI rose from 0.03 to more than 1 TECU per minute. A second zone of disturbances is the auroral region, during magnetic storms.
+Measured with pygnsslab at Libreville, close to the magnetic equator, on a day in October 2026: between 19 and 21 h ROTI rose from 0.03 to more than 1 TECU per minute. A second zone of disturbances is the auroral region, during magnetic storms ([Pi et al., 1997][pi-1997]).
 
 **What this means for positioning.** The ionosphere-free combination still removes the delay, but the detection of cycle slips becomes unreliable, arcs become short, and a filter with a stiff ionosphere fails ([chapter 16](16-uncombined-ppp.md)). In one-hour cold starts with pygnsslab, separated by the ROTI of the hour, 90 % of the quiet sessions had resolved ambiguities after 16.5 minutes, 90 %
 of the disturbed ones after 26.5 minutes (ionosphere-free engine, 184 quiet and 8 disturbed sessions, so this shows a tendency only). ROTI is therefore a useful companion of any positioning campaign: it tells whether the ionosphere or the receiver was to blame.
@@ -490,11 +490,28 @@ Simplifications of the software: one PPP per day, so the zenith delay of the fir
 
 ## Further reading
 
-* Bevis et al. (1992): the paper that founded GPS meteorology; mean temperature.
-* Bevis et al. (1994): the conversion factor and its uncertainty, with the refractivity constants used here.
-* Rüeger (2002): the constants of refractivity.
-* Saastamoinen (1972) and Davis et al. (1985): the hydrostatic delay.
-* Hersbach et al. (2020): the weather analysis ERA5.
-* Schaer (1999): electron content from GPS, mapping functions and global maps.
-* Hernández-Pajares et al. (2009): the maps of the IGS and their validation.
-* Pi et al. (1997): ROT and ROTI.
+* [Bevis et al. (1992)][bevis-1992]: the paper that founded GPS meteorology; mean temperature.
+* [Bevis et al. (1994)][bevis-1994]: the conversion factor and its uncertainty, with the refractivity constants used here.
+* [Rüeger (2002)][rueger-2002]: the constants of refractivity.
+* [Saastamoinen (1972)][saastamoinen-1972] and [Davis et al. (1985)][davis-1985]: the hydrostatic delay.
+* [Hersbach et al. (2020)][hersbach-2020]: the weather analysis ERA5.
+* [Schaer (1999)][schaer-1999]: electron content from GPS, mapping functions and global maps.
+* [Hernández-Pajares et al. (2009)][hernandez-pajares-2009]: the maps of the IGS and their validation.
+* [Pi et al. (1997)][pi-1997]: ROT and ROTI.
+
+[askne-nordius-1987]: appendix-e-bibliography.md#askne-nordius-1987
+[bevis-1992]: appendix-e-bibliography.md#bevis-1992
+[bevis-1994]: appendix-e-bibliography.md#bevis-1994
+[ciraolo-2007]: appendix-e-bibliography.md#ciraolo-2007
+[dach-2026]: appendix-e-bibliography.md#dach-2026
+[davis-1985]: appendix-e-bibliography.md#davis-1985
+[hernandez-pajares-2009]: appendix-e-bibliography.md#hernandez-pajares-2009
+[hersbach-2020]: appendix-e-bibliography.md#hersbach-2020
+[landskron-bohm-2018a]: appendix-e-bibliography.md#landskron-bohm-2018a
+[ma-maruyama-2006]: appendix-e-bibliography.md#ma-maruyama-2006
+[pi-1997]: appendix-e-bibliography.md#pi-1997
+[rueger-2002]: appendix-e-bibliography.md#rueger-2002
+[saastamoinen-1972]: appendix-e-bibliography.md#saastamoinen-1972
+[schaer-1999]: appendix-e-bibliography.md#schaer-1999
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
+[thayer-1974]: appendix-e-bibliography.md#thayer-1974

@@ -34,7 +34,7 @@ y_1=100.012,\quad y_2=100.018,\quad y_3=100.009,\quad y_4=100.015,\quad y_5=100.
 ```
 
 No value of $x$ agrees with all five. For any candidate $x$ the disagreements are $v_i=y_i-x$, the **residuals**. The
-**principle of least squares** says: choose the $x$ for which the sum of the squares of the residuals is smallest,
+**principle of least squares** says: choose the $x$ for which the sum of the squares of the residuals is smallest ([Ghilani, 2017][ghilani-2017], chapter 11),
 
 ```math
 \Omega(x)=\sum_{i=1}^{m}(y_i-x)^2\ \rightarrow\ \min . \tag{4.1}
@@ -89,7 +89,7 @@ $A_{ij}$ tells by how much observation $i$ changes if unknown $j$ grows by one u
 The vector $\mathbf e$ holds the true errors, which we never get to know. $E$ is the expectation, the mean over
 imagined repetitions: the errors are zero on average. $\mathbf R$ is their covariance matrix: the variances $\sigma_i^2$ on the diagonal, the
 covariances beside it. For independent observations $\mathbf R$ is diagonal. The first equation is called the *functional model*, the
-statement about $\mathbf R$ the *stochastic model*. Both have to be right for a good result.
+statement about $\mathbf R$ the *stochastic model* ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 22). Both have to be right for a good result.
 
 **An example for the whole chapter.** The clock of a receiver is compared with GPS time once per minute. Multiplied by
 the speed of light the clock error is, in metres,
@@ -215,7 +215,7 @@ The mixed term vanishes: $\mathbf L_0\mathbf R\mathbf D^\top=\mathbf N^{-1}\math
 
 The additional matrix cannot make any variance smaller, because $\mathbf a^\top\mathbf D\mathbf R\mathbf D^\top\mathbf a$ is itself a variance for every vector
 $\mathbf a$. So no other linear unbiased estimate has a smaller variance, for no unknown and for no combination of unknowns. This is the
-theorem of Gauss and Markov. It assumes nothing about the shape of the distribution of the errors, only that $\mathbf R$ is known.
+theorem of Gauss and Markov ([Koch, 1999][koch-1999], chapter 3). It assumes nothing about the shape of the distribution of the errors, only that $\mathbf R$ is known.
 
 **The most probable value.** If the errors are normally distributed, the probability density of the observations for a given
 $\mathbf x$ is
@@ -337,7 +337,7 @@ value do we expect? A number is its own trace, and matrices may be permuted cycl
 E(\Omega)=\mathrm{tr}(\mathbf W\mathbf Q_{\hat v})=\mathrm{tr}(\mathbf I-\mathbf H)=m-n . \tag{4.19}
 ```
 
-The **estimated variance factor** is therefore defined as
+The **estimated variance factor** is therefore defined as ([Koch, 1999][koch-1999], chapter 3)
 
 ```math
 \hat\sigma_0^2=\frac{\hat{\mathbf v}^\top\mathbf W\hat{\mathbf v}}{m-n}. \tag{4.20}
@@ -407,7 +407,7 @@ of the mean of many such values is found by adding all elements of $\mathbf R$ a
 An example with typical numbers: an error with a correlation time of 100 s, observed every second, has $q=e^{-0.01}=0.990$ and the factor $(1+q)/(1-q)$ is 200. The 3600 observations of one hour are worth
 as much as 18 independent ones. If we treat them as independent, the estimate is hardly harmed, but its computed standard deviation is too small by the factor $\sqrt{200}=14$.
 
-This is the most frequent reason for the unrealistically small standard deviations of GNSS results. The residuals do not warn us, because the slow errors go into the unknowns. The simulation shows it: the mean of an hour of data, many times repeated.
+This is the most frequent reason for the unrealistically small standard deviations of GNSS results ([Schön and Brunner, 2008][schon-brunner-2008]). The residuals do not warn us, because the slow errors go into the unknowns. The simulation shows it: the mean of an hour of data, many times repeated.
 
 ```python
 rng = np.random.default_rng(4)
@@ -451,7 +451,7 @@ The new "observations" are the differences **observed minus computed**, $\Delta\
 \Delta\hat{\mathbf x}=(\mathbf A^\top\mathbf W\mathbf A)^{-1}\mathbf A^\top\mathbf W\,(\mathbf y-\mathbf f(\mathbf x_0)),\qquad \mathbf x_1=\mathbf x_0+\Delta\hat{\mathbf x}. \tag{4.28}
 ```
 
-Because the tangent is not the curve, $\mathbf x_1$ is not yet the solution. We take it as the new approximate value and repeat, until the correction is negligible. This is the *Gauss-Newton method*.
+Because the tangent is not the curve, $\mathbf x_1$ is not yet the solution. We take it as the new approximate value and repeat, until the correction is negligible. This is the *Gauss-Newton method* ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 22).
 
 **The distance.** With $\rho=\lVert\mathbf r^s-\mathbf r_r\rVert$ the derivative with respect to the first coordinate of the receiver is
 
@@ -534,7 +534,7 @@ If two different sets of unknowns explain the observations equally well, no comp
 \mathbf N=\mathbf A^\top\mathbf A=\begin{pmatrix}2&-1&-1\\-1&2&-1\\-1&-1&2\end{pmatrix}. \tag{4.30}
 ```
 
-If we add the same number to all heights, no difference changes: $\mathbf A(1,1,1)^\top=\mathbf 0$. The rank of $\mathbf A$ is 2 and not 3. In GNSS the same happens with clocks. Adding one second to all receiver and satellite clocks changes no observation, so one clock has to serve as reference. What
+If we add the same number to all heights, no difference changes: $\mathbf A(1,1,1)^\top=\mathbf 0$. The rank of $\mathbf A$ is 2 and not 3. In GNSS the same happens with clocks. Adding one second to all receiver and satellite clocks changes no observation, so one clock has to serve as reference ([Odijk et al., 2016][odijk-2016]). What
 is missing is called the **datum**.
 
 **Removing the defect.** We need as many additional statements as the defect is large, here one.
@@ -559,7 +559,7 @@ is a row of $\mathbf A$, a value of $\mathbf y$ and a variance in $\mathbf R$. I
 
 ## 4.11 Unknowns that do not interest us
 
-The receiver clock has a new value at every epoch. A day with 2880 epochs has 2880 clock unknowns, but only a few that we want to know. Such *nuisance parameters* can be removed from the normal equations before these are solved.
+The receiver clock has a new value at every epoch. A day with 2880 epochs has 2880 clock unknowns, but only a few that we want to know. Such *nuisance parameters* can be removed from the normal equations before these are solved ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 22).
 
 Divide the unknowns into $\mathbf x_1$ (to be removed) and $\mathbf x_2$ (wanted):
 
@@ -595,7 +595,7 @@ is $\mathbf D\mathbf R\mathbf D^\top$. Least squares with them uses
 $\mathbf R^{1/2}\mathbf D^\top$; it has $m-1$ dimensions. $\mathbf R^{1/2}\mathbf M\mathbf R^{1/2}=\mathbf I-\mathbf a(\mathbf a^\top\mathbf a)^{-1}\mathbf a^\top$ with $\mathbf a=\mathbf R^{-1/2}\mathbf 1$ is the projection onto everything that is orthogonal to $\mathbf a$, also $m-1$ dimensions. The first space is orthogonal
 to $\mathbf a$, since $(\mathbf R^{1/2}\mathbf D^\top)^\top\mathbf a=\mathbf D\mathbf R^{1/2}\mathbf R^{-1/2}\mathbf 1=\mathbf D\mathbf 1=\mathbf 0$. Two spaces of the same dimension, one contained in the other, are equal. Hence the projections are equal. $\square$
 
-So estimating the clock at every epoch and forming differences give the same positions, *if* the correlations of the differences are taken into account. It does not matter which satellite is the reference. The whole discussion whether differenced or undifferenced processing is better comes down to
+So estimating the clock at every epoch and forming differences give the same positions ([Kouba, 2015][kouba-2015], section 3), *if* the correlations of the differences are taken into account. It does not matter which satellite is the reference. The whole discussion whether differenced or undifferenced processing is better comes down to
 convenience.
 
 ```python
@@ -636,7 +636,7 @@ Observations arrive in time. Must we store them all and solve again and again? N
 \mathbf N_k=\mathbf N_{k-1}+\mathbf A_k^\top\mathbf R_k^{-1}\mathbf A_k,\qquad \mathbf b_k=\mathbf b_{k-1}+\mathbf A_k^\top\mathbf R_k^{-1}\mathbf y_k . \tag{4.35}
 ```
 
-This is already a sequential method. If we want the solution after every group, it is better to work with $\hat{\mathbf x}$ and $\mathbf Q=\mathbf N^{-1}$ directly. We write $\mathbf b_k=\mathbf N_k\hat{\mathbf x}_k$ and $\mathbf b_{k-1}=\mathbf N_{k-1}\hat{\mathbf x}_{k-1}$:
+This is already a sequential method ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 22). If we want the solution after every group, it is better to work with $\hat{\mathbf x}$ and $\mathbf Q=\mathbf N^{-1}$ directly. We write $\mathbf b_k=\mathbf N_k\hat{\mathbf x}_k$ and $\mathbf b_{k-1}=\mathbf N_{k-1}\hat{\mathbf x}_{k-1}$:
 
 ```math
 \mathbf N_k\hat{\mathbf x}_k=\mathbf N_{k-1}\hat{\mathbf x}_{k-1}+\mathbf A_k^\top\mathbf R_k^{-1}\mathbf y_k
@@ -715,8 +715,8 @@ In the second formula one part of the error is independent of the elevation, the
 
 *Figure 4.3. The two models of (4.40), left as standard deviation relative to the zenith, right as weight relative to the zenith. At 10° a satellite has only 3 to 6 % of the weight of one at the zenith.*
 
-A second source of information is the **signal strength**, the carrier-to-noise density ratio $C/N_0$ that the receiver records in the logarithmic unit dB-Hz ([chapter 6](06-signals.md)). The noise of a tracking loop falls with the amplitude of the signal, that is like $10^{-(C/N_0)/20}$. Six decibels less mean
-twice the noise. A model of the same form as above is
+A second source of information is the **signal strength**, the carrier-to-noise density ratio $C/N_0$ that the receiver records in the logarithmic unit dB-Hz ([chapter 6](06-signals.md)). The noise of a tracking loop falls with the amplitude of the signal ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 14), that is like $10^{-(C/N_0)/20}$. Six decibels less mean
+twice the noise. A well-known model makes the variance proportional to $10^{-(C/N_0)/10}$ ([Hartinger and Brunner, 1999][hartinger-brunner-1999]). The software uses the same form as above; its constant of 50 dB-Hz is our choice:
 
 ```math
 \sigma(C/N_0)=\sigma\sqrt{1+10^{\,(50-C/N_0)/10}} . \tag{4.41}
@@ -731,7 +731,7 @@ then depend on the same errors that they are supposed to judge.
 
 ## 4.14 Finding wrong observations
 
-**The global test.** The quantity $\Omega$ of (4.21) has a known distribution if the model is right. If $\hat\sigma_0^2$ exceeds the limit that is exceeded in only 5 % (or 2.5 % on each side) of all cases by chance, something is wrong. The test does not tell what.
+**The global test.** The quantity $\Omega$ of (4.21) has a known distribution if the model is right ([Koch, 1999][koch-1999], chapter 4). If $\hat\sigma_0^2$ exceeds the limit that is exceeded in only 5 % (or 2.5 % on each side) of all cases by chance, something is wrong. The test does not tell what.
 
 **The test of a single residual.** Under the assumption that the model is right, the residual $\hat v_i$ has the mean zero and the variance $(\mathbf Q_{\hat v})_{ii}$. The *standardised residual*
 
@@ -739,14 +739,14 @@ then depend on the same errors that they are supposed to judge.
 w_i=\frac{\hat v_i}{\sqrt{(\mathbf Q_{\hat v})_{ii}}}=\frac{\hat v_i}{\sigma_i\sqrt{r_i}} \tag{4.42}
 ```
 
-is a standard normal number (the second form holds for independent observations; $w_i$ is the usual symbol, not a weight). Absolute values above 3.29 occur by chance once in a thousand. This is the *w-test* (Baarda, 1968). For independent observations it is the most powerful test against the hypothesis that just this one observation is wrong. Note the division by $\sqrt{r_i}$: a residual must not be compared with the standard deviation of the
+is a standard normal number (the second form holds for independent observations; $w_i$ is the usual symbol, not a weight). Absolute values above 3.29 occur by chance once in a thousand. This is the *w-test* ([Baarda, 1968][baarda-1968]). For independent observations it is the most powerful test against the hypothesis that just this one observation is wrong. Note the division by $\sqrt{r_i}$: a residual must not be compared with the standard deviation of the
 observation, but with its own, which is smaller.
 
-If the general level of the accuracy is unknown, one divides in addition by $\hat\sigma_0$. The result no longer has a normal distribution, because the suspicious residual is also contained in $\hat\sigma_0$; its largest possible value is $\sqrt{m-n}$. Its distribution is called *tau* (Pope, 1976). [Chapter 22](22-network-adjustment.md)
+If the general level of the accuracy is unknown, one divides in addition by $\hat\sigma_0$. The result no longer has a normal distribution, because the suspicious residual is also contained in $\hat\sigma_0$; its largest possible value is $\sqrt{m-n}$. Its distribution is called *tau* ([Pope, 1976][pope-1976]). [Chapter 22](22-network-adjustment.md)
 shows how the outlier is kept out of the variance factor.
 
 **How large must an error be to be found?** An error $\nabla$ of observation $i$ shifts its residual by $r_i\nabla$ and hence $w_i$ by $\nabla\sqrt{r_i}/\sigma_i$. The test finds the error with a probability of 80 % if the shift is $\delta_0=3.29+0.84=4.13$: the limit plus the value that a normal variable exceeds with a
-probability of 20 %. The **smallest detectable error** is
+probability of 20 %. The **smallest detectable error** ([Baarda, 1968][baarda-1968]; [Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 24) is
 
 ```math
 \nabla_i=\delta_0\,\frac{\sigma_i}{\sqrt{r_i}} . \tag{4.43}
@@ -759,7 +759,7 @@ of zeros with a one at position $i$. This is called *external reliability*.
 
 *Figure 4.4. Probability that the w-test with the limit 3.29 finds an error, depending on its size. The less an observation is controlled (small redundancy number), the larger an error can be and stay unnoticed. The dots mark (4.43).*
 
-**The procedure.** One wrong observation spoils the residuals of the others too, since it pulls the solution. Therefore
+**The procedure.** One wrong observation spoils the residuals of the others too, since it pulls the solution ([Ghilani, 2017][ghilani-2017], chapter 21). Therefore
 
 1. adjust and compute all standardised residuals;
 2. if the largest exceeds the limit, remove this observation, and only this one;
@@ -813,7 +813,7 @@ while True:
 
 With one outlier several standardised residuals are far beyond the limit, and the largest one is that of the wrong observation. After its removal all are small.
 
-**Robust alternatives.** Instead of squares one can minimise a function that grows more slowly for large residuals. The extreme case is the sum of absolute values; for one unknown its minimum is the *median*, the middle one of the sorted values. The median ignores even gross errors as long as fewer than half of the values
+**Robust alternatives.** Instead of squares one can minimise a function that grows more slowly for large residuals ([Koch, 1999][koch-1999]). The extreme case is the sum of absolute values; for one unknown its minimum is the *median*, the middle one of the sorted values. The median ignores even gross errors as long as fewer than half of the values
 are wrong. It is used wherever a first value is needed before anything is checked, for example for the receiver clock.
 
 ## 4.15 Numbers in the computer
@@ -893,8 +893,18 @@ clock in seconds: condition of A 1.3e+09, of the normal matrix 1.6e+18
 
 ## Further reading
 
-* Koch (1999), the complete theory of parameter estimation and hypothesis testing in linear models.
-* Ghilani (2017), a detailed textbook of adjustment computations with many worked examples from surveying.
-* Baarda (1968), the original work on testing and reliability in geodetic networks.
-* Pope (1976), the statistics of residuals when the variance factor is estimated from the same data.
-* Teunissen and Montenbruck (2017), handbook with chapters on the estimation methods of GNSS.
+* [Koch (1999)][koch-1999], the complete theory of parameter estimation and hypothesis testing in linear models.
+* [Ghilani (2017)][ghilani-2017], a detailed textbook of adjustment computations with many worked examples from surveying.
+* [Baarda (1968)][baarda-1968], the original work on testing and reliability in geodetic networks.
+* [Pope (1976)][pope-1976], the statistics of residuals when the variance factor is estimated from the same data.
+* [Teunissen and Montenbruck (2017)][teunissen-montenbruck-2017], handbook with chapters on the estimation methods of GNSS.
+
+[baarda-1968]: appendix-e-bibliography.md#baarda-1968
+[ghilani-2017]: appendix-e-bibliography.md#ghilani-2017
+[hartinger-brunner-1999]: appendix-e-bibliography.md#hartinger-brunner-1999
+[koch-1999]: appendix-e-bibliography.md#koch-1999
+[kouba-2015]: appendix-e-bibliography.md#kouba-2015
+[odijk-2016]: appendix-e-bibliography.md#odijk-2016
+[pope-1976]: appendix-e-bibliography.md#pope-1976
+[schon-brunner-2008]: appendix-e-bibliography.md#schon-brunner-2008
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017

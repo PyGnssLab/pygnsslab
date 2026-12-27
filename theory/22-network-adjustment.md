@@ -14,7 +14,7 @@ A **network** is a set of points that are connected by more baselines than neces
 
 ## 22.2 The observation equations
 
-Let $\mathbf x_i$ be the coordinates of station $i$, a vector with three elements. The baseline from $i$ to $j$ is an observation of the difference,
+Let $\mathbf x_i$ be the coordinates of station $i$, a vector with three elements. The baseline from $i$ to $j$ is an observation of the difference ([Ghilani, 2017][ghilani-2017], chapter 17),
 
 ```math
 \mathbf y_{ij}=\mathbf x_j-\mathbf x_i+\mathbf e_{ij},\qquad \mathrm{Cov}(\mathbf e_{ij})=\mathbf R_{ij}, \tag{22.1}
@@ -60,7 +60,7 @@ The normal matrix is the sum of these contributions. The blocks of known station
 
 ## 22.3 Loops
 
-Before any adjustment one can look at the loops. For three baselines that form a triangle
+Before any adjustment one can look at the loops ([Ghilani, 2017][ghilani-2017], chapter 17). For three baselines that form a triangle
 
 ```math
 \mathbf w=\mathbf y_{ab}+\mathbf y_{bc}+\mathbf y_{ca},\qquad \mathrm{Cov}(\mathbf w)=\mathbf R_{ab}+\mathbf R_{bc}+\mathbf R_{ca}, \tag{22.4}
@@ -89,7 +89,7 @@ So first adjust with *one* fixed station. Then compare the other known stations 
 \mathbf G=\frac{1}{\sqrt n}\,(\mathbf I_3\ \ \mathbf I_3\ \cdots\ \mathbf I_3),\qquad \mathbf G\mathbf G^\top=\mathbf I_3,\qquad \mathbf N\mathbf G^\top=\mathbf 0 . \tag{22.5}
 ```
 
-The last equation says that a common shift changes nothing. These conditions are called **inner constraints**. How do we solve the singular system with them? We add the constraint as a pseudo-observation with an arbitrary weight $s>0$, which makes the matrix regular, $\mathbf N+s \mathbf G^\top\mathbf G$. Let $\mathbf Q$ be the matrix with the two properties $\mathbf N\mathbf Q=\mathbf I-\mathbf G^\top\mathbf G$ and $\mathbf G\mathbf Q=\mathbf 0$. Then
+The last equation says that a common shift changes nothing. These conditions are called **inner constraints** ([Koch, 1999][koch-1999]). How do we solve the singular system with them? We add the constraint as a pseudo-observation with an arbitrary weight $s>0$, which makes the matrix regular, $\mathbf N+s \mathbf G^\top\mathbf G$. Let $\mathbf Q$ be the matrix with the two properties $\mathbf N\mathbf Q=\mathbf I-\mathbf G^\top\mathbf G$ and $\mathbf G\mathbf Q=\mathbf 0$. Then
 
 ```math
 (\mathbf N+s\,\mathbf G^\top\mathbf G)\Bigl(\mathbf Q+\frac1s\,\mathbf G^\top\mathbf G\Bigr)=\underbrace{\mathbf N\mathbf Q}_{\mathbf I-\mathbf G^\top\mathbf G}+\underbrace{\tfrac1s\,\mathbf N\mathbf G^\top\mathbf G}_{\mathbf 0}+\underbrace{s\,\mathbf G^\top\mathbf G\mathbf Q}_{\mathbf 0}+\mathbf G^\top\mathbf G\mathbf G^\top\mathbf G=\mathbf I ,
@@ -123,7 +123,7 @@ Four receivers observe at the same time. From their data one can compute six bas
 No. Think of the position that each receiver would get from its own observations. Its error $\mathbf e_i$ is the noise and multipath of station $i$ (errors that are common to all, like those of the satellite clocks, cancel in the differences). Each baseline is the difference of two of them, $\mathbf y_{ij}-(\mathbf x_j-\mathbf x_i)=\mathbf e_j-\mathbf e_i$. Three baselines from A determine all $\mathbf e_i-\mathbf e_A$, and every other baseline is a combination of
 these: $\mathbf y_{BC}=\mathbf y_{AC}-\mathbf y_{AB}$, *exactly*. The additional baselines contain nothing new.
 
-**With $n$ stations in one session there are $n-1$ independent baselines.** The number of all pairs, $n(n-1)/2$, is much larger.
+**With $n$ stations in one session there are $n-1$ independent baselines ([Ghilani, 2017][ghilani-2017], chapter 17).** The number of all pairs, $n(n-1)/2$, is much larger.
 
 What happens if all are used as if they were independent? Take one component, let every baseline have the variance $q$, and fix one station. By (22.3) the normal matrix for the $n-1$ others has $(n-1)/q$ on the diagonal and $-1/q$ beside it, $\mathbf N=\frac1q(n\mathbf I-\mathbf J)$, where $\mathbf J$ is full of ones. Its inverse is $\frac qn(\mathbf I+\mathbf J)$, as one checks with $\mathbf J\mathbf J=(n-1)\mathbf J$. The computed variance of a coordinate is
 
@@ -206,7 +206,7 @@ Within one baseline nobody notices. In a network with independent sessions the b
 
 compares the contradictions with the promised accuracy. A value of 9 means: the errors are three times larger than stated. If this is true for all baselines in the same way, the coordinates remain right, and their covariance has to be multiplied by $\hat\sigma_0^2$, as in (4.23). A value below 1 is no licence to make the uncertainties smaller: in a small network it often happens by chance, as we shall see now.
 
-**Is it significantly different from 1?** If the stated covariances were right, $f\hat\sigma_0^2$ would follow the chi-square distribution with $f$ degrees of freedom. Its quantiles are found in tables. For a program there is a good approximation (Wilson and Hilferty, 1931). Where does it come from? $X=\chi_f^2/f$ has the mean 1 and the variance $2/f$, and its distribution is skew. A power $X^h$ can be made nearly symmetric. Expanding $X^h$ around 1 to the
+**Is it significantly different from 1?** If the stated covariances were right, $f\hat\sigma_0^2$ would follow the chi-square distribution with $f$ degrees of freedom. Its quantiles are found in tables. For a program there is a good approximation ([Wilson and Hilferty, 1931][wilson-hilferty-1931]). Where does it come from? $X=\chi_f^2/f$ has the mean 1 and the variance $2/f$, and its distribution is skew. A power $X^h$ can be made nearly symmetric. Expanding $X^h$ around 1 to the
 second order gives
 
 ```math
@@ -248,7 +248,7 @@ With three degrees of freedom any value between 0.07 and 3.1 is normal. A small 
 
 ## 22.7 Errors that grow with the length
 
-Some errors do not depend on the distance (centring, antenna height, multipath). Others grow with it: remaining troposphere and ionosphere, errors of the orbits. A common description is
+Some errors do not depend on the distance (centring, antenna height, multipath). Others grow with it: remaining troposphere and ionosphere, errors of the orbits. A common description is ([Ghilani, 2017][ghilani-2017])
 
 ```math
 \sigma^2=a^2+(b\,L)^2, \tag{22.14}
@@ -260,7 +260,7 @@ with $a$ in millimetres and $b$ in millimetres per kilometre (1 mm/km is $10^{-6
 \mathbf R_{ij}\ \leftarrow\ \mathbf R_{ij}+\bigl(a^2+b^2L_{ij}^2\bigr)\,\mathbf I , \tag{22.15}
 ```
 
-and to choose $a$ and $b$ such that the variance factor becomes about 1 for the short and for the long baselines. In the horizontal components $b\approx10^{-7}$ (0.1 mm/km) is a typical size for sessions of hours.
+and to choose $a$ and $b$ such that the variance factor becomes about 1 for the short and for the long baselines. In the horizontal components $b\approx10^{-7}$ (0.1 mm/km) is a cautious value for sessions of hours; with precise orbits [Eckl et al. (2001)][eckl-2001] found practically no dependence on the distance between 25 and 300 km.
 
 ## 22.8 The search for wrong baselines
 
@@ -274,7 +274,7 @@ r_{ij}=\tfrac13\,\mathrm{tr}\bigl(\mathbf Q_{\hat v}\,\mathbf R_{ij}^{-1}\bigr),
 
 $\mathbf Q_{\hat y}$ is the covariance of the adjusted vector, formed from the blocks of the covariance of the coordinates. A baseline that is the only connection to a station has $r=0$. Its residual is zero, and an error of it goes completely into the coordinates of the station. The sum of all $3r_{ij}$ is $f$.
 
-**The standardised residual.** A misplaced or tilted antenna shows itself in east, north or up. The residual is therefore rotated into these directions, $\hat{\mathbf v}'=\mathbf E\hat{\mathbf v}$ and $\mathbf Q_{\hat v'}=\mathbf E\mathbf Q_{\hat v}\mathbf E^\top$ with the rotation matrix $\mathbf E$ of chapter 3, and every component is divided by its standard deviation:
+**The standardised residual.** A misplaced or tilted antenna shows itself in east, north or up. The residual is therefore rotated into these directions, $\hat{\mathbf v}'=\mathbf E\hat{\mathbf v}$ and $\mathbf Q_{\hat v'}=\mathbf E\mathbf Q_{\hat v}\mathbf E^\top$ with the rotation matrix $\mathbf E$ of chapter 3, and every component is divided by its standard deviation ([Baarda, 1968][baarda-1968]):
 
 ```math
 t_c=\frac{\hat v'_c}{\sqrt{(\mathbf Q_{\hat v'})_{cc}}},\qquad c=\text{east, north, up} . \tag{22.17}
@@ -282,7 +282,7 @@ t_c=\frac{\hat v'_c}{\sqrt{(\mathbf Q_{\hat v'})_{cc}}},\qquad c=\text{east, nor
 
 The largest of the three values is the test value of the baseline.
 
-**The unknown level.** We know already that the stated accuracies are too good by a factor. So $t_c$ has to be divided by $\hat\sigma_0$. But if there is an outlier, it has increased $\hat\sigma_0$ itself, and hides behind it. A better comparison uses the variance factor that the *other* observations would give. It can be computed without a new adjustment. In units in which all errors have the variance 1 and are independent (section 4.7) the residual vector lies in a space with $f$ dimensions, and its
+**The unknown level.** We know already that the stated accuracies are too good by a factor. So $t_c$ has to be divided by $\hat\sigma_0$ ([Pope, 1976][pope-1976]). But if there is an outlier, it has increased $\hat\sigma_0$ itself, and hides behind it. A better comparison uses the variance factor that the *other* observations would give. It can be computed without a new adjustment. In units in which all errors have the variance 1 and are independent (section 4.7) the residual vector lies in a space with $f$ dimensions, and its
 squared length is $\Omega=f\hat\sigma_0^2$. The value $t_c$ is a linear function of the residuals with the variance 1. That is, it is the coordinate of the residual vector along *one* direction of this space. The other $f-1$ coordinates are independent of it, and the sum of their squares is $\Omega-t_c^2$. The right quantity is therefore
 
 ```math
@@ -291,7 +291,7 @@ T_c=\frac{t_c}{\sqrt{(\Omega-t_c^2)/(f-1)}} . \tag{22.18}
 
 If there is no outlier, $T_c$ is a standard normal number divided by the root of an independent mean square with $f-1$ degrees of freedom. This is the definition of **Student's distribution**. For independent observations $\Omega-t_c^2$ is exactly the weighted sum of squares of the adjustment without this observation (exercise 22.6).
 
-Student's distribution has heavier tails than the normal one. With 8 degrees of freedom the value that is exceeded once in a thousand cases is 5.04 instead of 3.29. To work with one limit we translate $T$ into the normal value $u$ that is as improbable. The density of Student's distribution with $\nu$ degrees of freedom is proportional to $(1+T^2/\nu)^{-(\nu+1)/2}$. Comparing it with $e^{-u^2/2}$ suggests $u^2\approx\nu\ln(1+T^2/\nu)$ for large $\nu$. With a small correction the approximation is good to about one percent, and to two percent for $\nu=3$ (Wallace, 1959; Brophy, 1987):
+Student's distribution has heavier tails than the normal one. With 8 degrees of freedom the value that is exceeded once in a thousand cases is 5.04 instead of 3.29. To work with one limit we translate $T$ into the normal value $u$ that is as improbable. The density of Student's distribution with $\nu$ degrees of freedom is proportional to $(1+T^2/\nu)^{-(\nu+1)/2}$. Comparing it with $e^{-u^2/2}$ suggests $u^2\approx\nu\ln(1+T^2/\nu)$ for large $\nu$. With a small correction the approximation is good to about one percent, and to two percent for $\nu=3$ ([Wallace, 1959][wallace-1959]; [Brophy, 1987][brophy-1987]):
 
 ```math
 u=\frac{8\nu+1}{8\nu+3}\,\sqrt{\nu\,\ln\!\left(1+\frac{T^2}{\nu}\right)} . \tag{22.19}
@@ -305,11 +305,11 @@ name of the point, the number of epochs, the ambiguities.
 * *Two ways to a point.* If a station is connected by two equally accurate baselines and one is wrong, both get the same residual with opposite signs. The test sees that something is wrong but not which. With three baselines it can decide. The redundancy number of 0.5 is therefore not a good value, only an acceptable one.
 * *Masking.* Two wrong baselines can hide each other, as the slips in section 14.7. If a station has a wrong antenna height in one session and three baselines of this session lead to it, all three are consistently wrong and may defeat the right ones.
 * *Small redundancy.* With $f\le3$ no reliable decision is possible at all.
-* *The smallest detectable error* (4.43) for a baseline component with the real standard deviation $\hat\sigma_0\sigma$ is about $4.1 \hat\sigma_0\sigma/\sqrt r$. With $\hat\sigma_0\sigma=5$ mm and $r=0.5$ this is 29 mm. Smaller errors stay in the network, and we should not claim otherwise.
+* *The smallest detectable error* (4.43) for a baseline component with the real standard deviation $\hat\sigma_0\sigma$ is about $4.1 \hat\sigma_0\sigma/\sqrt r$ ([Baarda, 1968][baarda-1968]). With $\hat\sigma_0\sigma=5$ mm and $r=0.5$ this is 29 mm. Smaller errors stay in the network, and we should not claim otherwise.
 
 ## 22.9 Error ellipses
 
-The standard deviations of east and north do not tell the whole story, because the errors of both are correlated. In which direction is a point known worst? Take the unit vector with the azimuth $\alpha$, $(\sin\alpha,\cos\alpha)$ in (east, north). The variance in this direction is
+The standard deviations of east and north do not tell the whole story, because the errors of both are correlated ([Ghilani, 2017][ghilani-2017], chapter 19). In which direction is a point known worst? Take the unit vector with the azimuth $\alpha$, $(\sin\alpha,\cos\alpha)$ in (east, north). The variance in this direction is
 
 ```math
 \begin{aligned}
@@ -359,7 +359,7 @@ because the integrand is, up to this factor, the density of a normal distributio
 1-\Pr=\Big(1+\frac{k^2}{f}\Big)^{-f/2}\qquad\Rightarrow\qquad k=\sqrt{f\,\big((1-\Pr)^{-2/f}-1\big)} . \tag{22.23}
 ```
 
-The **F-distribution** is the distribution of the ratio of two independent estimated variances, here with 2 and $f$ degrees of freedom. $k^2/2$ is its quantile, $k^2=2F_{2,f}$. For 95 % the factor $k$ is 4.37 with $f=3$, 2.92 with $f=9$, 2.58 with $f=30$, and it approaches the 2.45 of (22.22) for large $f$. Whoever uses 2.45 with $f=3$ draws an ellipse that contains only 81 % of the errors.
+The **F-distribution** is the distribution of the ratio of two independent estimated variances, here with 2 and $f$ degrees of freedom ([Koch, 1999][koch-1999]). $k^2/2$ is its quantile, $k^2=2F_{2,f}$. For 95 % the factor $k$ is 4.37 with $f=3$, 2.92 with $f=9$, 2.58 with $f=30$, and it approaches the 2.45 of (22.22) for large $f$. Whoever uses 2.45 with $f=3$ draws an ellipse that contains only 81 % of the errors.
 
 ## 22.10 A complete example
 
@@ -531,14 +531,14 @@ Let us read the result with the tools of this chapter.
 
 ### Passing the result on: SINEX
 
-Whoever wants to combine the network with others needs more than a list of coordinates. The **SINEX** format (Rothacher and Thaller, 2006) contains in fixed columns
+Whoever wants to combine the network with others needs more than a list of coordinates. The **SINEX** format ([Rothacher and Thaller, 2006][rothacher-thaller-2006]) contains in fixed columns
 
 * the stations with their receivers, antennas and antenna heights, because a comparison of coordinates is worthless if nobody knows to which point they refer;
 * the estimated coordinates with their reference epoch and standard deviations;
 * the *full* covariance matrix, usually its lower triangle. Two stations that were determined from the same fixed station share its error and the errors of the common baselines. Without the covariances between the stations a combination would take them as independent and give wrong weights;
 * a code for the constraints (0: held fixed). A station that was held fixed has a standard deviation of zero, which says nothing about how well it is known.
 
-With these, the coordinates of the file are the observations of the next adjustment, $\mathbf l=\hat{\mathbf x}$ with $\mathbf R=\mathbf Q_{\hat x}$. The daily solutions of all analysis centres are combined in this way.
+With these, the coordinates of the file are the observations of the next adjustment, $\mathbf l=\hat{\mathbf x}$ with $\mathbf R=\mathbf Q_{\hat x}$. The daily solutions of all analysis centres are combined in this way ([Kouba, 2015][kouba-2015], section 7.1).
 
 ## 22.12 Common mistakes
 
@@ -591,8 +591,19 @@ With these, the coordinates of the file are the observations of the next adjustm
 
 ## Further reading
 
-* Ghilani (2017), adjustment computations; chapter 17 treats networks of GNSS baselines.
-* Baarda (1968), testing and reliability of geodetic networks.
-* Pope (1976), residuals tested with an estimated variance factor.
-* Koch (1999), hypothesis tests, distributions and free networks.
-* Wilson and Hilferty (1931), Wallace (1959), Brophy (1987), the approximations of the distributions.
+* [Ghilani (2017)][ghilani-2017], adjustment computations; chapter 17 treats networks of GNSS baselines.
+* [Baarda (1968)][baarda-1968], testing and reliability of geodetic networks.
+* [Pope (1976)][pope-1976], residuals tested with an estimated variance factor.
+* [Koch (1999)][koch-1999], hypothesis tests, distributions and free networks.
+* [Wilson and Hilferty (1931)][wilson-hilferty-1931], [Wallace (1959)][wallace-1959], [Brophy (1987)][brophy-1987], the approximations of the distributions.
+
+[baarda-1968]: appendix-e-bibliography.md#baarda-1968
+[brophy-1987]: appendix-e-bibliography.md#brophy-1987
+[eckl-2001]: appendix-e-bibliography.md#eckl-2001
+[ghilani-2017]: appendix-e-bibliography.md#ghilani-2017
+[koch-1999]: appendix-e-bibliography.md#koch-1999
+[kouba-2015]: appendix-e-bibliography.md#kouba-2015
+[pope-1976]: appendix-e-bibliography.md#pope-1976
+[rothacher-thaller-2006]: appendix-e-bibliography.md#rothacher-thaller-2006
+[wallace-1959]: appendix-e-bibliography.md#wallace-1959
+[wilson-hilferty-1931]: appendix-e-bibliography.md#wilson-hilferty-1931

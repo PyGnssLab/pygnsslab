@@ -2,7 +2,7 @@
 
 Observations arrive epoch after epoch, and some of the unknowns change in the meantime: the receiver moves, its clock runs, the atmosphere
 varies. How do we use everything that was observed before without pretending that nothing has changed? And once all data are there, how do later observations
-improve earlier results? The first question leads to the *Kalman filter* (Kalman, 1960), the second to the *smoother*. The chapter continues where section 4.12 of
+improve earlier results? The first question leads to the *Kalman filter* ([Kalman, 1960][kalman-1960]), the second to the *smoother*. The chapter continues where section 4.12 of
 [chapter 4](04-least-squares.md) ended, and uses the propagation of covariances from [appendix A](appendix-a-mathematics.md).
 
 ## 5.1 A mean that forgets
@@ -20,7 +20,7 @@ The remedy is simple. Between two observations we admit that the quantity may ha
 
 ## 5.2 The model: state, transition, process noise
 
-The vector of unknowns at epoch $k$ is called the **state** $\mathbf x_k$. Two equations describe the problem:
+The vector of unknowns at epoch $k$ is called the **state** $\mathbf x_k$. Two equations describe the problem ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 22):
 
 ```math
 \mathbf x_k=\boldsymbol\Phi_k\,\mathbf x_{k-1}+\mathbf w_k,\qquad \mathbf w_k\sim(\mathbf 0,\ \mathbf S_k) \tag{5.2}
@@ -83,7 +83,7 @@ The two terms are independent. Therefore, for *any* matrix $\mathbf K$,
 \mathbf Q=(\mathbf I-\mathbf K\mathbf A)\,\mathbf Q^-(\mathbf I-\mathbf K\mathbf A)^\top+\mathbf K\mathbf R\mathbf K^\top . \tag{5.9}
 ```
 
-This is the *Joseph form*. We multiply out and abbreviate $\mathbf D=\mathbf A\mathbf Q^-\mathbf A^\top+\mathbf R$ and $\mathbf K_0=\mathbf Q^-\mathbf A^\top\mathbf D^{-1}$:
+This is the *Joseph form* ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 22). We multiply out and abbreviate $\mathbf D=\mathbf A\mathbf Q^-\mathbf A^\top+\mathbf R$ and $\mathbf K_0=\mathbf Q^-\mathbf A^\top\mathbf D^{-1}$:
 
 ```math
 \begin{aligned}
@@ -166,7 +166,7 @@ Because $S$ is a variance in m², the unit of $q$ is $\mathrm m/\sqrt{\mathrm s}
 
 | $q$ | example | after 30 s | after 1 h | after 1 day |
 |---|---|---|---|---|
-| $10^{-4}\ \mathrm m/\sqrt{\mathrm s}$ | zenith wet delay | 0.5 mm | 6 mm | 29 mm |
+| $10^{-4}\ \mathrm m/\sqrt{\mathrm s}$ | zenith wet delay ([Kouba, 2015][kouba-2015], section 4.2) | 0.5 mm | 6 mm | 29 mm |
 | $10^{-5}\ \mathrm m/\sqrt{\mathrm s}$ | troposphere gradient | 0.05 mm | 0.6 mm | 2.9 mm |
 | $10^{-3}\ \mathrm m/\sqrt{\mathrm s}$ | bias between two satellite systems | 5.5 mm | 6 cm | 29 cm |
 | $2\times10^{-2}\ \mathrm m/\sqrt{\mathrm s}$ | ionospheric delay of one satellite | 11 cm | 1.2 m | |
@@ -291,7 +291,7 @@ With an explicitly inverted $\mathbf D$ the short form gives a useless variance 
 
 ## 5.7 The innovations
 
-The difference between observation and prediction is called the **innovation**, because it is what is new in the observation:
+The difference between observation and prediction is called the **innovation**, because it is what is new in the observation ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 24):
 
 ```math
 \mathbf d_k=\mathbf y_k-\mathbf A_k\hat{\mathbf x}_k^-,\qquad \mathbf D_k=\mathbf A_k\mathbf Q_k^-\mathbf A_k^\top+\mathbf R_k . \tag{5.18}
@@ -328,7 +328,7 @@ As in section 4.9 the observation equation $\mathbf y=\mathbf f(\mathbf x)+\math
 \mathbf d_k=\mathbf y_k-\mathbf f(\hat{\mathbf x}_k^-),\qquad \mathbf A_k=\left.\frac{\partial\mathbf f}{\partial\mathbf x}\right|_{\hat{\mathbf x}_k^-},\qquad \hat{\mathbf x}_k=\hat{\mathbf x}_k^-+\mathbf K_k\mathbf d_k . \tag{5.21}
 ```
 
-This is the *extended Kalman filter*. The innovation is computed with the full model, only the gain and the covariance use the tangent. In general problems the extended filter can fail, because there is no iteration within an epoch. In GNSS the distances are so long that the error of the tangent is $d^2/(2\rho)$. With an error of the predicted position of 1 m this is $2.5\times10^{-8}$ m; with 100 m it is 0.25 mm. A start from single point positioning is good enough. When the position is set up anew, its approximate
+This is the *extended Kalman filter* ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 22). The innovation is computed with the full model, only the gain and the covariance use the tangent. In general problems the extended filter can fail, because there is no iteration within an epoch. In GNSS the distances are so long that the error of the tangent is $d^2/(2\rho)$. With an error of the predicted position of 1 m this is $2.5\times10^{-8}$ m; with 100 m it is 0.25 mm. A start from single point positioning is good enough. When the position is set up anew, its approximate
 value should be the code solution of the same epoch and not the position of an epoch long ago, from which a fast vehicle is far away.
 
 ## 5.9 How to choose the process noise
@@ -491,7 +491,7 @@ with the covariance $\mathbf Q_k-\mathbf G_k\mathbf Q_{k+1}^-\mathbf G_k^\top$. 
 \end{aligned} \tag{5.30}
 ```
 
-This is the recursion of Rauch, Tung and Striebel (Rauch et al., 1965). It starts at the last epoch, where the smoothed state is the filtered one, and runs back to the first. No observation is touched again. Only the stored predictions and filtered states are needed. The bracket in the first line is what the future has taught us about epoch $k+1$ beyond the prediction; $\mathbf G_k$ translates it to epoch $k$. Because $\mathbf Q_{k+1}^s$ is
+This is the recursion of Rauch, Tung and Striebel ([Rauch et al., 1965][rauch-1965]). It starts at the last epoch, where the smoothed state is the filtered one, and runs back to the first. No observation is touched again. Only the stored predictions and filtered states are needed. The bracket in the first line is what the future has taught us about epoch $k+1$ beyond the prediction; $\mathbf G_k$ translates it to epoch $k$. Because $\mathbf Q_{k+1}^s$ is
 never larger than $\mathbf Q_{k+1}^-$, smoothing never increases a variance.
 
 **Two special cases.** For a state without process noise ($\boldsymbol\Phi=\mathbf I$, $\mathbf S=\mathbf 0$) $\mathbf G_k=\mathbf Q_k\mathbf Q_k^{-1}=\mathbf I$, and the smoothed state is the same at all epochs, namely the last filtered one. For white noise $\boldsymbol\Phi=\mathbf 0$ and $\mathbf G_k=\mathbf 0$: nothing passes from one epoch to the other.
@@ -566,7 +566,7 @@ The smoothed solution has no convergence phase. All epochs are as good as the la
 
 ## 5.13 The filter is least squares
 
-Nothing in this chapter goes beyond least squares. We can also put *all* states of *all* epochs into one big vector and write the transition (5.2) as pseudo-observations (section 4.10):
+Nothing in this chapter goes beyond least squares ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 22). We can also put *all* states of *all* epochs into one big vector and write the transition (5.2) as pseudo-observations (section 4.10):
 
 ```math
 \mathbf 0=\mathbf x_{k+1}-\boldsymbol\Phi\mathbf x_k-\mathbf w_{k+1},\qquad \text{covariance}\ \mathbf S_{k+1} . \tag{5.34}
@@ -699,7 +699,13 @@ What is the unit of $q_a$?
 
 ## Further reading
 
-* Kalman (1960), the original paper on the filter.
-* Rauch et al. (1965), the original paper on the smoother.
-* Koch (1999), estimation in linear models, for the relation to least squares.
-* Teunissen and Montenbruck (2017), handbook with the use of the filter in GNSS.
+* [Kalman (1960)][kalman-1960], the original paper on the filter.
+* [Rauch et al. (1965)][rauch-1965], the original paper on the smoother.
+* [Koch (1999)][koch-1999], estimation in linear models, for the relation to least squares.
+* [Teunissen and Montenbruck (2017)][teunissen-montenbruck-2017], handbook with the use of the filter in GNSS.
+
+[kalman-1960]: appendix-e-bibliography.md#kalman-1960
+[koch-1999]: appendix-e-bibliography.md#koch-1999
+[kouba-2015]: appendix-e-bibliography.md#kouba-2015
+[rauch-1965]: appendix-e-bibliography.md#rauch-1965
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
