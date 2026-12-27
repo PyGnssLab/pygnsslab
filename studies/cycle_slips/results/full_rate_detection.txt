@@ -1,0 +1,14 @@
+thinned to 300 s, slip of 1 and 0 cycles: 10736, found in all epochs  93.6 %, in the thinned data  50.8 %
+thinned to 300 s, slip of 0 and 1 cycles: 10736, found in all epochs  95.7 %, in the thinned data  61.2 %
+thinned to 300 s, slip of 1 and 1 cycles: 10736, found in all epochs  78.1 %, in the thinned data   6.8 %
+thinned to 300 s, slip of 2 and 2 cycles: 10736, found in all epochs  88.5 %, in the thinned data  28.7 %
+thinned to 300 s, slip of 5 and 4 cycles: 10736, found in all epochs  36.0 %, in the thinned data   7.4 %
+thinned to 300 s, slip of 9 and 7 cycles: 10736, found in all epochs  86.8 %, in the thinned data  74.1 %
+thinned to 300 s, slip of 4 and 3 cycles: 10736, found in all epochs   1.9 %, in the thinned data   6.7 %
+thinned to 120 s, slip of 1 and 0 cycles: 10736, found in all epochs  93.6 %, in the thinned data  78.2 %
+thinned to 120 s, slip of 0 and 1 cycles: 10736, found in all epochs  95.7 %, in the thinned data  82.6 %
+thinned to 120 s, slip of 1 and 1 cycles: 10736, found in all epochs  78.1 %, in the thinned data  26.3 %
+thinned to 120 s, slip of 2 and 2 cycles: 10736, found in all epochs  88.5 %, in the thinned data  65.8 %
+thinned to 120 s, slip of 5 and 4 cycles: 10736, found in all epochs  36.0 %, in the thinned data  19.9 %
+thinned to 120 s, slip of 9 and 7 cycles: 10736, found in all epochs  86.8 %, in the thinned data  78.5 %
+thinned to 120 s, slip of 4 and 3 cycles: 10736, found in all epochs   1.9 %, in the thinned data   2.0 %

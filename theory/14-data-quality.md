@@ -95,16 +95,17 @@ This has a price. A slip can now hide behind a change of the rate that happens a
 
 The positions decide. Six stations on four other days, processed as if they moved with one epoch every two minutes, came to 12, 21 and 43 mm (east, north, up) with the simple test and to 8, 8 and 25 mm with the look ahead, even though more slips were missed. A satellite that is there helps to find the slips of the others.
 
-**The interval decides.** With one observation per second the ionosphere is no problem, and slips of one cycle stand out clearly. At 30 s the simple test works well, and looking ahead would only hide small slips. At several minutes small slips remain undetected with any test. If data have to be thinned out, detect the slips *before*. How much that helps was measured with slips of known size, put into 30-second data of six stations on four days (13 137 slips of each kind, away from the ends of the arcs; study `cycle_slips`):
+**The interval decides.** With one observation per second the ionosphere is no problem, and slips of one cycle stand out clearly. At 30 s the simple test works well, and looking ahead would only hide small slips. At several minutes small slips remain undetected with any test. If data have to be thinned out, detect the slips *before*. How much that helps was measured with one slip of known size at a random epoch of every unbroken arc in the 30-second data of six stations on four days (10 736 slips of each kind; study `cycle_slips`):
 
 | cycles on L1 and L2 (L5) | found in all epochs (30 s) | after thinning to 120 s | to 300 s |
 |---|---:|---:|---:|
-| 1, 0 | 98 % | 90 % | 34 % |
-| 0, 1 | 99 % | 92 % | 49 % |
-| 1, 1 | 91 % | 37 % | 2 % |
-| 5, 4 | 44 % | 27 % | 2 % |
-| 9, 7 | 77 % | 62 % | 41 % |
-| 4, 3 | 1 % | 0 % | 2 % |
+| 1, 0 | 94 % | 78 % | 51 % |
+| 0, 1 | 96 % | 83 % | 61 % |
+| 1, 1 | 78 % | 26 % | 7 % |
+| 2, 2 | 89 % | 66 % | 29 % |
+| 5, 4 | 36 % | 20 % | 7 % |
+| 9, 7 | 87 % | 79 % | 74 % |
+| 4, 3 | 2 % | 2 % | 7 % |
 
 The last row is the blind spot of section 14.5: with 4 and 3 cycles the geometry-free combination changes by 28 mm (GPS) or 3 mm (Galileo), and the wide lane by one cycle. No interval helps there. A slip that was found between two remaining epochs is noted at the next one.
 

@@ -12,11 +12,15 @@ between the epochs (`SlipConfig.gf_look_ahead`) is a slip only if it also disagr
 |---|---|
 | `sparse.py` | false alarms and missed slips: 30-second data thinned out, eight stations on three days |
 | `positions.py` | PPP with GPS and Galileo against the coordinates of CODE, six stations on four days |
+| `full_rate.py` | the same stations and days: slips searched in all 30-second epochs before thinning, or in the thinned data |
 
 ```
 python sparse.py --jobs 4 > results/sparse.txt
 python positions.py --jobs 4 > results/positions.txt
 python positions.py --jobs 4 --slips > results/positions_slips.txt
+python full_rate.py --jobs 4 --detection > results/full_rate_detection.txt
+python full_rate.py --jobs 4 > results/full_rate.txt
+python full_rate.py --jobs 4 --slips > results/full_rate_slips.txt
 ```
 
 The rule was chosen with KOUR, POTS and KIRU on 2024-10-15. `positions.py` uses other days.
@@ -89,3 +93,22 @@ error falls from 38 to 28 mm and 91 instead of 78 % of the epochs are fixed.
 
 **Advice.** If you have the choice, process moving receivers with a short interval. For static positions one epoch every two
 minutes is enough.
+
+## Searching before thinning
+
+If the file has an epoch every 30 seconds and only every fourth or tenth is processed, the slips can be searched in all of them first:
+`SlipConfig(full_rate=True)`, `--set slip.full_rate=true`. A slip between two epochs that remain is noted at the next one. The option is
+off by default.
+
+One slip of known size at a random epoch of every unbroken arc, at least ten minutes from its ends (10 736 of each kind in the same 24 station days;
+GPS L1/L2, Galileo E1/E5a):
+
+| cycles on the two frequencies | found in all epochs (30 s) | thinned to 120 s | thinned to 300 s |
+|---|---:|---:|---:|
+| 1, 0 | 94 % | 78 % | 51 % |
+| 0, 1 | 96 % | 83 % | 61 % |
+| 1, 1 | 78 % | 26 % | 7 % |
+| 2, 2 | 89 % | 66 % | 29 % |
+| 5, 4 | 36 % | 20 % | 7 % |
+| 9, 7 | 87 % | 79 % | 74 % |
+| 4, 3 | 2 % | 2 % | 7 % |
