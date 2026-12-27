@@ -12,6 +12,7 @@ all settings come from four stations on one day and one car drive.
 | `ratio_simulation.py`, `ratio_simulation.c` | thresholds of the ratio test for a fixed failure rate |
 | `observation_errors.py` | code errors, accuracy of Melbourne-Wübbena means, variation of the L5 phase bias |
 | `l5_bias.py` | whether the Wuhan products contain the variation of the L5 phase bias of Block IIF |
+| `ppp_l1_l5.py` | kinematic PPP with L1 and L5 with the first value of the biases only, and with the value of every epoch |
 
 ```
 python benchmark.py --group val "default=uc:" "option=uc:fast=1"
