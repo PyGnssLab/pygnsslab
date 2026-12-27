@@ -726,7 +726,7 @@ print(np.median(r, axis=0))
 MP_3=P_3-\left(1+\frac{\mu_3+1}{\mu_2-1}\right)L_1+\frac{\mu_3+1}{\mu_2-1}\,L_2 .
 ```
 
-This is (14.20) for $b=3$ with the terms sorted by $L_1$ and $L_2$.
+This is (14.21) for $b=3$ with the terms sorted by $L_1$ and $L_2$.
 
 **14.5** Let the new unknown $q$ be $\mathbf x_1$. Observation $i$ has the row $\mathbf a_i^\top$ for the other unknowns, the element 1 for $q$ and the weight $w_i$. No other observation contains $q$. So $N_{11}=w_i$, $\mathbf N_{12}=w_i\mathbf a_i^\top$ and $b_1=w_iy_i$. The reduced system (4.32) is
 
@@ -1031,7 +1031,7 @@ print(factor.min(), X[i], Y[i], factor.max())
 
 **22.5** The mean of the variances is 26 mm², $h=\sqrt{\frac14(36-16)^2+10^2}=14.14$ mm². $\sigma_{\max}=\sqrt{40.14}=6.3$ mm, $\sigma_{\min}=\sqrt{11.86}=3.4$ mm. $\tan2\alpha=20/20$ with both signs positive, so $2\alpha=45^\circ$ and the azimuth is $22.5^\circ$. The 95 % ellipse has the half-axes $2.448\cdot6.34=15.5$ mm and $2.448\cdot3.44=8.4$ mm. With $f=9$ equation (22.23) gives $k=\sqrt{9 (0.05^{-2/9}-1)}=2.918$, and the half-axes are 18.5 mm and 10.0 mm, 19 % more. The azimuth is the same.
 
-**22.6** Whitened observations have equal weights, so that (14.13) and (14.15) apply. With a single satellite (observation) $i$ in the group, $\mathbf r'=\mathbf r-\mathbf M_{:,i} \hat s$ with $\hat s=r_i/M_{ii}$. Then
+**22.6** Whitened observations have equal weights, so that (14.14) and (14.16) apply. With a single satellite (observation) $i$ in the group, $\mathbf r'=\mathbf r-\mathbf M_{:,i} \hat s$ with $\hat s=r_i/M_{ii}$. Then
 
 ```math
 \lVert\mathbf r'\rVert^2=\lVert\mathbf r\rVert^2-2\hat s\,\mathbf M_{:,i}^\top\mathbf r+\hat s^2\,\mathbf M_{:,i}^\top\mathbf M_{:,i}

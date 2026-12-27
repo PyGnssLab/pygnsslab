@@ -561,7 +561,7 @@ Let us read the result with the tools of this chapter.
 
 **22.5** A point has $\sigma_e=4$ mm, $\sigma_n=6$ mm and $\sigma_{en}=10\ \mathrm{mm}^2$. Compute half-axes and azimuth of the standard ellipse and of the 95 % ellipse, if these values are known exactly. How large is the 95 % ellipse if they were scaled with a variance factor from $f=9$ redundant observations?
 
-**22.6** Prove for independent observations that leaving out observation $i$ reduces the weighted sum of squares by $t_i^2$. Hint: section 14.6, equations (14.13) and (14.15).
+**22.6** Prove for independent observations that leaving out observation $i$ reduces the weighted sum of squares by $t_i^2$. Hint: section 14.6, equations (14.14) and (14.16).
 
 **22.7** (computer) Repeat the example of section 22.10 for 200 different seeds. How often is the wrong baseline found? How often is a good one removed? What changes if the antenna height is wrong by 2 cm?
 

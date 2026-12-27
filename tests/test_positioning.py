@@ -348,6 +348,37 @@ def test_spp_with_ionex(data, obs, zimm_ref):
     assert np.allclose(sol.xyz, with_map.xyz, equal_nan=True)
 
 
+def test_slips_in_sparse_data_with_an_active_ionosphere():
+    """The delay changes by decimetres between two epochs, and its rate as well:
+    no new arc; a slip is still found."""
+    lam = 299792458.0 / np.array([1575.42e6, 1227.60e6])
+    freq = np.tile(299792458.0 / lam, (3, 1))
+    rng = np.random.default_rng(3)
+    for step, look_ahead, change in ((300, True, 9.0), (120, True, 18.0), (30, False, 18.0)):
+        t = np.arange(0, 5 * 3600 + 1, step)
+        epochs = np.datetime64("2024-10-15", "ns") + t * np.timedelta64(1, "s")
+        x = (t[:, None] - 9000.0) / 9000.0 + np.array([-0.2, 0.0, 0.2])
+        iono = 6.0 + change * x ** 2 + 0.8 * np.sin(t[:, None] / 700.0)                        # on L1 [m]
+        gamma = np.array([1.0, (freq[0, 0] / freq[0, 1]) ** 2])
+        phase = 2.2e7 - iono[..., None] * gamma + rng.normal(0, 0.002, (t.size, 3, 2))
+        code = 2.2e7 + iono[..., None] * gamma + rng.normal(0, 0.2, (t.size, 3, 2))
+        none = np.zeros(phase.shape, dtype=int)
+        assert (SlipConfig().gf_look_ahead < step) == look_ahead
+        slip, usable = detect_cycle_slips(epochs, code, phase, none, freq)
+        assert slip.sum() == 3 and usable.all()
+        old, lost = detect_cycle_slips(epochs, code, phase, none, freq, SlipConfig(gf_look_ahead=np.inf))
+        if look_ahead:
+            assert old.sum() > 10 and not lost.all()
+        else:
+            assert np.array_equal(slip, old) and np.array_equal(usable, lost)
+        # a slip in the middle, at the second epoch and at the last one
+        for k in (t.size // 2, 1, t.size - 1):
+            jump = phase.copy()
+            jump[k:, 1] += np.array([9, 5]) * lam
+            got, _ = detect_cycle_slips(epochs, code, jump, none, freq)
+            assert got[k, 1] and not got[1:, [0, 2]].any()
+
+
 def test_sparse_data_keeps_arcs(data, zimm_ref, obs):
     """Five-minute data: the gap limit of the cycle slip detector follows
     the sampling interval instead of starting a new arc at every epoch."""
