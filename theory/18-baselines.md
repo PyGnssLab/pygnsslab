@@ -912,7 +912,7 @@ error in east of a baseline of 22 km was 35 instead of 13 mm, about 1.5 ppm of i
 * The weighted ionosphere, $\sigma_I=kb$, connects the short baseline ($\sigma_L/\sqrt2$) with the ionosphere-free solution
   ($2.98\sigma_L$).
 * With one frequency the integers need a second constellation, and "fixed" says nothing about the ionosphere: the error
-  $k\,b$ stays in the position.
+  $kb$ stays in the position.
 * The observations of both receivers are used with the satellite positions at their own times of emission. 4 ms correspond to up to 3 m. A
   time tag can be changed if code and phase are changed with it, $P'=P-c\delta$, $\phi'=\phi-f\delta$.
 * A solution with correct integers is a position only if the geometry is sufficient.

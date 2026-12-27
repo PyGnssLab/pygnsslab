@@ -102,7 +102,7 @@ the last column 15 to 40 km):
 | **1.5 ppm, map** | 25 / 75 / 100 | 6 / 10 / 17 | 81 % / 0 | 38 % / 189 |
 | 1 ppm, map | 88 / 88 / 100 | 5 / 11 / 16 | 88 % / 0 | 53 % / 216 |
 
-1 ppm was faster still and not worse here. 1.5 ppm was preferred as the more cautious value, because both days were ordinary ones;
+1 ppm was faster still and not worse here. 1.5 ppm was preferred as the more cautious value, because two days say little about a restless ionosphere;
 `--set iono_sigma_ppm=1` or `RelativeConfig.single(iono_sigma_ppm=1.0)` is worth a trial for a few kilometres in a quiet ionosphere. Other weights of the code, an elevation mask of 15 degrees, the other
 acceptance tests of the integers, BeiDou in addition, and leaving out observations that are flagged as possible half cycles did not
 improve the result.
