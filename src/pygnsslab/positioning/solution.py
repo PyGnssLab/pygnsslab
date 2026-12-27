@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Dict, Optional
 
 import numpy as np
@@ -168,6 +169,18 @@ class PositionSolution:
             enu = self.enu(reference)
             data.update({"east": enu[:, 0], "north": enu[:, 1], "up": enu[:, 2]})
         return pd.DataFrame(data, index=pd.Index(self.epochs, name="epoch"))
+
+    def write(self, path, reference=None) -> None:
+        """Write the solution in the format given by the extension: ``.kml``
+        (Google Earth), ``.gpx``, ``.geojson`` (see :mod:`pygnsslab.io.geo`),
+        anything else as the text file of :meth:`write_csv`."""
+        from ..io import geo
+
+        writer = {".kml": geo.write_kml, ".gpx": geo.write_gpx, ".geojson": geo.write_geojson}.get(Path(path).suffix.lower())
+        if writer is None:
+            self.write_csv(path, reference)
+        else:
+            writer(self, path)
 
     def write_csv(self, path, reference=None) -> None:
         """Write the epoch solutions to a text file (no pandas needed)."""

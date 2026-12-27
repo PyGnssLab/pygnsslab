@@ -184,8 +184,8 @@ def _finish(sol, args, station, date) -> int:
     ref = _reference(args, station, date)
     print(sol.summary(ref))
     if args.out:
-        sol.write_csv(args.out, ref)
-        print(f"epoch solutions written to {args.out}")
+        sol.write(args.out, ref)
+        print(f"solution written to {args.out}")
     if args.plot:
         from . import plot
 
@@ -394,6 +394,27 @@ def cmd_series(args) -> int:
             plot.coordinate_series(s, motion, path=path)
             print(f"figure written to {path}")
     return 0 if series else 1
+
+
+def cmd_transform(args) -> int:
+    from .coords import ecef_to_enu, ecef_to_geodetic, geodetic_to_ecef
+    from .frames import decimal_year, transform
+
+    v = np.array(args.coordinates, dtype=float)
+    if args.geodetic:
+        v = np.array(geodetic_to_ecef(np.radians(v[0]), np.radians(v[1]), v[2]))
+    elif np.linalg.norm(v) < 6.0e6:
+        raise ValueError("X Y Z are Earth-fixed coordinates in metres (latitude, longitude and height: --geodetic)")
+    out, vel = transform(v, args.source, args.target, args.epoch, args.velocity, args.plate, args.to_epoch)
+    lat, lon, h = (float(q) for q in ecef_to_geodetic(out))
+    end = decimal_year(args.to_epoch if args.to_epoch is not None else args.epoch)
+    print(f"{args.source} at {decimal_year(args.epoch):.4f} -> {args.target} at {end:.4f}")
+    print(f"  X {out[0]:.4f}  Y {out[1]:.4f}  Z {out[2]:.4f} m")
+    print(f"  lat {np.degrees(lat):.10f} deg  lon {np.degrees(lon):.10f} deg  h {h:.4f} m")
+    if vel is not None:
+        e = 1e3 * ecef_to_enu(vel, lat, lon)
+        print(f"  velocity  X {vel[0]:.4f}  Y {vel[1]:.4f}  Z {vel[2]:.4f} m/yr   (east {e[0]:.1f}, north {e[1]:.1f}, up {e[2]:.1f} mm/yr)")
+    return 0
 
 
 def cmd_glonass_biases(args) -> int:
@@ -691,7 +712,7 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--solution", default=None, help="FIN, RAP or ULT (default: FIN, RAP for WUM)")
 
     def output_opts(sp):
-        sp.add_argument("--out", help="write the epoch solutions to this CSV file")
+        sp.add_argument("--out", help="write the solution to this file: .kml (Google Earth), .gpx, .geojson, otherwise CSV")
         sp.add_argument("--plot", help="write an overview figure to this file (PNG, PDF or SVG; needs matplotlib)")
         sp.add_argument("--ref", nargs=3, type=float, metavar=("X", "Y", "Z"), help="reference ECEF coordinates [m]")
         sp.add_argument("--ref-sinex", help="SINEX file with reference coordinates")
@@ -845,6 +866,17 @@ def build_parser() -> argparse.ArgumentParser:
     product_opts(ts)
     common(ts)
     ts.set_defaults(func=cmd_series)
+
+    tf = sub.add_parser("transform", help="coordinates in another reference frame (ITRF, IGS, ETRF) and at another epoch")
+    tf.add_argument("coordinates", nargs=3, type=float, metavar=("X", "Y", "Z"), help="Earth-fixed coordinates [m]")
+    tf.add_argument("--geodetic", action="store_true", help="the coordinates are latitude, longitude [deg] and ellipsoidal height [m] (GRS80)")
+    tf.add_argument("--from", dest="source", required=True, metavar="FRAME", help="e.g. IGS20, ITRF2014")
+    tf.add_argument("--to", dest="target", required=True, metavar="FRAME", help="e.g. ETRF2000")
+    tf.add_argument("--epoch", required=True, help="epoch of the coordinates: date or decimal year")
+    tf.add_argument("--to-epoch", help="epoch of the result (needs --velocity or --plate)")
+    tf.add_argument("--velocity", nargs=3, type=float, metavar=("VX", "VY", "VZ"), help="velocity in the source frame [m/yr]")
+    tf.add_argument("--plate", help="velocity of a tectonic plate, e.g. EURA, NUBI, NOAM (ITRF2020 plate motion model)")
+    tf.set_defaults(func=cmd_transform)
 
     gb = sub.add_parser("glonass-biases",
                         help="estimate GLONASS satellite phase biases for PPP ambiguity resolution from a network")
