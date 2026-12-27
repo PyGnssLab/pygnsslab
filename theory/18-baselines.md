@@ -803,7 +803,7 @@ of the coordinates. We calculate both. For the second constellation we turn the 
 def one_frequency(constellations=1, epochs=1, sigma_i=0.0, bands=1):
     """Success rate, and formal precision [mm] of an epoch with known integers."""
     blocks, weights, n_amb = [], [], 7 * bands * constellations
-    c, m = mu[:bands], np.concatenate([mu[:bands], -mu[:bands]])
+    m = np.concatenate([mu[:bands], -mu[:bands]])                                # code +, phase -
     for g in range(constellations):                                              # each has its own reference satellite
         turn = np.radians(22.0 * g)
         ug = u @ np.array([[np.cos(turn), -np.sin(turn), 0], [np.sin(turn), np.cos(turn), 0], [0, 0, 1]])
