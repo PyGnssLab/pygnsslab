@@ -183,6 +183,7 @@ class PositionSolution:
     def write(self, path, reference=None, projection=None, geoid=None) -> None:
         """Write the solution in the format given by the extension: ``.kml``
         (Google Earth), ``.gpx``, ``.geojson`` (see :mod:`pygnsslab.io.geo`),
+        ``.snx`` (static solutions, :func:`pygnsslab.io.sinex.write_sinex`),
         a registered one (:data:`pygnsslab.extensions.writers`), anything else
         as the text file of :meth:`write_csv`.  With a ``geoid`` KML and GPX get
         heights above sea level."""
@@ -192,7 +193,7 @@ class PositionSolution:
             extensions.writers.get(suffix)(self, path, reference=reference, projection=projection, geoid=geoid)
         elif suffix not in extensions.writers:
             self.write_csv(path, reference, projection, geoid)
-        elif suffix == ".geojson":                               # needs heights above the ellipsoid
+        elif suffix in (".geojson", ".snx"):                     # heights above the ellipsoid, coordinates
             extensions.writers.get(suffix)(self, path)
         else:
             extensions.writers.get(suffix)(self, path, geoid=geoid)

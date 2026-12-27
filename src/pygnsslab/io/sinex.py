@@ -16,8 +16,9 @@ Full entries: ``docs/references.md``.
 from __future__ import annotations
 
 import gzip
+import re
 from dataclasses import dataclass, field
-from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, Iterator, List, Optional, Tuple
 
 import numpy as np
 
@@ -208,6 +209,263 @@ def read_sinex(path: PathLike) -> SinexSolution:
         start, end = spans.get(key, (None, None))
         rec["start"], rec["end"] = start, end
     return out
+
+
+# ---------------------------------------------------------------------------
+# output
+# ---------------------------------------------------------------------------
+def _fortran(value: float, digits: int, width: int) -> str:
+    """Number in the E format of Fortran with the mantissa below one, ``0.123E+04``;
+    the zero before the point is dropped where the field is too narrow."""
+    if value == 0.0:
+        text = "0." + "0" * digits + "E+00"
+    else:
+        mantissa, exponent = f"{abs(value):.{digits - 1}E}".split("E")
+        text = f"0.{mantissa.replace('.', '')}E{int(exponent) + 1:+03d}"
+    if len(text) + (value < 0.0) > width:
+        text = text[1:]
+    return (("-" if value < 0.0 else "") + text).rjust(width)
+
+
+def _snx_time(t) -> str:
+    t = np.datetime64(gtime.to_datetime64(t), "s")
+    year = t.astype("datetime64[Y]")
+    seconds = int((t - t.astype("datetime64[D]")).astype(int))
+    doy = int((t.astype("datetime64[D]") - year.astype("datetime64[D]")).astype(int)) + 1
+    return f"{(int(year.astype(int)) + 1970) % 100:02d}:{doy:03d}:{seconds:05d}"
+
+
+def _dms(degrees: float) -> str:
+    tenths = int(round(abs(degrees) * 36000.0))
+    d, m, s = tenths // 36000, tenths // 600 % 60, tenths % 600 / 10.0
+    return f"{('-' if degrees < 0 else '') + str(d):>3s} {m:2d} {s:4.1f}"
+
+
+@dataclass
+class _Point:
+    """One station of one solution on the way into a file."""
+
+    code: str
+    xyz: np.ndarray
+    span: Tuple
+    #: header of the observation file and antenna calibration, if known
+    header: object = None
+    antenna: object = None
+    #: a priori coordinates, their standard deviation, and 0 (held fixed), 1 (contributes to the datum) or 2 (free)
+    apriori: Optional[np.ndarray] = None
+    apriori_sigma: float = 0.0
+    constraint: int = 2
+    soln: int = 1
+
+
+def _points_of_solutions(solutions) -> Tuple[List[_Point], np.ndarray]:
+    points: List[_Point] = []
+    blocks: List[np.ndarray] = []
+    number: Dict[str, int] = {}
+
+    def add(code, xyz, cov, sol, **details):
+        number[code] = number.get(code, 0) + 1
+        points.append(_Point(code, np.asarray(xyz, dtype=float), (sol.epochs[0], sol.epochs[-1]), soln=number[code], **details))
+        blocks.append(cov)
+
+    for sol in solutions:
+        if sol.final_xyz is None or sol.final_cov is None:
+            raise ValueError("SINEX files contain the coordinates of static solutions; this one has a position per epoch (use CSV, KML, GPX or GeoJSON)")
+        info = sol.info
+        base = info.get("base_position")
+        if base is not None and info.get("base_header") is not None:         # not for a virtual station
+            code = str(info.get("base_station") or "BASE")[:4].upper()
+            if not any(p.constraint == 0 and p.code == code and np.allclose(p.xyz, base, atol=1e-5) for p in points):
+                add(code, base, np.zeros((3, 3)), sol, header=info["base_header"], antenna=info.get("base_antenna"), constraint=0)
+        apriori, sigma = info.get("apriori", (None, 0.0))
+        add(str(info.get("station") or "XXXX")[:4].upper(), sol.final_xyz, sol.final_cov, sol,
+            header=info.get("header"), antenna=info.get("antenna"), apriori=apriori, apriori_sigma=float(sigma))
+    cov = np.zeros((3 * len(points), 3 * len(points)))
+    for k, block in enumerate(blocks):
+        cov[3 * k: 3 * k + 3, 3 * k: 3 * k + 3] = block
+    return points, cov
+
+
+def _points_of_network(network, epoch, headers, antex) -> List[_Point]:
+    if epoch is None:
+        raise ValueError("the baselines of a network have no date: give the epoch of the coordinates")
+    points = []
+    for name, xyz in zip(network.stations, network.xyz):
+        header = (headers or {}).get(name)
+        antenna = antex.receiver(header.antenna_type) if antex is not None and header is not None else None
+        constraint = 0 if name in network.fixed else 2 if network.fixed else 1
+        points.append(_Point(str(name)[:4].upper(), xyz, (epoch, epoch), header, antenna, constraint=constraint))
+    if len({p.code for p in points}) < len(points):
+        raise ValueError("SINEX station names have four characters; the names of the network are not unique then")
+    return points
+
+
+def write_sinex(solution, path: PathLike, epoch=None, agency: str = "---", organization: str = "", description: str = "", contact: str = "",
+                headers=None, antex=None, **_) -> None:
+    """Write station coordinates with their full covariance matrix (SINEX 2.02).
+
+    Parameters
+    ----------
+    solution : a static solution (PPP or baseline), a list of them, or the result of
+        :func:`~pygnsslab.positioning.adjustment.adjust_network`.  Several solutions are
+        taken as uncorrelated; several of one station get the solution numbers
+        1, 2, ...
+    path : output file (``.snx``)
+    epoch : epoch of the coordinates, or their first and last epoch.  Needed for
+        networks, solutions know it
+    agency : three characters for the header line
+    organization, contact, description : for the block FILE/REFERENCE: who made the file, an address, and what it contains
+    headers : for networks: dictionary station -> header of an observation file
+        (:class:`~pygnsslab.io.rinex_obs.ObsHeader`), for receiver, antenna and eccentricity.  Solutions know them
+    antex : for networks: antenna calibrations (:class:`~pygnsslab.io.antex.Antex`) for the phase centre offsets
+
+    The coordinates are those of the markers, in the frame of the orbits or of
+    the fixed stations.  The base of a baseline and the fixed stations of a network have the constraint code 0
+    and standard deviations of zero.  A network without fixed stations has the code 1 and the inner constraints of its datum as
+    translations in SOLUTION/APRIORI.  The epochs are in GPS time, as in the files of the IGS, although the format
+    says UTC.
+    """
+    from pathlib import Path
+
+    from .. import __version__
+    from ..coords import ecef_to_geodetic
+
+    network = hasattr(solution, "variance_factor")
+    span = None if epoch is None else tuple(epoch) if isinstance(epoch, (tuple, list)) else (epoch, epoch)
+    if network:
+        points, cov = _points_of_network(solution, epoch, headers, antex), solution.cov
+    else:
+        points, cov = _points_of_solutions(solution if isinstance(solution, (list, tuple)) else [solution])
+        if not points:
+            raise ValueError("no solutions to write")
+    for p in points:
+        p.span = tuple(gtime.to_datetime64(t) for t in span or p.span)
+
+    first, last = min(p.span[0] for p in points), max(p.span[1] for p in points)
+    n = 3 * len(points)
+    agency = f"{agency[:3].upper():-<3s}"
+    out = [f"%=SNX 2.02 {agency} {_snx_time(np.datetime64('now'))} {agency} {_snx_time(first)} {_snx_time(last)} P {n:05d} "
+           f"{min(p.constraint for p in points)} S"]
+
+    def block(name, *lines):
+        out.extend(["*" + "-" * 79, "+" + name, *lines, "-" + name])
+
+    def text(value, width):
+        """A field without information is filled with dashes."""
+        return (str(value or "").strip() or "-" * width)[:width].ljust(width)
+
+    def start(p):
+        return f" {p.code:4s}  A {p.soln:4d} P {_snx_time(p.span[0])} {_snx_time(p.span[1])}"
+
+    rows = [("DESCRIPTION", organization), ("OUTPUT", description or ("adjusted network of baselines" if network else "static GNSS positions")),
+            ("CONTACT", contact), ("SOFTWARE", f"pygnsslab {__version__}")]
+    block("FILE/REFERENCE", "*INFO_TYPE_________ INFO" + "_" * 56, *(f" {k:18s} {v[:60]}" for k, v in rows if v))
+    unknown = sorted({p.code for p in points if p.header is None})
+    remarks = [" The epochs are in GPS time."]
+    if unknown:
+        remarks.append(" Receiver, antenna and eccentricity (written as 0) are not known for")
+        remarks += ["   " + " ".join(unknown[k: k + 15]) for k in range(0, len(unknown), 15)]
+    block("FILE/COMMENT", *remarks)
+    if network:
+        used = 3 * sum(r.used for r in solution.baselines)
+        block("SOLUTION/STATISTICS", "*_STATISTICAL PARAMETER________ __VALUE(S)____________",
+              f" {'NUMBER OF OBSERVATIONS':30s} {used:22d}", f" {'NUMBER OF UNKNOWNS':30s} {used - solution.dof:22d}",
+              f" {'NUMBER OF DEGREES OF FREEDOM':30s} {solution.dof:22d}", f" {'VARIANCE FACTOR':30s} {solution.variance_factor:22.15f}")
+
+    lines = []
+    for p in {p.code: p for p in points}.values():
+        domes = str(getattr(p.header, "marker_number", "") or "").strip()
+        lat, lon, height = (float(v) for v in ecef_to_geodetic(p.xyz))
+        lines.append(f" {p.code:4s}  A {domes if re.fullmatch('[0-9]{5}[MS][0-9]{3}', domes) else '-' * 9} P "
+                     f"{text(getattr(p.header, 'marker_name', '') or p.code, 22)} {_dms(np.degrees(lon) % 360.0)} {_dms(np.degrees(lat))} {height:7.1f}")
+    block("SITE/ID", "*CODE PT __DOMES__ T _STATION DESCRIPTION__ APPROX_LON_ APPROX_LAT_ _APP_H_", *lines)
+
+    def of(p, name):
+        return getattr(p.header, name, "")
+
+    block("SITE/RECEIVER", "*SITE PT SOLN T DATA_START__ DATA_END____ DESCRIPTION_________ S/N__ FIRMWARE___",
+          *(f"{start(p)} {text(of(p, 'receiver_type'), 20)} {text(of(p, 'receiver_number'), 5)} {text(of(p, 'receiver_version'), 11)}" for p in points))
+    block("SITE/ANTENNA", "*SITE PT SOLN T DATA_START__ DATA_END____ DESCRIPTION_________ S/N__",
+          *(f"{start(p)} {text(of(p, 'antenna_type'), 20)} {text(of(p, 'antenna_number'), 5)}" for p in points))
+
+    def offsets(p, *bands):
+        """Up, north, east of the phase centres; zero without a calibration."""
+        values = []
+        for band in bands:
+            north, east, up = p.antenna.pco(band) if p.antenna is not None and band else (0.0, 0.0, 0.0)
+            values += [f"{v:6.4f}" if v >= 0.0 else f"{v:.4f}".replace("-0.", "-.") for v in (round(float(x), 4) + 0.0 for x in (up, north, east))]
+        return " ".join(values)
+
+    antennas = {text(of(p, "antenna_type"), 20): p for p in points}
+    model = {name: text(getattr(p.antenna, "sinex_code", ""), 10) for name, p in antennas.items()}
+    block("SITE/GPS_PHASE_CENTER", "*                           UP____ NORTH_ EAST__ UP____ NORTH_ EAST__",
+          "*DESCRIPTION_________ S/N__ L1->ARP(M)__________ L2->ARP(M)__________",
+          *(f" {name} ----- {offsets(p, 'G01', 'G02')} {model[name]}" for name, p in sorted(antennas.items())))
+    if not network and any("E" in str(s.info.get("systems", "")) for s in (solution if isinstance(solution, (list, tuple)) else [solution])):
+        block("SITE/GAL_PHASE_CENTER", "*                           UP____ NORTH_ EAST__ UP____ NORTH_ EAST__",
+              "*DESCRIPTION_________ S/N__ L1,L6,L8->ARP(M)____ L5,L7->ARP(M)_______",
+              *(f" {name} ----- {offsets(p, *bands)} {model[name]}" for name, p in sorted(antennas.items())
+                for bands in (("E01", "E05"), ("E06", "E07"), ("E08", ""))))
+    lines = []
+    for p in points:
+        up, east, north = (float(v) for v in p.header.antenna_delta) if p.header is not None else (0.0, 0.0, 0.0)
+        lines.append(f"{start(p)} UNE {up:8.4f} {north:8.4f} {east:8.4f}")
+    block("SITE/ECCENTRICITY", "*                                             UP______ NORTH___ EAST____",
+          "*SITE PT SOLN T DATA_START__ DATA_END____ AXE ARP->BENCHMARK(M)_________", *lines)
+
+    middle = [p.span[0] + (p.span[1] - p.span[0]) // 2 for p in points]
+    block("SOLUTION/EPOCHS", "*CODE PT SOLN T _DATA_START_ __DATA_END__ _MEAN_EPOCH_", *(f"{start(p)} {_snx_time(m)}" for p, m in zip(points, middle)))
+
+    def parameter(index, kind, where, t, constraint, value, sigma):
+        return f" {index:5d} {kind:6s} {where} {_snx_time(t)} m    {constraint} {_fortran(float(value), 15, 21)} {_fortran(float(sigma), 6, 11)}"
+
+    estimated, apriori = [], []
+    for k, (p, m) in enumerate(zip(points, middle)):
+        before = p.xyz if p.apriori is None else p.apriori
+        for c in range(3):
+            j = 3 * k + c
+            head = j + 1, f"STA{'XYZ'[c]}", f"{p.code:4s}  A {p.soln:4d}", m, p.constraint
+            estimated.append(parameter(*head, p.xyz[c], np.sqrt(cov[j, j])))
+            apriori.append(parameter(*head, before[c], p.apriori_sigma))
+    if network and not solution.fixed:                               # the mean of the corrections is zero
+        apriori += [parameter(n + c + 1, f"T{'XYZ'[c]}", "---- -- ----", middle[0], 1, 0.0, 0.0) for c in range(3)]
+    title = "*INDEX TYPE__ CODE PT SOLN _REF_EPOCH__ UNIT S {} _STD_DEV___"
+    block("SOLUTION/ESTIMATE", title.format("__ESTIMATED VALUE____"), *estimated)
+    block("SOLUTION/APRIORI", title.format("__APRIORI VALUE______"), *apriori)
+    lines = []
+    for i in range(n):
+        for j in range(0, i + 1, 3):
+            values = [float(cov[i, k]) for k in range(j, min(j + 3, i + 1))]
+            if any(values) or i < j + 3:                             # zero elements may be left out
+                lines.append(f" {i + 1:5d} {j + 1:5d} " + " ".join(_fortran(v, 14, 21) for v in values))
+    block("SOLUTION/MATRIX_ESTIMATE L COVA", "*PARA1 PARA2 ____PARA2+0__________ ____PARA2+1__________ ____PARA2+2__________", *lines)
+    out.append("%ENDSNX")
+    Path(path).write_text("\n".join(line.encode("ascii", "replace").decode() for line in out) + "\n", encoding="ascii")
+
+
+def read_sinex_covariance(path: PathLike) -> Tuple[List[Tuple[str, str, str]], np.ndarray]:
+    """Covariance matrix of the parameters of a SINEX file.
+
+    Returns the parameters as ``(type, station, solution)`` and the matrix, from the
+    block SOLUTION/MATRIX_ESTIMATE with covariances (``COVA``) or correlations
+    (``CORR``).  The matrices of large networks have hundreds of thousands of
+    lines; :func:`read_sinex` does not read them.
+    """
+    blocks = read_sinex_blocks(path)
+    name = next((b for b in blocks if b.startswith("SOLUTION/MATRIX_ESTIMATE")), None)
+    if name is None or name.split()[-1] not in ("COVA", "CORR"):
+        raise FormatError("no covariance matrix (SOLUTION/MATRIX_ESTIMATE, COVA or CORR) in this file")
+    parameters = [(line[7:13].strip(), line[14:18].strip().upper(), line[22:26].strip()) for line in blocks["SOLUTION/ESTIMATE"]]
+    q = np.zeros((len(parameters),) * 2)
+    for line in blocks[name]:
+        i, j = int(line[1:6]) - 1, int(line[7:12]) - 1
+        for k, value in enumerate(line[13:].split()):
+            q[i, j + k] = q[j + k, i] = float(value)
+    if name.endswith("CORR"):                                    # standard deviations on the diagonal
+        sigma = np.diag(q).copy()
+        np.fill_diagonal(q, 1.0)
+        q *= np.outer(sigma, sigma)
+    return parameters, q
 
 
 # ---------------------------------------------------------------------------

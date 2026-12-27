@@ -37,6 +37,11 @@ class SlipConfig:
     #: (:data:`pygnsslab.extensions.slip_detectors`); it gets this object
     detector: Union[str, Callable] = "geometry-free"
 
+    #: look for slips in all epochs of the file before the engine thins the data to
+    #: its ``interval`` (or to the epochs that rover and base have in common).  In data
+    #: thinned to 5 minutes half of the slips of one cycle are not seen
+    #: (``studies/cycle_slips``)
+    full_rate: bool = False
     #: a gap longer than this starts a new arc [s]
     max_gap: float = 180.0
     #: use the RINEX loss-of-lock indicator (bit 0)
@@ -202,6 +207,60 @@ def geometry_free_detector(epochs, code, phase, lli, freq, cfg: SlipConfig):
         if idx.size - arc_start < cfg.min_arc:
             usable[idx[arc_start:], s] = False
     return slip, usable
+
+
+def carry_slips(epochs: np.ndarray, slip: np.ndarray, usable: np.ndarray, kept: np.ndarray):
+    """Slips and usable observations at some of the epochs.
+
+    ``slip`` and ``usable`` (n_epochs, n_sats) belong to ``epochs``, ``kept`` are the
+    epochs that remain.  A slip is passed on to the next remaining usable
+    epoch of the satellite; its first usable epoch always starts an arc.
+    """
+    _, at, _ = np.intersect1d(epochs, kept, return_indices=True)
+    if at.size != kept.size:
+        raise ValueError("the remaining epochs must be epochs of the data")
+    count = np.cumsum(slip, axis=0)[at]
+    use = usable[at]
+    out = np.zeros(use.shape, dtype=bool)
+    for j in range(use.shape[1]):
+        k = np.where(use[:, j])[0]
+        if k.size:
+            out[k[0], j] = True
+            out[k[1:], j] = np.diff(count[k, j]) > 0
+    return out, use
+
+
+class FullRate:
+    """Cycle slips found before the data are thinned (``SlipConfig.full_rate``).
+
+    Parameters
+    ----------
+    obs : the observations before thinning
+    signals : selected signals of the thinned data, one entry per constellation
+        (:class:`~pygnsslab.positioning.observables.SystemSignals`)
+    kept : the epochs that remain
+    repair : repair millisecond clock jumps first
+    """
+
+    def __init__(self, obs, signals, kept: np.ndarray, repair: bool = True):
+        from ..positioning.observables import same_signals
+
+        self.epochs, self.kept = obs.epochs, kept
+        self.freq = [s.freq for s in signals]
+        self.data = [same_signals(obs, s) for s in signals]
+        if repair and self.data:
+            jumps = detect_clock_jumps(self.epochs, *(np.concatenate([d[i][:, :, 0] for d in self.data], axis=1) for i in (0, 1)))
+            if np.count_nonzero(jumps):
+                self.data = [(code, repair_clock_jumps(phase, jumps), lli) for code, phase, lli in self.data]
+
+    def detect(self, i: int, bands, cfg: SlipConfig):
+        """``slip`` and ``usable`` at the remaining epochs for entry ``i`` and two bands (or one)."""
+        code, phase, lli = (v[:, :, list(bands)] for v in self.data[i])
+        if len(bands) == 1:
+            slip, usable = detect_arcs_single(self.epochs, code[:, :, 0], phase[:, :, 0], lli[:, :, 0], cfg)
+        else:
+            slip, usable = detect_cycle_slips(self.epochs, code, phase, lli, self.freq[i][:, list(bands)], cfg)
+        return carry_slips(self.epochs, slip, usable, self.kept)
 
 
 def detect_arcs_single(epochs: np.ndarray, code: np.ndarray, phase: np.ndarray, lli: np.ndarray, config: Optional[SlipConfig] = None):

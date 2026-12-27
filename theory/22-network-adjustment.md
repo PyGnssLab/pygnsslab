@@ -529,6 +529,17 @@ Let us read the result with the tools of this chapter.
 * Then one baseline was falsified by 5 cm in east. Without a test the variance factor rises to 99, and the east coordinates are wrong by 4.6 mm (RMS), those of the station at the end of the falsified baseline by 9 mm. An error of 5 cm in one of 30 baselines is already diluted by the others. With the test the falsified baseline has by far the largest value and is left out. The errors return to 0.8, 0.6 and 4.8 mm.
 * The test also removes a second baseline that is not falsified. It differs by 7.5 mm in north from the others and had the largest value already before. In 90 components a value of this size can be chance, or a real problem of this session. The test cannot tell.
 
+### Passing the result on: SINEX
+
+Whoever wants to combine the network with others needs more than a list of coordinates. The **SINEX** format (Rothacher and Thaller, 2006) contains in fixed columns
+
+* the stations with their receivers, antennas and antenna heights, because a comparison of coordinates is worthless if nobody knows to which point they refer;
+* the estimated coordinates with their reference epoch and standard deviations;
+* the *full* covariance matrix, usually its lower triangle. Two stations that were determined from the same fixed station share its error and the errors of the common baselines. Without the covariances between the stations a combination would take them as independent and give wrong weights;
+* a code for the constraints (0: held fixed). A station that was held fixed has a standard deviation of zero, which says nothing about how well it is known.
+
+With these, the coordinates of the file are the observations of the next adjustment, $\mathbf l=\hat{\mathbf x}$ with $\mathbf R=\mathbf Q_{\hat x}$. The daily solutions of all analysis centres are combined in this way.
+
 ## 22.12 Common mistakes
 
 * **To use all baselines of a session.** Redundancy on paper is no control.
@@ -575,7 +586,8 @@ Let us read the result with the tools of this chapter.
 * `NetworkAdjustment.ellipse` computes (22.21) with eigenvalues and (22.23). Where the variance factor is below 1 and is not applied, the ellipse is larger than necessary.
 * `loop_misclosures` gives the triangles of section 22.3.
 * `Baseline.from_solution` takes vector and covariance from the baseline engine. The correlations between baselines of one session are not known to the adjustment. The user has to choose independent ones.
-* Command line: `pygnsslab relative ... --save-baseline net.csv` and `pygnsslab adjust net.csv`.
+* `io/sinex.py`: `write_sinex` and `read_sinex_covariance`, the exchange of section 22.11.
+* Command line: `pygnsslab relative ... --save-baseline net.csv` and `pygnsslab adjust net.csv`, with `--out net.snx --epoch ...` as SINEX.
 
 ## Further reading
 

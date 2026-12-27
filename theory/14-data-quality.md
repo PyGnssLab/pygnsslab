@@ -95,7 +95,19 @@ This has a price. A slip can now hide behind a change of the rate that happens a
 
 The positions decide. Six stations on four other days, processed as if they moved with one epoch every two minutes, came to 12, 21 and 43 mm (east, north, up) with the simple test and to 8, 8 and 25 mm with the look ahead, even though more slips were missed. A satellite that is there helps to find the slips of the others.
 
-**The interval decides.** With one observation per second the ionosphere is no problem, and slips of one cycle stand out clearly. At 30 s the simple test works well, and looking ahead would only hide small slips. At several minutes small slips remain undetected with any test. If data have to be thinned out, detect the slips *before*.
+**The interval decides.** With one observation per second the ionosphere is no problem, and slips of one cycle stand out clearly. At 30 s the simple test works well, and looking ahead would only hide small slips. At several minutes small slips remain undetected with any test. If data have to be thinned out, detect the slips *before*. How much that helps was measured with one slip of known size at a random epoch of every unbroken arc in the 30-second data of six stations on four days (10 736 slips of each kind; study `cycle_slips`):
+
+| cycles on L1 and L2 (L5) | found in all epochs (30 s) | after thinning to 120 s | to 300 s |
+|---|---:|---:|---:|
+| 1, 0 | 94 % | 78 % | 51 % |
+| 0, 1 | 96 % | 83 % | 61 % |
+| 1, 1 | 78 % | 26 % | 7 % |
+| 2, 2 | 89 % | 66 % | 29 % |
+| 5, 4 | 36 % | 20 % | 7 % |
+| 9, 7 | 87 % | 79 % | 74 % |
+| 4, 3 | 2 % | 2 % | 7 % |
+
+The last row is the blind spot of section 14.5: with 4 and 3 cycles the geometry-free combination changes by 28 mm (GPS) or 3 mm (Galileo), and the wide lane by one cycle. No interval helps there. A slip that was found between two remaining epochs is noted at the next one. For the positions this matters where slips are missed otherwise: processed as if they moved, with one epoch every five minutes, the same stations came to 29, 100 and 110 mm (east, north, up) with slips searched in the thinned data and to 10, 10 and 26 mm with slips searched before. With one epoch every two minutes there was no difference.
 
 ## 14.4 The Melbourne-Wübbena combination
 
@@ -655,7 +667,7 @@ the position has to be assigned to the true time of reception, $t_r-dt_r$.
 ## Where this is used
 
 * `preprocess/cycle_slip.py`: `detect_cycle_slips` implements sections 14.3 and 14.4 with the limits of `SlipConfig` (4 cm + 0.1 mm per second, 4 times the running scatter, Melbourne-Wübbena 4 sigma and at least 1.8 cycles). The running scatter starts with 1.5 cm, so in the first epochs of a satellite the limit is 6 cm and a slip of (1, 1) can pass. A gap of more than 180 s (at least 2.5 sampling intervals) starts a new arc, arcs of fewer than three epochs are not used. For the first step of an arc 10 cm are added to the limit of the
-  geometry-free test. In data with more than 45 s between the epochs it looks ahead as in (14.7). Slips are not repaired.
+  geometry-free test. In data with more than 45 s between the epochs it looks ahead as in (14.7). Slips are not repaired. The engines search the epochs that they process; with `SlipConfig(full_rate=True)` they search all epochs of the file before it is thinned out (`FullRate`, `carry_slips`).
 * `detect_arcs_single` and `time_difference_slips`: sections 14.6 and 14.7. The limit is 7 cm plus 0.5 mm per second of the interval, or four times the running scatter of the satellite. The misfits use equal weights for all satellites. `ppp_uc.py` calls it when it processes one frequency, with at least five common satellites (three for a static receiver), and refers both epochs to the same position (14.15). Code minus phase is used for jumps above 15 m only.
 * `detect_clock_jumps`, `repair_clock_jumps`: section 14.9, in all engines and on by default.
 * `positioning/ppp.py`, `ppp_uc.py`, `relative.py`: test after the update with $k=4$ and floors of 3 m (code) and 3 cm (phase, 2 cm for baselines), at most eight rejections per epoch. The residual is divided by the standard deviation of the observation. The uncombined engine sets up only the ambiguity of the affected frequency anew, the baseline engine those of both.

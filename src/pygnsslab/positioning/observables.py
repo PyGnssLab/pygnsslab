@@ -191,6 +191,32 @@ def select_signals(
     )
 
 
+def same_signals(obs: ObsData, sig: SystemSignals) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Code [m], phase [m] and loss-of-lock indicators of the satellites and signals of
+    ``sig`` at all epochs of other observations of the same receiver (e.g.
+    before they were thinned), each (n_epochs, n_sats, n_bands)."""
+    shape = (obs.n_epochs, sig.n_sats, len(sig.bands))
+    code, phase, lli = np.full(shape, np.nan), np.full(shape, np.nan), np.zeros(shape, dtype=np.int8)
+    s = obs.systems.get(sig.system)
+    if s is None:
+        return code, phase, lli
+    column = {c: j for j, c in enumerate(s.codes)}
+    where = {str(sat): j for j, sat in enumerate(sig.sats)}
+    target = np.array([where.get(str(sat), -1) for sat in s.sats])[s.sat_idx]
+    for b in range(len(sig.bands)):
+        for names, out in ((sig.code_names, code), (sig.phase_names, phase)):
+            for name in np.unique(names[:, b]):
+                if name not in column:
+                    continue
+                rows = (target >= 0) & (names[np.maximum(target, 0), b] == name)
+                out[s.epoch_idx[rows], target[rows], b] = s.values[rows, column[name]]
+                if out is phase:
+                    lli[s.epoch_idx[rows], target[rows], b] = s.lli[rows, column[name]]
+    code[code == 0.0] = np.nan
+    phase[phase == 0.0] = np.nan
+    return code, phase * (C / sig.freq)[None, :, :], lli
+
+
 def bias_priority(bias: "Optional[BiasData]", system: str, matching: str = "lenient") -> Optional[Dict[str, str]]:
     """Tracking-mode priority of one constellation that prefers the signals
     the bias product can correct (``priority`` of :func:`select_signals`).

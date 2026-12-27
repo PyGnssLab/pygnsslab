@@ -8,6 +8,7 @@ for SBAS.
 References
 ----------
 * IS-GPS-200, https://www.gps.gov/sites/default/files/2025-07/IS-GPS-200N.pdf
+* IS-GPS-705, https://www.gps.gov/technical/icwg/IS-GPS-705J.pdf
 * Galileo OS SIS ICD, https://www.gsc-europa.eu/sites/default/files/sites/all/files/Galileo_OS_SIS_ICD_in_force.pdf
 * BeiDou ICD, http://en.beidou.gov.cn/SYSTEMS/ICD/
 * GLONASS ICD, https://www.unavco.org/help/glossary/docs/ICD_GLONASS_5.1_(2008)_en.pdf
@@ -174,6 +175,7 @@ class BroadcastEphemeris:
             "I": ("LNAV",), "R": None, "S": None,
         }
         self._sat_rows: Dict[str, Optional[tuple]] = {}
+        self._delays: Dict[tuple, tuple] = {}
         #: validity window per constellation: seconds an ephemeris may be
         #: used after / before its reference epoch
         self._validity: Dict[str, Tuple[float, float]] = {
@@ -249,6 +251,19 @@ class BroadcastEphemeris:
             return None
         return int(rows[best])
 
+    def _nearest_value(self, sat: str, tn: int, messages: Sequence[str], column: str) -> float:
+        """Value of the record nearest in time that has one (these delays change
+        every few months), NaN if there is none."""
+        key = (sat, column, tuple(messages))
+        if key not in self._delays:
+            table = self.nav.tables[sat[0]]
+            rows = table.rows(sat)
+            values = table.columns[column][rows]
+            use = np.isfinite(values) & np.isin(table.columns["msg"][rows], list(messages))
+            self._delays[key] = table.columns["toc"][rows][use].astype(np.int64), values[use]
+        time, values = self._delays[key]
+        return float(values[np.argmin(np.abs(time - tn))]) if values.size else float("nan")
+
     def group_delays(self, sats: Sequence[str], t0, freqs, bands: Sequence[str]) -> np.ndarray:
         """Broadcast group delay [s] of each satellite for one signal.
 
@@ -257,8 +272,18 @@ class BroadcastEphemeris:
         offset when a single-frequency code on the given band is used.
         For an ionosphere-free combination with coefficients (a, b) use
         ``a * gd(band1) + b * gd(band2)``.
+
+        ``bands`` are band digits or, better, observation codes (``"C5Q"``): data and
+        pilot components can have different delays.
+
+        The delays of GPS L5 and of BeiDou B1C, B2a and B2b are contained in the modernised
+        messages only, that is in RINEX 4 files
+        (``Downloader.nav(date, version=4)``).  Without them the result is NaN: they
+        amount to metres.  The corrections of L1 C/A and L2C against the P code are
+        below one metre and are applied if the file has them.
         """
         t0 = gtime.to_datetime64(t0)
+        tn = int(np.datetime64(t0, "ns").astype(np.int64))
         freqs = np.broadcast_to(np.asarray(freqs, dtype=float), (len(sats),))
         out = np.zeros(len(sats))
         for i, sat in enumerate(sats):
@@ -274,18 +299,42 @@ class BroadcastEphemeris:
             tgd = 0.0 if not np.isfinite(tgd) else float(tgd)
             tgd2 = c["tgd2"][row]
             tgd2 = 0.0 if not np.isfinite(tgd2) else float(tgd2)
-            band = bands[i] if not isinstance(bands, str) else bands
+            code = str(bands[i]) if not isinstance(bands, str) else bands
+            band, component = (code[1], code[2:]) if len(code) == 3 else (code, "")
             f = freqs[i]
             if system in "GJ":
+                if band == "5":
+                    out[i] = tgd - self._nearest_value(sat, tn, ("CNAV",), "isc3" if component == "I" else "isc4")
+                    continue
                 out[i] = (1575.42e6 / f) ** 2 * tgd
+                civil = {("1", "C"): "isc1", ("2", "S"): "isc2", ("2", "L"): "isc2", ("2", "X"): "isc2"}.get((band, component))
+                correction = self._nearest_value(sat, tn, ("CNAV",), civil) if civil else np.nan
+                if np.isfinite(correction):
+                    out[i] = tgd - correction
             elif system == "E":
                 bgd = tgd2 if c["msg"][row] == "INAV" else tgd
                 out[i] = (1575.42e6 / f) ** 2 * bgd
             elif system == "C":
-                out[i] = tgd if band == "2" else tgd2 if band == "7" else 0.0
+                out[i] = self._beidou_delay(sat, tn, band, component, tgd, tgd2)
             elif system == "I":
                 out[i] = (1176.45e6 / f) ** 2 * tgd
         return out
+
+    def _beidou_delay(self, sat: str, tn: int, band: str, component: str, tgd1: float, tgd2: float) -> float:
+        """Delay of a BeiDou signal against B3I, to which the clocks refer."""
+        if band == "6":
+            return 0.0
+        if band == "2":
+            return tgd1
+        if band == "7":
+            # B2I of BeiDou-2; BeiDou-3 sends B2b there, and TGD2 of the old message is not its delay
+            return tgd2 if int(sat[1:]) <= 18 else self._nearest_value(sat, tn, ("CNV3",), "tgd")
+        if band in "15":
+            value = self._nearest_value(sat, tn, ("CNV1", "CNV2"), "tgd" if band == "1" else "tgd2")
+            if component == "D":                                    # data component, the pilot is the reference
+                value += np.nan_to_num(self._nearest_value(sat, tn, ("CNV1",) if band == "1" else ("CNV2",), "isc1" if band == "1" else "isc3"))
+            return value
+        return float("nan")
 
     def state(self, sats: Sequence[str], t0, dt=0.0, velocity: bool = False):
         """Satellite positions and clock offsets at ``t0 + dt``.

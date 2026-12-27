@@ -835,6 +835,14 @@ The delay of the L1 signal compared with it is
 $T_{GD}$ is the **timing group delay** of the message, for G05 $-10.7$ ns, or $-3.2$ m. A signal that leaves later looks like one of a satellite whose clock is slow. So a user of the L1 code alone uses the clock error $dt^s-T_{GD}$, a user of L2 alone $dt^s-\gamma T_{GD}$. For the ionosphere-free combination the
 corrections cancel, as they must. Galileo has two such values, BGD(E1,E5a) for the clock of the F/NAV message and BGD(E1,E5b) for that of I/NAV. The clock of BeiDou refers to the single signal B3I; $T_{GD1}$ and $T_{GD2}$ are the delays of B1I and B2I against it.
 
+**Newer signals.** $T_{GD}$ belongs to the P(Y) code. For the civil signals of GPS the new messages (CNAV) contain a further constant each, the **inter-signal correction** $\text{ISC}_i=\tau_1-\tau_i$, the delay of L1 P(Y) minus that of the signal $i$. The clock for a user of this signal alone is (IS-GPS-200, IS-GPS-705)
+
+```math
+dt^s_i = dt^s-T_{GD}+\text{ISC}_i , \qquad i = \text{L1 C/A},\ \text{L2C},\ \text{L5 I},\ \text{L5 Q} .
+```
+
+For L5 there is no substitute: (7.35) holds for L1 and L2 only, and with $T_{GD}$ alone, even scaled with the frequencies, positions from L1 and L5 are wrong by 8 to 10 m. BeiDou sends the delays of its new signals in its new messages, too: $T_{GD}$ of B1C, B2a and B2b against B3I, for the pilot components, and an ISC for the data components of B1C and B2a. Taken as zero they cost about 20 m. All these messages are contained in RINEX 4 files only, not in RINEX 3.
+
 The constant is applied to P(Y) or, approximately, to the C/A code. For more signals and more accuracy one uses bias files, see [chapter 8](08-observation-equations.md).
 
 ## 7.10 When was the signal sent?
@@ -1214,7 +1222,7 @@ The date was chosen by chance. The small angle between Sun and Moon has a reason
 * `pygnsslab.positioning.spp` and `.ppp`: emission time from the pseudorange (7.36).
 * `pygnsslab.io`: `read_rinex_nav` (reference times are converted to GPS time), `read_sp3` (several days are merged), `read_rinex_clk`.
 
-Simplifications: the software uses the legacy messages (LNAV, I/NAV or F/NAV, D1/D2) and not the newer CNAV types. The integration of GLONASS orbits takes the accelerations of Moon and Sun from the message. The rotation of Sun and Moon to the Earth-fixed frame uses the mean sidereal time only.
+Simplifications: the software uses the orbits and clocks of the legacy messages (LNAV, I/NAV or F/NAV, D1/D2) and not those of the newer CNAV types, from which it takes only the group delays. The integration of GLONASS orbits takes the accelerations of Moon and Sun from the message. The rotation of Sun and Moon to the Earth-fixed frame uses the mean sidereal time only.
 
 ## Further reading
 

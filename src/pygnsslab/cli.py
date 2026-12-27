@@ -222,7 +222,7 @@ def _finish(sol, args, station, date) -> int:
 
 
 def cmd_spp(args) -> int:
-    from .pipeline import spp_auto, spp_files
+    from .pipeline import _nav_version, spp_auto, spp_files
     from .positioning.spp import SPPConfig
 
     cfg = _with_settings(SPPConfig(systems=args.systems, elevation_mask=args.elevation, ionosphere=args.ionosphere), args)
@@ -230,7 +230,7 @@ def cmd_spp(args) -> int:
     if Path(target).exists():
 
         obs = _observations(target)
-        nav = args.nav or [_downloader(args).nav(obs.epochs[0])]
+        nav = args.nav or [_downloader(args).nav(obs.epochs[0], version=args.nav_version or _nav_version(cfg))]
         ionex = args.ionex
         if cfg.ionosphere == "ionex" and not ionex:
             ionex = _downloader(args).ionex(obs.epochs[0])
@@ -243,9 +243,10 @@ def cmd_spp(args) -> int:
             return 2
         if args.ionex:
             dl = _downloader(args)
-            sol = spp_files(dl.obs(target, args.date), dl.nav(args.date), cfg, args.ionex, args.velocity)
+            nav = dl.nav(args.date, version=args.nav_version or _nav_version(cfg))
+            sol = spp_files(dl.obs(target, args.date), nav, cfg, args.ionex, args.velocity)
         else:
-            sol = spp_auto(target, args.date, cfg, _downloader(args), args.velocity)
+            sol = spp_auto(target, args.date, cfg, _downloader(args), args.velocity, args.nav_version)
         station, date = target, args.date
     return _finish(sol, args, station, date)
 
@@ -612,7 +613,15 @@ def cmd_adjust(args) -> int:
             row = [f"{v[i]:14.4f}" for k, v in m.columns().items() if k != "orthometric_height"]
             print(f"  {s:9s} " + " ".join(row + ([f"{m.orthometric_height[i]:19.3f}"] if geoid is not None else [])))
     if args.out:
-        print(f"coordinates written to {net.write_csv(args.out, args.map, geoid)}")
+        if args.out.lower().endswith(".snx"):
+            from .io import read_antex, read_rinex_obs, write_sinex
+
+            headers = [read_rinex_obs(f).header for f in args.observations or ()]
+            write_sinex(net, args.out, epoch=args.epoch, headers={h.station: h for h in headers},
+                        antex=read_antex(args.antex) if args.antex else None)
+        else:
+            net.write_csv(args.out, args.map, geoid)
+        print(f"coordinates written to {args.out}")
     return 0
 
 
@@ -855,7 +864,7 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--set", nargs="+", metavar="NAME=VALUE", action="extend",
                         help="any other setting of the configuration, e.g. outlier_sigma=5 slip.gf_threshold=0.05 "
                              "(docs/guide.md lists them)")
-        sp.add_argument("--out", help="write the solution to this file: .kml (Google Earth), .gpx, .geojson, otherwise CSV")
+        sp.add_argument("--out", help="write the solution to this file: .kml (Google Earth), .gpx, .geojson, .snx (SINEX, static solutions), otherwise CSV")
         sp.add_argument("--plot", help="write an overview figure to this file (PNG, PDF or SVG; needs matplotlib)")
         sp.add_argument("--ref", nargs=3, type=float, metavar=("X", "Y", "Z"), help="reference ECEF coordinates [m]")
         sp.add_argument("--ref-sinex", help="SINEX file with reference coordinates")
@@ -905,6 +914,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("target", help="RINEX observation file, or a station id (with --date)")
     s.add_argument("--date", help="day to process when a station id is given")
     s.add_argument("--nav", nargs="+", help="navigation file(s); downloaded if omitted")
+    s.add_argument("--nav-version", type=int, choices=(3, 4),
+                   help="RINEX version of the downloaded navigation file (default: 4 if the signals need its group delays, otherwise 3)")
     s.add_argument("--systems", default="GREC")
     s.add_argument("--elevation", type=float, default=10.0, help="elevation mask [deg]")
     s.add_argument("--ionosphere", default="auto", choices=["auto", "iono-free", "klobuchar", "ionex", "none"] + extensions.ionosphere.names(),
@@ -1148,7 +1159,11 @@ def build_parser() -> argparse.ArgumentParser:
     ad.add_argument("--relative-error", type=float, default=0.0, metavar="PPM", help="additional error proportional to the length [mm/km]")
     ad.add_argument("--constant-error", type=float, default=0.0, metavar="MM", help="additional constant error [mm]")
     ad.add_argument("--loops", action="store_true", help="also print the misclosures of the triangles")
-    ad.add_argument("--out", help="write the coordinates to a CSV file")
+    ad.add_argument("--out", help="write the coordinates to this file: .snx (SINEX, with the covariances), otherwise CSV")
+    ad.add_argument("--epoch", help="epoch of the coordinates, needed for .snx, e.g. 2026-06-15T12:00")
+    ad.add_argument("--observations", nargs="+", metavar="FILE",
+                    help="for .snx: observation files of the stations; receiver, antenna and antenna height are taken from their headers")
+    ad.add_argument("--antex", help="for .snx: antenna calibrations, for the phase centre offsets")
     map_opts(ad)
     common(ad)
     ad.set_defaults(func=cmd_adjust)

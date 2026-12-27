@@ -10,6 +10,8 @@ Full entries: ``docs/references.md``.
 
 from __future__ import annotations
 
+import warnings
+
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Union
 
@@ -180,6 +182,10 @@ def spp(
         else:
             modes.append("none")
 
+    is_broadcast = getattr(ephemeris, "name", "") == "broadcast"
+    use_unknown = False
+    if is_broadcast and signals and obs.n_epochs:
+        signals, modes, use_unknown = _with_known_delays(signals, modes, ephemeris, obs.epochs[obs.n_epochs // 2])
     sol = PositionSolution(obs.epochs, "spp")
     sol.info["systems"] = "".join(s.system for s in signals)
     if bias is not None:
@@ -191,7 +197,6 @@ def spp(
         return sol
 
     klob = nav.klobuchar("G") if nav is not None else None
-    is_broadcast = getattr(ephemeris, "name", "") == "broadcast"
 
     x = np.zeros(3)
     if initial_position is not None and np.linalg.norm(initial_position) > 1e6:
@@ -204,6 +209,7 @@ def spp(
         t = obs.epochs[k]
         sats: List[str] = []
         p_list, sys_list, f_list, scale_list, gd_a, gd_b, band_list = [], [], [], [], [], [], []
+        names: List[np.ndarray] = []
         for isys, (sig, mode) in enumerate(zip(signals, modes)):
             code = sig.code[k]
             if mode == "if":
@@ -227,6 +233,7 @@ def spp(
                 gd_a.append(np.ones(p.size))
                 gd_b.append(np.zeros(p.size))
             sats.extend(sig.sats[ok].tolist())
+            names.append(sig.code_names[ok][:, [0, -1]])
             p_list.append(p)
             sys_list.append(np.full(p.size, isys))
             f_list.append(np.stack([sig.freq[ok, 0], sig.freq[ok, -1]], axis=1))
@@ -245,12 +252,13 @@ def spp(
         _, clk0 = ephemeris.state(sats, t, -p / C)
         pos, clk = ephemeris.state(sats, t, -p / C - np.nan_to_num(clk0))
         if is_broadcast:
-            b1 = [signals[i].bands[0] for i in sys_idx]
-            b2 = [signals[i].bands[-1] for i in sys_idx]
-            gd = ca * ephemeris.group_delays(sats, t, freqs[:, 0], b1)
-            if np.any(cb != 0.0):
-                gd = gd + cb * ephemeris.group_delays(sats, t, freqs[:, 1], b2)
-            clk = clk - gd
+            codes = np.concatenate(names)
+            for j, factor in enumerate((ca, cb)):
+                if np.any(factor != 0.0):
+                    gd = ephemeris.group_delays(sats, t, freqs[:, j], codes[:, j])
+                    if use_unknown:
+                        gd = np.nan_to_num(gd)                               # otherwise the satellite is not used
+                    clk = clk - np.where(factor != 0.0, factor * gd, 0.0)
         good = np.isfinite(pos[:, 0]) & np.isfinite(clk) & np.isfinite(p)
         if good.sum() < cfg.min_sats:
             continue
@@ -365,3 +373,28 @@ def spp(
         for j, s in enumerate(present):
             sol.clock[signals[s].system][k] = clock[s]
     return sol
+
+
+def _with_known_delays(signals, modes, ephemeris, t):
+    """Constellations whose group delays the navigation data contain.
+
+    Those of GPS L5 and BeiDou B1C, B2a and B2b are in RINEX 4 files only.  A
+    constellation without them is left out if there is another one; if not, it is
+    used with delays of zero (last element of the result: true).
+    """
+    unknown = []
+    for sig in signals:
+        sats = [str(s) for s in sig.sats]
+        delays = sum(ephemeris.group_delays(sats, t, sig.freq[:, b], sig.code_names[:, b]) for b in {0, len(sig.bands) - 1})
+        # satellites with a valid message that send all signals
+        now = np.isfinite(ephemeris.state(sats, t)[1]) & (sig.code_names != "").all(axis=1)
+        unknown.append(bool(now.any()) and not np.isfinite(delays[now]).any())
+    if not any(unknown):
+        return signals, modes, False
+    text = ", ".join(f"{s.system} {'/'.join(s.bands)}" for s, u in zip(signals, unknown) if u)
+    what = f"the navigation file has no group delays for {text} (RINEX 4 files have them: Downloader.nav(date, version=4), --nav-version 4)"
+    if all(unknown):
+        warnings.warn(what + "; the positions can be wrong by 5 to 25 m", stacklevel=3)
+        return signals, modes, True
+    warnings.warn(what + "; not used", stacklevel=3)
+    return [s for s, u in zip(signals, unknown) if not u], [m for m, u in zip(modes, unknown) if not u], False

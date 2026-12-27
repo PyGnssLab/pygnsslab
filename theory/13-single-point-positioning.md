@@ -618,7 +618,7 @@ for option, orbits in (("iono-free", eph), ("klobuchar", eph), ("ionex", eph), (
 ionosphere  orbits       mean E     N     U  [m]    scatter E     N     U  [m]
 iono-free   broadcast     -0.05   0.98  -0.28          0.54   0.95   1.75
 klobuchar   broadcast     -0.07   0.93  -0.12          0.20   0.38   0.46
-ionex       broadcast      0.03   0.52  -0.69          0.23   0.40   0.78
+ionex       broadcast      0.03   0.51  -0.73          0.23   0.40   0.76
 none        broadcast     -0.07   0.96   2.51          0.21   0.43   0.50
 iono-free   precise        0.11   0.47  -0.30          0.39   0.84   1.94
 ```
@@ -650,8 +650,8 @@ for option in ("iono-free", "ionex"):
 precise orbits and clocks       mean E     N     U  [m]    scatter E     N     U  [m]
 iono-free   as observed         0.11   0.47  -0.30          0.39   0.84   1.94
 iono-free   biases subtracted   0.27  -0.34   0.78          0.49   0.59   1.08
-ionex       as observed        -1.37   0.77  -2.54          0.31   1.62   4.13
-ionex       biases subtracted   0.13   0.00   0.01          0.19   0.32   0.61
+ionex       as observed        -1.37   0.76  -2.58          0.31   1.63   4.08
+ionex       biases subtracted   0.13  -0.01  -0.03          0.19   0.31   0.64
 ```
 
 With one frequency the biases decide everything. Without them the result is worse than with the broadcast message, which contains the group delay. With them it is the best of all: some decimetres in the horizontal position and 0.6 m in height, without a phase observation.
@@ -876,7 +876,7 @@ position   10 m too high: velocity E N U [ 12.0043 -20.0023   0.4948] m/s, clock
 * **The time of emission.** Subtracting $\rho/c$ from the time tag instead of $P/c$ is wrong by the receiver clock error. With 1 ms the satellite is up to 4 m off, and not in the same direction for all satellites.
 * **Signs.** If the clock of the receiver is ahead, the pseudorange is too long (+). If the clock of the satellite is ahead, it is too short (−). The row of the design matrix has $-\mathbf u$ when $\mathbf u$ points to the satellite.
 * **DOP is not accuracy.** It is a factor. An excellent PDOP does not help against a reflection of 50 m.
-* **The group delay** is needed for one frequency and must not be applied to the ionosphere-free combination.
+* **The group delay** is needed for one frequency and must not be applied to the combination to which the clock refers (GPS: P(Y) on L1 and L2; Galileo: E1 with the partner of the message). Every *other* combination needs it, multiplied by the factors of the combination: GPS L1 and L5, or any pair of BeiDou, whose clock refers to B3I alone. Without it, positions from B1C and B2a are wrong by 20 m, with it by 1 to 2 m (median, 3D, two stations on one day).
 * **A good formal accuracy** proves nothing about errors that all satellites share or that repeat. The formal sigma knows only what we told it with $\sigma_0$.
 * **Doppler from phase differences.** The difference of two phases divided by the interval is the mean velocity over the interval. The Doppler observation belongs to one epoch, or to the time just before it, depending on the receiver.
 

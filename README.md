@@ -84,7 +84,7 @@ helpers).
 | SP3 a/b/c/d | `read_sp3` | several files can be merged |
 | ANTEX 1.4 | `read_antex` | lazy block parsing, PCO/PCV interpolation, frequency fallback; `CombinedAntex` takes the satellites from another file version |
 | ORBEX | `read_orbex` | satellite attitude quaternions |
-| SINEX, SINEX_TRO | `read_sinex`, `read_sinex_tro` | coordinates, velocities, site metadata; streams large files |
+| SINEX, SINEX_TRO | `read_sinex`, `read_sinex_tro`, `write_sinex` | coordinates, velocities, site metadata, covariances; streams large files; writes static solutions and adjusted networks |
 | SINEX-BIAS, CODE DCB | `read_bias` | code and phase OSB, DSB |
 | IONEX | `read_ionex` | TEC maps, interpolation, slant delays |
 | IGS ERP, IERS finals / C04, leap seconds | `read_erp`, `read_leap_seconds` | |
@@ -123,7 +123,7 @@ dl.product("sp3", "2010-04-10", ac="IGS")    # legacy name: igs15786.sp3.Z
 
 **SPP** — epoch-wise weighted least squares on pseudoranges, broadcast or
 precise orbits; ionosphere-free, Klobuchar or a global ionosphere map (IONEX)
-on one frequency; Saastamoinen troposphere, one clock per constellation,
+on one frequency; group delays of every signal, also of GPS L5 and BeiDou B1C, B2a, B2b (RINEX 4); Saastamoinen troposphere, one clock per constellation,
 outlier rejection, PDOP limit. **Velocity** of the receiver at every epoch from
 the Doppler observations (`--velocity`).
 
@@ -286,7 +286,8 @@ Methods, accuracy and limits: [docs/timeseries.md](docs/timeseries.md).
   UTM, 3-degree zones and any other Transverse Mercator zone, with scale and meridian convergence; agrees with PROJ to 0.01 µm
 * `pygnsslab.geoid` (option `--geoid`) — heights above sea level with EGM2008, EGM96, EGM84 (downloaded) or
   a national geoid model from a file (`.gtx`, `.isg`, `.pgm`)
-* `sol.write("track.kml")`, `.gpx`, `.geojson` — solutions for Google Earth, GPS programs, QGIS and web maps
+* `sol.write("track.kml")`, `.gpx`, `.geojson` — solutions for Google Earth, GPS programs, QGIS and web maps;
+  `.snx` (SINEX) — static solutions and adjusted networks with their covariance matrix for combinations
 
 ### Open to your own models and methods (`pygnsslab.extensions`)
 
@@ -876,7 +877,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 404 tests, a few minutes, no network needed
+pytest                 # 425 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
@@ -889,7 +890,7 @@ there for their origin).
 src/pygnsslab/
   constants.py  gnss.py  gtime.py  coords.py   physical constants, signals, time scales, coordinates
   frames.py      ITRF and ETRF realisations, plate motion
-  io/            file readers (one module per format), Hatanaka, compression; KML, GPX, GeoJSON
+  io/            file readers (one module per format), Hatanaka, compression; KML, GPX, GeoJSON, SINEX
   download/      archive access and file-name resolution
   orbits/        broadcast and precise ephemerides, Sun and Moon
   models/        troposphere, ionosphere, tides, satellite and antenna models
