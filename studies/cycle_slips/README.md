@@ -54,3 +54,38 @@ slightly more, and were not worth their complexity.
 
 At 30 seconds looking ahead would only hide small slips: there it is not used, and all results stay the same.
 
+## Positions
+
+PPP with ambiguity resolution, KOUR, NKLG, PTVL, COCO, POTS and KIRU on 2023-10-15, 2024-04-15, 2025-03-15 (active
+Sun) and 2026-07-15 (calm). RMS against CODE at the epochs that both versions solve, east / north / up [mm]:
+
+| | before | now | farther off than 20 cm: before | now |
+|---|---:|---:|---:|---:|
+| static, 120 s | 1.4 / 2.7 / 4.6 | 1.3 / 2.7 / 4.5 | | |
+| static, 300 s | 1.8 / 2.8 / 5.3 | 1.4 / 2.7 / 4.6 | | |
+| as if moving, 120 s | 11.8 / 21.1 / 42.5 | 8.4 / 8.2 / 24.8 | 0.5 % | 0.0 % |
+| as if moving, 300 s | 23.5 / 31.9 / 64.0 | 13.9 / 38.0 / 50.4 | 1.4 % | 0.3 % |
+
+On the calm day nothing changes. At 300 seconds 38 epochs of 6907 have a position only now. Most of them are at KOUR on
+2025-03-15, in the first two hours, where the errors reach metres: a position exists, but it is bad, and it is marked
+as not fixed. The north component of the last row suffers from the same hours.
+
+**It is not better everywhere.** At NKLG on 2024-04-15 with one epoch every five minutes about half an hour in the evening is
+0.5 m off now and was 0.1 m off before; for the whole day 5.3 instead of 4.2 % of the epochs are farther off than 20 cm.
+
+**Do the missed slips harm?** With slips of one or two cycles added to every satellite about every two hours, on one or both
+frequencies (`--slips`):
+
+| | before | now | farther off than 20 cm: before | now |
+|---|---:|---:|---:|---:|
+| static, 120 s | 1.7 / 2.7 / 4.4 | 1.6 / 2.8 / 4.8 | | |
+| static, 300 s | 2.1 / 2.5 / 6.8 | 1.4 / 2.6 / 5.8 | | |
+| as if moving, 120 s | 21.4 / 27.6 / 65.4 | 11.8 / 11.0 / 29.6 | 0.9 % | 0.0 % |
+| as if moving, 300 s | 59.5 / 72.9 / 109.3 | 50.6 / 86.0 / 126.1 | 6.2 % | 1.8 % |
+
+The test of the residuals in the filter finds most of the slips that the detection misses, and more satellites make this
+test stronger. At 300 seconds the RMS of north and up is larger now because of few bad hours; the median of the position
+error falls from 38 to 28 mm and 91 instead of 78 % of the epochs are fixed.
+
+**Advice.** If you have the choice, process moving receivers with a short interval. For static positions one epoch every two
+minutes is enough.

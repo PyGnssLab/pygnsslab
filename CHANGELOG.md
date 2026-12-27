@@ -12,6 +12,8 @@ change between minor versions).
   ionosphere for slips and rejected good satellites. In data with more than 45 seconds between the epochs a jump of the
   geometry-free phase is now a slip only if it also disagrees with the next step (`SlipConfig.gf_look_ahead`; infinite:
   as before). Observations lost with one epoch every 2 and 5 minutes: 0.7 and 3.4 instead of 4.8 and 17 %.
+  Kinematic PPP at six stations on four days, one epoch every 2 minutes: 8 / 8 / 25 instead of 12 / 21 / 43 mm
+  (east / north / up); the RMS of static solutions changes by less than 1 mm.
   Slips of one cycle are missed more often (`studies/cycle_slips`). Data with shorter intervals give the same results as before.
 - **Uncertainties of velocities from time series** (`timeseries.fit_component`) were too small, because the model let
   the flicker noise begin with the first position. At 13 stations with one day per month over four years

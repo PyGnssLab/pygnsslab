@@ -85,7 +85,15 @@ e_k=(g_k-g_{k-1})-(g_{k+1}-g_k)\,\frac{t_k-t_{k-1}}{t_{k+1}-t_k} , \tag{14.7}
 
 and call the jump a slip only if $\lvert d_k\rvert$ *and* $\lvert e_k\rvert$ exceed the threshold. At the first step of an arc, where $d_k$ does not exist, the wide limit for $g_k-g_{k-1}$ takes its place. Example: the changes of $L_{GF}$ over five minutes are 0.05, 0.05, 0.25, 0.26, 0.26 m. In the third step $d=0.20$ m, but $e=-0.01$ m: the rate has changed. With 0.05, 0.05, 0.25, 0.05, 0.05 m both are 0.20 m: a slip. Everything in this test is about the past and *one* later epoch, so it cannot be used in real time.
 
-This has a price. A slip can now hide behind a change of the rate that happens at the same time, and slips of one cycle are missed more often. The test of the residuals in the positioning filter (section 14.8) has to find them.
+This has a price. A slip can now hide behind a change of the rate that happens at the same time, and slips of one cycle are missed more often. The test of the residuals in the positioning filter (section 14.8) has to find them. Is it worth it? Measured at eight stations on three days, two of them with an active Sun:
+
+| interval | observations lost, simple test | looking ahead | slips of one cycle on L1 found, simple test | looking ahead |
+|---:|---:|---:|---:|---:|
+| 30 s | 0.0 % | not used | 88 % | not used |
+| 120 s | 4.8 % | 0.7 % | 84 % | 73 % |
+| 300 s | 17.0 % | 3.4 % | 80 % | 52 % |
+
+The positions decide. Six stations on four other days, processed as if they moved with one epoch every two minutes, came to 12, 21 and 43 mm (east, north, up) with the simple test and to 8, 8 and 25 mm with the look ahead, even though more slips were missed. A satellite that is there helps to find the slips of the others.
 
 **The interval decides.** With one observation per second the ionosphere is no problem, and slips of one cycle stand out clearly. At 30 s the simple test works well, and looking ahead would only hide small slips. At several minutes small slips remain undetected with any test. If data have to be thinned out, detect the slips *before*.
 
