@@ -45,7 +45,7 @@ c\,(t_r-t_e) = \rho+T+\mu_jI+\delta_{\text{rel}} .
 $T$ is the delay in the troposphere, the electrically neutral lower atmosphere, and $\mu_jI$ that in the ionosphere, the ionised upper atmosphere. $I$ is defined on the first frequency; on the frequency $j$ it is larger by the factor $\mu_j = (f_1/f_j)^2$. $\delta_{\text{rel}}$ is a small relativistic delay (section 8.4).
 
 There is one more effect. The clock reading is not taken at the antenna. The signal runs through cables, filters and amplifiers in the satellite before it is sent, and again in the receiver before it is measured. These **code biases** $b^s_j$ and $b_{r,j}$ are different for each signal. Together with the noise and multipath $\varepsilon$ we obtain the
-**observation equation of the pseudorange**:
+**observation equation of the pseudorange** ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 19):
 
 ```math
 P_j = \rho+c\,(dt_r-dt^s)+T+\mu_jI+b_{r,j}+b^s_j+\varepsilon_{P,j} .
@@ -113,7 +113,7 @@ L_j = \lambda_j\phi_j = \rho+c\,(dt_r-dt^s)+T-\mu_jI+\lambda_jN_j+\lambda_j\omeg
 
 Put (8.5) and (8.9) side by side. This pair of equations is the most important formula of the whole book.
 
-A word on signs. In this convention, which is also that of observation files, the phase grows when the distance grows. The sign of $N$ is a matter of definition, as $N$ is any integer. Some older books define the phase with the opposite sign.
+A word on signs. In this convention, which is also that of observation files, the phase grows when the distance grows ([Romero, 2020][romero-2020], section 4.3). The sign of $N$ is a matter of definition, as $N$ is any integer. Some older books define the phase with the opposite sign.
 
 ## 8.3 The Doppler equation
 
@@ -131,7 +131,7 @@ The rate of the distance follows from $\rho^2 = (\mathbf r^s-\mathbf r_r)\cdot(\
 \tag{8.11}
 ```
 
-If the motion of the satellite is known, the unknowns are the velocity of the receiver and the drift of its clock, four unknowns as in the positioning with pseudoranges. The changes of the atmosphere are small, some mm/s. [Chapter 13](13-single-point-positioning.md) uses (8.10) to compute velocities.
+If the motion of the satellite is known, the unknowns are the velocity of the receiver and the drift of its clock, four unknowns as in the positioning with pseudoranges ([Kaplan and Hegarty, 2017][kaplan-hegarty-2017], section 2.6). The changes of the atmosphere are small, some mm/s. [Chapter 13](13-single-point-positioning.md) uses (8.10) to compute velocities.
 
 ## 8.4 All terms and their size
 
@@ -180,7 +180,7 @@ of satellite and receiver from the Earth's centre. It is more convenient to elim
 \frac{r^s+r_r+\rho}{r^s+r_r-\rho} = \frac{A+q^2/B}{B+q^2/A} = \frac{(AB+q^2)/B}{(AB+q^2)/A} = \frac AB .
 ```
 
-This gives the usual form of the **Shapiro delay**,
+This gives the usual form of the **Shapiro delay** ([Petit and Luzum, 2010][petit-luzum-2010], chapter 11),
 
 ```math
 \delta_{\text{rel}} = \frac{2GM}{c^2}\,\ln\frac{r^s+r_r+\rho}{r^s+r_r-\rho} .
@@ -195,7 +195,7 @@ The factor $2GM/c^2$ is 8.9 mm. For GPS the delay is 12.7 mm for a satellite at 
 
 Look at (8.5) again: the satellite clock and the satellite bias appear only in the combination $-c dt^s+b^s_j$. Nobody can separate them. If all satellite clocks were 1 ns ahead and all biases 30 cm larger, all observations would be the same. The same is true for the receiver.
 
-What *can* be measured are differences between signals. On the same frequency, distance, clocks and atmosphere cancel in the difference of two codes. On two frequencies, the ionosphere remains and must be known. These **differential code biases** are called DCB, or DSB (*differential signal bias*):
+What *can* be measured are differences between signals. On the same frequency, distance, clocks and atmosphere cancel in the difference of two codes. On two frequencies, the ionosphere remains and must be known. These **differential code biases** are called DCB, or DSB (*differential signal bias*; [Schaer, 2018][schaer-2018], section 6.3; [Villiger et al., 2019][villiger-2019]):
 
 ```math
 \text{DSB}^s_{12} = b^s_1-b^s_2 .
@@ -204,7 +204,7 @@ What *can* be measured are differences between signals. On the same frequency, d
 
 ### The clock belongs to a combination
 
-The analysis centres that compute satellite clocks use the ionosphere-free combination of two codes. We anticipate the next section: it is $P_{IF} = \alpha_1P_1+\alpha_2P_2$ with $\alpha_1+\alpha_2 = 1$. The bias in it is $b^s_{IF} = \alpha_1b^s_1+\alpha_2b^s_2$. It cannot be separated from the clock, so what is published as the satellite clock is in truth
+The analysis centres that compute satellite clocks use the ionosphere-free combination of two codes ([Kouba, 2015][kouba-2015], section 5.3.4). We anticipate the next section: it is $P_{IF} = \alpha_1P_1+\alpha_2P_2$ with $\alpha_1+\alpha_2 = 1$. The bias in it is $b^s_{IF} = \alpha_1b^s_1+\alpha_2b^s_2$. It cannot be separated from the clock, so what is published as the satellite clock is in truth
 
 ```math
 c\,dt^s_{IF} = c\,dt^s-b^s_{IF} .
@@ -231,7 +231,7 @@ With $1-\alpha_1 = \alpha_2$ and $1-\alpha_2=\alpha_1$,
 
 These are the **observable-specific biases** (OSB). They are not the true delays, but the delays relative to the clock. By construction $\alpha_1\text{OSB}_1+\alpha_2\text{OSB}_2 = 0$. Do you recognise the first line? It is the group delay (7.35) of the navigation message: $\text{OSB}_1 = c T_{GD}$.
 
-The rule for using them is simple (Schaer, 2018): **an OSB is subtracted from the observation of exactly this signal**,
+The rule for using them is simple ([Schaer, 2018][schaer-2018]): **an OSB is subtracted from the observation of exactly this signal**,
 
 ```math
 P_j^{\text{corrected}} = P_j-\text{OSB}^s_j .
@@ -241,9 +241,9 @@ P_j^{\text{corrected}} = P_j-\text{OSB}^s_j .
 After that all codes of the satellite refer to the same clock, and the user can combine them as he likes. This is the great advantage of the OSB over the older differences. With a file of differences one has to find a chain from the observed signal to the signals of the clock. For example, a receiver gives `C1C`, but the clocks refer to `C1W`:
 then `C1C` $-$ DSB(`C1C`,`C1W`) is a substitute for `C1W`.
 
-There is one more freedom. Adding a constant to the biases of *all* satellites and subtracting it from that of the receiver changes nothing. The analysis centres fix this by a condition, for example that the mean over all satellites of a constellation is zero.
+There is one more freedom. Adding a constant to the biases of *all* satellites and subtracting it from that of the receiver changes nothing. The analysis centres fix this by a condition, for example that the mean over all satellites of a constellation is zero ([Schaer, 1999][schaer-1999]).
 
-Let us verify (8.16) and the connection with $T_{GD}$ with real files. One comes from the analysis centre CODE, the other one from the satellites themselves:
+Let us verify (8.16) and the connection with $T_{GD}$ with real files. One comes from the analysis centre CODE ([Dach et al., 2026][dach-2026]), the other one from the satellites themselves:
 
 ```python
 import numpy as np
@@ -281,16 +281,16 @@ OSB C1W - c TGD:                            mean 1.60 m, scatter 0.34 m
 
 The condition holds within the rounding of the file. The group delays of the navigation message agree with the OSB up to a constant and a scatter of 0.3 m. The constant is the different convention for the mean. It goes into the receiver clock and does no harm.
 
-**Phase biases** can be treated in the same way. A phase OSB is subtracted from the phase observation of the signal, both in the same unit: files give the biases in nanoseconds (multiply by $c$), and the format also allows cycles for phases (multiply by $\lambda_j$). They make it possible to get integer ambiguities with a single receiver, see [chapter 19](19-ppp-ar.md).
+**Phase biases** can be treated in the same way. A phase OSB is subtracted from the phase observation of the signal, both in the same unit: files give the biases in nanoseconds (multiply by $c$), and the format also allows cycles for phases (multiply by $\lambda_j$). They make it possible to get integer ambiguities with a single receiver ([Schaer et al., 2021][schaer-2021]), see [chapter 19](19-ppp-ar.md).
 
-**When the file lacks the observed signal.** A receiver may track `C1X`, while the file has a bias for `C1C` only. May we use it? If both are components of the *same* signal (data, pilot or both together), their biases are nearly the same, and the substitution is acceptable. If they are different signals, such as C/A and P(Y) of GPS, it is not: the difference reaches a metre between satellites. For phases, all signals of one band are aligned to each other
+**When the file lacks the observed signal.** A receiver may track `C1X`, while the file has a bias for `C1C` only. May we use it? If both are components of the *same* signal (data, pilot or both together), their biases are nearly the same, and the substitution is acceptable. If they are different signals, such as C/A and P(Y) of GPS, it is not: the difference reaches a metre between satellites ([Kouba, 2015][kouba-2015], section 5.3.4). For phases, all signals of one band are aligned to each other ([Romero, 2020][romero-2020], section 5.2.12)
 (section 6.10), so the bias of any of them can be used.
 
 ## 8.6 Linear combinations
 
 ### The general theory
 
-We take several observations of the same satellite at the same epoch, multiply each by a number and add them up. What does the result look like? Let $L_c = \sum_ja_jL_j$. Inserting (8.9) term by term gives four characteristic numbers:
+We take several observations of the same satellite at the same epoch, multiply each by a number and add them up ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 20). What does the result look like? Let $L_c = \sum_ja_jL_j$. Inserting (8.9) term by term gives four characteristic numbers:
 
 ```math
 \begin{aligned}
@@ -357,9 +357,9 @@ L_{GF} &= L_1-L_2 = (\mu_2-1)I+\lambda_1N_1-\lambda_2N_2+(\lambda_1-\lambda_2)\o
 ```
 
 Everything that is equal on both frequencies has disappeared: distance, clocks, troposphere, and also the motion of the receiver. What remains is the ionosphere and constants. The code gives the ionospheric delay $I = P_{GF}/(\mu_2-1)$ with much noise, but absolutely (after the correction of the biases). The phase gives its change very precisely. This is how one
-measures the electron content of the ionosphere (chapters 10 and [23](23-atmosphere-sounding.md)). A cycle slip changes $L_{GF}$ abruptly by centimetres to decimetres, while the ionosphere changes slowly. So the combination is also used to find slips ([chapter 14](14-data-quality.md)).
+measures the electron content of the ionosphere (chapters 10 and [23](23-atmosphere-sounding.md)). A cycle slip changes $L_{GF}$ abruptly by centimetres to decimetres, while the ionosphere changes slowly. So the combination is also used to find slips ([Blewitt, 1990][blewitt-1990]; [chapter 14](14-data-quality.md)).
 
-*Levelling* joins both advantages: shift the phase curve by the mean difference to the code,
+*Levelling* joins both advantages: shift the phase curve by the mean difference to the code ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 39),
 
 ```math
 I(t) = \frac{1}{\mu_2-1}\Big[L_{GF}(t)+\big\langle P_{GF}-L_{GF}\big\rangle\Big] ,
@@ -385,7 +385,7 @@ The factors (8.21) of the ionosphere are $+f_1/f_2$ for the wide lane and $-f_1/
 
 ### Melbourne-Wübbena combination
 
-Take the wide lane of the *phases* minus the narrow lane of the *codes* (Melbourne, 1985; Wübbena, 1985):
+Take the wide lane of the *phases* minus the narrow lane of the *codes* ([Melbourne, 1985][melbourne-1985]; [Wübbena, 1985][wubbena-1985]):
 
 ```math
 L_{MW} = \frac{f_1L_1-f_2L_2}{f_1-f_2}-\frac{f_1P_1+f_2P_2}{f_1+f_2} .
@@ -418,11 +418,11 @@ MP_j = P_j-L_1-\frac{\mu_j+1}{\mu_2-1}\,(L_1-L_2) = \text{constant}+\varepsilon_
 \tag{8.29}
 ```
 
-To verify: $P_j-L_1$ contains $\mu_jI+I$. After subtracting the mean of an arc, $MP_j$ is the error of the code, epoch by epoch. It is the standard tool to judge the quality of a receiver and its surroundings.
+To verify: $P_j-L_1$ contains $\mu_jI+I$. After subtracting the mean of an arc, $MP_j$ is the error of the code, epoch by epoch. It is the standard tool to judge the quality of a receiver and its surroundings ([Estey and Meertens, 1999][estey-meertens-1999]).
 
 ### GRAPHIC
 
-With a single frequency one can still get rid of the ionosphere, because code and phase have opposite signs. The mean of both (Yunck, 1993),
+With a single frequency one can still get rid of the ionosphere, because code and phase have opposite signs. The mean of both ([Yunck, 1993][yunck-1993]),
 
 ```math
 G = \frac{P_1+L_1}{2} = \rho+c\,(dt_r-dt^s)+T+\frac{\lambda_1N_1}{2}+\dots ,
@@ -508,7 +508,7 @@ B = \underbrace{\frac{c}{f_1+f_2}}_{\lambda_{NL}}N_1+\underbrace{\frac{c\,f_2}{f
 \tag{8.32}
 ```
 
-This small formula is the basis of ambiguity resolution in precise point positioning. The wide-lane integer comes from the Melbourne-Wübbena combination, for which a precision of some decimetres is enough. When it is known, the rest of $B$ is an integer multiple of the **narrow-lane wavelength**, 10.7 cm. It is much larger than the noise of the phase, so $N_1$ can
+This small formula is the basis of ambiguity resolution in precise point positioning ([Ge et al., 2008][ge-2008]). The wide-lane integer comes from the Melbourne-Wübbena combination, for which a precision of some decimetres is enough. When it is known, the rest of $B$ is an integer multiple of the **narrow-lane wavelength**, 10.7 cm. It is much larger than the noise of the phase, so $N_1$ can
 be found. Chapter 19 explains the details, above all what happens with the biases.
 
 ```python
@@ -663,7 +663,7 @@ In practice the position is unknown, and we turn the procedure around: we look f
 
 ## 8.9 Differences
 
-Instead of modelling a term, we can let it cancel. This is the idea of relative positioning. Two receivers $a$ and $b$ observe the same satellites at the same time.
+Instead of modelling a term, we can let it cancel. This is the idea of relative positioning ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 26). Two receivers $a$ and $b$ observe the same satellites at the same time.
 
 ![Single and double differences between two receivers and two satellites](figures/ch08-differences.svg)
 
@@ -833,9 +833,9 @@ A_j = \lambda_jN_j+\beta_j-(\alpha_1b_1+\alpha_2b_2)+\mu_j\,\frac{b_2-b_1}{\mu_2
 ```
 
 This is what a program estimates as *ambiguity*: the integer times the wavelength, **plus the phase bias, plus combinations of the code biases**. It is a real number, not a multiple of the wavelength. Now we understand why ambiguities of a single receiver are not integers at first, and what is needed to change this: the biases of the satellites must be known (from bias files that are consistent
-with the clocks), and the biases of the receiver must cancel (by a difference between two satellites). The mathematical theory behind the choice of estimable parameters is called S-system theory; Odijk et al. (2016) apply it to all variants of these equations.
+with the clocks), and the biases of the receiver must cancel (by a difference between two satellites). The mathematical theory behind the choice of estimable parameters is called S-system theory; [Odijk et al. (2016)][odijk-2016] apply it to all variants of these equations.
 
-The signals of another constellation take other ways through the receiver and have another combination of biases in (8.39). This is why a second constellation needs a clock of its own or, equivalently, an **inter-system bias**.
+The signals of another constellation take other ways through the receiver and have another combination of biases in (8.39). This is why a second constellation needs a clock of its own or, equivalently, an **inter-system bias** ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 21).
 
 The rank can be computed:
 
@@ -932,11 +932,31 @@ Simplification: without an OSB file or a DSB, the engines use the codes without 
 
 ## Further reading
 
-* Teunissen and Montenbruck (2017): the handbook derives the observation equations and combinations in full generality.
-* Melbourne (1985), Wübbena (1985): the origin of the combination that is named after them.
-* Schaer (2018): the SINEX_BIAS format, with the definitions of OSB and DSB.
-* Schaer et al. (2021): code and phase biases in the products of CODE.
-* Odijk et al. (2016): estimability of parameters, with tables of the estimable combinations.
-* Schaffrin and Bock (1988): a unified treatment of undifferenced and differenced phases.
-* Yunck (1993): combinations for one and two frequencies, among them the mean of code and phase.
-* Kouba and Héroux (2001): observation equations and corrections of precise point positioning.
+* [Teunissen and Montenbruck (2017)][teunissen-montenbruck-2017]: the handbook derives the observation equations and combinations in full generality.
+* [Melbourne (1985)][melbourne-1985], [Wübbena (1985)][wubbena-1985]: the origin of the combination that is named after them.
+* [Schaer (2018)][schaer-2018]: the SINEX_BIAS format, with the definitions of OSB and DSB.
+* [Schaer et al. (2021)][schaer-2021]: code and phase biases in the products of CODE.
+* [Odijk et al. (2016)][odijk-2016]: estimability of parameters, with tables of the estimable combinations.
+* [Schaffrin and Bock (1988)][schaffrin-bock-1988]: one scheme for the phases of two frequencies, with the correlations that differencing causes.
+* [Yunck (1993)][yunck-1993]: combinations for one and two frequencies, among them the mean of code and phase.
+* [Kouba and Héroux (2001)][kouba-heroux-2001]: observation equations and corrections of precise point positioning.
+
+[blewitt-1990]: appendix-e-bibliography.md#blewitt-1990
+[dach-2026]: appendix-e-bibliography.md#dach-2026
+[estey-meertens-1999]: appendix-e-bibliography.md#estey-meertens-1999
+[ge-2008]: appendix-e-bibliography.md#ge-2008
+[kaplan-hegarty-2017]: appendix-e-bibliography.md#kaplan-hegarty-2017
+[kouba-2015]: appendix-e-bibliography.md#kouba-2015
+[kouba-heroux-2001]: appendix-e-bibliography.md#kouba-heroux-2001
+[melbourne-1985]: appendix-e-bibliography.md#melbourne-1985
+[odijk-2016]: appendix-e-bibliography.md#odijk-2016
+[petit-luzum-2010]: appendix-e-bibliography.md#petit-luzum-2010
+[romero-2020]: appendix-e-bibliography.md#romero-2020
+[schaer-1999]: appendix-e-bibliography.md#schaer-1999
+[schaer-2018]: appendix-e-bibliography.md#schaer-2018
+[schaer-2021]: appendix-e-bibliography.md#schaer-2021
+[schaffrin-bock-1988]: appendix-e-bibliography.md#schaffrin-bock-1988
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
+[villiger-2019]: appendix-e-bibliography.md#villiger-2019
+[wubbena-1985]: appendix-e-bibliography.md#wubbena-1985
+[yunck-1993]: appendix-e-bibliography.md#yunck-1993

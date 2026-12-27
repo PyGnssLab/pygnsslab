@@ -5,7 +5,7 @@ that jumps, and with observations that contradict the others? This chapter build
 
 ## 14.1 What a cycle slip is
 
-A receiver reproduces the carrier of every satellite in a control loop and counts how many cycles have gone by since the start of the tracking. The phase observation is this count plus the fraction of the current cycle:
+A receiver reproduces the carrier of every satellite in a control loop and counts how many cycles have gone by since the start of the tracking ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 14). The phase observation is this count plus the fraction of the current cycle:
 
 ```math
 \phi(t)=\text{fraction}(t)+\text{count}(t)+\text{unknown start value}. \tag{14.1}
@@ -25,13 +25,13 @@ good data, but a wrong repair is worse than a new unknown.
 
 The costs of the two possible mistakes are different. A slip that is overlooked puts a wrong value into the filter: a shift of the position by centimetres to metres that does not go away. A false alarm costs a new ambiguity, that is time until this ambiguity is known again. If many satellites get false alarms at the same time, the convergence starts from zero. So we want a sensitive test, but not an over-sensitive one.
 
-**What the receiver tells.** Many receivers notice that they have lost the carrier and mark the epoch. In RINEX files bit 0 of the *loss-of-lock indicator* means that a slip is possible (Romero, 2020). This flag is useful, but receivers differ in how careful they are. It does not replace a test.
+**What the receiver tells.** Many receivers notice that they have lost the carrier and mark the epoch. In RINEX files bit 0 of the *loss-of-lock indicator* means that a slip is possible ([Romero, 2020][romero-2020]). This flag is useful, but receivers differ in how careful they are. It does not replace a test.
 
 ## 14.2 Why one cannot see a slip in the phase itself
 
 The distance to a satellite changes by up to 800 m per second, and the receiver clock adds its own drift. Within 30 seconds the phase changes by up to a hundred thousand cycles. A step of one cycle is hidden completely. We need a quantity in which the distance does not appear. There are three ways to get it:
 
-1. **Combine two frequencies.** Everything that is the same on both frequencies (distance, clocks, troposphere) cancels in the difference. This is the subject of sections 14.3 to 14.5.
+1. **Combine two frequencies.** Everything that is the same on both frequencies (distance, clocks, troposphere) cancels in the difference ([Blewitt, 1990][blewitt-1990]). This is the subject of sections 14.3 to 14.5.
 2. **Combine code and phase.** The code does not know slips. Its noise of decimetres limits the test to large ones.
 3. **Compare satellites.** The clock is common to all, and the position enters in a known way. What does not fit into this pattern is a slip (section 14.6).
 
@@ -111,7 +111,7 @@ The last row is the blind spot of section 14.5: with 4 and 3 cycles the geometry
 
 ## 14.4 The Melbourne-Wübbena combination
 
-The second combination goes back to Melbourne (1985) and Wübbena (1985) and is derived in chapter 8, (8.26). We use it in cycles of the wide lane:
+The second combination goes back to [Melbourne (1985)][melbourne-1985] and [Wübbena (1985)][wubbena-1985] and is derived in chapter 8, (8.26). We use it in cycles of the wide lane:
 
 ```math
 b_{MW}=\frac{1}{\lambda_{WL}}\left(\frac{f_1L_1-f_2L_2}{f_1-f_2}-\frac{f_1P_1+f_2P_2}{f_1+f_2}\right),\qquad \lambda_{WL}=\frac{c}{f_1-f_2} . \tag{14.8}
@@ -135,7 +135,7 @@ A code with $\sigma_P=0.3$ m gives 0.25 cycles; at low elevation, with 1 m, it i
 \bar b_n=\bar b_{n-1}+\frac{b_n-\bar b_{n-1}}{n},\qquad s_n^2=s_{n-1}^2+\frac{(b_n-\bar b_{n-1})^2-s_{n-1}^2}{n} . \tag{14.11}
 ```
 
-A new value belongs to the arc if $\lvert b_n-\bar b_{n-1}\rvert\le\max(4 s_{n-1},\ 1.8)$. The lower limit prevents that arcs with very quiet code are cut by a slow error of the code. The idea to follow the wide lane with a running mean and to test every new value against its own scatter goes back to Blewitt (1990).
+A new value belongs to the arc if $\lvert b_n-\bar b_{n-1}\rvert\le\max(4 s_{n-1},\ 1.8)$. The lower limit prevents that arcs with very quiet code are cut by a slow error of the code. The idea to follow the wide lane with a running mean and to test every new value against its own scatter goes back to [Blewitt (1990)][blewitt-1990].
 
 The two combinations complement each other. The geometry-free one sees single cycles but is disturbed by the ionosphere. Melbourne-Wübbena does not care about ionosphere and interval, but it sees only differences of two and more cycles between the frequencies.
 
@@ -298,11 +298,11 @@ Written with one matrix, $\mathbf r'=\mathbf M'\mathbf y$ with
 \mathbf M'=\mathbf M-\mathbf M_{:,S}\,\mathbf M_{SS}^{-1}\,\mathbf M_{S,:} . \tag{14.17}
 ```
 
-Multiplying out with $\mathbf M\mathbf M=\mathbf M$ shows that $\mathbf M'\mathbf M'=\mathbf M'$. So $\mathbf M'$ is a projection as well, and in units of the variance of one observation it is the covariance matrix of $\mathbf r'$. As in section 4.14 the residual of a remaining satellite is divided by $\sqrt{M'_{ii}}$ before it is compared with its threshold. We call $r'_i/\sqrt{M'_{ii}}$ its *misfit*. With these formulas any group can be tried without a new adjustment: only a small matrix is inverted.
+Multiplying out with $\mathbf M\mathbf M=\mathbf M$ shows that $\mathbf M'\mathbf M'=\mathbf M'$. So $\mathbf M'$ is a projection as well, and in units of the variance of one observation it is the covariance matrix of $\mathbf r'$. As in section 4.14 the residual of a remaining satellite is divided by $\sqrt{M'_{ii}}$ before it is compared with its threshold ([Baarda, 1968][baarda-1968]). We call $r'_i/\sqrt{M'_{ii}}$ its *misfit*. With these formulas any group can be tried without a new adjustment: only a small matrix is inverted.
 
 ## 14.7 A lesson about outlier tests
 
-Which group is the right one? The obvious way is the procedure of section 4.14: take out the satellite with the largest misfit, adjust again, and so on until all remaining ones agree. It works well in networks with many observations. Here it can fail badly, and the example shows two different reasons.
+Which group is the right one? The obvious way is the procedure of section 4.14: take out the satellite with the largest misfit, adjust again, and so on until all remaining ones agree ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 24). It works well in networks with many observations. Here it can fail badly, and the example shows two different reasons.
 
 Nine satellites are observed, the receiver moves. Satellite 5 slips by 100 cycles (19 m). Its data have been restless before, therefore its adaptive threshold is 0.8 m, while the others have 8.5 cm.
 
@@ -431,7 +431,7 @@ same position at both epochs     : 0 of 9 satellites declared as slipped
 each epoch with its own position : 9 of 9 satellites declared as slipped
 ```
 
-**What the test cannot see.** With thresholds of 7 to 8.5 cm a slip of one cycle (19 cm) is visible if the satellite is controlled well. Half cycles, which some receivers produce for a while after the start of tracking, are at the limit. And if the ionosphere changes differently for different satellites by more than some centimetres between two epochs, the threshold has to follow, as in (14.6), and single cycles go unnoticed.
+**What the test cannot see.** With thresholds of 7 to 8.5 cm a slip of one cycle (19 cm) is visible if the satellite is controlled well. Half cycles, which some receivers produce for a while after the start of tracking ([Romero, 2020][romero-2020]), are at the limit. And if the ionosphere changes differently for different satellites by more than some centimetres between two epochs, the threshold has to follow, as in (14.6), and single cycles go unnoticed.
 
 ## 14.8 Outliers in the filter
 
@@ -459,7 +459,7 @@ kept the old ambiguity, the next epoch would be rejected for the same reason, an
 
 ## 14.9 When the receiver clock jumps
 
-The oscillator of an ordinary receiver drifts by some 0.1 to 1 microsecond per second. After an hour its clock would be wrong by a millisecond. Some receivers steer the clock continuously. Others let it run and correct it by exactly one millisecond whenever the error becomes too large. In the time of one millisecond light travels
+The oscillator of an ordinary receiver drifts by some 0.1 to 1 microsecond per second. After an hour its clock would be wrong by a millisecond. Some receivers steer the clock continuously. Others let it run and correct it by exactly one millisecond whenever the error becomes too large ([Guo and Zhang, 2014][guo-zhang-2014]). In the time of one millisecond light travels
 
 ```math
 c\cdot10^{-3}\ \mathrm s=299\,792.458\ \mathrm m . \tag{14.18}
@@ -514,7 +514,7 @@ The slip of satellite 3 is not touched by this procedure and remains for the tes
 
 ## 14.10 Numbers that describe a data set
 
-Before one processes data, it is worth to look at some numbers.
+Before one processes data, it is worth to look at some numbers ([Estey and Meertens, 1999][estey-meertens-1999]).
 
 **Completeness.** The number of epochs in the file divided by the number expected from the time span and the interval.
 
@@ -543,7 +543,7 @@ For the second code, whose ionospheric delay is $\mu_2I$, the same calculation w
 MP_2=P_2-\mu_2k\,L_1+(\mu_2k-1)\,L_2=M_2+\text{constant}. \tag{14.20}
 ```
 
-For GPS L1/L2 $k=3.09$, so $MP_1=P_1-4.09 L_1+3.09 L_2$. The constant contains the ambiguities and biases. It changes at every slip. Therefore the mean of every arc is subtracted, and the RMS of the rest is the quality number (Estey and Meertens, 1999). The noise of the phases enters with the factor $\sqrt{4.09^2+3.09^2}=5.1$, about 1 to 2 cm, small compared with the code.
+For GPS L1/L2 $k=3.09$, so $MP_1=P_1-4.09 L_1+3.09 L_2$. The constant contains the ambiguities and biases. It changes at every slip. Therefore the mean of every arc is subtracted, and the RMS of the rest is the quality number ([Estey and Meertens, 1999][estey-meertens-1999]). The noise of the phases enters with the factor $\sqrt{4.09^2+3.09^2}=5.1$, about 1 to 2 cm, small compared with the code.
 
 Because the mean is subtracted, a constant part of the code error is lost. $MP$ shows how much the error *varies* within an arc. Short arcs give values that are too good.
 
@@ -676,8 +676,17 @@ the position has to be assigned to the true time of reception, $t_r-dt_r$.
 
 ## Further reading
 
-* Blewitt (1990), an automatic editing algorithm with the two combinations.
-* Melbourne (1985) and Wübbena (1985), the origin of the wide-lane combination of code and phase.
-* Estey and Meertens (1999), quality numbers of GPS data and the multipath combinations.
-* Baarda (1968), limits of the detection of errors.
-* Romero (2020), the RINEX format with the loss-of-lock indicator.
+* [Blewitt (1990)][blewitt-1990], an automatic editing algorithm with the two combinations.
+* [Melbourne (1985)][melbourne-1985] and [Wübbena (1985)][wubbena-1985], the origin of the wide-lane combination of code and phase.
+* [Estey and Meertens (1999)][estey-meertens-1999], quality numbers of GPS data and the multipath combinations.
+* [Baarda (1968)][baarda-1968], limits of the detection of errors.
+* [Romero (2020)][romero-2020], the RINEX format with the loss-of-lock indicator.
+
+[baarda-1968]: appendix-e-bibliography.md#baarda-1968
+[blewitt-1990]: appendix-e-bibliography.md#blewitt-1990
+[estey-meertens-1999]: appendix-e-bibliography.md#estey-meertens-1999
+[guo-zhang-2014]: appendix-e-bibliography.md#guo-zhang-2014
+[melbourne-1985]: appendix-e-bibliography.md#melbourne-1985
+[romero-2020]: appendix-e-bibliography.md#romero-2020
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
+[wubbena-1985]: appendix-e-bibliography.md#wubbena-1985

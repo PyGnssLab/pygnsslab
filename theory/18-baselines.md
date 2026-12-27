@@ -21,7 +21,7 @@ L^s_{r,j}&=\rho^s_r+c\,dt_r-c\,dt^s+T^s_r-\mu_jI^s_r+\lambda_jN^s_{r,j}+\beta_{r
 \end{aligned} \tag{18.1}
 ```
 
-We subtract the equations of the base from those of the rover and write $\Delta$ for "rover minus base". This is the **single difference**
+We subtract the equations of the base from those of the rover and write $\Delta$ for "rover minus base" ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 21). This is the **single difference**
 between receivers:
 
 ```math
@@ -49,7 +49,7 @@ reference satellite. This is the **double difference** $\nabla\Delta$:
 ```
 
 The phase equation contains only the geometry, what is left of the atmosphere, and **an integer number of wavelengths**. All biases that
-made the ambiguities fractional are gone. This is the reason why baselines were the first application with integer ambiguities, and why they
+made the ambiguities fractional are gone. This is the reason why baselines were the first application with integer ambiguities (an early example: [Counselman and Gourevitch, 1981][counselman-gourevitch-1981]), and why they
 are still the simplest one.
 
 The noise does not cancel. On the contrary, the variances add: a double difference consists of four observations and has twice the standard
@@ -96,7 +96,7 @@ The numerator is the part of the baseline that is perpendicular to the line of s
 angle under which the baseline is seen from the satellite. (Not to scale: in reality the angle is a twentieth of a degree for 20 km.)*
 
 The rule to remember: **the relative error of the baseline is about as large as the relative error of the satellite's distance**,
-$\delta b/b\approx\lVert\mathbf e\rVert/\rho$. A broadcast orbit is wrong by about 2 m. With $\rho=21000$ km this is $10^{-7}$: 0.1 mm per
+$\delta b/b\approx\lVert\mathbf e\rVert/\rho$. A broadcast orbit is wrong by about 2 m ([Johnston et al., 2017][johnston-2017]). With $\rho=21000$ km this is $10^{-7}$: 0.1 mm per
 kilometre, 2 mm for 20 km, 1 cm for 100 km. Since the errors of the satellites differ, they partly average out. Broadcast orbits are
 sufficient for some tens of kilometres. For longer baselines precise orbits with errors of centimetres are used, and then the orbits are of
 no concern even over 1000 km.
@@ -189,7 +189,7 @@ the approximate position of a single point solution is good enough for the *vect
 
 **Ionosphere.** Over a few kilometres the two signals pass through nearly the same electrons. Two effects are left. The first is irregular:
 waves, clouds and gradients of the electron content. In quiet times it is some 1 to 2 mm per km, in active times much more
-([chapter 10](10-ionosphere.md)). The second is systematic, and present even if the ionosphere is perfectly uniform. The rover sees the
+([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 26; [chapter 10](10-ionosphere.md)). The second is systematic, and present even if the ionosphere is perfectly uniform. The rover sees the
 satellite at a slightly different zenith angle than the base. If it is nearer to the point below the satellite, its signal takes a steeper
 and shorter path through the layer.
 
@@ -527,8 +527,8 @@ Over 100 m we can forget the ionosphere. Over 500 km we must eliminate it. What 
 it, the errors of some centimetres spoil the integers. If we eliminate it with the ionosphere-free combination, we throw away the knowledge
 that the difference between the two stations is *small*, and pay with three times the noise and a loss of the quick integers.
 
-The way out is to use exactly what we know. The difference $\Delta I$ is an unknown, and we add an observation for it (Schaffrin and Bock,
-1988):
+The way out is to use exactly what we know. The difference $\Delta I$ is an unknown, and we add an observation for it ([Schaffrin and Bock,
+1988][schaffrin-bock-1988]):
 
 ```math
 0=\Delta I^s+\varepsilon_I,\qquad \sigma_I=k\,b, \tag{18.11}
@@ -760,7 +760,7 @@ With $H=0.22$ m for the Moon this is $5\times10^{-8}$, with the Sun up to $7.5\t
 some 10 km the tides can be ignored; beyond, the correction has to be applied at both stations.
 
 **Phase wind-up** cancels between two receivers with parallel antennas. If the rover's antenna turns about its vertical axis, all its phases
-change by the same angle, and this goes into the clock. On long baselines the antennas are not parallel, because the Earth is curved. The
+change by the same angle, and this goes into the clock. On long baselines the antennas are not parallel, because the Earth is curved ([Wu et al., 1993][wu-1993]). The
 rest is small: the formulas of [chapter 11](11-antennas.md) give some tenths of a millimetre on L1 for 100 km and up to 3 mm for 1000 km, after
 the part that is common to all satellites has gone into the clock.
 
@@ -829,8 +829,8 @@ success rate        epochs:     1      4     16     64
 ```
 
 With eight satellites it takes some ten independent epochs, with sixteen a few. This is why one frequency needs a second constellation more
-than anything else. With two constellations, a simple receiver comes close to one with two frequencies and GPS alone (Odolinski and Teunissen,
-2017, for GPS and BeiDou).
+than anything else. With two constellations, a simple receiver comes close to one with two frequencies and GPS alone ([Odolinski and Teunissen,
+2017][odolinski-teunissen-2017], for GPS and BeiDou).
 
 **The ionosphere.** With two frequencies the constraint $\sigma_I=kb$ was a help that is not needed in the end: for long baselines the
 fixed solution becomes the ionosphere-free one (18.14). With one frequency nothing in the data separates the delay from the distance.
@@ -888,7 +888,7 @@ error in east of a baseline of 22 km was 35 instead of 13 mm, about 1.5 ppm of i
 
 Put two antennas on the roof of a car, one in front and one behind. The vector between them is a baseline like any other, only that the base
 moves as well. Its direction is the direction in which the car points. A compass needs the magnetic field, a course from
-successive positions needs motion. Two antennas need neither.
+successive positions needs motion. Two antennas need neither ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 27).
 
 **Where is the base?** We do not know it to better than some metres, from its code. Is this enough? Section 18.3 gave the answer: an
 error $\delta$ of the base changes the vector by about $\delta b/\rho$. With an error of 5 m, a vector of 10 m and a distance of 20 000 km to the
@@ -939,7 +939,8 @@ taken off. An error of 0.1 m/s then leaves 0.4 mm.
 
 **The distance is known.** One can measure the distance $\ell$ of the two antennas with a tape. This is a strong piece of information. Of all vectors
 that belong to integer candidates only those are possible that end on a sphere of radius $\ell$. The search for the integers gets
-an additional term (Teunissen, 2006 and 2010):
+an additional term. In the exact theory ([Teunissen, 2006][teunissen-2006]; [Teunissen, 2010][teunissen-2010]) it is the distance of the vector from this sphere, measured with the
+covariance matrix of the vector. We use a simpler form that compares the lengths only:
 
 ```math
 \min_{\mathbf z}\ (\hat{\mathbf a}-\mathbf z)^\top\mathbf Q_{\hat a}^{-1}(\hat{\mathbf a}-\mathbf z)+\frac{\big(|\check{\mathbf b}(\mathbf z)|-\ell\big)^2}{\sigma_\ell^2+\sigma_{\check b}^2}, \tag{18.25}
@@ -1037,7 +1038,7 @@ correction for this time the median difference would be 7 mm.
   ($2.98\sigma_L$).
 * With one frequency the integers need a second constellation, and "fixed" says nothing about the ionosphere: the error
   $kb$ stays in the position.
-* Two antennas on a vehicle give heading and pitch with an accuracy of 0.1 to 0.2 degrees per metre of distance. The position of the vehicle need
+* Two antennas on a vehicle give heading and pitch with an accuracy of 0.1 to 0.2 degrees at a distance of one metre, and in proportion better at longer ones. The position of the vehicle need
   not be known, but the time between the two measurements and the velocity must be. A known distance helps to find the integers.
 * The observations of both receivers are used with the satellite positions at their own times of emission. 4 ms correspond to up to 3 m. A
   time tag can be changed if code and phase are changed with it, $P'=P-c\delta$, $\phi'=\phi-f\delta$.
@@ -1095,10 +1096,22 @@ What would it be for antennas along the keel?
 
 ## Further reading
 
-* Schaffrin and Bock (1988): the weighted ionosphere, one scheme for all baseline lengths.
-* Odijk and Teunissen (2008): the strength of single-baseline models with several frequencies.
-* Teunissen (2006, 2010): integers with a known length, the theory of the compass with two antennas.
-* Odolinski and Teunissen (2017): baselines of low-cost receivers with one frequency and two constellations.
-* Teunissen (1995): integer estimation, illustrated with baselines.
-* Takasu and Yasuda (2009): an open-source program for the same task.
-* Teunissen and Montenbruck (2017): handbook with chapters on differential positioning.
+* [Schaffrin and Bock (1988)][schaffrin-bock-1988]: the weighted ionosphere, one scheme for all baseline lengths.
+* [Odijk and Teunissen (2008)][odijk-teunissen-2008]: the strength of single-baseline models with several frequencies.
+* [Teunissen (2006)][teunissen-2006], [Teunissen (2010)][teunissen-2010]: integers with a known length, the theory of the compass with two antennas.
+* [Odolinski and Teunissen (2017)][odolinski-teunissen-2017]: baselines of low-cost receivers with one frequency and two constellations.
+* [Teunissen (1995)][teunissen-1995]: integer estimation, illustrated with baselines.
+* [Takasu and Yasuda (2009)][takasu-yasuda-2009]: an open-source program for the same task.
+* [Teunissen and Montenbruck (2017)][teunissen-montenbruck-2017]: handbook with chapters on differential positioning.
+
+[counselman-gourevitch-1981]: appendix-e-bibliography.md#counselman-gourevitch-1981
+[johnston-2017]: appendix-e-bibliography.md#johnston-2017
+[odijk-teunissen-2008]: appendix-e-bibliography.md#odijk-teunissen-2008
+[odolinski-teunissen-2017]: appendix-e-bibliography.md#odolinski-teunissen-2017
+[schaffrin-bock-1988]: appendix-e-bibliography.md#schaffrin-bock-1988
+[takasu-yasuda-2009]: appendix-e-bibliography.md#takasu-yasuda-2009
+[teunissen-1995]: appendix-e-bibliography.md#teunissen-1995
+[teunissen-2006]: appendix-e-bibliography.md#teunissen-2006
+[teunissen-2010]: appendix-e-bibliography.md#teunissen-2010
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
+[wu-1993]: appendix-e-bibliography.md#wu-1993

@@ -13,7 +13,7 @@ Every clock has two parts: something that oscillates evenly, and something that 
 and the wheels count. In a wrist watch a quartz crystal vibrates 32 768 times per second and a small circuit
 counts. In an atomic clock the oscillation is that of the radiation which atoms absorb or emit when they change between two energy
 states. All caesium atoms are identical, so this frequency is the same everywhere; it cannot wear out or be adjusted wrongly. Therefore it defines
-the unit: **one second is the duration of 9 192 631 770 periods** of the radiation of a certain transition of the caesium-133 atom.
+the unit: **one second is the duration of 9 192 631 770 periods** of the radiation of a certain transition of the caesium-133 atom ([BIPM, 2019][bipm-2019]).
 
 A clock shows the number of oscillations it has counted, divided by the frequency that the oscillator is *supposed* to have, $f_0$. A
 real oscillator has the frequency $f = f_0(1 + a)$, where $a$ is a very small number, the **relative frequency error**. In the true
@@ -34,7 +34,7 @@ dt(t) = a_0 + \int_{t_0}^{t} a(t')\,dt' = a_0 + a_1\,(t-t_0) + a_2\,(t-t_0)^2 . 
 that of the whole book: $dt > 0$ means that **the clock is ahead**; it shows $t_{\text{clock}} = t_{\text{true}} + dt$.
 
 Equation (2.2) is exactly what a GPS satellite sends about its own clock: three numbers $a_0$, $a_1$, $a_2$ and the reference time $t_0$, which the interface specification
-calls clock data reference time (IS-GPS-200). On 9 April 2024 at 0 hours the satellite G01 sent $a_0 = 1.787501\times10^{-4}$ s,
+calls clock data reference time ([IS-GPS-200][is-gps-200]). On 9 April 2024 at 0 hours the satellite G01 sent $a_0 = 1.787501\times10^{-4}$ s,
 $a_1 = 2.387\times10^{-12}$ and $a_2 = 0$. Two hours later, at $t - t_0 = 7200$ s, its clock error was
 
 ```math
@@ -46,7 +46,7 @@ the two hours, 17.2 nanoseconds, is still 5.2 m.
 
 ### How good are clocks?
 
-The next table gives typical values of the relative frequency error, after calibration as far as this is usual, and what follows from them. They are orders of magnitude, individual clocks
+The next table gives typical values of the relative frequency error ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 5), after calibration as far as this is usual, and what follows from them. They are orders of magnitude, individual clocks
 differ a lot.
 
 | clock | relative frequency error | time error after one day | as a distance |
@@ -66,7 +66,7 @@ positioning uses satellite clock corrections that analysis centres have computed
 
 If the frequency error were constant, we could measure it once and correct it forever. What matters is how much it *changes*. This is
 described as follows. Divide the time into intervals of length $\tau$, and let $\bar a_k$ be the mean frequency error in the interval $k$. The **Allan deviation**
-compares neighbouring intervals:
+compares neighbouring intervals ([Allan, 1966][allan-1966]):
 
 ```math
 \sigma_a(\tau) = \sqrt{\tfrac12\,\overline{(\bar a_{k+1} - \bar a_k)^2}} , \tag{2.3}
@@ -104,7 +104,7 @@ be predicted for ever.
 
 ## 2.2 Time scales: atomic time, UTC and leap seconds
 
-A **time scale** is an agreement on two things: how long the second is and from which moment we count.
+A **time scale** is an agreement on two things: how long the second is and from which moment we count ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 2).
 
 **TAI**, the international atomic time, is the mean of several hundred atomic clocks in laboratories all over the
 world. Its second is that of the caesium atom, realised as well as technology allows. TAI knows nothing about
@@ -124,7 +124,7 @@ within 0.9 seconds of the Earth's rotation:
 When the difference threatens to become larger, a **leap second** is inserted at the end of June or December: after 23:59:59 comes 23:59:60, and
 only then 00:00:00. So the difference between TAI and UTC is always a whole number of seconds, and it grows in steps. It was 10 s on 1 January 1972, when the
 system began, and it has been 37 s since 1 January 2017. Leap seconds cannot be calculated in advance, because nobody can predict the rotation of the
-Earth for years; they are announced about half a year before. In 2022 the member states of the Metre Convention decided to
+Earth for years; they are announced about half a year before. In 2022 the member states of the Metre Convention ([CGPM, 2022][cgpm-2022]) decided to
 allow a larger difference than 0.9 s from 2035 at the latest, so leap seconds will become rare or disappear.
 
 ![Steps of UTC with respect to the atomic time since 1972, and the constant differences of GPS and BeiDou time](figures/ch02-scales.svg)
@@ -132,7 +132,7 @@ allow a larger difference than 0.9 s from 2035 at the latest, so leap seconds wi
 *TAI minus the other time scales. UTC falls behind the atomic time by one second at every leap second. GPS time agreed with UTC in
 1980 and has kept its distance to TAI since; BeiDou time agreed with UTC in 2006.*
 
-**TT**, terrestrial time, is used for the positions of the Sun, the Moon and the planets. It has the same rate as TAI and an offset that exists for historical reasons:
+**TT**, terrestrial time, is used for the positions of the Sun, the Moon and the planets. It has the same rate as TAI and an offset that exists for historical reasons ([Petit and Luzum, 2010][petit-luzum-2010], chapter 10):
 
 ```math
 \text{TT} = \text{TAI} + 32.184\ \text{s} . \tag{2.5}
@@ -144,7 +144,7 @@ A navigation system must not have leap seconds. During a leap second the time of
 across it would be wrong by 300 000 km. The systems therefore use atomic time scales of their own, which run through. When such a system was started, its time was set to the UTC of that
 moment. After that UTC made its leap seconds, and the navigation time did not.
 
-**GPS time** (GPST) began on 6 January 1980 at 0 hours UTC. At that time TAI minus UTC was 19 s. GPS time has kept this distance to TAI:
+**GPS time** (GPST) began on 6 January 1980 at 0 hours UTC ([IS-GPS-200][is-gps-200]). At that time TAI minus UTC was 19 s. GPS time has kept this distance to TAI:
 
 ```math
 \text{GPST} = \text{TAI} - 19\ \text{s}, \qquad
@@ -153,15 +153,15 @@ moment. After that UTC made its leap seconds, and the navigation time did not.
 
 Since 2017 this is $37 - 19 = 18$ s. A GPS receiver that shows GPS time is 18 s ahead of the official time.
 
-**Galileo system time** was defined so that it agrees with GPS time in its seconds; its week count begins on 22 August 1999.
-**BeiDou time** (BDT) began on 1 January 2006 at 0 hours UTC, when TAI minus UTC was 33 s:
+**Galileo system time** was defined so that it agrees with GPS time in its seconds; its week count begins on 22 August 1999 ([Galileo OS SIS ICD][galileo-icd]).
+**BeiDou time** (BDT) began on 1 January 2006 at 0 hours UTC ([BeiDou ICD][beidou-icd]), when TAI minus UTC was 33 s:
 
 ```math
 \text{BDT} = \text{TAI} - 33\ \text{s} = \text{GPST} - 14\ \text{s} . \tag{2.7}
 ```
 
-**GLONASS time** is the exception. It follows the UTC of Russia, with leap seconds, plus three hours (the time of Moscow). In files in the RINEX format, the usual format of observation files ([chapter 6](06-signals.md)), GLONASS epochs are given in UTC, without the
-three hours. QZSS and NavIC use the seconds of GPS time.
+**GLONASS time** is the exception. It follows the UTC of Russia, with leap seconds, plus three hours (the time of Moscow; [GLONASS ICD][glonass-icd]). In files in the RINEX format, the usual format of observation files ([chapter 6](06-signals.md)), GLONASS epochs are given in UTC ([Gini and Hauschild, 2024][gini-hauschild-2024], section 4.1), without the
+three hours. QZSS and NavIC use the seconds of GPS time ([IS-QZSS-PNT][is-qzss-pnt]; [NavIC ICD][navic-icd]).
 
 Here is one and the same moment in all scales:
 
@@ -180,8 +180,8 @@ at the wrong time puts each satellite 70 km away from its true place, and the po
 ### Whole seconds are only half the story
 
 The relations above are exact as definitions of the whole seconds. In reality each system has its own clocks, and they are steered to agree. Differences of some nanoseconds up to some tens of
-nanoseconds remain between the systems, and 10 ns are 3 m. In addition each receiver delays the signals of the systems by different amounts in its electronics. Therefore a program that
-combines several systems estimates one receiver clock for each system, or one clock and a difference, the **inter-system bias**. This costs one more unknown per system and
+nanoseconds remain between the systems ([Gini and Hauschild, 2024][gini-hauschild-2024], section 4.1), and 10 ns are 3 m. In addition each receiver delays the signals of the systems by different amounts in its electronics. Therefore a program that
+combines several systems estimates one receiver clock for each system, or one clock and a difference, the **inter-system bias** ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 21). This costs one more unknown per system and
 is the reason why a second system with only one satellite in view brings nothing ([chapter 13](13-single-point-positioning.md)).
 
 ## 2.4 How to write down a moment
@@ -194,7 +194,7 @@ GPS counts time in weeks since 6 January 1980, which was a Sunday. A moment is g
 \text{seconds since 6 January 1980} = 604\,800\,w + s . \tag{2.8}
 ```
 
-The satellites repeat this notation in their messages. In the original message of GPS there were only 10 bits for the week number, that is 1024 values. After 1023 the count starts again with 0,
+The satellites repeat this notation in their messages. In the original message of GPS there were only 10 bits for the week number, that is 1024 values ([IS-GPS-200][is-gps-200]). After 1023 the count starts again with 0,
 which is called the **week rollover**. $1024$ weeks are 19.6 years. It happened on 22 August 1999 and on 7 April 2019, and the next one is on
 21 November 2038. Old receivers then show a date 19.6 years in the past. The cure is to know the approximate date from another source. If $w_{\text{a}}$ is an approximate week, for example from the
 date of a file, and $w_{10}$ the transmitted number, the full number is
@@ -204,11 +204,11 @@ w = w_{10} + 1024\cdot\mathrm{round}\!\left(\frac{w_{\text a} - w_{10}}{1024}\ri
 ```
 
 which is right as long as the approximate date is wrong by less than 9.8 years. The newer messages of GPS and those of Galileo and BeiDou have more bits: with 12 bits the
-count of Galileo lasts 78 years and with 13 bits that of BeiDou 157 years.
+count of Galileo lasts 78 years and with 13 bits that of BeiDou 157 years ([Galileo OS SIS ICD][galileo-icd]; [BeiDou ICD][beidou-icd]).
 
 ### Counting days: the Julian date
 
-Calendar dates are bad for calculations, because months and years have different lengths. Astronomers therefore number the days. The **Julian date** JD counts days since a
+Calendar dates are bad for calculations, because months and years have different lengths. Astronomers therefore number the days ([Montenbruck and Gill, 2000][montenbruck-gill-2000], appendix A). The **Julian date** JD counts days since a
 moment far in the past (noon on 1 January 4713 BC in the Julian calendar). The numbers are large, and the day begins at noon. For practical use there is the **modified Julian date**,
 
 ```math
@@ -319,7 +319,7 @@ The last line shows that the microsecond has disappeared completely.
 
 Look at the Sun at noon, and again at the next noon. Between the two the Earth has turned once with respect to the Sun: this is the **solar day** of 86 400 s. But in this
 day the Earth has also moved on along its path around the Sun, by about one degree. To bring the Sun back to the south, it had to turn one degree more than a full circle. With respect to the stars, a full rotation is
-therefore finished earlier. This is the **sidereal day**.
+therefore finished earlier. This is the **sidereal day** ([Montenbruck and Gill, 2000][montenbruck-gill-2000], chapter 5).
 
 ![The Earth at two positions of its path around the Sun; after one full rotation it must turn about one degree more until the Sun is in the south again](figures/ch02-sidereal.svg)
 
@@ -338,15 +338,15 @@ and the sidereal day has $86\thinspace 400/1.0027379 = 86\thinspace 164.1$ s, or
 \omega_E = \frac{2\pi}{86\,164.1\ \text{s}} = 7.2921\times10^{-5}\ \text{rad/s} . \tag{2.16}
 ```
 
-The value in the GPS specification is $7.2921151467\times10^{-5}$ rad/s (IS-GPS-200). It carries a point on the equator eastwards with $\omega_E\cdot 6\thinspace 378\thinspace 137\ \text{m} = 465$ m/s.
+The value in the GPS specification is $7.2921151467\times10^{-5}$ rad/s ([IS-GPS-200][is-gps-200]). It carries a point on the equator eastwards with $\omega_E\cdot 6\thinspace 378\thinspace 137\ \text{m} = 465$ m/s.
 
-You can see the sidereal day in GNSS data. A GPS satellite goes around the Earth twice in one sidereal day. Its track above the ground repeats after this time, so
-the same constellation stands over your antenna 3 min 56 s earlier every day. Errors that depend on the direction of the satellites, such as reflections from a nearby wall, repeat with the same rhythm.
+You can see the sidereal day in GNSS data. A GPS satellite goes around the Earth twice in one sidereal day. Its track above the ground repeats after nearly this time, so
+the same constellation stands over your antenna about four minutes earlier every day. (The real orbits repeat about nine seconds faster than the stars, and every satellite a little differently; [Choi et al., 2004][choi-2004].) Errors that depend on the direction of the satellites, such as reflections from a nearby wall, repeat with the same rhythm.
 
 ### Sidereal time
 
 To calculate where the Sun and the Moon are above the rotating Earth, we need the angle between the zero meridian and a fixed direction in space, the vernal
-equinox (the direction to the Sun at the beginning of spring). This angle is the **Greenwich mean sidereal time**, GMST. It is traditionally given as a time: 24 hours are a full circle. The definition of 1982 (Aoki et al., 1982)
+equinox (the direction to the Sun at the beginning of spring). This angle is the **Greenwich mean sidereal time**, GMST. It is traditionally given as a time: 24 hours are a full circle. The definition of 1982 ([Aoki et al., 1982][aoki-1982])
 starts with the value at 0 hours UT1 of the day,
 
 ```math
@@ -384,7 +384,7 @@ the tide, about 30 cm high, changes by a few hundredths of a millimetre.
 ## 2.6 Moving clocks run slow
 
 Clocks in satellites do not run at the same rate as clocks on the ground, even if they are perfect. This is not a technical
-weakness but a property of time, described by the theory of relativity. There are two effects with opposite signs. The first comes from the velocity.
+weakness but a property of time, described by the theory of relativity ([Ashby, 2003][ashby-2003]). There are two effects with opposite signs. The first comes from the velocity.
 
 ### A clock made of light
 
@@ -412,7 +412,7 @@ a_v = -\frac{v^2}{2c^2} . \tag{2.20}
 ### The number for a GPS satellite
 
 How fast is the satellite? On a circular orbit with the radius $r$, the acceleration towards the centre, $v^2/r$, is caused by gravity, $GM/r^2$, where $GM = 3.986\thinspace 004\thinspace 418\times10^{14}\ \text{m}^3/\text{s}^2$ is
-the gravitational constant times the mass of the Earth. So
+the gravitational constant times the mass of the Earth ([Petit and Luzum, 2010][petit-luzum-2010], chapter 1). So
 
 ```math
 v = \sqrt{\frac{GM}{r}} . \tag{2.21}
@@ -478,7 +478,7 @@ Without the last small term the sum is zero for $r = \tfrac32R$, at a height of 
 in a navigation satellite gains about 40.
 
 The Earth is not a sphere, and a clock at the pole is closer to the centre than one at the equator but does not rotate with the same speed. The two differences cancel. All clocks at sea level run at the same rate, because
-the surface of the sea is a surface on which gravity and rotation together have the same potential. With this potential, $W_0 = 62\thinspace 636\thinspace 856\ \text{m}^2/\text{s}^2$ (Petit and Luzum, 2010), formula (2.24) becomes
+the surface of the sea is a surface on which gravity and rotation together have the same potential. With this potential, $W_0 = 62\thinspace 636\thinspace 856\ \text{m}^2/\text{s}^2$ ([Petit and Luzum, 2010][petit-luzum-2010]), formula (2.24) becomes
 more precise:
 
 ```math
@@ -486,7 +486,7 @@ a = \frac{1}{c^2}\left(W_0 - \frac{3\,GM}{2r}\right) . \tag{2.25}
 ```
 
 For GPS the result is $4.465\times10^{-10}$. The engineers have solved the problem before launch. The clocks are built to run slow by this amount on the ground: instead of
-10.23 MHz they produce 10.229 999 995 43 MHz (IS-GPS-200). In orbit they appear to an observer on the ground to have exactly 10.23 MHz.
+10.23 MHz they produce 10.229 999 995 43 MHz ([IS-GPS-200][is-gps-200]). In orbit they appear to an observer on the ground to have exactly 10.23 MHz.
 
 ```python
 C, GM, W0 = 299792458.0, 3.986004418e14, 62636856.0
@@ -530,7 +530,7 @@ from the Earth the opposite is true. The clock error therefore swings back and f
 ```
 
 where $a_{\text{orb}}$ is the semi-major axis of the orbit, $e$ its eccentricity and $E_{\text k}$ the angle called eccentric anomaly; exercise 2.7 finds the amplitude in a simpler way. For GPS the
-factor before $e$ is 2.29 microseconds. With $e = 0.01$ the swing is $\pm23$ ns, that is $\pm6.9$ m. GPS satellites do not send this term, the receiver must calculate it. (Only the clock data of GLONASS contain it already.)
+factor before $e$ is 2.29 microseconds. With $e = 0.01$ the swing is $\pm23$ ns, that is $\pm6.9$ m. GPS satellites do not send this term, the receiver must calculate it ([IS-GPS-200][is-gps-200]). (Only the clock data of GLONASS contain it already.)
 
 There are two more effects of relativity, on the way of the signal instead of the clock: the rotation of the Earth while the signal travels (Sagnac effect, up to 40 m, [chapter 7](07-orbits.md)), and the delay of light in the gravity
 field (Shapiro effect, up to 2 cm, [chapter 8](08-observation-equations.md)).
@@ -588,7 +588,24 @@ Solutions are in [appendix D](appendix-d-solutions.md).
 
 ## Further reading
 
-* IS-GPS-200: the clock model of GPS, the week count and the frequency offset of the satellite clocks.
+* [IS-GPS-200][is-gps-200]: the clock model of GPS, the week count and the frequency offset of the satellite clocks.
 * Petit and Luzum (eds) (2010): the conventions of the International Earth Rotation and Reference Systems Service, with time scales, Earth rotation and relativity.
-* Aoki et al. (1982): the definition of the sidereal time formula.
+* [Aoki et al. (1982)][aoki-1982]: the definition of the sidereal time formula.
 * Teunissen and Montenbruck (eds) (2017): chapters on time, clocks and relativity in the handbook.
+
+[allan-1966]: appendix-e-bibliography.md#allan-1966
+[aoki-1982]: appendix-e-bibliography.md#aoki-1982
+[ashby-2003]: appendix-e-bibliography.md#ashby-2003
+[beidou-icd]: appendix-e-bibliography.md#beidou-icd
+[bipm-2019]: appendix-e-bibliography.md#bipm-2019
+[cgpm-2022]: appendix-e-bibliography.md#cgpm-2022
+[choi-2004]: appendix-e-bibliography.md#choi-2004
+[galileo-icd]: appendix-e-bibliography.md#galileo-icd
+[gini-hauschild-2024]: appendix-e-bibliography.md#gini-hauschild-2024
+[glonass-icd]: appendix-e-bibliography.md#glonass-icd
+[is-gps-200]: appendix-e-bibliography.md#is-gps-200
+[is-qzss-pnt]: appendix-e-bibliography.md#is-qzss-pnt
+[montenbruck-gill-2000]: appendix-e-bibliography.md#montenbruck-gill-2000
+[navic-icd]: appendix-e-bibliography.md#navic-icd
+[petit-luzum-2010]: appendix-e-bibliography.md#petit-luzum-2010
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017

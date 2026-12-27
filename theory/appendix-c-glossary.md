@@ -152,7 +152,7 @@ The number in brackets is the chapter that explains the term.
 * **hydrostatic equation** - relation dP = -density x gravity x dh between the pressure and the weight of the air (chapter 9)
 * **IGRF** - International Geomagnetic Reference Field, model of the magnetic field of the Earth with spherical harmonics up to degree 13 (chapter 10)
 * **IGS** - International GNSS Service, a federation of agencies that provides orbits, clocks and other products (chapter 7)
-* **IGS20** - realisation of ITRF2020 by selected GNSS stations; frame of the IGS products since 27 November 2022 (chapter 3)
+* **IGS20** - realisation of ITRF2020 by selected GNSS stations; frame of the IGS products since 27 November 2022, with the updates IGb20 and IGc20 (chapter 3)
 * **inclination** - angle between the orbital plane and the equator (chapter 7)
 * **independent baselines** - baselines that do not follow from each other; n-1 for n stations observing at the same time (chapter 22)
 * **inertial system** - coordinate system whose axes do not rotate with respect to the stars; in it the laws of motion have their simplest form (chapter 3)

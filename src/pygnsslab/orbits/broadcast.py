@@ -8,7 +8,7 @@ for SBAS.
 References
 ----------
 * IS-GPS-200, https://www.gps.gov/sites/default/files/2025-07/IS-GPS-200N.pdf
-* IS-GPS-705, https://www.gps.gov/technical/icwg/IS-GPS-705J.pdf
+* IS-GPS-705, https://www.gps.gov/sites/default/files/2025-07/IS-GPS-705J.pdf
 * Galileo OS SIS ICD, https://www.gsc-europa.eu/sites/default/files/sites/all/files/Galileo_OS_SIS_ICD_in_force.pdf
 * BeiDou ICD, http://en.beidou.gov.cn/SYSTEMS/ICD/
 * GLONASS ICD, https://www.unavco.org/help/glossary/docs/ICD_GLONASS_5.1_(2008)_en.pdf

@@ -42,7 +42,7 @@ A=\alpha_1\lambda_1N_1+\alpha_2\lambda_2N_2+\underbrace{(\beta_{r,IF}-b_{r,IF})}
 
 This $A$ is what the filter estimates, in metres. Two things stand between it and an integer. First, it is a mixture of two integers with
 awkward factors. Second, it contains $d_r$ and $d^s$, a bias of the receiver and one of the satellite. They come from filters, cables and
-amplifiers, and they are real numbers of any size.
+amplifiers, and they are real numbers of any size ([Ge et al., 2008][ge-2008]).
 
 **The receiver part** is the same for all satellites, as long as these are tracked with the same signals. The difference between two
 satellites, written $\nabla$, removes it. A single integer of one satellite can never be found, but differences can. This costs nothing but
@@ -70,7 +70,7 @@ index $WL$, is a known factor in metres, computed from the frequencies. All othe
 phase biases. If the wide lane $N_{WL}$ is known, the ionosphere-free ambiguity has only one unknown integer, $N_1$, with the **narrow-lane
 wavelength** $\lambda_{NL}$ of about 11 cm.
 
-And the wide lane can be found separately. The Melbourne-Wübbena combination (Melbourne, 1985; Wübbena, 1985) of
+And the wide lane can be found separately. The Melbourne-Wübbena combination ([Melbourne, 1985][melbourne-1985]; [Wübbena, 1985][wubbena-1985]) of
 [chapter 8](08-observation-equations.md) subtracts the narrow-lane code from the wide-lane phase. Geometry, clocks, troposphere and
 ionosphere cancel, and the wavelength is 86 cm:
 
@@ -123,7 +123,7 @@ BeiDou B1I, B3I           102.5             10.59         45.94                 
 ## 19.3 How a network finds the biases
 
 Many stations with known coordinates observe the same two satellites. Each station has its own integers, but the satellite biases are the
-same for all of them. So the *fractional parts* of (19.9) must agree at all stations. Ge et al. (2008) used this for PPP with daily
+same for all of them. So the *fractional parts* of (19.9) must agree at all stations. [Ge et al. (2008)][ge-2008] used this for PPP with daily
 observations. The fractional parts are averaged on a circle, because 0.98 and 0.02 are close neighbours. One takes the mean of $\cos2\pi x$
 and $\sin2\pi x$ and converts it back to an angle.
 
@@ -197,21 +197,21 @@ least-squares adjustment. Three properties of the result are important.
 
 How stable are they? The wide-lane biases of GPS satellites hardly change over days. The narrow-lane biases contain $\beta^s_{IF}-b^s_{IF}$
 and in addition everything that is wrong in the clocks. If the clocks of the network were computed with real-valued ambiguities, they drift
-by centimetres against the phase, and the narrow-lane biases have to be updated every quarter of an hour or so. If the network resolves its
-own ambiguities and computes the clocks with them, the drift disappears, and one value per day is enough.
+by centimetres against the phase, and the narrow-lane biases have to be updated every quarter of an hour or so ([Ge et al., 2008][ge-2008]). If the network resolves its
+own ambiguities and computes the clocks with them, the drift disappears, and one value per day is enough ([Schaer et al., 2021][schaer-2021]).
 
 ## 19.4 Four ways to deliver the same information
 
 The literature knows several products for PPP-AR. They look different, and they contain the same information.
 
-1. **Fractional cycle biases** (Ge et al., 2008). The clocks stay as they are. In addition two numbers per satellite are published, $w^s$
+1. **Fractional cycle biases** ([Ge et al., 2008][ge-2008]). The clocks stay as they are. In addition two numbers per satellite are published, $w^s$
    and $d^s$, reduced to fractions of a cycle.
-2. **Integer recovery clocks** (Laurichesse et al., 2009). The narrow-lane bias is moved into the clock: the published clock, in metres, is
+2. **Integer recovery clocks** ([Laurichesse et al., 2009][laurichesse-2009]). The narrow-lane bias is moved into the clock: the published clock, in metres, is
    that of (19.3) minus $d^s$. With it the ambiguities of (19.4) contain no satellite bias at all. The wide-lane bias is still published
    separately. The clock no longer fits the code perfectly, but the error of some centimetres is small compared with the noise of the code.
-3. **Decoupled clocks** (Collins et al., 2010). Code and phase get separate clocks, for the satellite and also for the receiver. The phase
+3. **Decoupled clocks** ([Collins et al., 2010][collins-2010]). Code and phase get separate clocks, for the satellite and also for the receiver. The phase
    clock contains the phase biases, the code clock the code biases.
-4. **Observable-specific biases**, OSB (Schaer et al., 2021; Geng et al., 2022b). For every signal of every satellite one correction is
+4. **Observable-specific biases**, OSB ([Schaer et al., 2021][schaer-2021]; [Geng et al., 2022b][geng-2022b]). For every signal of every satellite one correction is
    published, to be subtracted from the observation: `C1C`, `C2W`, `L1C`, `L2W` and so on. The user corrects each observation and need not
    know how the biases were found.
 
@@ -226,7 +226,7 @@ $b_1,b_2,\beta_1,\beta_2$. Two changes of these five numbers cannot be noticed b
 Five numbers minus two free directions are three: the clock of the ionosphere-free code, $w^s$ and $d^s$. These three are all that PPP-AR
 needs, and every one of the four products contains them. The conventions only decide where they are written. For OSBs one demands, for
 example, that the ionosphere-free combination of the code biases is zero (the clock belongs to the code) and that the difference of the code
-biases is the DCB of the satellite. With $w^s$ and $d^s$ these are four linear equations for four biases:
+biases is the DCB of the satellite ([Schaer, 2018][schaer-2018], section 6.3.3). With $w^s$ and $d^s$ these are four linear equations for four biases:
 
 ```math
 \begin{aligned}
@@ -268,7 +268,7 @@ The two sets of simulated OSBs are different, but both contain the same $w$ and 
 the code biases is zero for every satellite, as (19.10) demands: the clocks of this product belong to the codes `C1W` and `C2W`.
 
 One more remark on the third way. If code and phase have separate receiver clocks, the receiver bias $d_r$ is part of the phase clock, and
-one ambiguity must be fixed by definition to make the system solvable. This is the same as our reference satellite.
+one ambiguity must be fixed by definition to make the system solvable ([Collins et al., 2010][collins-2010]). This is the same as our reference satellite.
 
 ## 19.5 Step one: the wide lane
 
@@ -312,7 +312,7 @@ depend on the geometry; the ionosphere-free ambiguity does. It gets precise only
 ([chapter 15](15-precise-point-positioning.md)).
 
 But the ambiguities are highly correlated, because they share the uncertain position, clock and zenith delay. So the methods of
-[chapter 17](17-integer-ambiguities.md) are applied to the vector of all narrow lanes: decorrelation, search, ratio test, partial
+[chapter 17](17-integer-ambiguities.md) are applied to the vector of all narrow lanes: decorrelation, search ([Teunissen, 1995][teunissen-1995]), ratio test, partial
 resolution. The integers are found when the single standard deviations are still several tenths of a cycle.
 
 **What if a wide lane was wrong?** Suppose we took $N_{WL}+1$ instead of $N_{WL}$. Then the narrow lane changes by $-\beta_{WL}/\lambda_{NL}$, see the
@@ -397,7 +397,7 @@ end. Resolving the integers from these states fixes also the epochs in which the
 
 ## 19.9 The same with real data
 
-The repository contains three hours of GPS data of the station ZIMM and the products of CODE for that day. We run the PPP engine of
+The repository contains three hours of GPS data of the station ZIMM and the products of CODE for that day ([Dach et al., 2026][dach-2026]). We run the PPP engine of
 pygnsslab with ambiguity resolution and look at the ambiguities of all arcs longer than ten minutes, first with and then without the phase
 biases of the satellites.
 
@@ -469,14 +469,14 @@ between satellites and is larger than a centimetre or two. The most important so
   others, the difference enters every distance. An offset that is wrong by $\delta z$ in the direction to the Earth changes the range by
   $\delta z\cos\eta$, where the nadir angle $\eta$ is at most 14°. That is almost a constant per satellite: it hides in the float ambiguity
   and is harmless for a float solution. For integers it is a bias. Example: between two versions of the antenna file, the offset of one GPS
-  satellite (G28) was changed by 27 mm. This is 0.25 narrow-lane cycles. The file of the time of the product has to be used, not the newest
+  satellite (G28) was changed by 27 mm. This is 0.25 narrow-lane cycles. The file of the time of the product has to be used ([Kouba, 2015][kouba-2015], section 5.3.3), not the newest
   one.
 * **The attitude of the satellites.** The wind-up and the offset of the antenna depend on the orientation. In the shadow of the Earth and
   near it, satellites do not follow the simple model ([chapter 11](11-antennas.md)). If user and analysis centre assume different yaw
   angles, the wind-up differs. A difference of 90° is a quarter of a cycle on both frequencies, $0.25\lambda_{NL}=2.7$ cm. For this reason
-  analysis centres publish the attitude they used (Loyer et al., 2021).
+  analysis centres publish the attitude they used ([Loyer et al., 2021][loyer-2021]).
 * **Corrections on both lanes.** The antenna corrections belong into the Melbourne-Wübbena combination as well, see (19.11).
-* **The sign.** By the convention of the SINEX-BIAS format a bias is *subtracted* from the observation (Schaer, 2018). With the wrong sign
+* **The sign.** By the convention of the SINEX-BIAS format a bias is *subtracted* from the observation ([Schaer, 2018][schaer-2018]). With the wrong sign
   nothing fits, and one can see it at once in a picture like the one above.
 
 ## 19.11 Which signals share a bias
@@ -484,10 +484,10 @@ between satellites and is larger than a centimetre or two. The most important so
 A receiver reports, for example, the phase `L1C` or `L1W`, the code `C1C` or `C1W`. A product contains biases for some of these signals but
 not always for all. Two rules help, and one warning.
 
-* **Phases of one frequency are aligned to each other.** By the convention of RINEX 3 the known quarter-cycle shifts between the tracking
+* **Phases of one frequency are aligned to each other.** By the convention of RINEX 3 ([Romero, 2020][romero-2020], section 5.2.12) the known quarter-cycle shifts between the tracking
   modes of one carrier are removed ([chapter 6](06-signals.md)). The analysis centres publish the same phase bias for all modes of a band.
   So the bias of `L1W` may be used for `L1C`.
-* **Codes are different signals.** `C1C` and `C1W` of GPS differ by up to a few nanoseconds, that is by a metre or so. One metre in the code
+* **Codes are different signals.** `C1C` and `C1W` of GPS differ by up to a few nanoseconds, that is by a metre or so ([Kouba, 2015][kouba-2015], section 5.3.4). One metre in the code
   of L1 changes the wide lane by 0.65 cycles. A code bias may only be replaced by that of another *component of the same signal*, such as
   the data and the pilot channel of Galileo E1 (`C1B`, `C1C`, `C1X`).
 * **Receivers make groups.** The receiver biases $w_r$ and $d_r$ depend on the signals that the receiver uses. Differences are allowed only
@@ -524,7 +524,7 @@ wide        E1 - E5a            0.75                 0.286
 ```
 
 The **extra-wide lane** has a noise of a few hundredths of a cycle and can be fixed from a single epoch. The usual cascade is: extra-wide
-lane, wide lane, narrow lane, each with the help of the one before (Geng and Bock, 2013).
+lane, wide lane, narrow lane, each with the help of the one before ([Geng and Bock, 2013][geng-bock-2013]).
 
 One might expect that three frequencies solve the waiting problem. They do so only in part. A fixed extra-wide lane is a distance without
 ambiguity, but its noise is that of the phase multiplied by $\sqrt{f_2^2+f_5^2}/(f_2-f_5)=33$, about 10 cm, and it contains the ionosphere.
@@ -534,7 +534,7 @@ third frequency did not shorten the time to the first fix (12.8 minutes with two
 
 **Uncombined processing** makes the lanes superfluous as a recipe. If the filter carries one ambiguity per satellite *and frequency* and the
 ionospheric delays as unknowns, all integers go into one vector, and the Z-transformation of [chapter 17](17-integer-ambiguities.md) finds
-the wide lanes, extra-wide lanes and all better combinations by itself. The observations are corrected with the OSBs of each signal, and
+the wide lanes, extra-wide lanes and all better combinations by itself. The observations are corrected with the OSBs of each signal ([Geng et al., 2022b][geng-2022b]), and
 differences between satellites of one group divided by $\lambda_j$ are integers, exactly as in a baseline.
 
 ## 19.13 How long until the first fix?
@@ -602,7 +602,7 @@ CODE in millimetres.
 
 * **Short sessions gain most.** Half an hour with integers is as good horizontally as many hours without.
 * **East gains most.** The satellites move mainly north and south, so the east component is the one that the float ambiguities blur most
-  ([chapter 15](15-precise-point-positioning.md)). With integers this weakness disappears.
+  ([chapter 15](15-precise-point-positioning.md)). With integers this weakness disappears ([Ge et al., 2008][ge-2008]).
 * **The height of long sessions gains nothing.** It is limited by the troposphere and the antennas, not by the ambiguities. It can even
   become slightly worse: float ambiguities absorb some errors of the model that fixed ones cannot absorb.
 
@@ -616,7 +616,7 @@ Compare the lines of the figure in section 19.13. With an ionosphere that is kno
 Where could this knowledge come from? From a network of stations in the region, which resolves its own ambiguities and then knows the
 ionospheric delays of its satellites to a centimetre or two. It publishes them, together with the troposphere, as additional corrections.
 The user puts them into the filter as observations with a standard deviation, as in the weighted ionosphere of
-[chapter 18](18-baselines.md). This is **PPP-RTK**: the parameters of PPP and the speed of RTK.
+[chapter 18](18-baselines.md). This is **PPP-RTK**: the parameters of PPP and the speed of RTK ([Wübbena et al., 2005][wubbena-2005]; [Odijk et al., 2016][odijk-2016]).
 
 So the methods of the last three chapters are not competitors, but members of one family. They differ in what is known in advance.
 
@@ -701,11 +701,29 @@ frequencies. What happens to its wide and narrow lane?
 
 ## Further reading
 
-* Ge et al. (2008): wide-lane and narrow-lane biases from a network.
-* Laurichesse et al. (2009): integer recovery clocks.
-* Collins et al. (2010): decoupled clocks and the datum of the ambiguities.
-* Schaer et al. (2021): signal biases and integer clocks of CODE.
-* Geng et al. (2022a, 2022b): signal biases of Wuhan University for all frequencies.
-* Geng and Bock (2013): three frequencies.
-* Melbourne (1985), Wübbena (1985): the wide-lane combination of code and phase.
-* Odijk et al. (2016): which parameters of PPP-RTK can be estimated.
+* [Ge et al. (2008)][ge-2008]: wide-lane and narrow-lane biases from a network.
+* [Laurichesse et al. (2009)][laurichesse-2009]: integer recovery clocks.
+* [Collins et al. (2010)][collins-2010]: decoupled clocks and the datum of the ambiguities.
+* [Schaer et al. (2021)][schaer-2021]: signal biases and integer clocks of CODE.
+* [Geng et al. (2022a)][geng-2022a], [Geng et al. (2022b)][geng-2022b]: signal biases of Wuhan University for all frequencies.
+* [Geng and Bock (2013)][geng-bock-2013]: three frequencies.
+* [Melbourne (1985)][melbourne-1985], [Wübbena (1985)][wubbena-1985]: the wide-lane combination of code and phase.
+* [Odijk et al. (2016)][odijk-2016]: which parameters of PPP-RTK can be estimated.
+
+[collins-2010]: appendix-e-bibliography.md#collins-2010
+[dach-2026]: appendix-e-bibliography.md#dach-2026
+[ge-2008]: appendix-e-bibliography.md#ge-2008
+[geng-2022a]: appendix-e-bibliography.md#geng-2022a
+[geng-2022b]: appendix-e-bibliography.md#geng-2022b
+[geng-bock-2013]: appendix-e-bibliography.md#geng-bock-2013
+[kouba-2015]: appendix-e-bibliography.md#kouba-2015
+[laurichesse-2009]: appendix-e-bibliography.md#laurichesse-2009
+[loyer-2021]: appendix-e-bibliography.md#loyer-2021
+[melbourne-1985]: appendix-e-bibliography.md#melbourne-1985
+[odijk-2016]: appendix-e-bibliography.md#odijk-2016
+[romero-2020]: appendix-e-bibliography.md#romero-2020
+[schaer-2018]: appendix-e-bibliography.md#schaer-2018
+[schaer-2021]: appendix-e-bibliography.md#schaer-2021
+[teunissen-1995]: appendix-e-bibliography.md#teunissen-1995
+[wubbena-1985]: appendix-e-bibliography.md#wubbena-1985
+[wubbena-2005]: appendix-e-bibliography.md#wubbena-2005

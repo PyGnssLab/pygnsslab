@@ -12,6 +12,10 @@ and change it. Each chapter ends with a short box that says where its content is
 derivatives and the little statistics that is needed are explained in [appendix A](appendix-a-mathematics.md); go
 there whenever a symbol is unfamiliar. No knowledge of geodesy, electronics or programming is assumed.
 
+**Sources.** A citation in the text, such as ([Marini, 1972][marini-1972]), leads to its entry in the [bibliography](appendix-e-bibliography.md), and the entry
+names all sections that use the work. Statements without a citation are derived in the book, computed in its examples or measured with
+pygnsslab; in the last case the study is named.
+
 ## Contents
 
 **Part I. Foundations**
@@ -116,3 +120,5 @@ The same symbol means the same thing in all chapters.
 Vectors are small bold letters, matrices capital bold letters. Differences between two receivers are written $\Delta$,
 between two satellites $\nabla$, and both $\nabla\Delta$. Times that are counted from the beginning of the GPS week
 are *seconds of week*.
+
+[marini-1972]: appendix-e-bibliography.md#marini-1972

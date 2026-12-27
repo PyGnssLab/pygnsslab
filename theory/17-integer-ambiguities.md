@@ -165,7 +165,7 @@ $\hat{\mathbf b}(\mathbf a)-\mathbf b$ with
 \hat{\mathbf b}(\mathbf a)=\hat{\mathbf b}-\mathbf Q_{\hat b\hat a}\mathbf Q_{\hat a}^{-1}(\hat{\mathbf a}-\mathbf a). \tag{17.7}
 ```
 
-The result is the **decomposition into three squares** on which the whole theory rests (Teunissen, 1995):
+The result is the **decomposition into three squares** on which the whole theory rests ([Teunissen, 1995][teunissen-1995]):
 
 ```math
 F(\mathbf a,\mathbf b)=\underbrace{\lVert\hat{\mathbf v}\rVert^2_{\mathbf R}}_{\text{residuals}}
@@ -208,7 +208,7 @@ This form is practical: it needs no reordering of the state, and it works with d
 
 ## 17.3 Three ways to choose the integers
 
-Any rule that assigns an integer vector to every real vector is an integer estimator. We look at three of them, in the order of their
+Any rule that assigns an integer vector to every real vector is an integer estimator ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 23). We look at three of them, in the order of their
 quality.
 
 ### Rounding
@@ -275,7 +275,7 @@ the last. Integer least squares makes the *sum* small. It may accept a larger te
 
 With two ambiguities we can draw the three rules. All float vectors that are assigned to the same integer vector $\mathbf z$ form the
 **pull-in region** of $\mathbf z$. Three things are common to all sensible rules: the regions fill the plane without gaps, they do not
-overlap, and they are copies of each other, shifted by integers.
+overlap, and they are copies of each other, shifted by integers ([Teunissen, 1999][teunissen-1999]).
 
 * **Rounding:** $|\hat a_i-z_i|\le\frac12$ for every $i$. The regions are unit squares.
 * **Bootstrapping:** $|\hat a_{i|I}-z_i|\le\frac12$. The second ambiguity has fixed limits, those of the first are shifted by
@@ -297,7 +297,7 @@ not. All three shaded regions have the area 1. The hexagon follows the shape of 
 
 All regions have the same area, one square cycle, because there is one of them per integer vector. An estimator is good if its region covers
 the places where the float solution is most likely to be. The figure shows that the shape matters, and that integer least squares wins. This
-is not an accident of the example. Teunissen (1999) proved that no other estimator of this kind has a higher probability of being right. The
+is not an accident of the example. [Teunissen (1999)][teunissen-1999] proved that no other estimator of this kind has a higher probability of being right. The
 idea of the proof fits into a few lines. Let $f(\mathbf a)$ be the probability density of the error $\hat{\mathbf a}-\mathbf a$. We cut the
 space into unit cells. The estimate is right if the error falls into the region of zero, and since the region consists of pieces of cells
 shifted by integers, the probability is
@@ -338,7 +338,7 @@ The method of the next section finds the best ones by calculation, for any numbe
 
 ### Which transformations are allowed?
 
-We go over to new ambiguities
+We go over to new ambiguities ([Teunissen, 1995][teunissen-1995])
 
 ```math
 \mathbf z=\mathbf Z^\top\mathbf a,\qquad \hat{\mathbf z}=\mathbf Z^\top\hat{\mathbf a},\qquad \mathbf Q_{\hat z}=\mathbf Z^\top\mathbf Q_{\hat a}\mathbf Z. \tag{17.19}
@@ -439,8 +439,8 @@ while j >= 1:
 ```
 
 The loop ends, because each exchange reduces the conditional variance of the ambiguity that is fixed earlier by a finite amount. The result
-is the **decorrelated** set. This is the *least-squares ambiguity decorrelation adjustment*, LAMBDA (Teunissen, 1995). For large $n$ the
-order of the operations decides about the computing time. Chang et al. (2005) published a faster variant, MLAMBDA, that is widely used.
+is the **decorrelated** set. This is the *least-squares ambiguity decorrelation adjustment*, LAMBDA ([Teunissen, 1995][teunissen-1995]). For large $n$ the
+order of the operations decides about the computing time. [Chang et al. (2005)][chang-2005] published a faster variant, MLAMBDA, that is widely used.
 
 What does it do with the 14 ambiguities of our first example? Their conditional standard deviations, in the original order, are 0.04, 0.07,
 0.05, ... and for the last three 1.5, 1.5 and 1.9 cycles. This is the needle: three directions are free, since the position has three
@@ -450,7 +450,7 @@ coordinates, and all others are determined as soon as these three are known. Aft
 ## 17.7 The search
 
 After the decorrelation the bootstrapped solution is usually already the best one. "Usually" is not enough, and we also need the *second*
-best for the validation. So we search all integer vectors in the ellipsoid
+best for the validation. So we search all integer vectors in the ellipsoid ([de Jonge and Tiberius, 1996][de-jonge-tiberius-1996])
 
 ```math
 \sum_{i=1}^n\frac{(\hat a_{i|I}-z_i)^2}{d_i}\le\chi^2 . \tag{17.22}
@@ -464,7 +464,7 @@ a valid vector. We can abandon this branch with all its continuations. For level
 ```
 
 an interval around the conditional estimate. The search is a walk through a tree. It goes down one level by choosing an integer, and it goes
-back up when the interval is exhausted. Two ideas make it fast.
+back up when the interval is exhausted. Two ideas make it fast ([Chang et al., 2005][chang-2005]).
 
 * **Nearest first.** At each level we try the integers in the order of their distance from the conditional estimate: for 3.3 this is 3, 4,
   2, 5, 1, ... a zigzag. The first complete vector is then the bootstrapped solution. And when one integer is outside the interval, all
@@ -608,7 +608,7 @@ pattern does not. With 30 or 40 ambiguities the search is practically impossible
 The probability that the estimated integers are the true ones is called the **success rate**. It depends on the covariance matrix only. So
 it can be computed before any observation is made.
 
-**Bootstrapping.** Here an exact formula exists (Teunissen, 1998). If all integers after $i$ are right, the error of the conditional
+**Bootstrapping.** Here an exact formula exists ([Teunissen, 1998][teunissen-1998]). If all integers after $i$ are right, the error of the conditional
 estimate is $w_i$, and rounding is right if $|w_i|<\frac12$. For $w_i$ with the normal distribution and the variance $d_i$ this has the
 probability
 
@@ -639,12 +639,12 @@ integrate over the regions (17.17). But section 17.4 has shown that it is the be
 P_{\mathrm{ILS}}\ \ge\ P_{\mathrm{B}} . \tag{17.26}
 ```
 
-The bootstrapped success rate, computed *after the decorrelation*, is a lower bound for integer least squares, and in practice a close one.
+The bootstrapped success rate, computed *after the decorrelation*, is a lower bound for integer least squares, and in practice a close one ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 23).
 Before the decorrelation it is a very pessimistic one.
 
 A single number that describes the strength of a model is the geometric mean of the conditional standard deviations,
 $\mathrm{ADOP}=(\prod\sqrt{d_i})^{1/n}=(\det\mathbf Q_{\hat a})^{1/(2n)}$, the *ambiguity dilution of precision*. It does not depend on the
-parametrisation, since a Z-transformation does not change the determinant. For our example it is 0.145 cycles. Odijk and Teunissen (2008)
+parametrisation, since a Z-transformation does not change the determinant. For our example it is 0.145 cycles. [Odijk and Teunissen (2008)][odijk-teunissen-2008]
 give formulas for it for many kinds of baselines.
 
 We check all this by simulation: errors are drawn from the covariance matrix, and we count.
@@ -695,7 +695,7 @@ that decides whether to *accept* the integers or to stay with the float solution
 
 ### The ratio test
 
-The most common rule compares the best candidate with the second best. With the squared distances $R_1$ of the best and $R_2$ of the
+The most common rule compares the best candidate with the second best ([Euler and Schaffrin, 1991][euler-schaffrin-1991]; [Verhagen and Teunissen, 2013][verhagen-teunissen-2013]). With the squared distances $R_1$ of the best and $R_2$ of the
 second-best integer vector, accept if
 
 ```math
@@ -773,7 +773,7 @@ too strict for the last.
 ### A fixed failure rate
 
 The remedy is to choose the threshold according to the model. We fix the probability of accepting wrong integers, for example 0.1 %, and
-determine by simulation which threshold achieves it. This is the *ratio test with fixed failure rate* (Verhagen and Teunissen, 2013). The
+determine by simulation which threshold achieves it. This is the *ratio test with fixed failure rate* ([Verhagen and Teunissen, 2013][verhagen-teunissen-2013]). The
 last column of the table contains such thresholds. The threshold depends on the number of ambiguities and on the success rate. For a strong
 model with many ambiguities it approaches 1: then the integers are certain enough without a test.
 
@@ -791,7 +791,7 @@ It is not necessary to fix all ambiguities. One badly determined satellite that 
 fixed. After the decorrelation the ambiguities are roughly ordered: the last ones have the smallest conditional variances. So we take the
 largest set of the *last* transformed ambiguities whose success rate (17.25) reaches a limit such as 99 %, search only this set, and test
 it. If the test fails, we leave out one more. The fixed solution follows from (17.11) with the corresponding rows of $\mathbf Z^\top$ as
-$\mathbf C$. This is **partial ambiguity resolution**.
+$\mathbf C$. This is **partial ambiguity resolution** ([Teunissen et al., 1999][teunissen-joosten-tiberius-1999]; [Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 23).
 
 It has a weakness that is easy to overlook. The precision of the position does not come gradually.
 
@@ -1030,10 +1030,21 @@ change? What does this mean for a receiver that loses the signals for a moment?
 
 ## Further reading
 
-* Teunissen (1995): the LAMBDA method, the decomposition of the norm and the decorrelation.
-* Chang et al. (2005): MLAMBDA, the faster reduction and the search with shrinking.
-* Teunissen (1998): success probability of rounding and bootstrapping.
-* Teunissen (1999): integer least squares is optimal.
-* Odijk and Teunissen (2008): the ADOP of baseline models.
-* Verhagen and Teunissen (2013): the ratio test and the fixed failure rate.
-* Teunissen and Montenbruck (2017): handbook with chapters on all subjects of this book.
+* [Teunissen (1995)][teunissen-1995]: the LAMBDA method, the decomposition of the norm and the decorrelation.
+* [Chang et al. (2005)][chang-2005]: MLAMBDA, the faster reduction and the search with shrinking.
+* [Teunissen (1998)][teunissen-1998]: success probability of rounding and bootstrapping.
+* [Teunissen (1999)][teunissen-1999]: integer least squares is optimal.
+* [Odijk and Teunissen (2008)][odijk-teunissen-2008]: the ADOP of baseline models.
+* [Verhagen and Teunissen (2013)][verhagen-teunissen-2013]: the ratio test and the fixed failure rate.
+* [Teunissen and Montenbruck (2017)][teunissen-montenbruck-2017]: handbook with chapters on all subjects of this book.
+
+[chang-2005]: appendix-e-bibliography.md#chang-2005
+[de-jonge-tiberius-1996]: appendix-e-bibliography.md#de-jonge-tiberius-1996
+[euler-schaffrin-1991]: appendix-e-bibliography.md#euler-schaffrin-1991
+[odijk-teunissen-2008]: appendix-e-bibliography.md#odijk-teunissen-2008
+[teunissen-1995]: appendix-e-bibliography.md#teunissen-1995
+[teunissen-1998]: appendix-e-bibliography.md#teunissen-1998
+[teunissen-1999]: appendix-e-bibliography.md#teunissen-1999
+[teunissen-joosten-tiberius-1999]: appendix-e-bibliography.md#teunissen-joosten-tiberius-1999
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
+[verhagen-teunissen-2013]: appendix-e-bibliography.md#verhagen-teunissen-2013

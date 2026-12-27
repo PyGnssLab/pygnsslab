@@ -20,7 +20,7 @@ the atoms stays ionised. Two processes compete:
 * **Loss.** Electrons and ions meet and recombine. This is the more frequent, the denser both are.
 
 High up there is much radiation but there are few atoms. Further down there are many atoms, but the radiation has been absorbed above. In between there is a height with the
-greatest production. This idea can be calculated; the result is the **Chapman layer**.
+greatest production. This idea can be calculated; the result is the **Chapman layer** ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 6).
 
 Let the density of the neutral atoms fall with the scale height $H$, $n(h)=n_0e^{-h/H}$. Each atom absorbs radiation with the cross-section $\sigma_a$. The Sun
 stands at the zenith angle $\chi$, so that the ray crosses a layer on the length $dh/\cos\chi$. The intensity $I$ of the ray decreases on its way
@@ -64,7 +64,7 @@ Along the slanted path to the satellite it is the *slant* TEC (STEC), on a verti
 
 ## 10.2 A restless layer
 
-The electron content depends on almost everything:
+The electron content depends on almost everything ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 39):
 
 * **Time of day.** The production starts at sunrise. The maximum is reached at about 14 h local time. After sunset the electrons recombine slowly; the minimum comes before sunrise.
   VTEC at middle latitudes: some 5 TECU at night, 20 to 60 TECU at noon.
@@ -262,7 +262,7 @@ There is the second-order term, proportional to $1/f^3$. For the group index we 
 s = \kappa\,\frac{e}{2\pi m_e}\int N_e\,\mathbf B\cdot\mathbf k\,ds . \tag{10.14}
 ```
 
-$\mathbf k$ is the unit vector in the direction of propagation, from the satellite to the receiver, and $\mathbf B\cdot\mathbf k=B_\parallel$. (Bassiri and Hajj, 1993) introduced this correction into GPS, and the IERS Conventions (Petit and Luzum, 2010) recommend it. Three properties are important.
+$\mathbf k$ is the unit vector in the direction of propagation, from the satellite to the receiver, and $\mathbf B\cdot\mathbf k=B_\parallel$. [Bassiri and Hajj (1993)][bassiri-hajj-1993] introduced this correction into GPS, and the IERS Conventions ([Petit and Luzum, 2010][petit-luzum-2010]) recommend it. Three properties are important.
 
 **It does not cancel in the ionosphere-free combination.** Insert $-s/f_j^3$ into (10.9):
 
@@ -335,13 +335,13 @@ differences are smaller, 0.3 to 1.8 mm without the correction. East and height h
 
 In Europe the measured effect is about 1 mm. This agrees with the simulation: the mean VTEC over the day is 15 to 25 TECU there (studies/coordinate_series/results/north_tec.txt), so that the 2.1 mm for 50 TECU shrink to 0.6 to 1.0 mm.
 
-The orbits and clocks used here were computed by CODE with the correction. If an analysis centre leaves it out, its orbits and satellite clocks take over a part of the effect. This leads to an important rule: use the correction only with products that were computed with it. (Fritsche et al., 2005) and (Hernández-Pajares et al., 2007) investigated the influence on networks and orbits.
+The orbits and clocks used here were computed by CODE with the correction. If an analysis centre leaves it out, its orbits and satellite clocks take over a part of the effect. This leads to an important rule: use the correction only with products that were computed with it. [Fritsche et al. (2005)][fritsche-2005] and [Hernández-Pajares et al. (2007)][hernandez-pajares-2007] investigated the influence on networks and orbits.
 
 ## 10.8 A model of the magnetic field
 
 For (10.14) we need the magnetic field at the point where the signal crosses the layer. A dipole is not enough: the axis of the real field is inclined by about 10° to the axis of rotation, and there are regional anomalies such as the weak field over the South Atlantic.
 
-The standard is the **International Geomagnetic Reference Field**, IGRF (Alken et al., 2021; Beggan et al., 2026). It describes the field by a potential $V$ with $\mathbf B=-\nabla V$, which is a sum of **spherical harmonics**:
+The standard is the **International Geomagnetic Reference Field**, IGRF ([Alken et al., 2021][alken-2021]; [Beggan et al., 2026][beggan-2026]). It describes the field by a potential $V$ with $\mathbf B=-\nabla V$, which is a sum of **spherical harmonics**:
 
 ```math
 V(r,\varphi,\lambda_g) = a\sum_{n=1}^{13}\left(\frac ar\right)^{n+1}\sum_{m=0}^{n}\bigl(g_n^m\cos m\lambda_g+h_n^m\sin m\lambda_g\bigr)\,P_n^m(\sin\varphi) \tag{10.17}
@@ -350,7 +350,7 @@ V(r,\varphi,\lambda_g) = a\sum_{n=1}^{13}\left(\frac ar\right)^{n+1}\sum_{m=0}^{
 with $a=6371.2$ km. In this formula and in the maps of section 10.12 $\varphi$ is the *geocentric* latitude, the angle between the equator and the line to the centre of the Earth. The idea is that of a Fourier series. Any periodic function on a circle is a sum of sines and cosines of increasing frequency. Any function on a sphere is a sum of functions that are waves in longitude ($\cos m\lambda_g$, $\sin m\lambda_g$) and certain polynomials in latitude (the associated Legendre functions $P_n^m$, here with the scaling that is called Schmidt semi-normalised). The **degree** $n$ determines the fineness of the pattern: a wavelength of
 about 40 000 km divided by $n$ on the surface. The factor $(a/r)^{n+1}$ says that fine patterns fade more quickly with the distance from the source, which lies in the core. The same functions describe the gravity field in [chapter 7](07-orbits.md), the coefficients of the mapping function in [chapter 9](09-troposphere.md), and the maps of section 10.12.
 
-The term $n=1$ is the dipole. Its largest coefficient is $g_1^0\approx-29\ 350$ nT (2025). The minus sign says that the magnetic south pole of the bar magnet is in the north, which is why the north end of a compass needle points there. The numerical values are given every five years; between them one interpolates linearly, because the field changes by up to some 100 nT per year. Degree 13 needs 195 coefficients.
+The term $n=1$ is the dipole. Its largest coefficient is $g_1^0\approx-29\ 350$ nT (2025; [Beggan et al., 2026][beggan-2026]). The minus sign says that the magnetic south pole of the bar magnet is in the north, which is why the north end of a compass needle points there. The numerical values are given every five years; between them one interpolates linearly, because the field changes by up to some 100 nT per year. Degree 13 needs 195 coefficients.
 
 ```python
 from pygnsslab.models.geomagnetic import MagneticField
@@ -374,12 +374,12 @@ latitude 80, longitude 8 E, 450 km: IGRF north   5.2, up  -45.5 uT; dipole north
 ## 10.9 What is left then
 
 * **Third order.** The next term in the expansion of the root (10.4) is $-X^2/8$. It gives a phase effect of $-\frac{\kappa^2}{2f^4}\int N_e^2 ds$ (exercise 10.4). For a STEC of 100 TECU this is about 0.3 mm on L1, only in extreme conditions more than 1 mm.
-* **Bending.** As the index changes with the height, the ray is curved, differently on each frequency. The path becomes longer, and the two signals pass different electrons. This matters below 10° elevation at high TEC, where it reaches some millimetres to a centimetre.
+* **Bending.** As the index changes with the height, the ray is curved, differently on each frequency. The path becomes longer, and the two signals pass different electrons. This matters below 10° elevation at high TEC, where it reaches some millimetres to a centimetre ([Petit and Luzum, 2010][petit-luzum-2010], chapter 9).
 * **Diffraction** during scintillation. Here the picture of a single ray fails, and no combination of frequencies helps.
 
 ## 10.10 A thin layer instead of a volume
 
-With one frequency we need a value for the electron content from outside. Maps cannot contain the density at every height. One therefore imagines that all electrons are concentrated in an infinitely thin shell at the height $H_I$, usually 350 to 450 km. This is the **single layer model**. A signal then has a well-defined **pierce point**, where it crosses the shell, and at this point a
+With one frequency we need a value for the electron content from outside. Maps cannot contain the density at every height. One therefore imagines that all electrons are concentrated in an infinitely thin shell at the height $H_I$, usually 350 to 450 km. This is the **single layer model** ([Schaer, 1999][schaer-1999]). A signal then has a well-defined **pierce point**, where it crosses the shell, and at this point a
 zenith angle $z'$ that is smaller than the zenith angle $z=90^\circ-E$ at the receiver.
 
 ![Geometry of the single layer model](figures/ch10-single-layer.svg)
@@ -421,7 +421,7 @@ The real layer is thick, and its electrons are not concentrated at the height of
 F(z) = \frac{1}{\sqrt{1-\left(\frac{R}{R+H_m}\sin(\alpha_mz)\right)^2}},\qquad H_m=506.7\ \text{km},\quad\alpha_m=0.9782 . \tag{10.21}
 ```
 
-The two numbers were chosen so that the function agrees best with an integration through a thick layer. (Schaer, 1999) treats these mapping functions in detail.
+The two numbers were chosen so that the function agrees best with an integration through a thick layer. [Schaer (1999)][schaer-1999] treats these mapping functions in detail.
 
 ```python
 R = 6371e3
@@ -447,9 +447,9 @@ The single layer is the weakest point of all models with one frequency. At low e
 
 ## 10.11 The Klobuchar model
 
-GPS satellites broadcast eight numbers from which every receiver can compute a delay (Klobuchar, 1987). The model was designed for the processors of the 1970s. It describes the vertical delay on L1 as a constant at night and one half of a cosine wave during the day, with the maximum at 14 h local time. Amplitude $A$ and period $\Pi$ depend on the magnetic latitude.
+GPS satellites broadcast eight numbers from which every receiver can compute a delay ([Klobuchar, 1987][klobuchar-1987]). The model was designed for the processors of the 1970s. It describes the vertical delay on L1 as a constant at night and one half of a cosine wave during the day, with the maximum at 14 h local time. Amplitude $A$ and period $\Pi$ depend on the magnetic latitude.
 
-The angles are in **semicircles**: 1 semicircle is 180°. The steps are those of the interface specification (IS-GPS-200):
+The angles are in **semicircles**: 1 semicircle is 180°. The steps are those of the interface specification ([IS-GPS-200][is-gps-200]):
 
 1. Angle at the centre of the Earth between receiver and pierce point, for a layer at 350 km. This is an approximation of (10.18):
 
@@ -513,7 +513,7 @@ delay 39.0 ns = 11.70 m
 pygnsslab: 11.70 m; in the zenith 7.89 m
 ```
 
-Eight numbers cannot describe the ionosphere. The design goal was to remove about half of the error (as RMS), and this is what it does. The global map of the same hour gives 13.1 m for the vertical delay at this place (computed in section 10.12), the Klobuchar model 7.9 m. Galileo broadcasts the parameters of another, more elaborate model (NeQuick G), BeiDou has its own ones; both are not treated in this book.
+Eight numbers cannot describe the ionosphere. The design goal was to remove about half of the error (as RMS; [Klobuchar, 1987][klobuchar-1987]), and this is what it does. The global map of the same hour gives 13.1 m for the vertical delay at this place (computed in section 10.12), the Klobuchar model 7.9 m. Galileo broadcasts the parameters of another, more elaborate model (NeQuick G), BeiDou has its own ones ([Galileo OS SIS ICD][galileo-icd]; [BeiDou ICD][beidou-icd]); both are not treated in this book.
 
 ![Klobuchar model and global map over the local time](figures/ch10-klobuchar.svg)
 
@@ -521,16 +521,16 @@ Eight numbers cannot describe the ionosphere. The design goal was to remove abou
 
 ## 10.12 Global ionosphere maps
 
-Several hundred permanent stations with two frequencies cover the Earth (about 300 in the maps of CODE). Each of them measures the slant TEC to 10 or 30 satellites. From these data the analysis centres compute **global ionosphere maps** (GIM) of the VTEC, usually one every one or two hours. The observation equation follows from (10.10), (10.19) and the code biases:
+Several hundred permanent stations with two frequencies cover the Earth (about 300 in the maps of CODE). Each of them measures the slant TEC to 10 or 30 satellites. From these data the analysis centres compute **global ionosphere maps** (GIM) of the VTEC, usually one every one or two hours ([Hernández-Pajares et al., 2009][hernandez-pajares-2009]). The observation equation follows from (10.10), (10.19) and the code biases:
 
 ```math
 P_2-P_1 = (\mu_2-1)\,\frac{\kappa}{f_1^2}\,F(E)\;\text{VTEC}(\varphi_p,\lambda_p,t)+(b_{r,2}-b_{r,1})+(b^s_2-b^s_1) . \tag{10.24}
 ```
 
-For VTEC one inserts a sum of spherical harmonics, in a system of coordinates that rotates with the Sun and is aligned with the magnetic field, because the ionosphere is steadiest there. CODE uses degree and order 15, i.e. 256 coefficients per map. Coefficients and biases are estimated together by least squares. In the equation a constant bias differs from the ionosphere only through the factor $F(E)$, which is different for every
+For VTEC one inserts a sum of spherical harmonics, in a system of coordinates that rotates with the Sun and is aligned with the magnetic field, because the ionosphere is steadiest there ([Schaer, 1999][schaer-1999]). CODE uses degree and order 15, i.e. 256 coefficients per map. Coefficients and biases are estimated together by least squares. In the equation a constant bias differs from the ionosphere only through the factor $F(E)$, which is different for every
 observation. The biases of the satellites are determined up to a common constant; one demands that their sum is zero.
 
-The maps are distributed in the **IONEX** format (Schaer et al., 1998): VTEC on a grid of 2.5° in latitude and 5° in longitude, in units of 0.1 TECU, for a layer at 450 km.
+The maps are distributed in the **IONEX** format ([Schaer et al., 1998][schaer-1998]): VTEC on a grid of 2.5° in latitude and 5° in longitude, in units of 0.1 TECU, for a layer at 450 km.
 
 **Interpolation in space** is bilinear as in (9.34).
 
@@ -583,7 +583,7 @@ hour of one day proves nothing in general, but whole days show the same. From th
 
 Outside the time of the maps (10.25) must not be continued: the weights become negative and larger than one, and after a few hours the result has no meaning. For a short time the nearest map, rotated, is the better choice. One hour beyond the last map, on the same three days, its error is 4.3, 4.3 and 2.5 TECU (RMS); the continued (10.25) gives 4.7, 4.5 and 2.8 TECU.
 
-**Accuracy.** A map is an average over hundreds of kilometres and an hour. Its error is a few TECU, larger near the equator, over the oceans, where stations are rare, and at solar maximum. (Hernández-Pajares et al., 2009) describe the comparison of the maps with independent data. On L1 this is 0.3 to 1 m in the zenith and twice as much at low elevations. This is good for a position with one metre accuracy. For centimetres
+**Accuracy.** A map is an average over hundreds of kilometres and an hour. Its error is a few TECU, larger near the equator, over the oceans, where stations are rare, and at solar maximum. [Hernández-Pajares et al. (2009)][hernandez-pajares-2009] describe the comparison of the maps with independent data. On L1 this is 0.3 to 1 m in the zenith and twice as much at low elevations. This is good for a position with one metre accuracy. For centimetres
 the map can only serve as a starting value or as a constraint for an estimated delay ([chapter 16](16-uncombined-ppp.md)). Measured with pygnsslab: in PPP with one frequency the map reduces the error of the height by a third in 24-hour sessions, from 93 to 61 mm RMS (studies/single_frequency/README.md).
 
 ## 10.13 Rate of change: ROT and ROTI
@@ -595,7 +595,7 @@ The phases on two frequencies measure *changes* of the electron content with a p
 \text{STEC} = \frac{L_1-L_2}{\kappa\,(f_2^{-2}-f_1^{-2})}+\text{const} . \tag{10.26}
 ```
 
-The ambiguities and all constant biases drop out in the difference. A smooth ROT comes from the motion of the satellite and the daily variation. Irregularities make it fluctuate. As a measure of the disturbance (Pi et al., 1997) defined the **ROTI**, the standard deviation of ROT in a window of five minutes:
+The ambiguities and all constant biases drop out in the difference. A smooth ROT comes from the motion of the satellite and the daily variation. Irregularities make it fluctuate. As a measure of the disturbance [Pi et al. (1997)][pi-1997] defined the **ROTI**, the standard deviation of ROT in a window of five minutes:
 
 ```math
 \text{ROTI} = \sqrt{\langle\text{ROT}^2\rangle-\langle\text{ROT}\rangle^2} . \tag{10.27}
@@ -661,10 +661,26 @@ Values below 0.05 TECU/min are quiet; above 0.5 one usually speaks of irregulari
 
 ## Further reading
 
-* Klobuchar (1987): the broadcast model and its reasons.
-* Bassiri and Hajj (1993), Petit and Luzum (2010), chapter 9: higher-order effects. Fritsche et al. (2005), Hernández-Pajares et al. (2007): their influence on coordinates and orbits.
-* Schaer (1999): the mapping of the ionosphere with GPS, in depth. Schaer et al. (1998): the IONEX format.
-* Hernández-Pajares et al. (2009): the global maps of the IGS and their quality.
-* Pi et al. (1997): ROTI.
-* Alken et al. (2021), Beggan et al. (2026): the magnetic field model.
-* Teunissen and Montenbruck (2017): the handbook, with chapters on the ionosphere and on signal propagation.
+* [Klobuchar (1987)][klobuchar-1987]: the broadcast model and its reasons.
+* [Bassiri and Hajj (1993)][bassiri-hajj-1993], [Petit and Luzum (2010)][petit-luzum-2010], chapter 9: higher-order effects. [Fritsche et al. (2005)][fritsche-2005], [Hernández-Pajares et al. (2007)][hernandez-pajares-2007]: their influence on coordinates and orbits.
+* [Schaer (1999)][schaer-1999]: the mapping of the ionosphere with GPS, in depth. [Schaer et al. (1998)][schaer-1998]: the IONEX format.
+* [Hernández-Pajares et al. (2009)][hernandez-pajares-2009]: the global maps of the IGS and their quality.
+* [Pi et al. (1997)][pi-1997]: ROTI.
+* [Alken et al. (2021)][alken-2021], [Beggan et al. (2026)][beggan-2026]: the magnetic field model.
+* [Teunissen and Montenbruck (2017)][teunissen-montenbruck-2017]: the handbook, with chapters on the ionosphere and on signal propagation.
+
+[alken-2021]: appendix-e-bibliography.md#alken-2021
+[bassiri-hajj-1993]: appendix-e-bibliography.md#bassiri-hajj-1993
+[beggan-2026]: appendix-e-bibliography.md#beggan-2026
+[beidou-icd]: appendix-e-bibliography.md#beidou-icd
+[fritsche-2005]: appendix-e-bibliography.md#fritsche-2005
+[galileo-icd]: appendix-e-bibliography.md#galileo-icd
+[hernandez-pajares-2007]: appendix-e-bibliography.md#hernandez-pajares-2007
+[hernandez-pajares-2009]: appendix-e-bibliography.md#hernandez-pajares-2009
+[is-gps-200]: appendix-e-bibliography.md#is-gps-200
+[klobuchar-1987]: appendix-e-bibliography.md#klobuchar-1987
+[petit-luzum-2010]: appendix-e-bibliography.md#petit-luzum-2010
+[pi-1997]: appendix-e-bibliography.md#pi-1997
+[schaer-1998]: appendix-e-bibliography.md#schaer-1998
+[schaer-1999]: appendix-e-bibliography.md#schaer-1999
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017

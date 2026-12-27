@@ -12,11 +12,11 @@ A single point position is limited by three things: the broadcast orbits and clo
 *Relative positioning* uses a second receiver at a known point. Both see the same errors, and the difference of their observations is almost free of them ([chapter 18](18-baselines.md)).
 
 *Precise point positioning* replaces the reference station by better knowledge. Analysis centres compute the orbits and clocks of all satellites from the data of some hundred stations all over the world and publish them. The orbits
-are good to 2 or 3 cm, the clocks to a similar amount when multiplied by $c$. With these products every receiver in the world can position itself on its own (Zumberge et al., 1997; Kouba and Héroux, 2001). In a sense the worldwide network is the
+are good to 2 or 3 cm, the clocks to a similar amount when multiplied by $c$ ([Johnston et al., 2017][johnston-2017]). With these products every receiver in the world can position itself on its own ([Zumberge et al., 1997][zumberge-1997]; [Kouba and Héroux, 2001][kouba-heroux-2001]). In a sense the worldwide network is the
 reference station, and the products are the means of transport.
 
 What do we have to give in return? Between two neighbouring stations the difference removes many effects without our knowing about them: the antenna offset of the satellite, the tides of the solid Earth, the wind-up of the phase, most of the troposphere. A single
-receiver sees them in full size. So PPP needs a complete model of everything above a few millimetres. And it needs time: the ambiguities of the phase are not integers here (or only with further products, [chapter 19](19-ppp-ar.md)), and it takes a while
+receiver sees them in full size. So PPP needs a complete model of everything above a few millimetres ([Kouba and Héroux, 2001][kouba-heroux-2001]). And it needs time: the ambiguities of the phase are not integers here (or only with further products, [chapter 19](19-ppp-ar.md)), and it takes a while
 until the filter knows them. Understanding this *convergence* is the second aim of the chapter.
 
 ## 15.2 The observation model
@@ -39,7 +39,7 @@ L_{IF}^s&=\rho^s+c\,dt_r-c\,dt^s+T^s+\lambda_{NL}\,\omega^s+A^s+\varepsilon_L .
 Three remarks on what is hidden in these lines.
 
 **The clock contains code biases.** The receiver delays the code by $b_{IF}=\alpha b_{r,1}+\beta b_{r,2}$. This is common to all satellites and cannot be told from the clock, so we call the sum $c dt_r$.
-The code biases of the satellites are not common to all. They are part of the products: a clock product belongs to certain code signals, for GPS to the ionosphere-free combination of the P(Y) codes `C1W` and `C2W`. Whoever observes other codes must
+The code biases of the satellites are not common to all. They are part of the products: a clock product belongs to certain code signals, for GPS to the ionosphere-free combination of the P(Y) codes `C1W` and `C2W` ([Kouba, 2015][kouba-2015]). Whoever observes other codes must
 correct them with the published biases.
 
 **The ambiguity is not an integer.** From $A=\alpha (\lambda_1N_1+\beta_1)+\beta (\lambda_2N_2+\beta_2)$ minus the code bias in the clock we see that $A$ is a combination of two integers with real factors, plus the phase biases, minus code biases. ($\beta_1$ and $\beta_2$ with an index are the phase biases of the notation, $\beta$ without an index is the factor of (15.1).) We
@@ -66,7 +66,7 @@ This is the complete list. The order is that of the software. Most steps need re
 | 4 | time of emission from the code, (13.9) | 0.07 s | [13](13-single-point-positioning.md) |
 | 5 | position of the satellite, interpolated between the 5 or 15 minute values | | [7](07-orbits.md) |
 | 6 | clock of the satellite, interpolated between the 30 s values | up to 300 km | [7](07-orbits.md) |
-| 7 | periodic relativistic clock term $-2 \mathbf r\cdot\mathbf v/c^2$ | up to about 10 m | [7](07-orbits.md) |
+| 7 | periodic relativistic clock term $-2 \mathbf r\cdot\mathbf v/c^2$ | up to about 15 m | [7](07-orbits.md) |
 | 8 | displacement of the station: solid tide, pole tide, ocean loading | 30 cm, 2 cm, some cm | [12](12-tides.md) |
 | 9 | from the marker to the antenna reference point (height and offsets in the file header) | decimetres to metres | [11](11-antennas.md) |
 | 10 | rotation of the Earth during the travel time | up to 40 m | [8](08-observation-equations.md) |
@@ -82,7 +82,7 @@ This is the complete list. The order is that of the software. Most steps need re
 What remains after these steps is estimated: position, receiver clock, wet delay, gradients, ambiguities.
 
 An error of a single step is seldom visible as an error message. The solution just converges to a slightly wrong place. So it is worth looking at the numbers once. We take three hours of real data of the station ZIMM, the
-products of CODE (Dach et al., 2026), and compute the corrections of all satellites for one epoch.
+products of CODE ([Dach et al., 2026][dach-2026]), and compute the corrections of all satellites for one epoch.
 
 ```python
 import numpy as np
@@ -157,7 +157,7 @@ G30    83     122312     -1.64      0.49       -1.41   0.013  -1.463   -0.049   
 All numbers are metres that are added to the distance (the code bias is subtracted from the observation). Two columns are parts of others: the relativistic term is already contained in the satellite clock, and the rotation of the Earth in the distance. The elevation is in degrees. Read the table slowly:
 
 * The satellite clocks reach 190 km. A satellite whose clock is missing in the product is useless.
-* The relativistic term is the effect of the slightly elliptical orbit. It is not part of the published clocks.
+* The relativistic term is the effect of the slightly elliptical orbit. It is not part of the published clocks ([Kouba, 2015][kouba-2015]).
 * The antenna of the satellite is 0.7 to 1.9 m closer to us than its centre of mass, which the orbit describes. Most of this is the same for every direction and would vanish in the clock.
   What counts is the part that differs from satellite to satellite and changes along the orbit.
 * The tide moves the station by 7 cm on this night, which appears with different signs in different directions.
@@ -226,7 +226,7 @@ Some comments:
 **The clock.** "New at every epoch" is done by setting the row and column of the clock in $\mathbf Q$ to zero and its variance to $100^2$ m². Mathematically this is the same as eliminating the clock at every epoch by differences between the satellites. The filter
 does it without forming differences, and all correlations remain correct.
 
-**The wet delay.** Weather changes slowly. In a passing front the wet delay moves by some centimetres per hour, on a calm day by millimetres. The value $10^{-4}$ m/√s is a compromise: larger values let noise into the height, smaller ones suppress real
+**The wet delay.** Weather changes slowly. In a passing front the wet delay moves by some centimetres per hour, on a calm day by millimetres. The value $10^{-4}$ m/√s, or 6 mm/√h, is a compromise ([Kouba, 2015][kouba-2015], names 2 to 5 mm/√h): larger values let noise into the height, smaller ones suppress real
 changes. The wet delay takes up everything that behaves like $1/\sin E$, also errors of the hydrostatic delay.
 
 **The kinematic position.** Before the update the position is computed from the code of the same epoch alone. This is only the point around which we linearise. With $\sigma=100$ m it has no influence on the result. The previous epochs enter the new position
@@ -439,7 +439,7 @@ latitude   change of u in one hour, RMS: E     N    after removing the common pa
 
 The ratio of the formal errors follows the ratio of the direction changes. The effect is strongest at the equator, where the tracks are steepest, and weaker at high latitudes.
 
-The effect is real, not only formal. Measured with pygnsslab against the coordinates of CODE, 192 one-hour static sessions with GPS have an RMS error of 27.7 mm in east, 10.0 mm in north and 25.4 mm in height. With ambiguities resolved to integers, the east component is as good as north: 3.9, 4.1 and
+The effect is real, not only formal ([Ge et al., 2008][ge-2008]). Measured with pygnsslab against the coordinates of CODE, 192 one-hour static sessions with GPS have an RMS error of 27.7 mm in east, 10.0 mm in north and 25.4 mm in height. With ambiguities resolved to integers, the east component is as good as north: 3.9, 4.1 and
 14.1 mm. An integer ambiguity cannot absorb an error of the position any more.
 
 ## 15.8 Height, clock, troposphere and ambiguity
@@ -534,7 +534,7 @@ for minutes in (15, 30, 60, 180):
 
 The errors fall roughly as in the simulation and are larger than the formal ones, and east is the worst horizontal component. With a handful of sessions of one night such numbers are uncertain. The numbers of section 15.11 come from hundreds of sessions.
 
-Now we pretend that the receiver moves: a new position at every epoch. The *forward filter* is what a receiver in real time could do. The *smoother* runs backwards afterwards ([chapter 5](05-kalman-filter.md)).
+Now we pretend that the receiver moves: a new position at every epoch. The *forward filter* is what a receiver in real time could do. The *smoother* runs backwards afterwards ([Rauch et al., 1965][rauch-1965]; [chapter 5](05-kalman-filter.md)).
 
 ```python
 for name, smoothing in (("forward filter", False), ("smoothed", True)):
@@ -556,11 +556,11 @@ the right choice. In a static solution the smoother does not change the position
 **Inter-system biases.** Each additional constellation has one bias relative to the clock of the first ([chapter 13](13-single-point-positioning.md)). It contains the difference of the time scales in the products and the different delays in the receiver, and is constant to centimetres over hours. If the first
 constellation has no satellite at some epoch, the clock is computed from another one with its known bias.
 
-**GLONASS code.** Every GLONASS satellite transmits on its own frequency ([chapter 20](20-glonass.md)), and the receiver delays each frequency differently, up to metres in the ionosphere-free code. These biases differ between receiver types and are not in the products. Instead of estimating one bias per satellite the software gives the GLONASS code five times the standard deviation, 25 times less weight.
+**GLONASS code.** Every GLONASS satellite transmits on its own frequency ([chapter 20](20-glonass.md)), and the receiver delays each frequency differently, up to several metres ([Kouba, 2015][kouba-2015], section 3). These biases differ between receiver types ([Shi et al., 2013][shi-2013]) and are not in the products. Instead of estimating one bias per satellite the software gives the GLONASS code five times the standard deviation, 25 times less weight.
 The phase is not affected: a constant bias per satellite disappears in the float ambiguity.
 
-**BeiDou-2.** The older BeiDou satellites need two exceptions. First, some products give their clocks with another code datum than those of BeiDou-3. In the rapid products of Wuhan University the difference is about 15 m. A clock unknown shared by both generations then forces this
-difference into the position. The remedy is a separate inter-system bias for BeiDou-2. Second, the satellites themselves falsify their code: between the horizon and the zenith by about a metre on one frequency and three metres in the ionosphere-free combination ([chapter 20](20-glonass.md)). The effect is the same for all receivers and is corrected with a table (Wanninger and Beer, 2015). Measured with pygnsslab at one station, the correction
+**BeiDou-2.** The older BeiDou satellites need two exceptions. First, some products give their clocks with another code datum than those of BeiDou-3. In the rapid products of Wuhan University we found a difference of about 15 m. A clock unknown shared by both generations then forces this
+difference into the position. The remedy is a separate inter-system bias for BeiDou-2. Second, the satellites themselves falsify their code: between the horizon and the zenith by about a metre on one frequency and three metres in the ionosphere-free combination ([chapter 20](20-glonass.md)). The effect is the same for all receivers and is corrected with a table ([Wanninger and Beer, 2015][wanninger-beer-2015]). Measured with pygnsslab at one station, the correction
 reduced the difference of the code residuals between low and high satellites from almost 3 m to 0.4 m. Because of these difficulties BeiDou-2 is not used unless one asks for it.
 
 This is a general lesson. A clock unknown is an assumption: *all these satellites share one offset*. When the assumption is wrong, no residual test helps. The error spreads over everything.
@@ -615,14 +615,14 @@ continuous data, but 45, 23 and 39 mm for one that lost lock on all satellites 1
 
 ## 15.12 What the coordinates mean
 
-**The frame.** The coordinates refer to the frame of the orbits, at present IGS20, a realisation of the ITRF2020 ([chapter 3](03-coordinates.md)). The user does not choose it. Changing the products can change the coordinates.
+**The frame.** The coordinates refer to the frame of the orbits, at present IGS20, a realisation of the ITRF2020 ([Altamimi et al., 2023a][altamimi-2023a]; [chapter 3](03-coordinates.md)). The user does not choose it. Changing the products can change the coordinates.
 
-**The epoch.** The position is that of the day of the observation. In Central Europe the ground moves by about 2.5 cm per year in this frame. Two PPP results of the same marker with a year between them differ by this amount, and both are right. To compare with a map or with coordinates in a national system one needs a
+**The epoch.** The position is that of the day of the observation. In Central Europe the ground moves by about 2.5 cm per year in this frame ([Altamimi et al., 2023b][altamimi-2023b]). Two PPP results of the same marker with a year between them differ by this amount, and both are right. To compare with a map or with coordinates in a national system one needs a
 transformation with a velocity or a plate motion model ([chapter 24](24-time-series.md)).
 
 **The marker.** The model includes the height and the offsets of the antenna in the file header. If they are wrong, the result is wrong by the same amount, without any sign in the residuals.
 
-**Tides.** The correction removes the complete tidal displacement, including its constant part. The result is a *conventional tide-free* coordinate, as in the ITRF ([chapter 12](12-tides.md)). It must be compared only with coordinates of the same kind.
+**Tides.** The correction removes the complete tidal displacement, including its constant part. The result is a *conventional tide-free* coordinate, as in the ITRF ([Petit and Luzum, 2010][petit-luzum-2010], chapter 7; [chapter 12](12-tides.md)). It must be compared only with coordinates of the same kind.
 
 **The height** is ellipsoidal. For a height above sea level a geoid model is needed.
 
@@ -643,7 +643,7 @@ stand between them.
 
 ## 15.14 Products: latency and day boundaries
 
-The best products are not available at once (Johnston et al., 2017; Kouba, 2015):
+The best products are not available at once ([Johnston et al., 2017][johnston-2017]; [Kouba, 2015][kouba-2015]):
 
 | product | available after about | use |
 |---|---|---|
@@ -655,9 +655,9 @@ Real-time services transmit corrections to the broadcast orbits and clocks every
 
 Three practical rules:
 
-* **Take all products from the same centre and the same line.** Orbits, clocks, biases, attitude and the antenna file belong together. The clock of a satellite contains whatever its makers assumed about the antenna. Using another antenna offset than they did shifts the observations of this satellite.
+* **Take all products from the same centre and the same line.** Orbits, clocks, biases, attitude and the antenna file belong together ([Kouba, 2015][kouba-2015]; [Loyer et al., 2021][loyer-2021]). The clock of a satellite contains whatever its makers assumed about the antenna. Using another antenna offset than they did shifts the observations of this satellite.
 * **Interpolation needs neighbours.** A polynomial through 11 orbit positions is accurate in the middle and poor at the ends. For the first and last hour of a day the orbits of the day before and after are needed.
-* **Days do not fit together exactly.** Every daily solution of an analysis centre is computed separately. At midnight the orbits may jump by centimetres and the clocks of the single satellites by similar amounts. For a filter that runs across midnight such a jump looks like a small cycle slip in every ambiguity. The simplest solution is to process each day on its own.
+* **Days do not fit together exactly.** Every daily solution of an analysis centre is computed separately. At midnight the orbits may jump by centimetres ([Griffiths and Ray, 2009][griffiths-ray-2009]) and the clocks of the single satellites by similar amounts. For a filter that runs across midnight such a jump looks like a small cycle slip in every ambiguity. The simplest solution is to process each day on its own.
 
 ## 15.15 Common mistakes
 
@@ -708,10 +708,26 @@ Ocean loading and the second-order ionosphere are applied on request.
 
 ## Further reading
 
-* Zumberge et al. (1997): the paper that made precise point positioning known.
-* Kouba and Héroux (2001): PPP with the orbits and clocks of the IGS, with the list of corrections.
-* Kouba (2015): a practical guide to the IGS products and to the corrections.
-* Teunissen and Montenbruck (2017): the handbook, with a chapter on PPP.
-* Petit and Luzum (2010): the conventions for tides, frames and relativity.
-* Wanninger and Beer (2015): the code variations of BeiDou-2.
-* Johnston et al. (2017): the International GNSS Service and its products.
+* [Zumberge et al. (1997)][zumberge-1997]: the paper that made precise point positioning known.
+* [Kouba and Héroux (2001)][kouba-heroux-2001]: PPP with the orbits and clocks of the IGS, with the list of corrections.
+* [Kouba (2015)][kouba-2015]: a practical guide to the IGS products and to the corrections.
+* [Teunissen and Montenbruck (2017)][teunissen-montenbruck-2017]: the handbook, with a chapter on PPP.
+* [Petit and Luzum (2010)][petit-luzum-2010]: the conventions for tides, frames and relativity.
+* [Wanninger and Beer (2015)][wanninger-beer-2015]: the code variations of BeiDou-2.
+* [Johnston et al. (2017)][johnston-2017]: the International GNSS Service and its products.
+
+[altamimi-2023a]: appendix-e-bibliography.md#altamimi-2023a
+[altamimi-2023b]: appendix-e-bibliography.md#altamimi-2023b
+[dach-2026]: appendix-e-bibliography.md#dach-2026
+[ge-2008]: appendix-e-bibliography.md#ge-2008
+[griffiths-ray-2009]: appendix-e-bibliography.md#griffiths-ray-2009
+[johnston-2017]: appendix-e-bibliography.md#johnston-2017
+[kouba-2015]: appendix-e-bibliography.md#kouba-2015
+[kouba-heroux-2001]: appendix-e-bibliography.md#kouba-heroux-2001
+[loyer-2021]: appendix-e-bibliography.md#loyer-2021
+[petit-luzum-2010]: appendix-e-bibliography.md#petit-luzum-2010
+[rauch-1965]: appendix-e-bibliography.md#rauch-1965
+[shi-2013]: appendix-e-bibliography.md#shi-2013
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
+[wanninger-beer-2015]: appendix-e-bibliography.md#wanninger-beer-2015
+[zumberge-1997]: appendix-e-bibliography.md#zumberge-1997

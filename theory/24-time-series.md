@@ -24,14 +24,14 @@ The figure shows everything that can happen. A straight trend. Small waves that 
 
 ## 24.2 The motion model
 
-We describe a component by
+We describe a component by a motion model, also called *trajectory model* ([Bevis and Brown, 2014][bevis-brown-2014]):
 
 ```math
 y(t)=a+v\,(t-t_0)+\sum_{P}\left(c_P\cos\frac{2\pi t}{P}+s_P\sin\frac{2\pi t}{P}\right)+\sum_kg_k\,H(t-\tau_k)+\varepsilon(t) \tag{24.2}
 ```
 
 * $a$ is the position at the epoch $t_0$, and $v$ the *velocity*, the unknown we care about most.
-* The sums over the periods $P=1$ year and $P=\frac12$ year describe the *seasonal motion*. A real annual wave is not a pure sine; the second period allows a different shape of summer and winter.
+* The sums over the periods $P=1$ year and $P=\frac12$ year describe the *seasonal motion* ([Blewitt and Lavallée, 2002][blewitt-lavallee-2002]). A real annual wave is not a pure sine; the second period allows a different shape of summer and winter.
 * $g_k$ is a *step* at the known time $\tau_k$. $H(x)$ is 0 for $x<0$ and 1 for $x\ge0$. Steps occur when the antenna is changed or in an earthquake.
 * $\varepsilon$ is the noise, the subject of half of this chapter.
 
@@ -115,7 +115,7 @@ Look at the structure. The factor $6C/(\pi T^2)$ falls quickly with the length o
 
 With an annual height signal of 5 mm, one year of data gives a velocity that may be wrong by 10 mm per year. After two and a half years only 0.2 mm per year are left, and later the error never exceeds about 1 mm per year.
 
-One may object that (24.2) contains the seasonal terms, so they cannot falsify the velocity. This is true if the seasonal motion is the same every year. In a short series, however, the separation is weak: trend and wave look alike within one year. And real seasons differ from each other. Blewitt and Lavallée (2002) studied the problem in detail and recommended
+One may object that (24.2) contains the seasonal terms, so they cannot falsify the velocity. This is true if the seasonal motion is the same every year. In a short series, however, the separation is weak: trend and wave look alike within one year. And real seasons differ from each other. [Blewitt and Lavallée (2002)][blewitt-lavallee-2002] studied the problem in detail and recommended
 2.5 years as the shortest series from which a velocity should be taken for scientific use. They also pointed out the advantage of whole years plus a half.
 
 ![Error of the velocity caused by a seasonal motion against the length of the series](figures/ch24-annual-bias.svg)
@@ -130,7 +130,7 @@ Many things disturb a daily position: the water vapour of the weather, errors of
 
 ### Three kinds of noise
 
-A useful tool is the *power spectrum*. Every series can be thought of as a sum of waves of different frequencies $f$ (cycles per year). The spectrum $P(f)$ says how strong the waves of each frequency are. For coordinates one finds, to a good approximation, a power law
+A useful tool is the *power spectrum*. Every series can be thought of as a sum of waves of different frequencies $f$ (cycles per year). The spectrum $P(f)$ says how strong the waves of each frequency are. For coordinates one finds, to a good approximation, a power law ([Williams, 2003][williams-2003])
 
 ```math
 P(f)=\frac{P_0}{f^{\,\kappa}} \tag{24.11}
@@ -143,7 +143,7 @@ with the *spectral index* $\kappa$. Three whole numbers have names.
 * $\kappa=1$, **flicker noise.** It lies between the two. Between $f_1$ and $f_2$ it contains the power $\int_{f_1}^{f_2}df/f=\ln(f_2/f_1)$. This depends on the *ratio* of the frequencies only: the variations between one and ten days are as large as those between one and ten years. Flicker noise looks the same whether one looks at a month or at a decade. It has no
   natural time scale.
 
-Zhang et al. (1997) examined the daily positions of a network in California and found a mixture of white and flicker noise. This has been confirmed many times.
+[Zhang et al. (1997)][zhang-1997] examined the daily positions of a network in California and found a mixture of white and flicker noise. This has been confirmed many times, for example with 954 series of 414 sites by [Williams et al. (2004)][williams-2004].
 
 ![White noise, flicker noise and random walk with the same scatter](figures/ch24-noise.svg)
 
@@ -165,11 +165,11 @@ All values between the first and the last cancel. They contain no information ab
 
 $\sigma_{rw}$ (in mm per $\sqrt{\text{year}}$) describes the noise independently of the sampling. The result does not depend on $N$ at all. More positions per year are useless. Only a longer series helps, and only with the square root of the time.
 
-For **flicker noise** there is no such short derivation. Williams (2003) gives the formulas. We compute it numerically below. The result: like random walk, the accuracy depends hardly on the number of positions, and it improves with about $1/T$.
+For **flicker noise** there is no such short derivation. [Williams (2003)][williams-2003] gives the formulas. We compute it numerically below. The result: like random walk, the accuracy depends hardly on the number of positions, and it improves with about $1/T$.
 
 ## 24.6 A recipe for flicker noise: fractional differencing
 
-To calculate with noise in least squares we need its covariance matrix. For this we use a beautiful idea (Hosking, 1981).
+To calculate with noise in least squares we need its covariance matrix. For this we use a beautiful idea ([Hosking, 1981][hosking-1981]).
 
 Let $B$ be the operator that shifts a series back by one step, $Bx_i=x_{i-1}$. A random walk satisfies $x_i-x_{i-1}=w_i$, that is
 
@@ -219,7 +219,7 @@ $\lvert1-e^{-\mathrm i\omega}\rvert=2\sin\frac\omega2\approx\omega$ for low freq
 \mathrm{Cov}(\mathbf x)=\mathbf U\,(\sigma_w^2\mathbf I)\,\mathbf U^\top=\sigma_w^2\,\mathbf J,\qquad \mathbf J=\mathbf U\mathbf U^\top \tag{24.19}
 ```
 
-by the propagation of covariances. This matrix is used for coordinate series by Bos et al. (2008), among others.
+by the propagation of covariances. This matrix is used for coordinate series by [Bos et al. (2008)][bos-2008], among others.
 
 **Missing days** are no problem. $\mathbf U$ is set up for *all* days from the first to the last, also those without a position, because the disturbances continue. Then only the rows of the days with data are kept. With $\mathbf U_s$ for the remaining rows, $\mathbf J_s=\mathbf U_s\mathbf U_s^\top$.
 
@@ -353,7 +353,7 @@ The factor depends on the sampling and on the model. With monthly positions whit
 
 ## 24.8 Estimating the noise: maximum likelihood
 
-In the test we knew the noise. In reality we must find out from the series itself how large the share of the flicker noise is. We write the covariance matrix as
+In the test we knew the noise. In reality we must find out from the series itself how large the share of the flicker noise is ([Zhang et al., 1997][zhang-1997]; [Bos et al., 2008][bos-2008]). We write the covariance matrix as
 
 ```math
 \mathbf R=\sigma^2\,\mathbf R_p,\qquad \mathbf R_p=(1-p)\,\mathbf I+p\,\mathbf J' \tag{24.23}
@@ -375,7 +375,7 @@ The *maximum likelihood* method takes the parameters that make $L$ largest. For 
 
 The derivative with respect to $\sigma^2$ is zero for $\hat\sigma^2=\mathbf v^\top\mathbf R_p^{-1}\mathbf v/n$. The last term is then the constant $n$, and only the first two remain. The two compete: $\ln\sigma^2$ becomes small if $\mathbf R_p$ explains the residuals well, and the determinant is the price for a matrix that would allow everything.
 
-One improvement is needed for short series. The residuals are too small, because the $u$ unknowns of the motion model have been fitted to the same data. We know this from chapter 4, where we divided by $n-u$ and not by $n$. The corresponding correction of (24.25) is the *restricted* likelihood, which we state without derivation:
+One improvement is needed for short series. The residuals are too small, because the $u$ unknowns of the motion model have been fitted to the same data. We know this from chapter 4, where we divided by $n-u$ and not by $n$. The corresponding correction of (24.25) is the *restricted* likelihood ([Patterson and Thompson, 1971][patterson-thompson-1971]), which we state without derivation:
 
 ```math
 \ln L_r=-\tfrac12\left((n-u)\ln\hat\sigma^2+\ln\det\mathbf R_p+\ln\det(\mathbf A^\top\mathbf R_p^{-1}\mathbf A)\right),\qquad \hat\sigma^2=\frac{\hat{\mathbf v}^\top\mathbf R_p^{-1}\hat{\mathbf v}}{n-u} \tag{24.26}
@@ -389,7 +389,7 @@ One improvement is needed for short series. The residuals are too small, because
 
 for *every* $p$. The transformed observations $\mathbf V^\top\mathbf y$ with the design matrix $\mathbf V^\top\mathbf A$ are independent. Their variances are $1-p+p\lambda_i$. For each $p$ only a simple weighted least squares is left.
 
-**Which $p$ should we take?** A series of 48 monthly values determines $p$ badly. The likelihood is flat, and its maximum may lie at 0 or at 0.9 by chance. If one takes the maximum and treats it as the truth, the uncertainty of the velocity is sometimes far too small. It is better to use *all* values of $p$, each with a weight according to its likelihood:
+**Which $p$ should we take?** A series of 48 monthly values determines $p$ badly. The likelihood is flat, and its maximum may lie at 0 or at 0.9 by chance. If one takes the maximum and treats it as the truth, the uncertainty of the velocity is sometimes far too small. It is better to use *all* values of $p$, each with a weight according to its likelihood (*model averaging*; [Hoeting et al., 1999][hoeting-1999]):
 
 ```math
 w_k=\frac{L_r(p_k)}{\sum_jL_r(p_j)},\qquad \hat{\mathbf x}=\sum_kw_k\hat{\mathbf x}_k,\qquad
@@ -448,7 +448,7 @@ per year and misses by nearly four times this value.
 
 ## 24.9 A velocity without a model: the median of slopes
 
-Models can be wrong. A step that nobody noticed, an outlier, seasons that change: all of them go into the velocity. A second estimate that relies on other assumptions is a good test. Blewitt et al. (2016) proposed one that is as simple as it is robust. They call it MIDAS.
+Models can be wrong. A step that nobody noticed, an outlier, seasons that change: all of them go into the velocity. A second estimate that relies on other assumptions is a good test. [Blewitt et al. (2016)][blewitt-2016] proposed one that is as simple as it is robust. They call it MIDAS.
 
 Take all pairs of positions that are *one year* apart, and compute the slope of each pair:
 
@@ -462,7 +462,7 @@ The median hardly reacts to wrong values. An outlier in one position spoils only
 It is shifted a little, since the spoilt slopes all lie on the same side. To reduce this, one leaves out all slopes that are farther than two standard deviations from the median (with $\sigma$ from (24.6)) and computes the median again.
 
 **The uncertainty.** For $n$ independent, normally distributed values the median has the standard deviation $\sqrt{\pi/2}\sigma/\sqrt n=1.2533\sigma/\sqrt n$. It is 25 % less accurate than the mean; this is the price for robustness. (The variance of a median is $1/(4nf^2)$, where $f=1/(\sigma\sqrt{2\pi})$ is the density in the middle.) But the slopes are not independent:
-each position occurs in about two pairs, once at the beginning and once at the end. If every pair is counted in both directions of time, as Blewitt et al. (2016) do, each position occurs in four, so they divide the number of slopes by 4. And as the positions have a memory, they multiply the result by 3, a factor found by experience:
+each position occurs in about two pairs, once at the beginning and once at the end. If every pair is counted in both directions of time, as [Blewitt et al. (2016)][blewitt-2016] do, each position occurs in four, so they divide the number of slopes by 4. And as the positions have a memory, they multiply the result by 3, a factor found by experience:
 
 ```math
 \sigma_v=3\cdot1.2533\,\frac{\hat\sigma_s}{\sqrt{n/4}} \tag{24.30}
@@ -518,7 +518,7 @@ agree on a common slope. So steps should not be introduced without need.
 F(\tau)=\left(\prod_{c=e,n,u}\frac{\hat\sigma_c(\text{without step})}{\hat\sigma_c(\text{step at }\tau)}\right)^{1/3} \tag{24.32}
 ```
 
-If the largest $F$ is well above 1, say above 1.5, something happened there. Flicker noise and random walk also produce small apparent steps, so the limit must not be too low. And a change of the velocity looks like a step to this test. It is a hint. A person must look at the series and find the cause.
+If the largest $F$ is well above 1, say above 1.5, something happened there. Flicker noise and random walk also produce small apparent steps, so the limit must not be too low. And a change of the velocity looks like a step to this test. It is a hint. A person must look at the series and find the cause. In a blind test the steps found by experts nearly always gave better velocities than those of programs ([Gazeaux et al., 2013][gazeaux-2013]).
 
 ```python
 def step_search(t, y):
@@ -541,13 +541,13 @@ with a step at 21.90: found at 21.91, scatter smaller by the factor 2.44
 without a step:       best at  22.96, scatter smaller by the factor 1.09
 ```
 
-**After an earthquake** the ground continues to move, fast at first and then ever more slowly, for months or years. The velocity before and after are not the same either. The model (24.2) does not contain this. Logarithmic or exponential terms would be needed, or simply separate series for the time before and long after the event.
+**After an earthquake** the ground continues to move, fast at first and then ever more slowly, for months or years. The velocity before and after are not the same either. The model (24.2) does not contain this. Logarithmic or exponential terms would be needed ([Altamimi et al., 2023a][altamimi-2023a]), or simply separate series for the time before and long after the event.
 
 ## 24.11 Velocity relative to what?
 
 A velocity needs a reference, like a position. Daily positions from PPP are in the reference frame of the satellite orbits and clocks, for example IGS20, which follows ITRF2020 ([chapter 3](03-coordinates.md)). In this frame no plate is at rest.
 
-**Horizontal motion** is mostly plate motion, $\mathbf v=\boldsymbol\omega\times\mathbf r$. The table compares velocities measured with pygnsslab (one position per month, 2022 to 2026) with those of the plate motion model of ITRF2020 (Altamimi et al., 2023b), in mm per year:
+**Horizontal motion** is mostly plate motion, $\mathbf v=\boldsymbol\omega\times\mathbf r$. The table compares velocities measured with pygnsslab (one position per month, 2022 to 2026) with those of the plate motion model of ITRF2020 ([Altamimi et al., 2023b][altamimi-2023b]), in mm per year:
 
 | station | plate | measured east, north, up | plate model east, north |
 |---|---|---|---|
@@ -559,13 +559,13 @@ A velocity needs a reference, like a position. Daily positions from PPP are in t
 | Cocos Islands | Australia | 43.4, 51.2, $-1.6$ | 43.4, 50.0 |
 | Port Vila, Vanuatu | at the edge of the Pacific plate | $-59.2$, 6.8, $-3.0$ | $-57.8$, 28.4 |
 
-In the interior of the plates measurement and model agree within about a millimetre per year. At the edges they do not: there the plates are deformed, and this difference is what geophysicists look for. For a map or a construction site one would rather have coordinates that stay the same. Regional frames such as ETRS89 move with their plate for this purpose.
+In the interior of the plates measurement and model agree within about a millimetre per year. At the edges they do not: there the plates are deformed, and this difference is what geophysicists look for. For a map or a construction site one would rather have coordinates that stay the same. Regional frames such as ETRS89 move with their plate for this purpose ([Altamimi and Collilieux, 2024][altamimi-collilieux-2024]).
 
-**Vertical motion** is small and has many causes. The land of Scandinavia still rises after the ice age; Kiruna rises by 7 mm per year. Iceland rises because its glaciers lose mass: at Höfn we measured 16 mm per year for 2022 to 2026, while the official velocity, from data before 2021, is 10 mm per year. Ground sinks where water, oil or gas is taken from it, or where young sediments are compacted.
+**Vertical motion** is small and has many causes. The land of Scandinavia still rises after the ice age ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 37); Kiruna rises by 7 mm per year. Iceland rises because its glaciers lose mass: at Höfn we measured 16 mm per year for 2022 to 2026, while the official velocity, from data before 2021, is 10 mm per year. Ground sinks where water, oil or gas is taken from it, or where young sediments are compacted.
 Volcanoes move the ground up and down. The height is also the least accurate component, because satellites are only above us and because the height is correlated with the troposphere ([chapter 9](09-troposphere.md)).
 
-**Seasonal motion** is mostly the elastic answer of the crust to changing loads: air pressure, soil water, snow, the water level of large rivers. We found annual amplitudes of the height between 1 and 5 mm at most stations, and 8 mm at Kourou, not far from the Amazon basin with its great seasonal masses of water. The loading by ocean *tides* is corrected in the daily solution
-([chapter 12](12-tides.md)). Loads of air and water usually are not, and stay in the series. A part of the apparent seasonal motion is not motion at all: errors of the troposphere and of the orbits also follow the year. Ray et al. (2008) found periods that belong to the satellites. The orbital planes of GPS need 351 days to return to the same position relative to the Sun, and the
+**Seasonal motion** is mostly the elastic answer of the crust to changing loads: air pressure, soil water, snow, the water level of large rivers ([van Dam et al., 2001][van-dam-2001]). We found annual amplitudes of the height between 1 and 5 mm at most stations, and 8 mm at Kourou, not far from the Amazon basin with its great seasonal masses of water. The loading by ocean *tides* is corrected in the daily solution
+([chapter 12](12-tides.md)). Loads of air and water usually are not, and stay in the series ([Petit and Luzum, 2010][petit-luzum-2010], chapter 7). A part of the apparent seasonal motion is not motion at all: errors of the troposphere and of the orbits also follow the year. [Ray et al. (2008)][ray-2008] found periods that belong to the satellites. The orbital planes of GPS need 351 days to return to the same position relative to the Sun, and the
 spectra of many series show this period and its fractions.
 
 **The frame itself changes.** When the analysis centres go over to a new reference frame, all coordinates jump, for example those of CODE at the change to IGS20 on 27 November 2022. If a series crosses such a date, one must transform the older part, process it again with new products, or introduce a step.
@@ -583,15 +583,15 @@ spectra of many series show this period and its fractions.
 (1200, 600 and 160 simulated series.) The stated accuracy is right to better than a tenth. For daily positions, which determine the noise well, it is right within the accuracy of the simulation. For monthly positions the share of flicker noise remains uncertain. The mean over all shares is then a compromise: with much flicker noise the stated value is too small, by up to 20 % in our simulations,
 and with little flicker noise it is too large. Thirty times more computing time improves the velocity by a third. For the date and the size of a step daily positions are worth more.
 
-**Real stations.** Twelve stations with one day per month from December 2022 to November 2026, compared with the coordinates of an analysis centre that uses all days (CODE):
+**Real stations.** Twelve stations with one day per month from December 2022 to November 2026, compared with the coordinates of an analysis centre that uses all days (CODE; [Dach et al., 2026][dach-2026]):
 
 | | east | north | up |
 |---|---:|---:|---:|
 | difference of the velocities, RMS [mm/yr] | 0.12 | 0.24 | 0.61 |
 | difference of the daily positions, scatter [mm] | 1.1 | 1.1 | 3.7 |
 
-The two are not independent, as they use the same orbits and clocks. The velocities of the frame IGS20 are independent, but were determined from data before 2021. The differences to them were 0.5, 0.5 and 0.8 mm per year (median of the absolute values), in the horizontal components one and a half times the stated uncertainties. Three stations deviated by more than 4 mm per year. All three have reasons in the ground: Port Vila (earthquakes),
-Reykjavik (volcanic unrest since 2023) and Höfn (faster uplift).
+The two are not independent, as they use the same orbits and clocks. The velocities of the frame IGS20 are independent, but were determined from data before 2021 ([Altamimi et al., 2023a][altamimi-2023a]). The differences to them were 0.5, 0.5 and 0.8 mm per year (median of the absolute values), in the horizontal components one and a half times the stated uncertainties. Three stations deviated by more than 4 mm per year. All three have reasons in the ground: Port Vila (earthquakes),
+Reykjavik (volcanic unrest on the peninsula in the west) and Höfn (faster uplift).
 
 **A model error can look like motion.** At stations near the equator the north component was 3 to 5 mm too far north. The cause was the second-order effect of the ionosphere ([chapter 10](10-ionosphere.md)), which had not been corrected. As the activity of the Sun changes over the years, such an error changes, too, and becomes a false velocity, here up to 0.4 mm per year.
 
@@ -646,11 +646,31 @@ Simplifications of the software: only white and flicker noise, no random walk; t
 
 ## Further reading
 
-* Blewitt and Lavallée (2002): annual signals and velocities; the reason for 2.5 years.
-* Zhang et al. (1997): the noise in daily positions.
-* Williams (2003): uncertainties of rates for every kind of power-law noise.
-* Hosking (1981): fractional differencing.
-* Bos et al. (2008): fast maximum likelihood estimation for long series.
-* Blewitt et al. (2016): the median of slopes (MIDAS).
-* Ray et al. (2008): periods in the series that come from the satellites.
-* Altamimi et al. (2023a, 2023b): the reference frame ITRF2020 and its plate motion model.
+* [Blewitt and Lavallée (2002)][blewitt-lavallee-2002]: annual signals and velocities; the reason for 2.5 years.
+* [Zhang et al. (1997)][zhang-1997]: the noise in daily positions.
+* [Williams (2003)][williams-2003]: uncertainties of rates for every kind of power-law noise.
+* [Hosking (1981)][hosking-1981]: fractional differencing.
+* [Bos et al. (2008)][bos-2008]: fast maximum likelihood estimation for long series.
+* [Blewitt et al. (2016)][blewitt-2016]: the median of slopes (MIDAS).
+* [Ray et al. (2008)][ray-2008]: periods in the series that come from the satellites.
+* [Altamimi et al. (2023a)][altamimi-2023a], [Altamimi et al. (2023b)][altamimi-2023b]: the reference frame ITRF2020 and its plate motion model.
+
+[altamimi-2023a]: appendix-e-bibliography.md#altamimi-2023a
+[altamimi-2023b]: appendix-e-bibliography.md#altamimi-2023b
+[altamimi-collilieux-2024]: appendix-e-bibliography.md#altamimi-collilieux-2024
+[bevis-brown-2014]: appendix-e-bibliography.md#bevis-brown-2014
+[blewitt-2016]: appendix-e-bibliography.md#blewitt-2016
+[blewitt-lavallee-2002]: appendix-e-bibliography.md#blewitt-lavallee-2002
+[bos-2008]: appendix-e-bibliography.md#bos-2008
+[dach-2026]: appendix-e-bibliography.md#dach-2026
+[gazeaux-2013]: appendix-e-bibliography.md#gazeaux-2013
+[hoeting-1999]: appendix-e-bibliography.md#hoeting-1999
+[hosking-1981]: appendix-e-bibliography.md#hosking-1981
+[patterson-thompson-1971]: appendix-e-bibliography.md#patterson-thompson-1971
+[petit-luzum-2010]: appendix-e-bibliography.md#petit-luzum-2010
+[ray-2008]: appendix-e-bibliography.md#ray-2008
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
+[van-dam-2001]: appendix-e-bibliography.md#van-dam-2001
+[williams-2003]: appendix-e-bibliography.md#williams-2003
+[williams-2004]: appendix-e-bibliography.md#williams-2004
+[zhang-1997]: appendix-e-bibliography.md#zhang-1997

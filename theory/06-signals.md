@@ -1,6 +1,6 @@
 # 6. Signals and observations
 
-A satellite 20 000 km away sends its signals with some tens of watts, about the power of a car headlight. A receiver no
+A satellite 20 000 km away sends each of its signals with some tens of watts, about the power of a car headlight (all together 20 to 265 W, depending on the type; [Steigenberger et al., 2018][steigenberger-2018]). A receiver no
 larger than a matchbox measures the distance to it with an error of some decimetres, and changes of the distance with an
 error of a few millimetres. This chapter explains how that is possible: what a radio wave is, which satellites send on which
 frequencies, what is written on the waves, how a receiver finds the signal in the noise and what it finally writes into
@@ -69,7 +69,7 @@ receiver does not have to be aligned with the satellite. The price is a small ef
 
 ## 6.2 The satellite systems
 
-Four systems cover the whole Earth, others a region. All of them work according to the same principle and use very similar
+Four systems cover the whole Earth, others a region ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapters 7 to 12). All of them work according to the same principle and use very similar
 signals, so that one receiver can use all of them together. The usual collective name is **GNSS**, global navigation
 satellite systems. Observation files denote each system by a letter.
 
@@ -104,11 +104,11 @@ as soon as we need a property of the individual satellite, for example the posit
 ## 6.3 The frequencies
 
 All signals of one satellite are derived from one atomic clock. The clock of GPS runs at the fundamental frequency
-$f_0$ = 10.23 MHz, and the carrier frequencies are multiples of it: L1 is $154 f_0$, L2 is $120 f_0$, L5 is
+$f_0$ = 10.23 MHz, and the carrier frequencies are multiples of it ([IS-GPS-200][is-gps-200]; [IS-GPS-705][is-gps-705]): L1 is $154 f_0$, L2 is $120 f_0$, L5 is
 $115 f_0$. The other systems use simple multiples of the same $f_0$, too; only the classical signals of GLONASS do not (section 6.6). Several systems use exactly the same frequencies as GPS, on
 purpose, so that receivers can be built more easily and systems can be combined.
 
-The table lists the bands with open or commonly used signals. The *band digit* is the number that observation files
+The table lists the bands with open or commonly used signals ([Gini and Hauschild, 2024][gini-hauschild-2024], section 5.2.17). The *band digit* is the number that observation files
 use (section 6.10).
 
 | system | band digit | name | frequency [MHz] | wavelength [m] |
@@ -187,7 +187,7 @@ The ratio of the two GLONASS frequencies is 9 : 7 for every channel. This is imp
 A pure wave (6.1) carries no information. We could measure its phase, but not know which of the many crests we see, which satellite it comes
 from, or when it was sent. So the satellite *modulates* the wave: it writes a pattern on it.
 
-A GNSS signal has three layers:
+A GNSS signal has three layers ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 4):
 
 1. The **carrier** is the wave itself, with the frequency of the table above.
 2. The **code** is a fixed sequence of the numbers $+1$ and $-1$ that looks random but is known. Each number is called a
@@ -213,7 +213,7 @@ of data and code changes its sign. At the change of the data bit the code happen
 happens there. In reality one chip of the C/A code of GPS contains 1540 cycles of the carrier and one data bit
 contains 20 460 chips.*
 
-For the oldest civil signal, the **C/A code** (coarse/acquisition) of GPS on L1 (IS-GPS-200), the numbers are:
+For the oldest civil signal, the **C/A code** (coarse/acquisition) of GPS on L1 ([IS-GPS-200][is-gps-200]), the numbers are:
 
 | layer | rate | duration of one element | length in space |
 |---|---|---|---|
@@ -223,13 +223,13 @@ For the oldest civil signal, the **C/A code** (coarse/acquisition) of GPS on L1 
 | data bit | 50 bits per second | 20 ms | 6 000 km |
 | subframe | 300 bits | 6 s | |
 
-Newer signals have faster and longer codes. L5 of GPS sends 10.23 million chips per second (chip length 29.3 m) with a period of
-10 230 chips. The military P(Y) code on L1 and L2 has the same rate and is encrypted. Geodetic receivers can nevertheless use it
+Newer signals have faster and longer codes ([IS-GPS-705][is-gps-705]). L5 of GPS sends 10.23 million chips per second (chip length 29.3 m) with a period of
+10 230 chips. The military P(Y) code on L1 and L2 has the same rate and is encrypted ([IS-GPS-200][is-gps-200]). Geodetic receivers can nevertheless use it ([Kaplan and Hegarty, 2017][kaplan-hegarty-2017], chapter 8)
 with tricks that cost signal strength (*semi-codeless* tracking). Signals such as Galileo E1 or GPS L1C multiply the code in addition by a
 rectangular wave. This *binary offset carrier* (BOC) moves power away from the centre of the band: two systems can then
-share one frequency with less mutual disturbance, and the timing becomes sharper.
+share one frequency with less mutual disturbance, and the timing becomes sharper ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 4).
 
-**What is in the message?** The main contents are:
+**What is in the message?** The main contents are ([IS-GPS-200][is-gps-200]):
 
 * the **ephemeris**: numbers from which the position of this satellite can be computed for the next hours ([chapter 7](07-orbits.md)),
 * the **clock correction** of this satellite and its internal delays (chapter 7),
@@ -245,7 +245,7 @@ time needs about half a minute for its first position.
 
 ### How weak is the signal?
 
-The specified power of the C/A signal at the ground is at least $-158.5$ dBW (IS-GPS-200). The decibel is a logarithmic measure of
+The specified power of the C/A signal at the ground is at least $-158.5$ dBW ([IS-GPS-200][is-gps-200]). The decibel is a logarithmic measure of
 power: $-158.5$ dBW means $10^{-15.85}$ W, or $1.4\times10^{-16}$ W.
 
 Every warm object radiates noise. Its power in the bandwidth $B$ is $N_0 B$ with $N_0 = k_B T_n$, where
@@ -301,10 +301,10 @@ the same frequency.
 
 ### A signal found with a few lines of code
 
-The C/A codes are not random numbers. They are made by two shift registers of ten cells each, as described in IS-GPS-200. Each step, a register gives
+The C/A codes are not random numbers. They are made by two shift registers of ten cells each, as described in [IS-GPS-200][is-gps-200]. Each step, a register gives
 out its last cell, all cells move by one, and the first cell becomes the sum (modulo 2) of some cells. The code of a satellite is
 the sum of the output of register 1 and of two cells of register 2. Which two decides about the satellite. Codes of this
-kind are called *Gold codes*, and it can be proved that they are almost uncorrelated with each other.
+kind are called *Gold codes*, and it can be proved that they are almost uncorrelated with each other ([Gold, 1967][gold-1967]).
 
 ```python
 def ca_code(prn):
@@ -336,7 +336,7 @@ autocorrelation x 1023:  1023 at shift 0, other values [-65  -1  63]
 cross-correlation with PRN 7 x 1023: [-65  -1  63]
 ```
 
-The first ten chips are those which IS-GPS-200 lists for PRN 5 (1133 in octal notation). The autocorrelation is 1023 for the shift 0 and at most 65 for all others. The correlation with another satellite is never larger
+The first ten chips are those which [IS-GPS-200][is-gps-200] lists for PRN 5 (1133 in octal notation). The autocorrelation is 1023 for the shift 0 and at most 65 for all others. The correlation with another satellite is never larger
 than 65, that is 6 percent.
 
 Now we simulate the antenna: three satellites with different delays and noise whose standard deviation is 5 times the amplitude of a signal, that is 25
@@ -377,7 +377,7 @@ signal is invisible in the samples.
 *Simulated. Top: 60 chips of the received signal (grey) and the code that is hidden in it (blue). Bottom: the correlation over
 10 ms for all delays. The peak sticks out clearly; the small picture shows that it is a triangle two chips wide.*
 
-This is the principle of **spread spectrum**. The 50 bits per second of the message could be sent in a bandwidth of 100 Hz. The code spreads
+This is the principle of **spread spectrum** ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 4). The 50 bits per second of the message could be sent in a bandwidth of 100 Hz. The code spreads
 them over 2 MHz, and the correlation in the receiver collects the power again. The gain in signal to noise ratio is the ratio of the
 bandwidths. At the same time the fast code gives what we want: a sharp mark in time.
 
@@ -403,7 +403,7 @@ voices, but follows only his own language. This is **CDMA**, *code division mult
 the same frequency, each with its own code, and the receiver separates them by correlation.
 
 In the other solution each pair goes to its own room. This is **FDMA**, *frequency division multiple access*, the way of the classical GLONASS
-signals. All satellites use the same code, but slightly different frequencies (GLONASS ICD, 2008):
+signals. All satellites use the same code, but slightly different frequencies ([GLONASS ICD][glonass-icd]):
 
 ```math
 f_{G1} = 1602\ \text{MHz} + k\cdot 0.5625\ \text{MHz}, \qquad f_{G2} = 1246\ \text{MHz} + k\cdot 0.4375\ \text{MHz}, \qquad k = -7, \dots, +6 .
@@ -413,8 +413,8 @@ f_{G1} = 1602\ \text{MHz} + k\cdot 0.5625\ \text{MHz}, \qquad f_{G2} = 1246\ \te
 There are 14 channels for 24 satellites. Two satellites on opposite sides of the Earth get the same channel, because no receiver on
 the ground can see both of them.
 
-FDMA has a consequence for precise positioning. The electronics of a receiver delay different frequencies by different amounts, so each GLONASS
-satellite gets its own small error. And the wavelengths differ from satellite to satellite, so differences of ambiguities are
+FDMA has a consequence for precise positioning. In a receiver each GLONASS
+satellite gets its own small error, which depends on its frequency ([Wanninger, 2012][wanninger-2012]). And the wavelengths differ from satellite to satellite, so differences of ambiguities are
 not integers in a simple way. [Chapter 20](20-glonass.md) is devoted to these two problems. The channel number of each satellite must be known
 before its phase, counted in cycles, can be converted to metres. It is in the navigation message and in the header of
 most observation files.
@@ -423,7 +423,7 @@ most observation files.
 
 ### Acquisition: a search in two dimensions
 
-When a receiver is switched on it knows neither the delay of the code nor the exact frequency. The motion of the satellite shifts the frequency by up to
+When a receiver is switched on it knows neither the delay of the code nor the exact frequency ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 14; [Kaplan and Hegarty, 2017][kaplan-hegarty-2017], chapter 8). The motion of the satellite shifts the frequency by up to
 5 kHz (next section), and the oscillator of the receiver adds its own error. If the replica of the carrier has the wrong frequency by $\delta f$, the product
 turns through $\delta f T$ cycles during the averaging time $T$ and partly cancels itself. The average of a rotating pointer is
 
@@ -452,7 +452,7 @@ C_E - C_L = a\Big[1-\Big(\frac d2-\epsilon\Big)\Big] - a\Big[1-\Big(\frac d2+\ep
 The difference is proportional to the error. The receiver moves its replica until the difference is zero, all the time. This control circuit is the
 **delay lock loop** (DLL).
 
-How precise is it? The two averages $C_E$ and $C_L$ contain noise of standard deviation $\sigma_n$. The two replicas overlap in most of the chip, so their noise is correlated,
+How precise is it ([Van Dierendonck et al., 1992][van-dierendonck-1992])? The two averages $C_E$ and $C_L$ contain noise of standard deviation $\sigma_n$. The two replicas overlap in most of the chip, so their noise is correlated,
 with the correlation coefficient $R(d) = 1-d$. The variance of the difference is $2\sigma_n^2 - 2\sigma_n^2(1-d) = 2 d \sigma_n^2$. Dividing by the slope $2a$ gives
 
 ```math
@@ -491,7 +491,7 @@ then $\delta\phi = n_Q/(2\pi I_p)$, thus
 \tag{6.14}
 ```
 
-With $B_n$ = 15 Hz and 45 dB-Hz: $\sigma_\phi$ = 0.0035 cycles, and $\sigma_L$ = 0.7 mm. Real observations of geodetic receivers have a noise of 1 to 3 mm,
+With $B_n$ = 15 Hz and 45 dB-Hz: $\sigma_\phi$ = 0.0035 cycles, and $\sigma_L$ = 0.7 mm. Real observations of geodetic receivers have a noise of 1 to 3 mm ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 19),
 about **one hundredth of the wavelength**. The phase is some hundred times more precise than the code. That is the reason for all the effort of the later chapters.
 
 Both formulas can be checked by simulating the averages directly:
@@ -541,7 +541,7 @@ f_{\text{rec}} = \frac{d\phi_{\text{rec}}}{dt} = f\Big(1-\frac{\dot\rho}{c}\Big)
 ```
 
 $\dot\rho$ is the rate of change of the distance, the *range rate*, and $D$ is the **Doppler shift**. It is positive when the satellite approaches ($\dot\rho<0$).
-That is also the sign convention of observation files.
+That is also the sign convention of observation files ([Romero, 2020][romero-2020], section 4.4).
 
 How large can it become? A GPS satellite moves with $v$ = 3.87 km/s. Only the component towards the receiver counts. For a satellite at the horizon the line of
 sight is tangential to the Earth. The angle at the satellite between the direction to the receiver and the direction to the Earth's centre is then $\eta$
@@ -598,9 +598,9 @@ P = c\,(\tilde t_r - \tilde t^{\,s}) .
 \tag{6.17}
 ```
 
-This is the **pseudorange** or **code observation**. *Pseudo*, because both clocks are wrong. An error of the receiver clock of 1 µs changes the
+This is the **pseudorange** or **code observation** ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 19). *Pseudo*, because both clocks are wrong. An error of the receiver clock of 1 µs changes the
 pseudorange by 300 m, but it is the same for all satellites and can be estimated ([chapter 1](01-the-idea.md)). Signals of the MEO satellites travel 64 to 96 ms, so
-pseudoranges are 19 000 to 29 000 km. For GEO and IGSO satellites they are 36 000 to 42 000 km.
+pseudoranges are 19 000 to 29 000 km. For GEO and IGSO satellites they are 36 000 to 42 000 km, on the elliptic orbits of QZSS 33 000 to 45 000 km.
 
 ### The carrier phase and its ambiguity
 
@@ -632,7 +632,7 @@ The two observations complement each other:
 |---|---|---|
 | ruler | chip, 30 to 300 m | wavelength, 0.19 to 0.25 m |
 | noise | 0.1 to 1 m | 1 to 3 mm |
-| reflections (multipath) | up to many metres, typically below 1 m | at most a quarter of a wavelength, typically below 1 cm |
+| reflections (multipath) | up to many metres, typically below 1 m | at most a quarter of a wavelength, typically below 1 cm ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 15) |
 | absolute? | yes | no, unknown constant $N$ |
 | after an interruption | continues | new constant |
 
@@ -645,13 +645,13 @@ Typically a receiver writes both for all satellites and frequencies once per sec
 A modern signal has two components on the same carrier frequency: one with the message (**data** component) and one with a known code and nothing else (**pilot** component). The pilot has no unknown
 sign changes, so it can be averaged over long times and tracked down to lower signal strength, and there is no half-cycle problem.
 
-The two components can be separated in different ways. In L5 of GPS the carrier of the pilot is shifted by a quarter of a cycle: the one modulates a cosine (I, *in phase*), the other a sine
-(Q, *quadrature*). In L2C the chips of data and pilot alternate in time. In E1 of Galileo they are added on the same phase. A receiver can track the data component, the pilot
+The two components can be separated in different ways. In L5 of GPS the carrier of the pilot is shifted by a quarter of a cycle ([IS-GPS-705][is-gps-705]): the one modulates a cosine (I, *in phase*), the other a sine
+(Q, *quadrature*). In L2C the chips of data and pilot alternate in time ([IS-GPS-200][is-gps-200]). In E1 of Galileo they are added on the same phase ([Galileo OS SIS ICD][galileo-icd]). A receiver can track the data component, the pilot
 or both together. The results differ a little, so the file must say which one was used.
 
 ### The three characters of RINEX 3
 
-The common exchange format for observations, RINEX, describes each observation by three characters since its version 3 (Romero, 2020):
+The common exchange format for observations, RINEX, describes each observation by three characters since its version 3 ([Romero, 2020][romero-2020]):
 
 1. **Type**: `C` code (pseudorange) in metres, `L` carrier phase in cycles, `D` Doppler shift in Hz, `S` signal strength, usually C/N0 in dB-Hz.
 2. **Band**: the digit from the table of section 6.3.
@@ -671,16 +671,16 @@ Examples:
 | `S1C` | C/N0 of the signal `C1C` |
 
 The meaning of the band digit depends on the system: `C2I` of BeiDou is measured at 1561.098 MHz, `C2W` of GPS at 1227.60 MHz. The older version 2 of the format had only two characters (`C1`, `P1`, `P2`, `L1`,
-`L2`, ...) and did not record the way of tracking (Gurtner and Estey, 2007).
+`L2`, ...) and did not record the way of tracking ([Gurtner and Estey, 2007][gurtner-estey-2007]).
 
 ### Signals of the same band are not equal
 
 If `C1C` and `C1W` are measured on the same frequency, from the same satellite, by the same antenna, are they equal? No:
 
-* **Code biases.** Each signal takes its own way through the electronics of the satellite and of the receiver. In the bias file of the analysis centre CODE for the day of the next section, the C/A code of the GPS satellites
+* **Code biases.** Each signal takes its own way through the electronics of the satellite and of the receiver. In the bias file of the analysis centre CODE ([Dach et al., 2026][dach-2026]) for the day of the next section, the C/A code of the GPS satellites
   differs from the P(Y) code on L1 by $-1.2$ to $+2.3$ ns, a spread of one metre between satellites. We
   cannot measure how long the signals are delayed absolutely, only differences. Bias files list them, and [chapter 8](08-observation-equations.md) shows how to use them.
-* **Quarter cycles in the phase.** If two components are in quadrature, their carriers differ by a quarter of a cycle. In RINEX 3 the phases of all signals of one band must be aligned to one reference signal.
+* **Quarter cycles in the phase.** If two components are in quadrature, their carriers differ by a quarter of a cycle. In RINEX 3 the phases of all signals of one band must be aligned to one reference signal ([Romero, 2020][romero-2020], section 5.2.12).
   The header records which shift the software that wrote the file has applied (`SYS / PHASE SHIFT`).
 * **Noise.** Slow codes and semi-codeless tracking are noisier than fast codes with full power.
 
@@ -711,7 +711,7 @@ The header contains what is needed to use the data: the station, the type of rec
 the mark on the ground and the antenna, and the list of the observation types per system.
 
 Each epoch begins with `>`: the time, a flag (0 means that everything is normal) and the number of satellites, here 10. Then follows one line per satellite. After the name each observation occupies 16 columns: 14 for the
-number with three decimals, one for the *loss-of-lock indicator* (LLI) and one for the signal strength on a scale from 1 to 9. The LLI is blank or 0 if nothing happened. The value 1 (or any
+number with three decimals, one for the *loss-of-lock indicator* (LLI) and one for the signal strength on a scale from 1 to 9 ([Romero, 2020][romero-2020], section 6.7). The LLI is blank or 0 if nothing happened. The value 1 (or any
 odd number) says that the receiver has lost the phase since the last epoch, so a cycle slip is possible.
 
 The first number, 24592558.781, is the pseudorange `C1C`. Do not read the two digits `06` as part of it: 0 is the LLI and 6 the signal strength. The next number is the phase `L1C` in cycles.
@@ -767,25 +767,25 @@ book. You do not have to remember it now.
 
 | format | contains | made by | needed in chapter |
 |---|---|---|---|
-| RINEX observation (Romero, 2020) | code, phase, Doppler, C/N0 per epoch and satellite; station, receiver, antenna | receiver, station | this one, all later ones |
-| RINEX navigation | broadcast ephemerides, satellite clocks, group delays, Klobuchar coefficients | satellites, collected by stations | [7](07-orbits.md), [13](13-single-point-positioning.md) |
-| RINEX meteorological | pressure, temperature, humidity at the station | weather sensors | [9](09-troposphere.md), [23](23-atmosphere-sounding.md) |
-| SP3 (Hilla, 2016) | precise positions of the satellites every 5 or 15 minutes, with clocks | analysis centres of the IGS | [7](07-orbits.md), [15](15-precise-point-positioning.md) |
-| RINEX clock (Ray et al., 2017) | precise clock errors of satellites and stations every 30 s or 5 s | analysis centres | [7](07-orbits.md), [15](15-precise-point-positioning.md) |
-| ERP (IGS, 1998) | pole coordinates, UT1, length of day | IERS, analysis centres | [2](02-time.md), [3](03-coordinates.md), [12](12-tides.md) |
-| ANTEX (Rothacher and Schmid, 2010) | phase centres of the antennas of satellites and receivers | calibration laboratories, IGS | [11](11-antennas.md) |
-| ORBEX (Loyer et al., 2021) | orientation of the satellites as quaternions | analysis centres | [11](11-antennas.md) |
-| SINEX_BIAS (Schaer, 2018) | code and phase biases of the satellites (OSB, DSB) | analysis centres | [8](08-observation-equations.md), [19](19-ppp-ar.md) |
-| IONEX (Schaer et al., 1998) | maps of the electron content of the ionosphere | analysis centres | [10](10-ionosphere.md), [16](16-uncombined-ppp.md) |
-| BLQ | amplitudes and phases of the ocean tide loading of a station | loading services | [12](12-tides.md) |
-| SINEX (Rothacher and Thaller, 2006) | station coordinates with their covariance matrix | analysis centres | [22](22-network-adjustment.md), [24](24-time-series.md) |
-| SINEX_TRO (Pacione and Douša, 2020) | zenith delays and gradients of the troposphere | analysis centres | [23](23-atmosphere-sounding.md) |
+| RINEX observation ([Romero, 2020][romero-2020]) | code, phase, Doppler, C/N0 per epoch and satellite; station, receiver, antenna | receiver, station | this one, all later ones |
+| RINEX navigation ([Romero, 2020][romero-2020]) | broadcast ephemerides, satellite clocks, group delays, Klobuchar coefficients | satellites, collected by stations | [7](07-orbits.md), [13](13-single-point-positioning.md) |
+| RINEX meteorological ([Romero, 2020][romero-2020]) | pressure, temperature, humidity at the station | weather sensors | [9](09-troposphere.md), [23](23-atmosphere-sounding.md) |
+| SP3 ([Hilla, 2016][hilla-2016]) | precise positions of the satellites every 5 or 15 minutes, with clocks | analysis centres of the IGS | [7](07-orbits.md), [15](15-precise-point-positioning.md) |
+| RINEX clock ([Ray et al., 2017][ray-2017]) | precise clock errors of satellites and stations every 30 s or 5 s | analysis centres | [7](07-orbits.md), [15](15-precise-point-positioning.md) |
+| ERP ([IGS, 1998][igs-1998]) | pole coordinates, UT1, length of day | IERS, analysis centres | [2](02-time.md), [3](03-coordinates.md), [12](12-tides.md) |
+| ANTEX ([Rothacher and Schmid, 2010][rothacher-schmid-2010]) | phase centres of the antennas of satellites and receivers | calibration laboratories, IGS | [11](11-antennas.md) |
+| ORBEX ([Loyer et al., 2021][loyer-2021]) | orientation of the satellites as quaternions | analysis centres | [11](11-antennas.md) |
+| SINEX_BIAS ([Schaer, 2018][schaer-2018]) | code and phase biases of the satellites (OSB, DSB) | analysis centres | [8](08-observation-equations.md), [19](19-ppp-ar.md) |
+| IONEX ([Schaer et al., 1998][schaer-1998]) | maps of the electron content of the ionosphere | analysis centres | [10](10-ionosphere.md), [16](16-uncombined-ppp.md) |
+| BLQ | amplitudes and phases of the ocean tide loading of a station ([Petit and Luzum, 2010][petit-luzum-2010], chapter 7) | loading services | [12](12-tides.md) |
+| SINEX ([Rothacher and Thaller, 2006][rothacher-thaller-2006]) | station coordinates with their covariance matrix | analysis centres | [22](22-network-adjustment.md), [24](24-time-series.md) |
+| SINEX_TRO ([Pacione and Douša, 2020][pacione-dousa-2020]) | zenith delays and gradients of the troposphere | analysis centres | [23](23-atmosphere-sounding.md) |
 
-The *IGS* (International GNSS Service) is a voluntary federation of agencies and universities. It operates more than 400 stations and makes the products of the table freely available (Johnston et al., 2017).
+The *IGS* (International GNSS Service) is a voluntary federation of agencies and universities. It operates more than 400 stations and makes the products of the table freely available ([Johnston et al., 2017][johnston-2017]).
 
 ### Compact RINEX: storing differences
 
-One day of observations at 30 s intervals of a modern receiver takes some 30 MB as RINEX text. The numbers are long, but they change smoothly. Hatanaka (2008) therefore stores differences. The method is easy to
+One day of observations at 30 s intervals of a modern receiver takes some 30 MB as RINEX text. The numbers are long, but they change smoothly. [Hatanaka (2008)][hatanaka-2008] therefore stores differences. The method is easy to
 understand with the phases of G07 at consecutive epochs. We write them as integers in units of 0.001 cycles and take differences again and again:
 
 ```python
@@ -869,9 +869,39 @@ The software begins where the receiver ends: it reads observation files and does
 
 ## Further reading
 
-* Teunissen and Montenbruck (2017): handbook with chapters on all systems, signals and receivers.
-* The interface control documents define the signals and messages exactly: IS-GPS-200 (L1, L2) and IS-GPS-705 (L5) for GPS, the Galileo OS SIS ICD, the BeiDou ICDs of the China Satellite Navigation Office (2017 to 2020), the GLONASS ICD (2008), IS-QZSS-PNT (2024) and the NavIC ICD (ISRO, 2017).
-* Romero (2020); Gini and Hauschild (2024): the RINEX formats 3.05 and 4.02 with the tables of all observation codes.
-* Hatanaka (2008): the compression format.
-* Kaplan and Hegarty (2017): textbook on GPS and GNSS; section 2.6 treats the velocity from Doppler observations.
-* Johnston, Riddell and Hausler (2017): the International GNSS Service and its products.
+* [Teunissen and Montenbruck (2017)][teunissen-montenbruck-2017]: handbook with chapters on all systems, signals and receivers.
+* The interface control documents define the signals and messages exactly: [IS-GPS-200][is-gps-200] (L1, L2) and [IS-GPS-705][is-gps-705] (L5) for GPS, [Galileo OS SIS ICD][galileo-icd], [BeiDou ICD][beidou-icd], [GLONASS ICD][glonass-icd], [IS-QZSS-PNT][is-qzss-pnt] and [NavIC ICD][navic-icd].
+* [Romero (2020)][romero-2020]; [Gini and Hauschild (2024)][gini-hauschild-2024]: the RINEX formats 3.05 and 4.02 with the tables of all observation codes.
+* [Hatanaka (2008)][hatanaka-2008]: the compression format.
+* [Kaplan and Hegarty (2017)][kaplan-hegarty-2017]: textbook on GPS and GNSS; section 2.6 treats the velocity from Doppler observations.
+* [Johnston et al. (2017)][johnston-2017]: the International GNSS Service and its products.
+
+[beidou-icd]: appendix-e-bibliography.md#beidou-icd
+[dach-2026]: appendix-e-bibliography.md#dach-2026
+[galileo-icd]: appendix-e-bibliography.md#galileo-icd
+[gini-hauschild-2024]: appendix-e-bibliography.md#gini-hauschild-2024
+[glonass-icd]: appendix-e-bibliography.md#glonass-icd
+[gold-1967]: appendix-e-bibliography.md#gold-1967
+[gurtner-estey-2007]: appendix-e-bibliography.md#gurtner-estey-2007
+[hatanaka-2008]: appendix-e-bibliography.md#hatanaka-2008
+[hilla-2016]: appendix-e-bibliography.md#hilla-2016
+[igs-1998]: appendix-e-bibliography.md#igs-1998
+[is-gps-200]: appendix-e-bibliography.md#is-gps-200
+[is-gps-705]: appendix-e-bibliography.md#is-gps-705
+[is-qzss-pnt]: appendix-e-bibliography.md#is-qzss-pnt
+[johnston-2017]: appendix-e-bibliography.md#johnston-2017
+[kaplan-hegarty-2017]: appendix-e-bibliography.md#kaplan-hegarty-2017
+[loyer-2021]: appendix-e-bibliography.md#loyer-2021
+[navic-icd]: appendix-e-bibliography.md#navic-icd
+[pacione-dousa-2020]: appendix-e-bibliography.md#pacione-dousa-2020
+[petit-luzum-2010]: appendix-e-bibliography.md#petit-luzum-2010
+[ray-2017]: appendix-e-bibliography.md#ray-2017
+[romero-2020]: appendix-e-bibliography.md#romero-2020
+[rothacher-schmid-2010]: appendix-e-bibliography.md#rothacher-schmid-2010
+[rothacher-thaller-2006]: appendix-e-bibliography.md#rothacher-thaller-2006
+[schaer-1998]: appendix-e-bibliography.md#schaer-1998
+[schaer-2018]: appendix-e-bibliography.md#schaer-2018
+[steigenberger-2018]: appendix-e-bibliography.md#steigenberger-2018
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
+[van-dierendonck-1992]: appendix-e-bibliography.md#van-dierendonck-1992
+[wanninger-2012]: appendix-e-bibliography.md#wanninger-2012

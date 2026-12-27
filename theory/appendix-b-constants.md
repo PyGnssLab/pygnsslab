@@ -10,21 +10,21 @@ Contents: [B.1 physical constants](#b1-physical-constants), [B.2 constants of th
 | name | symbol | value | unit |
 |---|---|---:|---|
 | speed of light in vacuum (exact) | $c$ | 299 792 458 | m/s |
-| gravitational constant times mass of the Earth | $GM$ | $3.986004418\times10^{14}$ | m³/s² |
+| gravitational constant times mass of the Earth ([Petit and Luzum, 2010][petit-luzum-2010], chapter 1) | $GM$ | $3.986004418\times10^{14}$ | m³/s² |
 | the same, Sun | $GM_\odot$ | $1.32712440018\times10^{20}$ | m³/s² |
 | the same, Moon | $GM_M$ | $4.902800066\times10^{12}$ | m³/s² |
 | rotation rate of the Earth | $\omega_E$ | $7.2921151467\times10^{-5}$ | rad/s |
 | astronomical unit (exact) | AU | 149 597 870 700 | m |
-| constant of the relativistic clock term, $-2\sqrt{GM}/c^2$ with the $GM$ of GPS (B.2) | $F$ | $-4.442807633\times10^{-10}$ | s/√m |
+| constant of the relativistic clock term ([IS-GPS-200][is-gps-200]), $-2\sqrt{GM}/c^2$ with the $GM$ of GPS (B.2) | $F$ | $-4.442807633\times10^{-10}$ | s/√m |
 | TEC unit | TECU | $10^{16}$ | electrons/m² |
 | constant of the ionospheric delay | $K$ | 40.3082 | m³/s² |
 | mean radius of the Earth, for the thin ionospheric layer | $R$ | 6 371 000 | m |
 
-The speed of light and the astronomical unit are exact by definition. $GM$ of the Earth, the Sun and the Moon are needed for orbits and tides (chapters [7](07-orbits.md) and [12](12-tides.md)). The constant $K$ belongs to the formula $I=K\cdot\mathrm{TEC}/f^2$ of [chapter 10](10-ionosphere.md).
+The speed of light and the astronomical unit are exact by definition. $GM$ of the Earth, the Sun and the Moon are needed for orbits and tides, for which the last digits of the values of Sun and Moon do not matter (chapters [7](07-orbits.md) and [12](12-tides.md)). The constant $K$ belongs to the formula $I=K\cdot\mathrm{TEC}/f^2$ of [chapter 10](10-ionosphere.md).
 
 ## B.2 Constants of the satellite systems
 
-The broadcast orbit of a satellite must be computed with the constants of its interface document, even if better values are known. The orbit parameters were determined with these constants. Whoever replaces them changes the orbit.
+The broadcast orbit of a satellite must be computed with the constants of its interface document ([IS-GPS-200][is-gps-200]; [IS-QZSS-PNT][is-qzss-pnt]; [NavIC ICD][navic-icd]; [Galileo OS SIS ICD][galileo-icd]; [BeiDou ICD][beidou-icd]; [GLONASS ICD][glonass-icd]), even if better values are known. The orbit parameters were determined with these constants. Whoever replaces them changes the orbit.
 
 | system | $GM$ [m³/s²] | $\omega_E$ [rad/s] |
 |---|---:|---:|
@@ -35,7 +35,7 @@ The broadcast orbit of a satellite must be computed with the constants of its in
 
 How large is the effect? The two values of $GM$ for GPS and Galileo differ by $1.5\times10^{-7}$ of the value. By Kepler's third law, at a given semi-major axis the mean motion changes by half of this, and the satellite would be displaced by 1 m along its orbit after an hour.
 
-The integration of GLONASS orbits also needs the figure of the Earth in the system PZ-90: $a$ = 6 378 136 m and $J_2=1.0826257\times10^{-3}$.
+The integration of GLONASS orbits also needs the figure of the Earth in the system PZ-90 ([GLONASS ICD][glonass-icd]): $a$ = 6 378 136 m and $J_2=1.0826257\times10^{-3}$.
 
 ## B.3 Ellipsoids
 
@@ -44,7 +44,7 @@ The integration of GLONASS orbits also needs the figure of the Earth in the syst
 | WGS 84 | 6 378 137 | 298.257223563 | 6 356 752.3142 | 0.006694379990 |
 | GRS 80 | 6 378 137 | 298.257222101 | 6 356 752.3141 | 0.006694380023 |
 
-The two ellipsoids have the same semi-major axis. Their semi-minor axes differ by 0.1 mm, so in practice they are the same. For the formulas between ellipsoidal and Cartesian coordinates see [chapter 3](03-coordinates.md).
+The two ellipsoids, WGS 84 and that of GRS 80 ([Moritz, 2000][moritz-2000]), have the same semi-major axis ([EPSG Geodetic Parameter Dataset][epsg]). Their semi-minor axes differ by 0.1 mm, so in practice they are the same. For the formulas between ellipsoidal and Cartesian coordinates see [chapter 3](03-coordinates.md).
 
 ## B.4 Time
 
@@ -52,20 +52,20 @@ The two ellipsoids have the same semi-major axis. Their semi-minor axes differ b
 |---|---|
 | one day, one week | 86 400 s, 604 800 s |
 | Julian year | 365.25 days |
-| beginning of GPS time | 6 January 1980, 00:00 UTC |
-| beginning of the week count of Galileo | 22 August 1999, 00:00 GPS time |
-| beginning of BeiDou time | 1 January 2006, 00:00 UTC |
+| beginning of GPS time | 6 January 1980, 00:00 UTC ([IS-GPS-200][is-gps-200]) |
+| beginning of the week count of Galileo | 22 August 1999, 00:00 GPS time ([Galileo OS SIS ICD][galileo-icd]) |
+| beginning of BeiDou time | 1 January 2006, 00:00 UTC ([BeiDou ICD][beidou-icd]) |
 | TAI minus GPS time | 19 s |
 | GPS time minus BeiDou time | 14 s |
 | GPS time minus UTC, since 1 January 2017 | 18 s |
-| GLONASS time | UTC plus 3 hours |
+| GLONASS time | UTC plus 3 hours ([GLONASS ICD][glonass-icd]) |
 | Modified Julian Date of the beginning of GPS time | 44 244 |
 
 See [chapter 2](02-time.md).
 
 ## B.5 Carrier frequencies and wavelengths
 
-The *band digit* in parentheses is the one that observation files use. $\mu=(f_{L1}/f)^2$ is the size of the ionospheric delay relative to L1. The last two columns give the ionospheric delay for 1 TECU, in millimetres and in cycles of the carrier.
+The *band digit* in parentheses is the one that observation files use ([Gini and Hauschild, 2024][gini-hauschild-2024]). $\mu=(f_{L1}/f)^2$ is the size of the ionospheric delay relative to L1. The last two columns give the ionospheric delay for 1 TECU, in millimetres and in cycles of the carrier.
 
 | signals (band digit) | $f$ [MHz] | $f$ / 10.23 MHz | $\lambda$ [mm] | $\mu$ relative to L1 | delay per TECU [mm] | [cycles] |
 |---|---:|---:|---:|---:|---:|---:|
@@ -82,7 +82,7 @@ The *band digit* in parentheses is the one that observation files use. $\mu=(f_{
 | Galileo E5 (8), BeiDou B2 (8) | 1 191.795 | 116.5 | 251.547 | 1.7474 | 283.8 | 1.128 |
 | GPS L5 (5), QZSS L5 (5), Galileo E5a (5), BeiDou B2a (5), NavIC L5 (5), SBAS L5 (5) | 1 176.450 | 115.0 | 254.828 | 1.7933 | 291.2 | 1.143 |
 
-All frequencies are multiples of a tenth of 10.23 MHz. GLONASS G1 and G2 depend on the satellite and are in the next section.
+All frequencies are multiples of a tenth of 10.23 MHz. GLONASS G1 and G2 depend on the satellite and are in the next section ([GLONASS ICD][glonass-icd]).
 
 Useful to remember: **1 TECU delays L1 by 16 cm**, less than one wavelength. The highest frequency has the smallest delay.
 
@@ -131,7 +131,7 @@ GPS L1/L2 has a noise of $0.5\cdot0.83=0.4$ wide-lane cycles; for Galileo E5b/E5
 
 ## B.8 How large are the errors?
 
-Orders of magnitude in metres of distance, for a satellite above 5° elevation. "What remains" is what is left after the usual treatment in PPP with precise products.
+Orders of magnitude in metres of distance, for a satellite above 5° elevation ([Kouba, 2015][kouba-2015], section 5). "What remains" is what is left after the usual treatment in PPP with precise products.
 
 ### Satellite
 
@@ -334,8 +334,21 @@ G1 at channel -7: 1598.0625 MHz, wavelength 187.597 mm
 
 ## Further reading
 
-* IS-GPS-200, IS-GPS-705: constants and frequencies of GPS.
-* European Union, Galileo OS SIS ICD: Galileo.
-* China Satellite Navigation Office (2017 to 2020): BeiDou.
-* GLONASS ICD (2008): GLONASS.
-* Petit and Luzum (2010): IERS Conventions, constants of the Earth, the Sun and the Moon.
+* [IS-GPS-200][is-gps-200], [IS-GPS-705][is-gps-705]: constants and frequencies of GPS.
+* [Galileo OS SIS ICD][galileo-icd]: Galileo.
+* [BeiDou ICD][beidou-icd]: BeiDou.
+* [GLONASS ICD][glonass-icd]: GLONASS.
+* [Petit and Luzum (2010)][petit-luzum-2010]: IERS Conventions, constants of the Earth.
+
+[beidou-icd]: appendix-e-bibliography.md#beidou-icd
+[epsg]: appendix-e-bibliography.md#epsg
+[galileo-icd]: appendix-e-bibliography.md#galileo-icd
+[gini-hauschild-2024]: appendix-e-bibliography.md#gini-hauschild-2024
+[glonass-icd]: appendix-e-bibliography.md#glonass-icd
+[is-gps-200]: appendix-e-bibliography.md#is-gps-200
+[is-gps-705]: appendix-e-bibliography.md#is-gps-705
+[is-qzss-pnt]: appendix-e-bibliography.md#is-qzss-pnt
+[kouba-2015]: appendix-e-bibliography.md#kouba-2015
+[moritz-2000]: appendix-e-bibliography.md#moritz-2000
+[navic-icd]: appendix-e-bibliography.md#navic-icd
+[petit-luzum-2010]: appendix-e-bibliography.md#petit-luzum-2010

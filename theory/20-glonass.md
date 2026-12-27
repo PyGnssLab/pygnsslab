@@ -19,13 +19,13 @@ A receiver hears all satellites at once. There are two ways to separate the voic
 * **Frequency division** (FDMA): all satellites use the same code, each on its own frequency, as radio stations do. The older
   signals of GLONASS, called G1 and G2 here, work this way.
 
-A GLONASS satellite has a *frequency channel number* $k$ between $-7$ and $+6$. It transmits on (GLONASS ICD, 2008)
+A GLONASS satellite has a *frequency channel number* $k$ between $-7$ and $+6$. It transmits on ([GLONASS ICD][glonass-icd])
 
 ```math
 f_1(k) = 1602\ \mathrm{MHz} + k\cdot 562.5\ \mathrm{kHz}, \qquad f_2(k) = 1246\ \mathrm{MHz} + k\cdot 437.5\ \mathrm{kHz} \tag{20.1}
 ```
 
-There are 24 satellites, but only 14 channel numbers. Two satellites on opposite sides of the same orbit share one number. The
+There are 24 satellites, but only 14 channel numbers. Two satellites on opposite sides of the same orbit share one number ([GLONASS ICD][glonass-icd]). The
 Earth is always between them, so a user on the ground never receives both. In orbit this would be a problem, on the ground it is not.
 
 It is useful to write the frequency with a relative step $\delta$:
@@ -51,7 +51,7 @@ The wavelength follows from $\lambda = c/f$. Because $k\delta$ is at most 0.0025
 The wavelengths of neighbouring channels differ by less than a tenth of a millimetre. This looks harmless. The next section shows
 why it is not.
 
-The newer GLONASS satellites also transmit CDMA signals, on frequencies common to all satellites. For these, nothing in the next
+The newer GLONASS satellites also transmit CDMA signals, on frequencies common to all satellites ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 8). For these, nothing in the next
 sections is needed.
 
 ## 20.2 First consequence: the double difference is not a multiple of one wavelength
@@ -83,7 +83,7 @@ With frequency division the same step gives
 x_i - x_r = \lambda_i N_i - \lambda_r N_r = \lambda_i(N_i-N_r) + (\lambda_i-\lambda_r)N_r \tag{20.5}
 ```
 
-The common part $d$ is gone, as before. But the integer $N_r$ of the reference satellite did not disappear. It stands there with a
+The common part $d$ is gone, as before. But the integer $N_r$ of the reference satellite did not disappear ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 26). It stands there with a
 tiny factor, $\lambda_i-\lambda_r$. And $N_r$ is not a small number that one could neglect: it is the arbitrary count with which the two receivers
 started. If it is $10^6$, the last term is 66 m for neighbouring channels.
 
@@ -123,7 +123,7 @@ So the datum does not have to be correct. It only has to remain the same: while 
 
 ## 20.3 Which integers can be estimated at all?
 
-It seems strange that we may choose an integer that we do not know. Is information lost? This section gives the exact answer. (Teunissen, 2019, treats the question in full generality: he formulates the double differences
+It seems strange that we may choose an integer that we do not know. Is information lost? This section gives the exact answer. ([Teunissen, 2019][teunissen-2019], treats the question in full generality: he formulates the double differences
 of a frequency-division system so that they look almost like those of a code-division system and their integers can be estimated.) You can skip the section at first reading.
 
 By (20.2) every frequency is a whole multiple of the channel step $F$ (562.5 kHz on G1): $f_i = q_iF$ with the integer $q_i=2848+k_i$. Let
@@ -173,14 +173,14 @@ N_i \rightarrow N_i + M + n\,k_i, \qquad M, n\ \text{integer} \tag{20.12}
 ```
 
 By (20.3), the change of $x_i$ is $\lambda_0M+(n\lambda_0-M\lambda_0\delta)k_i$, plus a term with $n\lambda_0\delta k_i^2$ that is a few millimetres. It consists of a
-constant, which hides in $d$, and a part linear in $k_i$. As soon as the model contains an unknown linear in $k$, the data cannot tell the two
+constant, which hides in $d$, and a part linear in $k_i$. As soon as the model contains an unknown linear in $k$ ([Banville et al., 2013][banville-2013]), the data cannot tell the two
 sets of integers apart. We shall meet such an unknown now.
 
 ## 20.4 Second consequence: receivers of different makes
 
 If both receivers are of the same make, the methods above are sufficient. With different makes, GLONASS ambiguities refuse to become
 integers even if everything is done as described. The double differences contain an additional part that is, to a very good approximation, linear in the channel
-number (Wanninger, 2012):
+number ([Wanninger, 2012][wanninger-2012]):
 
 ```math
 x_i = \lambda_i N_i + d + \gamma\,k_i \tag{20.13}
@@ -188,11 +188,11 @@ x_i = \lambda_i N_i + d + \gamma\,k_i \tag{20.13}
 
 $\gamma$ is the *inter-frequency bias rate* of the baseline, in metres per channel: the rate $\gamma_{\mathrm{rover}}$ of one receiver minus the rate
 $\gamma_{\mathrm{base}}$ of the other. Between receivers of the same make the rates cancel. Between different makes they
-differ by up to some centimetres per channel. Over 13 channels, 25 mm per channel become 33 cm, almost two wavelengths.
+differ by up to some centimetres per channel ([Wanninger, 2012][wanninger-2012]). Over 13 channels, 25 mm per channel become 33 cm, almost two wavelengths.
 
 ### Where it comes from
 
-One would first suspect the filters of the receivers, which delay different frequencies differently. Sleewaegen et al. (2012) showed
+One would first suspect the filters of the receivers, which delay different frequencies differently. [Sleewaegen et al. (2012)][sleewaegen-2012] showed
 that the main cause is much simpler: the code and the phase of a receiver do not refer to exactly the same instant. We can derive the effect with what we already
 know.
 
@@ -219,7 +219,9 @@ This also explains a detail that will occur in the results: two estimates of the
 millimetre per channel. The code from which the datum is taken has errors of some metres (the GLONASS code has inter-frequency biases of its own), and every cycle
 changes the rate by 0.066 mm.
 
-Since version 3.02 the observation files can contain this offset in the header record `GLONASS COD/PHS/BIS` (Romero, 2020). The rate between two receivers is
+Since version 3.02 the observation files can contain this offset in the header record `GLONASS COD/PHS/BIS` ([Romero, 2020][romero-2020], section 5.2.16). By the rule of the format the phases
+have to be corrected by this offset before the file is written, and the record only documents it. In the files that we examined the offset was
+still in the phases. Then the rate between two receivers is
 predicted from their values $B_{\mathrm{hdr}}$ as
 
 ```math
@@ -506,17 +508,17 @@ once and then use GLONASS from the first epoch on.
 
 ## 20.8 The code of GLONASS
 
-The code observations have inter-frequency biases as well, and they are not as regular as those of the phase. You can see them in the zero baseline above: print
+The code observations have inter-frequency biases as well, and they are not as regular as those of the phase ([Geng and Bock, 2016][geng-bock-2016]; [Kouba, 2015][kouba-2015]). You can see them in the zero baseline above: print
 `np.nanmean(d_code, axis=0)`, and you will find values that decrease from 160.3 m at channel $-7$ to 157.6 m at channel $+6$, about 0.2 m per channel. Between other makes they reach metres.
 
 They cannot be separated from the clock and the position by a single unknown, and the model "linear in $k$" is not always good. The usual remedy is modest: the GLONASS code gets a
-smaller weight, for example a standard deviation three times that of GPS. After a few minutes the phase dominates the solution anyway ([chapter 15](15-precise-point-positioning.md)).
+smaller weight, for example a standard deviation three times that of GPS ([Kouba, 2015][kouba-2015], section 3). After a few minutes the phase dominates the solution anyway ([chapter 15](15-precise-point-positioning.md)).
 
 ## 20.9 GLONASS integers in PPP
 
 In PPP there is no base receiver, and the phase biases of the satellites do not cancel. Chapter 19 showed the way out: an analysis centre estimates them
-and publishes them together with the clocks. For GPS, Galileo and BeiDou this is done. For GLONASS we found no centre that does it. One can, however, estimate the biases with a network of stations
-with known coordinates (Ge et al., 2008; Geng and Bock, 2016). We show the principle, because it contains every idea of this chapter once more.
+and publishes them together with the clocks. For GPS, Galileo and BeiDou this is done ([Geng et al., 2022a][geng-2022a]). For GLONASS we found no centre that does it. One can, however, estimate the biases with a network of stations
+with known coordinates ([Ge et al., 2008][ge-2008]; [Geng and Bock, 2016][geng-bock-2016]). We show the principle, because it contains every idea of this chapter once more.
 
 **The equations.** As in chapter 19, (19.5), the ionosphere-free ambiguity is split into a wide lane and a narrow lane. With $N_{WL}=N_1-N_2$,
 
@@ -526,7 +528,7 @@ A_{IF}=\frac{f_1^2\lambda_1N_1-f_2^2\lambda_2N_2}{f_1^2-f_2^2}
 =\lambda_{NL}N_1+\beta_{WL} N_{WL},\qquad \lambda_{NL}=\frac{c}{f_1+f_2},\quad \beta_{WL}=\frac{c\,f_2}{f_1^2-f_2^2} \tag{20.25}
 ```
 
-The narrow-lane wavelength $\lambda_{NL}$ is 10.5 cm. Every station $r$ delivers two values for every satellite $s$: the mean of the Melbourne-Wübbena combination $M_r^s$, and the
+The narrow-lane wavelength $\lambda_{NL}$ is 10.5 cm. Every station $r$ delivers two values for every satellite $s$: the mean of the Melbourne-Wübbena combination ([Melbourne, 1985][melbourne-1985]; [Wübbena, 1985][wubbena-1985]) $M_r^s$, and the
 ionosphere-free ambiguity $A_r^s$ of a PPP solution in which GPS and Galileo are already fixed. With the biases of the satellites and the receivers these are
 
 ```math
@@ -567,10 +569,10 @@ sooner: with GPS alone the median time to the first fix was 24 minutes, with GPS
 
 BeiDou consists of two generations of satellites. For a user they are almost two systems.
 
-* **BeiDou-2** was built for Asia, mainly between 2007 and 2012, and later renewed by single satellites: 5 geostationary satellites (GEO), 7 in inclined geosynchronous orbits (IGSO) and 3 in medium orbits (MEO).
-* **BeiDou-3**, launched since 2017, serves the whole world, mainly with about 24 satellites in medium orbits, plus three of each other kind.
+* **BeiDou-2** was built for Asia, mainly between 2007 and 2012 ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 10), with satellites in geostationary (GEO), inclined geosynchronous (IGSO) and medium orbits (MEO). After renewals there are 5 GEO, 7 IGSO and 3 MEO satellites.
+* **BeiDou-3**, launched since 2017, serves the whole world, mainly with about 24 satellites in medium orbits, plus three of each other kind ([BeiDou ICD][beidou-icd]).
 
-Both transmit the signals B1I and B3I, so a receiver can use them together.
+Both transmit the signals B1I and B3I ([BeiDou ICD][beidou-icd]), so a receiver can use them together.
 
 **The orbits.** Kepler's third law ([chapter 7](07-orbits.md)), $a=\sqrt[3]{GM(T/2\pi)^2}$, gives the radius for a period $T$. For one sidereal day, 23 h 56 min, it is 42 164 km. A satellite in such an orbit above the equator
 stands still in the sky (GEO). If the orbit is inclined, the satellite follows a figure of eight on the ground (IGSO). A MEO satellite needs 12 h 53 min and has a radius of
@@ -583,7 +585,7 @@ GEO satellites are the least accurate ones. Leaving them out is often the better
 ### Code that depends on the elevation
 
 The code observations of the BeiDou-2 satellites in IGSO and MEO orbits contain an error that depends on the elevation of the satellite. It arises in the satellite itself, probably by reflections
-on the spacecraft, and is the same for all receivers. Wanninger and Beer (2015) determined it from many stations. They used the difference of code and phase, in which the
+on the spacecraft, and is the same for all receivers. [Wanninger and Beer (2015)][wanninger-beer-2015] determined it from many stations. They used the difference of code and phase, in which the
 geometry cancels, freed from the ionosphere by a second frequency ([chapter 8](08-observation-equations.md)). They give corrections every ten degrees, which are *added* to the code:
 
 | elevation | 0° | 10° | 20° | 30° | 40° | 50° | 60° | 70° | 80° | 90° |
@@ -622,15 +624,15 @@ from 10-25 to 70-85 degrees: 2.66 m
 
 From the horizon to the zenith the ionosphere-free code of a MEO satellite changes by 3.1 m. The data confirm this: at one station the mean residual of the BeiDou-2 MEO satellites was $+1.07$ m between 10° and 25° and
 $-1.86$ m between 70° and 85°, a change of 2.93 m, where the model says 2.66 m. (The signs are opposite because the residuals contain the error and the table contains its correction.) The wide lane that is derived from the code changes by more than a whole
-cycle. Whoever averages it over a long arc without the correction gets a wrong integer.
+cycle. Whoever averages it over a long arc without the correction gets a wrong integer ([Guo et al., 2016][guo-2016]).
 
 ![Code variations of BeiDou-2 against elevation](figures/ch20-beidou-code.svg)
 
-*Corrections of the BeiDou-2 code for satellites in medium orbits after Wanninger and Beer (2015), and what they become in the ionosphere-free combination of B1I and B3I.*
+*Corrections of the BeiDou-2 code for satellites in medium orbits after [Wanninger and Beer (2015)][wanninger-beer-2015], and what they become in the ionosphere-free combination of B1I and B3I.*
 
 ### Clocks with another zero
 
-Satellite clocks are always given relative to some convention, the *code datum*: the clock is the one that fits a certain combination of code signals. For one constellation a common error of the convention does no harm. It is
+Satellite clocks are always given relative to some convention, the *code datum*: the clock is the one that fits a certain combination of code signals ([Schaer, 2018][schaer-2018], section 6.3.3). For one constellation a common error of the convention does no harm. It is
 the same for all satellites and disappears in the receiver clock.
 
 In the products of one analysis centre the clocks of BeiDou-2 and BeiDou-3 do not have the same datum. We found a difference of 15 m, or 50 ns. If one receiver clock is estimated for all BeiDou satellites, this
@@ -672,7 +674,7 @@ from each other ([chapter 13](13-single-point-positioning.md)).
 ## 20.11 GPS Block IIF: a third frequency that does not stand still
 
 The satellites of the GPS series called Block IIF transmit L5 as the third frequency. The path of L5 through the satellite is warmed differently from that of L1 and L2 when the illumination by the Sun changes. The difference
-varies slowly over hours. Montenbruck et al. (2012) described it for the first of these satellites as an apparent variation of the satellite clock. It is called the *inter-frequency clock bias*.
+varies slowly over hours. [Montenbruck et al. (2012)][montenbruck-2012] described it for the first of these satellites as an apparent variation of the satellite clock. It is called the *inter-frequency clock bias*.
 
 Let $\delta_1,\delta_2,\delta_5$ be small, slowly changing delays of the three phases in the satellite. The clock products are made with L1 and L2. The clock $c'$ (in metres) and the ionospheric delay $I'$ that explain the delays of
 these two frequencies satisfy
@@ -701,7 +703,7 @@ with L5, which are newer, by at most 1.3 cm. By (20.30), 15.6 cm are 12.4 cm on 
 
 **What to do.** The bias belongs to the satellite and is the same for all receivers. So it can be estimated from a network and published, like any other satellite bias. It only must not be a single number for the day.
 
-* The best remedy is a product whose L5 phase bias is a **function of time**. The product line that we use most contains one value every 15 minutes, 96 per day, for the L5 phase of the Block IIF satellites, and one value per day for the others. The user has to do no more than take the value of the right time at every epoch. In our measurement 0.4 to 2.4 cm of
+* The best remedy is a product whose L5 phase bias is a **function of time**. The product line that we use most ([Geng et al., 2022a][geng-2022a]) contains one value every 15 minutes, 96 per day, for the L5 phase of the Block IIF satellites, and one value per day for the others. The user has to do no more than take the value of the right time at every epoch. In our measurement 0.4 to 2.4 cm of
   the variation then remained, compared with 0.2 to 1.3 cm for the other satellites. The largest value is 0.07 cycles on L5, and the ambiguity can be fixed as usual.
 * Other products have one value per day, or no L5 bias at all. With these one can **leave out** L5 of the Block IIF satellites.
 * Or one lets the bias vary as a **random walk** ([chapter 5](05-kalman-filter.md)) and does not fix this ambiguity. With a process noise of 0.3 mm per $\sqrt{\mathrm s}$ the bias may change by $0.3\sqrt{3600}=18$ mm in an hour.
@@ -711,7 +713,7 @@ If the product already describes the variation, the last two remedies bring noth
 ## 20.12 Satellites that are tracked in different ways
 
 The last special case is made by the receiver. On one frequency there are often several signals, and a receiver may offer several observations of them. On GPS L2 there is the old encrypted signal, which all satellites
-transmit, and the new civil signal, which only the newer ones have. If a program takes "the best one available" for each satellite, some satellites are observed with one signal and some with the other.
+transmit, and the new civil signal, which only the newer ones have ([IS-GPS-200][is-gps-200]). If a program takes "the best one available" for each satellite, some satellites are observed with one signal and some with the other.
 
 The phase bias of the receiver, $\beta_{r}$, cancels in the difference of two satellites only if both have passed through the same signal path. If not, the difference contains $\beta_r^{\mathrm{(1)}}-\beta_r^{\mathrm{(2)}}$, which is not an integer. Therefore
 
@@ -721,7 +723,7 @@ What does a group cost? Each group needs its own reference satellite. From $m$ s
 small groups fix badly. In one of our tests with a moving car the GPS satellites had fallen into four groups. One of two changes that were needed before anything could be fixed was to restrict all satellites to one signal per frequency. A slightly noisier signal that *all* satellites have
 is better than the best signal for each.
 
-There is one relief. In the RINEX 3 format the phases of the different signals on one frequency are aligned: known shifts of a quarter of a cycle have been removed by the receiver or the converter (Romero, 2020). Two *receivers* may therefore
+There is one relief. In the RINEX 3 format the phases of the different signals on one frequency are aligned: known shifts of a quarter of a cycle have been removed by the receiver or the converter ([Romero, 2020][romero-2020]). Two *receivers* may therefore
 track different signals, as long as each of them treats all satellites alike. For example, the rover tracks L1P and the base L1C. The difference of the two is the same for every satellite and disappears in $d$.
 
 Codes are not aligned. Between two code signals of one frequency there are biases of up to some nanoseconds, which must be corrected with the products ([chapter 8](08-observation-equations.md)).
@@ -788,11 +790,31 @@ fix GLONASS.
 
 ## Further reading
 
-* GLONASS ICD (2008): the frequency plan and the signals.
-* Wanninger (2012): measured inter-frequency biases of many receivers.
-* Sleewaegen et al. (2012): the origin of the biases, very readable.
-* Banville et al. (2013): integers between mixed receivers without external calibration, with a careful treatment of the datum.
-* Teunissen (2019): a model of the double differences of GLONASS with integers that can be estimated.
-* Ge et al. (2008), Geng and Bock (2016): satellite biases from a network, for GPS and for GLONASS.
-* Wanninger and Beer (2015), Guo et al. (2016): the code variations of BeiDou-2 and their correction.
-* Montenbruck et al. (2012): the clock variations of the GPS Block IIF satellites.
+* [GLONASS ICD][glonass-icd]: the frequency plan and the signals.
+* [Wanninger (2012)][wanninger-2012]: measured inter-frequency biases of many receivers.
+* [Sleewaegen et al. (2012)][sleewaegen-2012]: the origin of the biases, very readable.
+* [Banville et al. (2013)][banville-2013]: integers between mixed receivers without external calibration, with a careful treatment of the datum.
+* [Teunissen (2019)][teunissen-2019]: a model of the double differences of GLONASS with integers that can be estimated.
+* [Ge et al. (2008)][ge-2008], [Geng and Bock (2016)][geng-bock-2016]: satellite biases from a network, for GPS and for GLONASS.
+* [Wanninger and Beer (2015)][wanninger-beer-2015], [Guo et al. (2016)][guo-2016]: the code variations of BeiDou-2 and their correction.
+* [Montenbruck et al. (2012)][montenbruck-2012]: the clock variations of the GPS Block IIF satellites.
+
+[banville-2013]: appendix-e-bibliography.md#banville-2013
+[beidou-icd]: appendix-e-bibliography.md#beidou-icd
+[ge-2008]: appendix-e-bibliography.md#ge-2008
+[geng-2022a]: appendix-e-bibliography.md#geng-2022a
+[geng-bock-2016]: appendix-e-bibliography.md#geng-bock-2016
+[glonass-icd]: appendix-e-bibliography.md#glonass-icd
+[guo-2016]: appendix-e-bibliography.md#guo-2016
+[is-gps-200]: appendix-e-bibliography.md#is-gps-200
+[kouba-2015]: appendix-e-bibliography.md#kouba-2015
+[melbourne-1985]: appendix-e-bibliography.md#melbourne-1985
+[montenbruck-2012]: appendix-e-bibliography.md#montenbruck-2012
+[romero-2020]: appendix-e-bibliography.md#romero-2020
+[schaer-2018]: appendix-e-bibliography.md#schaer-2018
+[sleewaegen-2012]: appendix-e-bibliography.md#sleewaegen-2012
+[teunissen-2019]: appendix-e-bibliography.md#teunissen-2019
+[teunissen-montenbruck-2017]: appendix-e-bibliography.md#teunissen-montenbruck-2017
+[wanninger-2012]: appendix-e-bibliography.md#wanninger-2012
+[wanninger-beer-2015]: appendix-e-bibliography.md#wanninger-beer-2015
+[wubbena-1985]: appendix-e-bibliography.md#wubbena-1985
