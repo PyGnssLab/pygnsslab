@@ -4,7 +4,7 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
-## 0.4.0 (2026-12-27)
+## 0.4.1 (2026-12-27)
 
 ### Added
 
@@ -13,6 +13,18 @@ change between minor versions).
   the files do not overlap; before, these epochs were left out without a message.
   `--align-epochs`, `RelativeConfig(align_epochs=True)` and `ObsData.align_epochs()` move the
   epochs to full seconds and correct code and phase accordingly.
+
+### Changed
+
+- The command line prints warnings as `warning: ...`, without the path of the source file.
+- The licence in the package metadata is an SPDX expression. setuptools announces that it
+  stops accepting the old form on 2027-02-18, so that installing 0.4.0 from its source may fail
+  after that date.
+
+## 0.4.0 (2026-12-27)
+
+### Added
+
 - **Second-order effect of the ionosphere** (`--second-order`, `second_order=True` or an
   IONEX file) for `ppp`, `ppp_uc` and coordinate series, from the TEC maps and the
   magnetic field IGRF-14 (`models.geomagnetic.MagneticField`,
