@@ -508,12 +508,21 @@ def cmd_relative(args) -> int:
 
     if args.systems is None:
         args.systems = "GE" if args.frequencies == 1 else "G"
-    use_map = args.gim if args.gim is not None else args.frequencies == 1
+    if args.moving_base:
+        if args.base_position:
+            print("error: --moving-base computes the position of the base itself, leave --base-position out", file=sys.stderr)
+            return 2
+        args.mode = "kinematic"
+    elif args.length is not None:
+        print("error: --length is for two antennas on one platform, use it with --moving-base", file=sys.stderr)
+        return 2
+    # between two antennas on one platform the ionosphere is the same
+    use_map = args.gim if args.gim is not None else args.frequencies == 1 and not args.moving_base
     cfg = (RelativeConfig.single if args.frequencies == 1 else RelativeConfig)(
         systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
         ambiguity_resolution=not args.float, glonass_ar=not args.no_glonass_ar, glonass_ifb=args.glonass_ifb,
         glonass_ifb_rate=tuple(args.glonass_ifb_rate) if args.glonass_ifb_rate else None,
-        align_epochs=args.align_epochs, smoothing=args.smooth,
+        align_epochs=args.align_epochs, smoothing=args.smooth, moving_base=args.moving_base, baseline_length=args.length,
     )
     _with_settings(cfg, args)
     base_pos = np.array(args.base_position, dtype=float) if args.base_position else None
@@ -534,7 +543,7 @@ def cmd_relative(args) -> int:
                 antex = (dl or _downloader(args)).antex(date)
             except DownloadError:
                 antex = None
-        if base_pos is None and args.compare:
+        if base_pos is None and args.compare and not args.moving_base:
             base_pos = reference_position(bas.header.station, date, _downloader(args))
         ionex = args.ionex
         if use_map and not ionex:
@@ -1094,6 +1103,9 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--mode", default="static", choices=("static", "kinematic"), help="motion of the rover")
     r.add_argument("--frequencies", type=int, default=2, choices=(1, 2),
                    help="1: use L1 and E1 only, for receivers with one frequency (default 2)")
+    r.add_argument("--moving-base", action="store_true",
+                   help="the base moves too, e.g. two antennas on one vehicle: vector, heading and pitch at every epoch")
+    r.add_argument("--length", type=float, metavar="M", help="known distance between the two antennas [m] (with --moving-base)")
     r.add_argument("--gim", action=argparse.BooleanOptionalAction, default=None,
                    help="take the difference of the ionosphere between the stations from the CODE map (default: with one frequency)")
     r.add_argument("--ionex", help="IONEX file to use instead of downloading one (implies --gim)")

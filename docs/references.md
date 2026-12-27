@@ -91,6 +91,7 @@ How this list is kept:
 |  | L5 of GPS Block IIF | Montenbruck et al. (2012) |
 |  | one frequency: code and phase combined (GRAPHIC), ionosphere map with an estimated residual delay | Yunck (1993), Yunck (1996), Shi et al. (2012) |
 | `positioning.weighting` | code-minus-carrier combination; the weights are our own measurement (below) | Estey and Meertens (1999) |
+| `positioning.attitude` | integers with a known distance of the antennas | Teunissen (2006), Teunissen (2010) |
 | `positioning.relative` | integer ambiguities, ionosphere weighted with the baseline length | Teunissen (1995), Schaffrin and Bock (1988), Odijk and Teunissen (2008) |
 |  | one frequency with two constellations | Odolinski and Teunissen (2017) |
 |  | smoother | Rauch et al. (1965) |
@@ -280,6 +281,8 @@ the table says so, confirmed on others.
 * Teunissen PJG (1995) The least-squares ambiguity decorrelation adjustment: a method for fast GPS integer ambiguity estimation. J Geod 70(1-2):65-82. [doi:10.1007/BF00863419](https://doi.org/10.1007/BF00863419)
 * Teunissen PJG (1998) Success probability of integer GPS ambiguity rounding and bootstrapping. J Geod 72(10):606-612. [doi:10.1007/s001900050199](https://doi.org/10.1007/s001900050199)
 * Teunissen PJG (1999) An optimality property of the integer least-squares estimator. J Geod 73(11):587-593. [doi:10.1007/s001900050269](https://doi.org/10.1007/s001900050269)
+* Teunissen PJG (2006) The LAMBDA method for the GNSS compass. Artificial Satellites 41(3):89-103. [doi:10.2478/v10018-007-0009-1](https://doi.org/10.2478/v10018-007-0009-1)
+* Teunissen PJG (2010) Integer least-squares theory for the GNSS compass. J Geod 84:433-447. [doi:10.1007/s00190-010-0380-8](https://doi.org/10.1007/s00190-010-0380-8)
 * Thayer GD (1974) An improved equation for the radio refractive index of air. Radio Science 9(10):803-807. [doi:10.1029/RS009i010p00803](https://doi.org/10.1029/RS009i010p00803)
 * TopoGrafix, GPX 1.1 Schema Documentation. <https://www.topografix.com/GPX/1/1/>
 * Verhagen S, Teunissen PJG (2013) The ratio test for future GNSS ambiguity resolution. GPS Solutions 17(4):535-548. [doi:10.1007/s10291-012-0299-z](https://doi.org/10.1007/s10291-012-0299-z)

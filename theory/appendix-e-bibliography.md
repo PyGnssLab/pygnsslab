@@ -112,6 +112,8 @@ Every entry was looked up at its publisher, at the institution or in a library c
 * Teunissen PJG (1995) The least-squares ambiguity decorrelation adjustment: a method for fast GPS integer ambiguity estimation. J Geod 70(1-2):65-82. [doi:10.1007/BF00863419](https://doi.org/10.1007/BF00863419)
 * Teunissen PJG (1998) Success probability of integer GPS ambiguity rounding and bootstrapping. J Geod 72(10):606-612. [doi:10.1007/s001900050199](https://doi.org/10.1007/s001900050199)
 * Teunissen PJG (1999) An optimality property of the integer least-squares estimator. J Geod 73(11):587-593. [doi:10.1007/s001900050269](https://doi.org/10.1007/s001900050269)
+* Teunissen PJG (2006) The LAMBDA method for the GNSS compass. Artificial Satellites 41(3):89-103. [doi:10.2478/v10018-007-0009-1](https://doi.org/10.2478/v10018-007-0009-1)
+* Teunissen PJG (2010) Integer least-squares theory for the GNSS compass. J Geod 84:433-447. [doi:10.1007/s00190-010-0380-8](https://doi.org/10.1007/s00190-010-0380-8)
 * Teunissen PJG (2019) A new GLONASS FDMA model. GPS Solutions 23:100. [doi:10.1007/s10291-019-0889-0](https://doi.org/10.1007/s10291-019-0889-0)
 * Teunissen PJG, Montenbruck O (eds) (2017) Springer Handbook of Global Navigation Satellite Systems. Springer. [doi:10.1007/978-3-319-42928-1](https://doi.org/10.1007/978-3-319-42928-1)
 * Thayer GD (1974) An improved equation for the radio refractive index of air. Radio Science 9(10):803-807. [doi:10.1029/RS009i010p00803](https://doi.org/10.1029/RS009i010p00803)

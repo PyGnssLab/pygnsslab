@@ -797,7 +797,8 @@ def relative_files(
     (``sp3``, ``clk``); for baselines up to some tens of kilometres the
     broadcast ones are sufficient.  ``base_position`` are the coordinates
     of the base marker that are held fixed (default: the approximate
-    position of its RINEX header).  ``velocity``: also compute the velocity
+    position of its RINEX header); with ``RelativeConfig(moving_base=True)``
+    leave them out or give a solution of the base.  ``velocity``: also compute the velocity
     of the rover from its Doppler observations.  ``ionex``: ionosphere maps
     (file or loaded) for the difference of the delay between the stations.
     """
@@ -866,7 +867,9 @@ def relative_auto(
     except DownloadError:
         antex = None
     source = "given"
-    if base_position is None:
+    if cfg.moving_base:
+        source = "code observations of every epoch" if base_position is None else source
+    elif base_position is None:
         base_position = reference_position(base, date, dl)
         source = "reference coordinates" if base_position is not None else "RINEX header"
     sol = relative_files(

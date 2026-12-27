@@ -241,6 +241,17 @@ class PositionSolution:
         n = int(np.isfinite(speed).sum())
         return [f"  horizontal speed from Doppler: median {np.nanmedian(speed):.3f}, largest {np.nanmax(speed):.3f} m/s ({n} epochs)"]
 
+    def _heading_lines(self):
+        if not self.info.get("moving_base"):
+            return []
+        use = self.valid & np.asarray(self.extra.get("fixed", self.valid), dtype=bool)
+        if not use.any():
+            return ["  vector between the moving antennas: no epoch with fixed ambiguities"]
+        size, sh, sp = (self.extra[k][use] for k in ("baseline_length", "heading_sigma", "pitch_sigma"))
+        return [f"  vector between the moving antennas: length {np.median(size):.4f} m (median), "
+                f"scatter {1e3 * 1.4826 * np.median(np.abs(size - np.median(size))):.1f} mm",
+                f"            sigma of the heading {np.median(sh):.3f} deg, of the pitch {np.median(sp):.3f} deg (median of {int(use.sum())} fixed epochs)"]
+
     def summary(self, reference=None, projection=None, geoid=None) -> str:
         """Text about the solution; the arguments are those of :meth:`write_csv`."""
         v = self.valid
@@ -267,6 +278,7 @@ class PositionSolution:
                 f"  baseline from {self.info.get('base_station') or 'base'}:  dX {b[0]:.4f}  dY {b[1]:.4f}  dZ {b[2]:.4f} m"
             )
             lines.append(f"            east {e:.4f}  north {n:.4f}  up {u:.4f} m   length {np.linalg.norm(b):.4f} m")
+        lines += self._heading_lines()
         ar = self.info.get("ambiguity_resolution")
         if ar is not None:
             text = f"  ambiguity resolution: {ar['fixed_epochs']} epochs fixed ({100.0 * ar['fix_rate']:.1f} %)"

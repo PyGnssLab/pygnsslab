@@ -884,7 +884,115 @@ Up to ten kilometres one frequency is enough, if one can wait some minutes. (Wit
 more than 3 cm off, at the island of Guam near the magnetic equator by decimetres. That is (18.21). Without the map the
 error in east of a baseline of 22 km was 35 instead of 13 mm, about 1.5 ppm of its length.
 
-## 18.15 Common mistakes
+## 18.15 Two antennas on one vehicle: heading
+
+Put two antennas on the roof of a car, one in front and one behind. The vector between them is a baseline like any other, only that the base
+moves as well. Its direction is the direction in which the car points. A compass needs the magnetic field, a course from
+successive positions needs motion. Two antennas need neither.
+
+**Where is the base?** We do not know it to better than some metres, from its code. Is this enough? Section 18.3 gave the answer: an
+error $\delta$ of the base changes the vector by about $\delta b/\rho$. With an error of 5 m, a vector of 10 m and a distance of 20 000 km to the
+satellites this is 2.5 micrometres. So the positions of the vehicle may be rough, and the vector is still right to millimetres. Orbits and atmosphere cancel completely.
+
+**The angles.** With the components $E,N,U$ of the vector from the rear to the front antenna, the *heading* $\psi$, counted from north over east,
+and the *pitch* $\theta$ are
+
+```math
+\psi=\mathrm{atan2}(E,N),\qquad \theta=\arcsin\frac{U}{b}. \tag{18.22}
+```
+
+A sideways error $\sigma_H$ of the vector turns it by $\sigma_H/b$, a vertical one $\sigma_U$ tilts it:
+
+```math
+\sigma_\psi=\frac{\sigma_H}{b\cos\theta},\qquad \sigma_\theta\approx\frac{\sigma_U}{b}\qquad\text{(in radians)}. \tag{18.23}
+```
+
+The error of the vector does not depend on its length. So the angles become better in proportion to the distance. With 2 mm
+sideways and 4 mm in height:
+
+```python
+for b in (0.3, 1.0, 3.0, 10.0):
+    print(f"{b:4.1f} m: heading {np.degrees(0.002 / b):.3f} deg, pitch {np.degrees(0.004 / b):.3f} deg")
+```
+
+```text
+ 0.3 m: heading 0.382 deg, pitch 0.764 deg
+ 1.0 m: heading 0.115 deg, pitch 0.229 deg
+ 3.0 m: heading 0.038 deg, pitch 0.076 deg
+10.0 m: heading 0.011 deg, pitch 0.023 deg
+```
+
+One vector has two angles. The rotation *about* it, the roll of the car, does not change it. For the complete attitude one needs a third
+antenna that is not on the same line.
+
+**The two receivers do not measure at the same moment.** Section 18.10 dealt with the satellites. Now the base moves too. If the
+rover measures by $\delta t$ later than the base, the vehicle has moved in between, and the vector contains this way:
+
+```math
+\mathbf b_{\text{measured}}=\mathbf b+\mathbf v\,\delta t. \tag{18.24}
+```
+
+With 4 ms, as simple receivers have it, and 20 m/s this is 8 cm. If the antennas stand one behind the other, the vector becomes longer and
+the heading remains right. If they stand side by side, the heading is wrong by $\arctan(0.08/1)=4.6°$. The time difference is known from the two
+receiver clocks of the code solutions, the velocity from the Doppler observations ([chapter 13](13-single-point-positioning.md)), and the term can be
+taken off. An error of 0.1 m/s then leaves 0.4 mm.
+
+**The distance is known.** One can measure the distance $\ell$ of the two antennas with a tape. This is a strong piece of information. Of all vectors
+that belong to integer candidates only those are possible that end on a sphere of radius $\ell$. The search for the integers gets
+an additional term (Teunissen, 2006 and 2010):
+
+```math
+\min_{\mathbf z}\ (\hat{\mathbf a}-\mathbf z)^\top\mathbf Q_{\hat a}^{-1}(\hat{\mathbf a}-\mathbf z)+\frac{\big(|\check{\mathbf b}(\mathbf z)|-\ell\big)^2}{\sigma_\ell^2+\sigma_{\check b}^2}, \tag{18.25}
+```
+
+where $\check{\mathbf b}(\mathbf z)$ is the fixed vector that belongs to $\mathbf z$. The second term is not quadratic in $\mathbf z$, so one cannot search it directly. But one
+can take the nearest candidates of the ordinary search one after the other and add it. We test it with the hardest case, one epoch, one
+frequency, eight satellites:
+
+```python
+def compass(size, trials=300, candidates=300, sigma=0.005):
+    """Share of right integers without and with the known distance."""
+    rng = np.random.default_rng(3)
+    A = np.vstack([np.hstack([-D @ u, np.zeros((7, 7))]), np.hstack([-D @ u, lam[0] * np.eye(7)])])
+    V = D @ np.diag(var) @ D.T
+    W = np.linalg.inv(np.block([[s_code ** 2 * V, 0 * V], [0 * V, s_phase ** 2 * V]]))
+    Q = np.linalg.inv(A.T @ W @ A)
+    G = Q[:3, 3:] @ np.linalg.inv(Q[3:, 3:])
+    precision = np.trace(Q[:3, :3] - G @ Q[3:, :3]) / 3
+    plain = known = 0
+    for _ in range(trials):
+        azimuth = rng.uniform(0, 2 * np.pi)
+        b = size * np.array([np.sin(azimuth), np.cos(azimuth), 0.0])
+        e = rng.normal(size=(8, 2)) * np.sqrt(var)[:, None] * [s_code, s_phase]
+        y = np.concatenate([D @ (-u @ b + e[:, 0]), D @ (-u @ b + e[:, 1])])                     # the true integers are zero
+        x = Q @ A.T @ W @ y
+        z, cost = lambda_search(x[3:], Q[3:, 3:], candidates)
+        vectors = x[:3] - (x[3:] - z) @ G.T
+        total = cost + (np.linalg.norm(vectors, axis=1) - size) ** 2 / (sigma ** 2 + precision)
+        plain += not z[0].any()
+        known += not z[np.argmin(total)].any()
+    return plain / trials, known / trials
+
+
+for size in (0.5, 1.0, 3.0):
+    without, with_length = compass(size)
+    print(f"antennas {size:.1f} m apart: right integers without the distance {without:.0%}, with it {with_length:.0%}")
+```
+
+```text
+antennas 0.5 m apart: right integers without the distance 12%, with it 90%
+antennas 1.0 m apart: right integers without the distance 12%, with it 84%
+antennas 3.0 m apart: right integers without the distance 12%, with it 76%
+```
+
+Without the distance one epoch in eight has the right integers. With it there are more than three in four. The shorter the distance, the more it
+helps, because on a small sphere there is room for few vectors only.
+
+**Measured with pygnsslab.** A car as moving base and a station at rest as rover, 50 minutes through a city: at all 1019 epochs with fixed ambiguities
+the vector agrees with the ordinary baseline of the same data (median difference 0.04 mm, largest 8.5 mm). The station measured 0.84 ms after the car; without the
+correction for this time the median difference would be 7 mm.
+
+## 18.16 Common mistakes
 
 * **A wrong or approximate position of the base.** The rover inherits the error completely, and the solution still says "fixed".
 * **Different reference frames.** If the base has coordinates in the national system ETRS89, the rover gets them too, although the broadcast
@@ -913,6 +1021,8 @@ error in east of a baseline of 22 km was 35 instead of 13 mm, about 1.5 ppm of i
   ($2.98\sigma_L$).
 * With one frequency the integers need a second constellation, and "fixed" says nothing about the ionosphere: the error
   $kb$ stays in the position.
+* Two antennas on a vehicle give heading and pitch with an accuracy of 0.1 to 0.2 degrees per metre of distance. The position of the vehicle need
+  not be known, but the time between the two measurements and the velocity must be. A known distance helps to find the integers.
 * The observations of both receivers are used with the satellite positions at their own times of emission. 4 ms correspond to up to 3 m. A
   time tag can be changed if code and phase are changed with it, $P'=P-c\delta$, $\phi'=\phi-f\delta$.
 * A solution with correct integers is a position only if the geometry is sufficient.
@@ -944,6 +1054,10 @@ standard deviation and the coordinates? What would reveal the error?
 **18.8** (Computer) Test equation (18.19) with real data: subtract $\delta=4$ ms from the time tags of the rover and correct code and phase.
 Show that the positions change by less than 0.1 mm. Then change only the time tags and see what happens.
 
+**18.9** A ship has two antennas, 12 m apart, across the keel. The vector is good to 2 mm sideways and 5 mm in height. How good are heading and
+roll? One receiver measures 0.5 ms later than the other and nobody notices. The ship moves at 10 m/s. How large is the error of the heading?
+What would it be for antennas along the keel?
+
 ## Where this is used
 
 * `positioning/relative.py`: the function `relative` with the filter of section 18.8. It works on single differences with one clock per
@@ -959,12 +1073,15 @@ Show that the positions change by less than 0.1 mm. Then change only the time ta
   ionospheric delay does not depend on the elevation.
 * `RelativeConfig.single` contains the settings for one frequency (section 18.14): GPS and Galileo, $k$ = 1.5 mm/km and the ionosphere map
   given as `ionex`. The slips are found by `time_difference_slips` in `preprocess/cycle_slip.py`.
-* `docs/guide.md`, section 7, `studies/baselines` and `studies/single_frequency_baselines` contain the options and the tests from which the measured numbers come.
+* `positioning/attitude.py`: `direction` is (18.22) with the full covariance matrix instead of (18.23), `way_between` the last term of (18.24), and
+  `length_search` is (18.25) with the 60 nearest candidates. `RelativeConfig(moving_base=True, baseline_length=...)` uses them.
+* `docs/guide.md`, section 7, `studies/baselines`, `studies/single_frequency_baselines` and `studies/moving_base` contain the options and the tests from which the measured numbers come.
 
 ## Further reading
 
 * Schaffrin and Bock (1988): the weighted ionosphere, one scheme for all baseline lengths.
 * Odijk and Teunissen (2008): the strength of single-baseline models with several frequencies.
+* Teunissen (2006, 2010): integers with a known length, the theory of the compass with two antennas.
 * Odolinski and Teunissen (2017): baselines of low-cost receivers with one frequency and two constellations.
 * Teunissen (1995): integer estimation, illustrated with baselines.
 * Takasu and Yasuda (2009): an open-source program for the same task.

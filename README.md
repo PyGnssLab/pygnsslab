@@ -205,6 +205,8 @@ code and phase observations:
   realistic uncertainties and error ellipses
 * **receivers with one frequency** (`--frequencies 1`, also with a base that has two): L1 and E1, the difference of the
   ionosphere between the stations from the global map; millimetres to a centimetre up to about 10 km after some minutes
+* **two antennas on one vehicle or ship** (`--moving-base`): both move, the result is the vector between them with heading and pitch; a
+  known distance of the antennas (`--length`) helps with few satellites
 * receiver antenna calibrations at both ends, troposphere model (VMF3,
   GPT3, GPT2w/VMF1 or standard atmosphere), solid Earth tides, cycle slip and outlier handling
   as in PPP
@@ -327,6 +329,7 @@ pygnsslab relative WTZZ WTZR --date 2024-04-09 --systems GE --compare   # baseli
 pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --out track.csv
 pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --smooth --velocity --out track.kml
 pygnsslab relative rover.rnx base.rnx --base-position X Y Z --frequencies 1   # receiver with L1 / E1 only
+pygnsslab relative front.rnx rear.rnx --moving-base --length 1.067 --out heading.csv   # two antennas on one vehicle
 pygnsslab relative B.rnx A.rnx --save-baseline net.csv     # collect static baselines ...
 pygnsslab adjust net.csv --fix A X Y Z --remove-outliers    # ... and adjust the network
 pygnsslab relative WTZS WTZ2 --date 2026-10-12 --systems GER --mode kinematic   # GLONASS ambiguities fixed too
@@ -568,6 +571,10 @@ this day near the solar maximum.
 Five low-cost receivers with patch antennas 4 to 8 km from the base reach 2 to 9 mm horizontally after two hours; two more with an obstructed
 sky are fixed late or never. With two frequencies the same sessions end at 2 / 2 / 7 mm (3 to 10 km) and 4 / 7 / 19 mm (19 to 24 km). Beyond some 15 km one in ten fixed sessions is more than 3 cm off, and near the
 magnetic equator the errors begin at a few kilometres: with one frequency the ionosphere stays in the position.
+
+**Moving base.** A car as moving base and a station at rest as rover, 50 minutes through a city: at all 1019 epochs with fixed ambiguities
+the vector agrees with the ordinary baseline of the same data (median difference 0.04 mm, largest 8.5 mm). The station measured 0.84 ms after the car; without the
+correction for this time the median difference would be 7 mm ([study](studies/moving_base/README.md)).
 
 **GLONASS ambiguities in baselines.** 12 zero and short baselines (up to
 59 m) between Septentrio, Leica, Javad and Trimble receivers of the EPN,
@@ -820,7 +827,8 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   estimating inter-frequency biases.
 * Relative positioning uses the original frequencies of a dual-frequency
   pair; it is validated up to 103 km (static, four hours). There is no ionosphere-free
-  long-baseline mode and no moving base. With one frequency baselines beyond some 15 km are not reliable, near the
+  long-baseline mode. Heading and pitch from two antennas were tested with stations at rest, with a simulated drive (real observations) and with a car against a
+  station at rest, not with two antennas on a real vehicle ([study](studies/moving_base/README.md)); roll needs a third antenna and is not computed. With one frequency baselines beyond some 15 km are not reliable, near the
   equator already at some kilometres ([study](studies/single_frequency_baselines/README.md)). The adjustment of a network combines
   finished baselines; correlations between baselines of the same session are not taken into
   account. GLONASS double

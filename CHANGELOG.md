@@ -11,9 +11,20 @@ change between minor versions).
 - **Baselines with one frequency** (`RelativeConfig.single()`, `relative --frequencies 1`): for receivers that observe L1 and E1
   only, also with a base station that has two. 4 / 5 / 11 mm (east / north / up) after two hours at 3 to 10 km; not reliable beyond some
   15 km (`studies/single_frequency_baselines`).
+- **Two antennas on one vehicle or ship** (`RelativeConfig(moving_base=True)`, `relative --moving-base`): the vector between them, heading and pitch with
+  their uncertainties at every epoch. The position of the base is computed from its own data. The time between the measurements of the
+  two receivers is taken into account, and a known distance (`baseline_length`, `--length`) helps to find the ambiguities.
+  (`studies/moving_base`)
 - `relative(..., ionex=...)`, `--gim`, `--ionex`: the difference of the ionosphere between the stations from a map. Used
   automatically with one frequency only.
 - A message if rover and base have only one frequency in common; before, the solution was empty without an explanation.
+
+### Fixed
+
+- **Kinematic baselines of fast receivers**: the approximate position of an epoch was not good enough if the receiver had moved far since the last
+  one. The height was wrong by about 15 mm for every 100 m between two epochs. One epoch per second in a car: 1 mm (RMS); one
+  epoch every 30 seconds in the same car: 16 mm (RMS), up to 56 mm. Receivers at rest that are processed as if they moved, as in most tests, are not
+  concerned (0.1 mm).
 
 ## 0.6.0 (2026-12-27)
 
