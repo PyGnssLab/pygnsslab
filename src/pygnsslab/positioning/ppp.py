@@ -61,7 +61,7 @@ from ..models.satellite import (
 )
 from ..orbits.sunmoon import sun_moon_ecef
 from ..preprocess.cycle_slip import (
-    SlipConfig, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
+    FullRate, SlipConfig, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
 )
 from . import glonass as glo
 from .ambiguity import ARConfig, Resolver, WidelaneArcs
@@ -585,10 +585,12 @@ def ppp(
     if cfg.mode not in ("static", "kinematic"):
         raise ValueError("mode must be 'static' or 'kinematic'")
     gradients = cfg.estimate_gradients if cfg.estimate_gradients is not None else cfg.mode == "static"
+    every = obs
     if cfg.interval:
         obs = obs.select(interval=cfg.interval)
     n_ep = obs.n_epochs
     sol = PositionSolution(obs.epochs, "ppp-" + cfg.mode)
+    sol.info["header"] = obs.header
     sol.info["mode"] = cfg.mode
     sol.info["systems"] = ""
     sol.info["troposphere"] = tropo.model_name(gpt)
@@ -642,8 +644,14 @@ def ppp(
         if n_jumps:
             for sy in systems:
                 sy.sig.phase = repair_clock_jumps(sy.sig.phase, jumps)
-    for sy in systems:
+    full = None
+    if cfg.slip.full_rate and every.n_epochs > n_ep:
+        full = FullRate(every, [s_.sig for s_ in systems], obs.epochs, cfg.repair_clock_jumps)
+    for i, sy in enumerate(systems):
         sig = sy.sig
+        if full is not None:
+            sy.slip, sy.usable = full.detect(i, (0, 1), cfg.slip)
+            continue
         sy.slip, sy.usable = detect_cycle_slips(obs.epochs, sig.code, sig.phase, sig.lli, sig.freq, cfg.slip)
     n_sat_total = offset
     sol.info["systems"] = "".join(s.system for s in systems)
@@ -747,6 +755,8 @@ def ppp(
     p = np.zeros((n_state, n_state))
     x[:3] = x0
     p[0, 0] = p[1, 1] = p[2, 2] = cfg.position_sigma ** 2
+    sol.info["apriori"] = x0.copy(), cfg.position_sigma
+    sol.info["antenna"] = rcv_ant
     x[i_zwd] = 0.10
     zwd_set = False
     p[i_zwd, i_zwd] = cfg.zwd_sigma ** 2

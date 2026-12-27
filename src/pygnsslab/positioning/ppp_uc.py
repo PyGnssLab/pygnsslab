@@ -78,7 +78,7 @@ from ..models.ionosphere import SecondOrderIonosphere, pierce_point, slm_mapping
 from ..models.satellite import nadir_angle, nominal_attitude, phase_windup, sagnac_rotate, shapiro_delay
 from ..orbits.sunmoon import sun_moon_ecef
 from ..preprocess.cycle_slip import (
-    SlipConfig, detect_arcs_single, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
+    FullRate, SlipConfig, detect_arcs_single, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
     time_difference_slips,
 )
 from .ambiguity import ARConfig, Resolver
@@ -339,11 +339,12 @@ def ppp_uc(
         raise ValueError(f"osb_matching must be one of {MATCHING_MODES}")
     if cfg.ifcb not in ("ignore", "exclude", "estimate"):
         raise ValueError("ifcb must be 'ignore', 'exclude' or 'estimate'")
+    every = obs
     if cfg.interval:
         obs = obs.select(interval=cfg.interval)
     n_ep = obs.n_epochs
     sol = PositionSolution(obs.epochs, "ppp-uc-" + cfg.mode)
-    sol.info.update({"mode": cfg.mode, "systems": "", "ionosphere_map": ionex is not None,
+    sol.info.update({"header": obs.header, "mode": cfg.mode, "systems": "", "ionosphere_map": ionex is not None,
                      "osb_matching": cfg.osb_matching})
     if n_ep == 0:
         return sol
@@ -390,21 +391,32 @@ def ppp_uc(
             for sy in systems:
                 sy.sig.phase = repair_clock_jumps(sy.sig.phase, jumps)
     single = _n_bands(cfg) == 1
-    for sy in systems:
+    full = None
+    if cfg.slip.full_rate and every.n_epochs > n_ep:
+        full = FullRate(every, [s.sig for s in systems], obs.epochs, cfg.repair_clock_jumps)
+
+    def slips(i, sg, bands):
+        if full is not None:
+            return full.detect(i, bands, cfg.slip)
+        if len(bands) == 1:
+            return detect_arcs_single(obs.epochs, sg.code[:, :, 0], sg.phase[:, :, 0], sg.lli[:, :, 0], cfg.slip)
+        b = list(bands)
+        return detect_cycle_slips(obs.epochs, sg.code[:, :, b], sg.phase[:, :, b], sg.lli[:, :, b], sg.freq[:, b], cfg.slip)
+
+    for i, sy in enumerate(systems):
         sg = sy.sig
         if single:
-            sy.slip, use0 = detect_arcs_single(obs.epochs, sg.code[:, :, 0], sg.phase[:, :, 0], sg.lli[:, :, 0], cfg.slip)
+            sy.slip, use0 = slips(i, sg, (0,))
             sy.usable = use0[:, :, None]
             sy.slip3 = np.zeros_like(sy.slip)
             continue
-        slip, use01 = detect_cycle_slips(obs.epochs, sg.code[:, :, :2], sg.phase[:, :, :2], sg.lli[:, :, :2], sg.freq[:, :2], cfg.slip)
+        slip, use01 = slips(i, sg, (0, 1))
         sy.slip = slip
         sy.usable = np.zeros(sg.code.shape, dtype=bool)
         sy.usable[:, :, 0] = use01
         sy.usable[:, :, 1] = use01
         if sy.nb > 2:
-            sl3, use3 = detect_cycle_slips(obs.epochs, sg.code[:, :, [0, 2]], sg.phase[:, :, [0, 2]],
-                                           sg.lli[:, :, [0, 2]], sg.freq[:, [0, 2]], cfg.slip)
+            sl3, use3 = slips(i, sg, (0, 2))
             sy.slip3 = sl3
             sy.usable[:, :, 2] = use3 & use01
         else:
@@ -515,6 +527,8 @@ def ppp_uc(
     p = np.zeros((n_state, n_state))
     x[:3] = x0
     p[0, 0] = p[1, 1] = p[2, 2] = cfg.position_sigma ** 2
+    sol.info["apriori"] = x0.copy(), cfg.position_sigma
+    sol.info["antenna"] = rcv_ant
     x[i_zwd] = 0.10
     loading = None
     if blq is not None and cfg.ocean_loading:

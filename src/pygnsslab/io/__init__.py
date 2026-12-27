@@ -42,7 +42,7 @@ from .rinex_met import MetData, read_rinex_met
 from .rinex_nav import EphemerisTable, NavData, read_rinex_nav
 from .rinex_obs import ObsData, ObsHeader, merge_obs, read_rinex_obs
 from .rinex_writer import write_rinex_obs
-from .sinex import SinexSolution, TropoSolution, read_sinex, read_sinex_blocks, read_sinex_tro
+from .sinex import SinexSolution, TropoSolution, read_sinex, read_sinex_blocks, read_sinex_covariance, read_sinex_tro, write_sinex
 from .sp3 import SP3, read_sp3
 
 __all__ = [
@@ -52,7 +52,7 @@ __all__ = [
     "crx_to_rnx", "crx_to_rnx_lines", "decompress_file", "detect_format", "read", "read_antex", "read_as",
     "merge_obs", "read_bias", "read_blq", "read_erp", "read_ionex", "read_leap_seconds", "read_lines",
     "read_rinex_clk", "read_rinex_met", "read_rinex_nav", "read_rinex_obs", "read_sinex",
-    "read_sinex_blocks", "read_sinex_tro", "read_sp3", "read_text", "write_rinex_obs",
+    "read_sinex_blocks", "read_sinex_covariance", "read_sinex_tro", "read_sp3", "read_text", "write_rinex_obs", "write_sinex",
 ]
 
 

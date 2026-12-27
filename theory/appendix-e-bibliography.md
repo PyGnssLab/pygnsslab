@@ -54,6 +54,7 @@ Every entry was looked up at its publisher, at the institution or in a library c
 * Hosking JRM (1981) Fractional differencing. Biometrika 68(1):165-176. [doi:10.1093/biomet/68.1.165](https://doi.org/10.1093/biomet/68.1.165)
 * International Association of Oil & Gas Producers (IOGP), EPSG Geodetic Parameter Dataset. <https://epsg.org>
 * IS-GPS-200, NAVSTAR GPS Space Segment/Navigation User Interfaces, Revision N, 2022. <https://www.gps.gov/sites/default/files/2025-07/IS-GPS-200N.pdf>
+* IS-GPS-705, NAVSTAR GPS Space Segment/User Segment L5 Interfaces, Revision J, 2022. <https://www.gps.gov/technical/icwg/IS-GPS-705J.pdf>
 * IS-GPS-705, NAVSTAR GPS Space Segment/User Segment L5 Interfaces, Revision J, 2022. <https://www.gps.gov/sites/default/files/2025-07/IS-GPS-705J.pdf>
 * ISRO, Indian Regional Navigation Satellite System Signal in Space ICD for Standard Positioning Service, Version 1.1, 2017. <https://www.isro.gov.in/media_isro/pdf/SateliteNavigation/irnss_sps_icd_version1.1-2017.pdf>
 * Johnston G, Riddell A, Hausler G (2017) The International GNSS Service. In: Teunissen PJG, Montenbruck O (eds) Springer Handbook of Global Navigation Satellite Systems, 967-982. [doi:10.1007/978-3-319-42928-1_33](https://doi.org/10.1007/978-3-319-42928-1_33)

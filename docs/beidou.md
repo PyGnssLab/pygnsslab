@@ -60,6 +60,10 @@ Contents
 | ANTEX types | `BEIDOU-2G`, `BEIDOU-2I`, `BEIDOU-2M` | `BEIDOU-3M-CAST`, `BEIDOU-3M-SECM`, `BEIDOU-3I`, `BEIDOU-3G-CAST`, ... |
 | satellite-induced code variations | yes, up to > 1 m (IGSO, MEO) | no |
 
+The broadcast clocks refer to B3I. The delays of the other signals against it are TGD1 (B1I) and, for BeiDou-2, TGD2 (B2I) of
+the old messages D1 and D2, and TGD_B1Cp, TGD_B2ap, TGD_B2bI of the new messages B-CNAV1 to B-CNAV3, which are in RINEX 4 files only (`Downloader.nav(date, version=4)`).
+B1C and B2a have a data and a pilot component; ISC_B1Cd and ISC_B2ad are the differences for the data component.
+
 Both generations share B1I and B3I. The clock products of the analysis
 centres refer to the ionosphere-free B1I/B3I code combination (`C2I`/`C6I`).
 So a receiver tracking B1I/B3I sees both generations with the same

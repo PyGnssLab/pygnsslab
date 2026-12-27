@@ -37,7 +37,7 @@ class Ionex:
     """
 
     def __init__(self, epochs, lats, lons, tec, rms=None, height=450e3, base_radius=6371e3, path=None):
-        self.epochs = epochs
+        self.epochs = epochs = np.asarray(epochs).astype("datetime64[ns]")
         self.lats = np.asarray(lats, dtype=float)
         self.lons = np.asarray(lons, dtype=float)
         self.tec = tec
@@ -78,6 +78,10 @@ class Ionex:
         Linear interpolation in time between the two neighbouring maps, each
         rotated to compensate the diurnal motion of the Sun (the method
         recommended in the IONEX format description).
+
+        Before the first and after the last map that map is used, rotated in the same
+        way, for at most the interval between two maps; an epoch farther
+        away is an error (``ValueError``): the maps belong to another day.
         """
         if self.epochs.size == 0:
             raise ValueError("no maps")
@@ -87,6 +91,12 @@ class Ionex:
         n = self._t.size
         if n == 1:
             return self._bilinear(0, lat_d, lon_d + np.degrees(_ROT * x))
+        if not self._t[0] <= x <= self._t[-1]:
+            k = 0 if x < 0.0 else n - 1
+            if abs(x - self._t[k]) > np.max(np.diff(self._t)) + 1.0:
+                raise ValueError(f"the ionosphere maps cover {gtime.format_epoch(self.epochs[0], 0)} to "
+                                 f"{gtime.format_epoch(self.epochs[-1], 0)}, not {gtime.format_epoch(gtime.to_datetime64(t), 0)}")
+            return self._bilinear(k, lat_d, lon_d + np.degrees(_ROT * (x - self._t[k])))
         k = int(np.clip(np.searchsorted(self._t, x) - 1, 0, n - 2))
         t0, t1 = self._t[k], self._t[k + 1]
         w = (x - t0) / (t1 - t0)

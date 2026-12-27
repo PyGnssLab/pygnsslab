@@ -200,7 +200,8 @@ corrections = Registry(
 formats = Registry("file format", "Format with content, detect and read", ("detect", "read"))
 writers = Registry(
     "output format", "function (solution, path, **options), registered under the extension of the file, e.g. '.kml'", (),
-    {".kml": ("io.geo:write_kml", "Google Earth"), ".gpx": ("io.geo:write_gpx", "GPS programs"), ".geojson": ("io.geo:write_geojson", "QGIS, web maps")},
+    {".kml": ("io.geo:write_kml", "Google Earth"), ".gpx": ("io.geo:write_gpx", "GPS programs"), ".geojson": ("io.geo:write_geojson", "QGIS, web maps"),
+     ".snx": ("io.sinex:write_sinex", "coordinates of static solutions with covariances (SINEX)")},
 )
 archives = Registry(
     "data archive", "Archive with the directories of observations, navigation files and products", (),

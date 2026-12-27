@@ -37,6 +37,9 @@ _KEPLER_FIELDS = [
     "idot", "source", "week", "flag",
     "sva", "health", "tgd", "tgd2",
     "ttm", "fit", "adot", "dndot",
+    # inter-signal corrections [s] of the modernised messages.  GPS, QZSS: L1 C/A, L2C, L5 I, L5 Q;
+    # BeiDou: B1C data component, -, B2a data component, -
+    "isc1", "isc2", "isc3", "isc4",
 ]
 _STATE_FIELDS = [
     "af0", "af1", "tk",
@@ -330,6 +333,7 @@ class _Builder:
             self.state.setdefault(system, []).append((sat, msg, toc, toc) + vals)
             return
         adot = dndot = 0.0
+        isc = [nan] * 4
         if msg in ("CNAV", "CNV2", "CNV1", "CNV3") and system in "GJC":
             # modernised messages: A-dot instead of IODE, delta-n-dot on line 5
             adot = b[0]
@@ -342,10 +346,16 @@ class _Builder:
                     sva, health, tgd, tgd2 = nan, b[25], b[27], nan
                 else:
                     sva, health, tgd, tgd2 = nan, b[29], b[26], b[27]
+                    if msg == "CNV1":
+                        isc[0] = b[24]
+                    else:
+                        isc[2] = b[25]
             else:
                 toe = nan  # equals toc for GPS/QZSS CNAV
                 week = nan
                 sva, health, tgd, tgd2 = b[20], b[21], b[22], nan
+                if msg == "CNAV":
+                    isc = b[24:28]
             source, flag, ttm, fit = nan, nan, nan, nan
         else:
             iode = b[0]
@@ -387,7 +397,7 @@ class _Builder:
             b[12], b[13], b[14], b[15],
             b[16], source, week, flag,
             sva, health, tgd, tgd2,
-            ttm, fit, adot, dndot,
+            ttm, fit, adot, dndot, *isc,
         )
         self.kepler.setdefault(system, []).append((sat, msg, toc, toe_time) + vals)
 

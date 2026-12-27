@@ -4,6 +4,27 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
+## Unreleased
+
+### Added
+
+- **SINEX output**: static solutions and adjusted networks with their covariance matrix (`sol.write("x.snx")`, `io.write_sinex`,
+  `--out x.snx`, `adjust --out x.snx --epoch ...`). `io.read_sinex_covariance` reads the matrix of such files.
+- **Cycle slips searched before the data are thinned** (`SlipConfig(full_rate=True)`, `--set slip.full_rate=true`), for PPP, uncombined PPP and
+  baselines. Off by default (`studies/cycle_slips`).
+- `spp_auto(..., nav_version=)`, `pygnsslab spp --nav-version`.
+
+### Fixed
+
+- **Point positioning with broadcast ephemerides and GPS L5 or BeiDou B1C, B2a or B2b was wrong by 5 to 23 m (median, 3D).** Their group delays were taken as zero (BeiDou) or as those
+  of L1 and L2 (GPS). They are used now if the navigation file has them (RINEX 4, loaded automatically if `bands` asks for these signals).
+  If it has not, the constellation is left out with a message, or used with a message if it is the only one. The default signals
+  (GPS L1/L2, Galileo E1/E5a, BeiDou B1I/B3I) with RINEX 3 files give the same results as before; with RINEX 4 files the
+  corrections for L1 C/A and L2C are applied as well (some decimetres). PPP and baselines are not concerned.
+- **Ionosphere maps outside their time span** were extrapolated without limit: a map of the wrong day gave numbers without
+  meaning. Now the first or last map is used for at most one interval between maps, farther away there is an error message.
+- `Ionex(...)` built from epochs that are not in nanoseconds gave wrong times.
+
 ## 0.7.0 (2026-12-27)
 
 ### Added

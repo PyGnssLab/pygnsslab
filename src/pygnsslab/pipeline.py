@@ -768,14 +768,26 @@ def _add_velocity(obs, ephemeris, solution, systems: str, nav=None) -> None:
 
 
 def spp_auto(
-    station: str, date, config: Optional[SPPConfig] = None, downloader: Optional[Downloader] = None, velocity: bool = False
+    station: str, date, config: Optional[SPPConfig] = None, downloader: Optional[Downloader] = None, velocity: bool = False,
+    nav_version: Optional[int] = None,
 ) -> PositionSolution:
     """Download the observation and navigation files of a station and day
     (and the CODE ionosphere map if ``config.ionosphere == "ionex"``) and
-    compute single point positions; ``velocity`` as in :func:`spp_files`."""
+    compute single point positions; ``velocity`` as in :func:`spp_files`.
+
+    ``nav_version``: RINEX version of the navigation file, see :meth:`Downloader.nav`.  Default: 4
+    if ``config.bands`` asks for signals whose group delays only these
+    files have (GPS L5, BeiDou B1C, B2a and B2b), otherwise 3.
+    """
     dl = downloader or Downloader()
     ionex = dl.ionex(date) if config is not None and config.ionosphere == "ionex" else None
-    return spp_files(dl.obs(station, date), dl.nav(date), config, ionex, velocity)
+    nav = dl.nav(date, version=4) if (nav_version or _nav_version(config)) == 4 else dl.nav(date)
+    return spp_files(dl.obs(station, date), nav, config, ionex, velocity)
+
+
+def _nav_version(config: Optional[SPPConfig]) -> int:
+    bands = config.bands if config is not None else {}
+    return 4 if set(bands.get("G") or "") & {"5"} or set(bands.get("C") or "") & {"1", "5", "7"} else 3
 
 
 def relative_files(
@@ -1476,6 +1488,8 @@ def network_rtk_files(
     sol = relative(rov, base, eph, base_xyz, atx, rcfg, gpt)
     sol.info["station"] = rov.header.station
     sol.info["base_station"] = "VRS" if method == "vrs" else f"{net.master} ({label.upper()})"
+    if method == "vrs":
+        del sol.info["base_header"]
     enu = net.offset(xr)
     sol.info["network"] = {
         "method": label,

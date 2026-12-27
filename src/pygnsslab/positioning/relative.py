@@ -69,7 +69,7 @@ from ..models.gpt import GPT2w
 from ..models.satellite import sagnac_rotate
 from ..orbits.sunmoon import sun_moon_ecef
 from ..preprocess.cycle_slip import (
-    SlipConfig, detect_arcs_single, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
+    FullRate, SlipConfig, detect_arcs_single, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
     time_difference_slips,
 )
 from . import attitude
@@ -421,6 +421,7 @@ def relative(
     if cfg.align_epochs:
         channels = glo.channel_table(rover.header, base.header, ephemeris) if "R" in cfg.systems else None
         rover, base = (o.align_epochs(glonass_channels=channels) for o in (rover, base))
+    every = rover, base
     if cfg.interval:
         rover = rover.select(interval=cfg.interval)
         base = base.select(interval=cfg.interval)
@@ -436,7 +437,8 @@ def relative(
     rover, base = _thin(rover, keep_r), _thin(base, keep_b)
     n_ep = common.size
     sol = PositionSolution(common, "relative-" + cfg.mode)
-    sol.info.update({"mode": cfg.mode, "base_station": base.header.station, "station": rover.header.station})
+    sol.info.update({"mode": cfg.mode, "base_station": base.header.station, "station": rover.header.station,
+                     "header": rover.header, "base_header": base.header})
     if n_ep == 0:
         return sol
     t_first = common[0]
@@ -476,8 +478,16 @@ def relative(
                 for p in pairs:
                     getattr(p, which).phase = repair_clock_jumps(getattr(p, which).phase, jumps)
     sol.info["clock_jumps"] = n_jumps
-    for p in pairs:
-        if single:                                # small slips are found in the loop over the epochs
+    full = [FullRate(o, [getattr(p, which) for p in pairs], common, cfg.repair_clock_jumps)
+            if cfg.slip.full_rate and o.n_epochs > n_ep else None for o, which in zip(every, ("rov", "bas"))]
+    for i, p in enumerate(pairs):
+        if any(full):
+            (s1, u1), (s2, u2) = (
+                f.detect(i, all_bands, cfg.slip) if f is not None
+                else detect_arcs_single(common, o.code[:, :, 0], o.phase[:, :, 0], o.lli[:, :, 0], cfg.slip) if single
+                else detect_cycle_slips(common, o.code, o.phase, o.lli, p.freq, cfg.slip)
+                for f, o in zip(full, (p.rov, p.bas)))
+        elif single:                              # small slips are found in the loop over the epochs
             (s1, u1), (s2, u2) = (detect_arcs_single(common, o.code[:, :, 0], o.phase[:, :, 0], o.lli[:, :, 0], cfg.slip)
                                   for o in (p.rov, p.bas))
         else:
@@ -489,6 +499,7 @@ def relative(
 
     # ---- stations -----------------------------------------------------------
     st_rov, st_bas = _Station(rover, antex, cfg), _Station(base, antex, cfg)
+    sol.info["antenna"], sol.info["base_antenna"] = st_rov.antenna, st_bas.antenna
     el_scale = None if cfg.elevation_weighting == "sine" else extensions.elevation_weights.resolve(cfg.elevation_weighting)
     own_corrections = functions(extensions.corrections, cfg.corrections)
     own_displacements = functions(extensions.displacements, cfg.displacements)
@@ -537,7 +548,9 @@ def relative(
     else:
         thin = np.zeros(n_ep, dtype=bool)
         thin[:: max(1, n_ep // 60)] = True
-        s0 = spp(_thin(rover, thin), ephemeris, config=SPPConfig(systems="".join(p.system for p in pairs)))
+        with warnings.catch_warnings():                          # unknown group delays: a start value may be wrong by some metres
+            warnings.filterwarnings("ignore", message="the navigation file has no group delays")
+            s0 = spp(_thin(rover, thin), ephemeris, config=SPPConfig(systems="".join(p.system for p in pairs)))
         x0 = s0.mean_position()
         if not np.isfinite(x0).all():
             x0 = rover.header.approx_position.astype(float).copy()
@@ -584,6 +597,7 @@ def relative(
     p = np.zeros((n_state, n_state))
     x[:3] = x0
     p[0, 0] = p[1, 1] = p[2, 2] = cfg.position_sigma ** 2
+    sol.info["apriori"] = np.array(x0, dtype=float), cfg.position_sigma
     if est_zwd:
         p[i_zwd, i_zwd] = cfg.zwd_sigma ** 2
     amb_init = np.zeros(nb * n_sat_total, dtype=bool)

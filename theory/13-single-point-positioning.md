@@ -876,7 +876,7 @@ position   10 m too high: velocity E N U [ 12.0043 -20.0023   0.4948] m/s, clock
 * **The time of emission.** Subtracting $\rho/c$ from the time tag instead of $P/c$ is wrong by the receiver clock error. With 1 ms the satellite is up to 4 m off, and not in the same direction for all satellites.
 * **Signs.** If the clock of the receiver is ahead, the pseudorange is too long (+). If the clock of the satellite is ahead, it is too short (−). The row of the design matrix has $-\mathbf u$ when $\mathbf u$ points to the satellite.
 * **DOP is not accuracy.** It is a factor. An excellent PDOP does not help against a reflection of 50 m.
-* **The group delay** is needed for one frequency and must not be applied to the ionosphere-free combination.
+* **The group delay** is needed for one frequency and must not be applied to the combination to which the clock refers (GPS: P(Y) on L1 and L2; Galileo: E1 with the partner of the message). Every *other* combination needs it, multiplied by the factors of the combination: GPS L1 and L5, or any pair of BeiDou, whose clock refers to B3I alone. Without it, positions from B1C and B2a are wrong by 20 m, with it by 1 to 2 m (median, 3D, two stations on one day).
 * **A good formal accuracy** proves nothing about errors that all satellites share or that repeat. The formal sigma knows only what we told it with $\sigma_0$.
 * **Doppler from phase differences.** The difference of two phases divided by the interval is the mean velocity over the interval. The Doppler observation belongs to one epoch, or to the time just before it, depending on the receiver.
 

@@ -127,7 +127,7 @@ erp = io.read_erp(products["erp"])
 xp, yp, ut1_utc, lod = erp.at(np.datetime64("2024-04-09T12:00:00"))
 
 gim = io.read_ionex(ionex_file)
-gim.vtec(np.datetime64("2024-04-09T12:00:00"), np.radians(49.1), np.radians(12.9))   # TECU
+gim.vtec(np.datetime64("2024-04-09T12:00:00"), np.radians(49.1), np.radians(12.9))   # TECU; an error if the maps belong to another day
 
 snx = io.read_sinex(dl.sinex(day))             # daily station coordinates
 snx.coordinates("WTZR")
@@ -181,6 +181,22 @@ Other options: `elevation_mask`, `code_sigma`, `system_weight`, `max_pdop`,
 With precise orbits and clocks (`spp(obs, pre, ...)`) give the satellite code biases of the same products as well,
 `spp(..., bias=bias)`. Without them a position from one frequency is two to three times worse, because the clocks refer to other
 signals. With broadcast ephemerides the group delays of the message are applied automatically.
+
+**GPS L5, BeiDou B1C, B2a and B2b.** The group delays of these signals are not in the old navigation messages, so not in RINEX 3
+files, only in the new messages in RINEX 4 files. `spp_auto` and `pygnsslab spp` load such a file by themselves if you ask for these signals
+(`bands={"C": ("1", "5")}`); otherwise use `dl.nav(day, version=4)` or `--nav-version 4`. Without the delays a constellation is left out,
+with a message; if there is no other one, the position is computed with delays of zero, also with a message.
+Median 3D error of 144 epochs on 2026-06-15, with version 0.7.0 and now:
+
+| signals | KIR8, 0.7.0 | now | WTZR, 0.7.0 | now |
+|---|---:|---:|---:|---:|
+| GPS L1, L5 | 8.4 m | 1.7 m | 10.0 m | 2.4 m |
+| BeiDou B1C, B2a | 22.6 m | 1.2 m | 19.3 m | 1.6 m |
+| BeiDou B1I, B2a | 4.8 m | 1.1 m | 8.2 m | 1.9 m |
+| BeiDou B1I, B2b | 15.1 m | 1.2 m | | |
+| for comparison: BeiDou B1I, B3I | 1.3 m | 1.3 m | 2.5 m | 2.5 m |
+
+PPP and baselines do not depend on this: their clocks and biases come from the products, or drop out.
 
 ### Velocity from Doppler
 
@@ -379,7 +395,7 @@ The fields of `PPPConfig` with their defaults:
 | `solid_tides`, `pole_tide`, `ocean_loading`, `windup`, `satellite_antenna`, `receiver_antenna` | True | model switches |
 | `exclude_eclipsed` | False | drop satellites in the Earth's shadow |
 | `repair_clock_jumps` | True | millisecond jumps on code or phase only |
-| `slip` | `SlipConfig()` | cycle slip thresholds. If a file has a short interval and you process only some of its epochs, slips are searched in these epochs only. With more than 45 s between them the detection looks one step ahead (`gf_look_ahead`), so that an active ionosphere is not taken for slips ([study](../studies/cycle_slips/README.md)) |
+| `slip` | `SlipConfig()` | cycle slip thresholds. If a file has a short interval and you process only some of its epochs, slips are searched in these epochs only; `SlipConfig(full_rate=True)` (`--set slip.full_rate=true`) searches all epochs before the data are thinned ([study](../studies/cycle_slips/README.md#searching-before-thinning)). With more than 45 s between them the detection looks one step ahead (`gf_look_ahead`), so that an active ionosphere is not taken for slips ([study](../studies/cycle_slips/README.md)) |
 | `outlier_sigma`, `phase_floor`, `code_floor` | 4.0, 0.03, 3.0 | post-fit residual test |
 | `ambiguity_resolution` | False | resolve the integer ambiguities (next section) |
 | `ar` | `ARConfig()` | thresholds of the ambiguity resolution |
@@ -920,6 +936,7 @@ scaled with the real disagreement:
 ```
 pygnsslab relative B.rnx A.rnx --save-baseline net.csv        # once per baseline and session, static
 pygnsslab adjust net.csv --fix A 4467540.7301 897307.6837 4447975.4399 --remove-outliers --loops --out coordinates.csv
+pygnsslab adjust net.csv --fix A 4467540.7301 897307.6837 4447975.4399 --out coordinates.snx --epoch 2024-04-09T12:00    # SINEX
 ```
 
 ```python
@@ -1633,7 +1650,7 @@ RMS 4 mm with the 5' grid of EGM2008, 1 mm with EGM96. ISG and GTX files against
 
 ### Google Earth, GPS programs, web maps
 
-`sol.write(path)` chooses the format by the extension: `.kml`, `.gpx`, `.geojson` or `.csv`;
+`sol.write(path)` chooses the format by the extension: `.kml`, `.gpx`, `.geojson`, `.snx` (next section) or `.csv`;
 so does `--out` on the command line.
 
 ```python
@@ -1645,6 +1662,37 @@ kin.write("/tmp/track.geojson")                # QGIS, web maps; with ellipsoida
 pygnsslab computes heights above the ellipsoid. GeoJSON expects these. KML refers altitudes to
 the geoid, and GPX elevations are usually taken as heights above sea level: with `geoid=` (`--geoid`)
 both get heights above the geoid. Without it the KML track is drawn on the ground and the GPX track has no elevations.
+
+### SINEX
+
+SINEX is the format in which analysis centres exchange station coordinates with their covariance matrix. Static solutions and
+adjusted networks can be written, so that other programs can combine them:
+
+```python
+from pygnsslab.io import read_sinex_covariance, write_sinex
+
+fix.write("/tmp/wtzr.snx")                     # one static solution (PPP or baseline)
+write_sinex(fix, "/tmp/wtzr.snx", agency="ABC", organization="my institute", contact="...")      # or a list of solutions
+adjusted = adjust_network(baselines, fixed={"WTZR": base_xyz})                    # see "Network adjustment"
+write_sinex(adjusted, "/tmp/network.snx", epoch=day, headers={"WTZR": obs.header}, antex=atx)     # with all correlations
+parameters, cov = read_sinex_covariance("/tmp/network.snx")
+```
+
+```
+pygnsslab ppp WTZR --date 2024-04-09 --systems GE --out wtzr.snx
+pygnsslab adjust baselines.csv --fix ZIMM X Y Z --out network.snx --epoch 2024-04-09T12:00 --observations *.rnx.gz --antex igs20.atx
+```
+
+* The files follow the description of SINEX 2.02 with all blocks that are mandatory for GNSS. The coordinates are those of the marker. Receiver, antenna, antenna height
+  and DOMES number come from the header of the observation file. A network does not know these files: give them as `headers=` (`--observations`),
+  otherwise the fields are filled with dashes and a comment names the stations.
+* Several solutions in one file count as uncorrelated. Baselines from the same base are not; adjust them as a network first.
+* Fixed stations have standard deviations of zero and constraint code 0. A free network has code 1 and the inner constraints of its datum as translations in SOLUTION/APRIORI.
+* The epochs are in GPS time, as in the files of the IGS, although the format description says UTC.
+* The covariance matrix is that of the solution, and the formal errors of GNSS solutions are too small: in the first example of the
+  [README](../README.md) the position is 3.8 mm off, with a formal standard deviation of 1.2 mm (3D). Whoever combines the file with others
+  should scale the matrix.
+* Station names have four characters.
 
 ## 12. Extending the library
 
