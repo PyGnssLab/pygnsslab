@@ -61,11 +61,24 @@ def test_formulas_can_be_shown_on_github():
             assert not re.search(r"\\[,;:!{}_]", formula), f"{p.name}: {formula}"
 
 
-@pytest.mark.parametrize("chapter", ["04", "08", "17"])
-def test_examples(chapter, monkeypatch, capsys):
-    monkeypatch.chdir(BOOK.parent)
+def _checker():
     spec = importlib.util.spec_from_file_location("check_examples", BOOK / "check_examples.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def test_comparison_of_outputs():
+    same = _checker().same
+    assert same("[ 0.    -0.     0.13 ] m", "[0.   0.   0.13] m")              # sign of a zero, other columns
+    assert same("a 1.234 b 5e-3", "a 1.235 b 5e-3") and same("12\n", "12")
+    assert not same("a 1.234", "a 1.237") and not same("a 12", "a 13")
+    assert not same("a 1.2 3.4", "a 1.2") and not same("east 1.2", "west 1.2")
+
+
+@pytest.mark.parametrize("chapter", ["04", "08", "17"])
+def test_examples(chapter, monkeypatch, capsys):
+    monkeypatch.chdir(BOOK.parent)
+    module = _checker()
     path = next(p for p in FILES if p.name.startswith(chapter))
     assert module.check(path) == 0, capsys.readouterr().out
