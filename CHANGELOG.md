@@ -11,7 +11,8 @@ change between minor versions).
 - **SINEX output**: static solutions and adjusted networks with their covariance matrix (`sol.write("x.snx")`, `io.write_sinex`,
   `--out x.snx`, `adjust --out x.snx --epoch ...`). `io.read_sinex_covariance` reads the matrix of such files.
 - **Cycle slips searched before the data are thinned** (`SlipConfig(full_rate=True)`, `--set slip.full_rate=true`), for PPP, uncombined PPP and
-  baselines. Off by default (`studies/cycle_slips`).
+  baselines. It helps moving receivers with several minutes between the epochs; with two minutes and for static positions the results are the same.
+  Off by default (`studies/cycle_slips`).
 - `spp_auto(..., nav_version=)`, `pygnsslab spp --nav-version`.
 
 ### Fixed

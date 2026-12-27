@@ -112,3 +112,25 @@ GPS L1/L2, Galileo E1/E5a):
 | 5, 4 | 36 % | 20 % | 7 % |
 | 9, 7 | 87 % | 79 % | 74 % |
 | 4, 3 | 2 % | 2 % | 7 % |
+
+Positions, same station days as above, RMS against CODE in east / north / up [mm] at the epochs that both versions solve:
+
+| | thinned data | all epochs | farther off than 20 cm: thinned data | all epochs |
+|---|---:|---:|---:|---:|
+| static, 120 s | 1.3 / 2.7 / 4.5 | 1.3 / 2.7 / 4.6 | | |
+| static, 300 s | 1.4 / 2.7 / 4.6 | 1.3 / 2.7 / 4.4 | | |
+| as if moving, 120 s (*) | 8.5 / 8.5 / 24.9 | 9.0 / 8.3 / 25.7 | 0.0 % | 0.0 % |
+| as if moving, 300 s | 28.9 / 99.5 / 110.2 | 10.3 / 10.4 / 25.9 | 0.6 % | 0.0 % |
+| with added slips (`--slips`): static, 120 s | 1.3 / 2.7 / 5.8 | 1.3 / 2.7 / 5.0 | | |
+| static, 300 s | 1.3 / 2.8 / 5.5 | 1.3 / 2.7 / 4.8 | | |
+| as if moving, 120 s (*) | 18.4 / 19.9 / 47.7 | 10.1 / 8.8 / 32.7 | 1.1 % | 0.5 % |
+| as if moving, 300 s | 42.9 / 111.2 / 198.6 | 39.0 / 18.0 / 38.2 | 2.9 % | 1.7 % |
+
+(*) without one epoch, the first of KIRU on 2025-03-15. There only five satellites are usable, and with the search in all epochs the position is
+27 m off, with a stated standard deviation of 22 m. With this epoch the RMS of the height at 120 s is 25 (thinned data) and 204 mm (all epochs), with
+added slips 119 and 206 mm. `results/` contains all epochs.
+
+So the search in all epochs helps where slips are missed otherwise: with five minutes between the epochs, or with many slips. With two minutes
+and ordinary data the positions are the same. Most of the gain at 300 seconds comes from two of the 24 station days (KOUR on 2025-03-15 and NKLG on 2024-04-15).
+It is not better everywhere: at NKLG on 2023-10-15 the RMS at 120 seconds grows from 15 / 13 / 41 to 21 / 16 / 47 mm, and at 300 seconds
+89 instead of 93 % of the epochs are fixed. This is why the option is off by default.
