@@ -77,6 +77,9 @@ Two receivers have a poor view of the sky, with 7.5 satellites on average instea
 is practically never fixed**: 7 % of its observations are flagged as loss of lock, and even its baselines of whole days with two frequencies differ by 6 cm
 between the two days. These of the other receivers that were compared (BX05, BX09, BX22) agree within 6 mm.
 
+Without BX17, 3 to 10 km, 72 sessions (`results/low_cost_without_BX17.txt`): 34 / 71 / 77 / 94 % are fixed after 5 / 10 / 20 / 60 minutes, 5 / 5 / 25 mm (RMS) after two
+hours; as if moving, 66 % of the epochs are fixed, 5 / 6 / 29 mm, none more than 5 cm off.
+
 ## Cycle slips
 
 One slip of a whole cycle was put into the rover every 2.5 minutes, at six baselines (four hours, 30 s): found at 455 of 455 places in static and
@@ -88,8 +91,19 @@ the processing with two frequencies does not use these observations at all.
 ## How the settings were chosen
 
 With nine other pairs (HERS - HERT 0.1 km ... KOUG - KOUR 25 km) on 2024-04-09 and 2025-11-27 and eight other low-cost receivers on
-2021-03-10. A small assumed size of the ionosphere (`iono_sigma_ppm`) gives an earlier fix, a large one fewer wrong integers; 1.5 ppm with the map is
-a compromise between 1 and 3 ppm. Other weights of the code, an elevation mask of 15 degrees, the other
+2021-03-10. The most important setting is the assumed size of the ionosphere, `iono_sigma_ppm` (`results/development.txt`, 10 to 15 km, 16 sessions;
+the last column 15 to 40 km):
+
+| | static: fixed after 10 / 20 / 60 min [%] | RMS after 2 h, east / north / up [mm] | as if moving: epochs fixed / more than 5 cm off | 15 to 40 km: epochs fixed / more than 5 cm off |
+|---|---:|---:|---:|---:|
+| 3 ppm, no map (setting for two frequencies) | 0 / 0 / 94 | 16 / 12 / 31 | 42 % / 45 | 0 % / 0 |
+| 1.5 ppm, no map | 19 / 75 / 100 | 16 / 16 / 21 | 79 % / 66 | 30 % / 253 |
+| 3 ppm, map | 0 / 0 / 100 | 8 / 9 / 23 | 42 % / 3 | 0 % / 0 |
+| **1.5 ppm, map** | 25 / 75 / 100 | 6 / 10 / 17 | 81 % / 0 | 38 % / 189 |
+| 1 ppm, map | 88 / 88 / 100 | 5 / 11 / 16 | 88 % / 0 | 53 % / 216 |
+
+1 ppm was faster still and not worse here. 1.5 ppm was preferred as the more cautious value, because both days were ordinary ones;
+`--set iono_sigma_ppm=1` or `RelativeConfig.single(iono_sigma_ppm=1.0)` is worth a trial for a few kilometres in a quiet ionosphere. Other weights of the code, an elevation mask of 15 degrees, the other
 acceptance tests of the integers, BeiDou in addition, and leaving out observations that are flagged as possible half cycles did not
 improve the result.
 
