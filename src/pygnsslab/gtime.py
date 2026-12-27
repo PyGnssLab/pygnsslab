@@ -8,6 +8,12 @@ seconds only when needed.
 
 The functions here convert between calendar dates, GPS week / seconds of
 week, day of year, (Modified) Julian Date and the various time scales.
+
+References
+----------
+* Aoki et al. (1982), https://ui.adsabs.harvard.edu/abs/1982A&A...105..359A/abstract
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

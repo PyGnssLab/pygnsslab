@@ -1,5 +1,12 @@
 """Earth rotation parameters: IGS ERP files, IERS finals / C04 series and
-the IERS leap second list."""
+the IERS leap second list.
+
+References
+----------
+* IGS Mail 1943, https://files.igs.org/pub/data/format/erp.txt
+
+Full entries: ``docs/references.md``.
+"""
 
 from __future__ import annotations
 

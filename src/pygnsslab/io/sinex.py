@@ -4,6 +4,13 @@ SINEX_TRO troposphere files.
 Large SINEX files carry covariance matrices that are not needed for most
 uses; the reader streams the file and stops as soon as the requested blocks
 have been read.
+
+References
+----------
+* Rothacher and Thaller (2006), https://www.iers.org/SharedDocs/Publikationen/EN/IERS/Documents/ac/sinex/sinex_v202_pdf.pdf
+* Pacione and Douša (2020), https://files.igs.org/pub/data/format/sinex_tro_v2.00.pdf
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

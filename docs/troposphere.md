@@ -487,14 +487,18 @@ cancels most of the troposphere. The fix rates are identical.
   GPS Solut 19:433-441, doi:10.1007/s10291-014-0403-7
 * Böhm J, Werl B, Schuh H (2006) Troposphere mapping functions for GPS and
   very long baseline interferometry from European Centre for Medium-Range
-  Weather Forecasts operational analysis data. J Geophys Res 111:B02406
+  Weather Forecasts operational analysis data. J Geophys Res 111:B02406,
+  doi:10.1029/2005JB003629
 * Kouba J (2008) Implementation and testing of the gridded Vienna Mapping
   Function 1 (VMF1). J Geod 82:193-205, doi:10.1007/s00190-007-0170-0
 * Chen G, Herring TA (1997) Effects of atmospheric azimuthal asymmetry on
-  the analysis of space geodetic data. J Geophys Res 102:20489-20502
+  the analysis of space geodetic data. J Geophys Res 102(B9):20489-20502,
+  doi:10.1029/97JB01739
 * Niell AE (1996) Global mapping functions for the atmosphere delay at
-  radio wavelengths. J Geophys Res 101:3227-3246
-* Marini JW (1972) Correlation of satellite tracking data to an arbitrary
-  tropospheric profile. Radio Sci 7:223-231
+  radio wavelengths. J Geophys Res 101(B2):3227-3246,
+  doi:10.1029/95JB03048
+* Marini JW (1972) Correction of satellite tracking data for an arbitrary
+  tropospheric profile. Radio Science 7(2):223-231,
+  doi:10.1029/RS007i002p00223
 * VMF Data Server, TU Wien, re3data.org, doi:10.17616/R3RD2H; products
   based on ECMWF data.

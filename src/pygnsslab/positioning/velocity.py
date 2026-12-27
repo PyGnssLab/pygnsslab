@@ -11,7 +11,7 @@ ephemeris; with at least four satellites a least-squares adjustment gives the
 velocity of the receiver and the drift of its clock at every epoch, without a
 difference between epochs.
 
-An error of the receiver position changes the velocity by less than 1 mm/s per
+An error of the receiver position changes the velocity by about 1 mm/s per
 10 m, so the position of a single point solution is sufficient.
 
 References

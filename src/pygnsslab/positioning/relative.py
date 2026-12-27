@@ -32,6 +32,15 @@ approaches or leaves the base - and the ambiguities need the longer to be
 fixed the longer the baseline is.
 Further models: troposphere (GPT2w/VMF1 or standard atmosphere/Niell) at
 both ends, receiver antenna offsets and variations, solid Earth tides.
+
+References
+----------
+* Teunissen (1995), doi:10.1007/BF00863419
+* Schaffrin and Bock (1988), doi:10.1007/BF02519222
+* Odijk and Teunissen (2008), doi:10.1007/s00190-007-0197-2
+* Rauch et al. (1965), doi:10.2514/3.3166
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

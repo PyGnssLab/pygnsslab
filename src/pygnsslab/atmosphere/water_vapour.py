@@ -11,6 +11,17 @@ it were condensed (Bevis et al. 1992, 1994)::
 with the mean temperature ``Tm`` of the vapour.  ``Q`` is about 0.15 to 0.16:
 6.5 mm of delay are 1 mm of water.  An error of 1 hPa in the pressure changes
 the PWV by 0.36 mm, an error of 5 K in ``Tm`` by 1.8 %.
+
+References
+----------
+* Bevis et al. (1992), doi:10.1029/92JD01517
+* Bevis et al. (1994), doi:10.1175/1520-0450(1994)033<0379:GMMZWD>2.0.CO;2
+* Saastamoinen (1972), doi:10.1029/GM015p0247
+* Thayer (1974), doi:10.1029/RS009i010p00803
+* Rüeger (2002), https://www.fig.net/resources/proceedings/fig_proceedings/fig_2002/Js28/JS28_rueger.pdf
+* Hersbach et al. (2020), doi:10.1002/qj.3803
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations
@@ -131,7 +142,8 @@ def water_vapour(
         know the weather of the day and are too inaccurate.
     temperature : mean temperature of the vapour: a value or array [K], or a
         GPT2w / GPT3 model.  ``None``: from the surface temperature of
-        ``met``, else 0.72 times the standard temperature of the height
+        ``met``, else from the standard temperature of the height, both with
+        :func:`mean_temperature`
     met : measured meteorological data
         (:func:`~pygnsslab.io.rinex_met.read_rinex_met`); the pressure
         ``PR`` is moved from the sensor to the antenna height

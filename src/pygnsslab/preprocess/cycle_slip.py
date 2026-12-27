@@ -8,6 +8,14 @@ Slips that change both carriers by nearly the same length (for GPS L1/L2
 e.g. 4 and 3 or 5 and 4 cycles) are below the noise of both combinations at
 usual sampling rates; they change the ionosphere-free phase by decimetres
 and are caught by the residual test of the positioning filter instead.
+
+References
+----------
+* Blewitt (1990), doi:10.1029/GL017i003p00199
+* Melbourne (1985)
+* Wübbena (1985)
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

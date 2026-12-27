@@ -7,6 +7,14 @@ satellite, one column per observation code) and can be pivoted on demand to
 
 RINEX 2 observation types are translated to RINEX 3 codes when reading, so
 the rest of the library only deals with one naming convention.
+
+References
+----------
+* Gurtner and Estey (2007), https://files.igs.org/pub/data/format/rinex211.txt
+* Romero (2020), https://files.igs.org/pub/data/format/rinex305.pdf
+* Gini and Hauschild (2024), https://files.igs.org/pub/data/format/rinex_4.02.pdf
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

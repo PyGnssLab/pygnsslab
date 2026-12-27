@@ -1,4 +1,11 @@
-"""SP3 precise orbit files (versions a, b, c and d)."""
+"""SP3 precise orbit files (versions a, b, c and d).
+
+References
+----------
+* Hilla (2016), https://files.igs.org/pub/data/format/sp3d.pdf
+
+Full entries: ``docs/references.md``.
+"""
 
 from __future__ import annotations
 

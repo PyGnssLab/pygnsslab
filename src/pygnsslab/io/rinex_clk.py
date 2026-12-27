@@ -1,4 +1,11 @@
-"""RINEX clock files (versions 2.x, 3.00 - 3.04)."""
+"""RINEX clock files (versions 2.x, 3.00 - 3.04).
+
+References
+----------
+* Ray et al. (2017), https://files.igs.org/pub/data/format/rinex_clock304.txt
+
+Full entries: ``docs/references.md``.
+"""
 
 from __future__ import annotations
 

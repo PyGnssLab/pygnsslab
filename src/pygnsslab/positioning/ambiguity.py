@@ -18,6 +18,17 @@ of these ambiguities consist of integers:
 
 The fixed solution is derived from the float one at every epoch; nothing is
 fed back into the filter, so a wrong decision cannot propagate.
+
+References
+----------
+* Ge et al. (2008), doi:10.1007/s00190-007-0187-4
+* Laurichesse et al. (2009), doi:10.1002/j.2161-4296.2009.tb01750.x
+* Collins et al. (2010), doi:10.1002/j.2161-4296.2010.tb01772.x
+* Schaer et al. (2021), doi:10.1007/s00190-021-01521-9
+* Melbourne (1985)
+* Wübbena (1985)
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

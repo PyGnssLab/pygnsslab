@@ -4,6 +4,15 @@
 The potential is evaluated with the recursion of Cunningham in Cartesian
 coordinates, which has no singularity at the poles (Montenbruck and Gill 2000,
 section 3.2).
+
+References
+----------
+* IAGA (2024), doi:10.5281/zenodo.14012302
+* Beggan et al. (2026), doi:10.1186/s40623-025-02360-0
+* Cunningham (1970), doi:10.1007/BF01229495
+* Montenbruck and Gill (2000), doi:10.1007/978-3-642-58351-3
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

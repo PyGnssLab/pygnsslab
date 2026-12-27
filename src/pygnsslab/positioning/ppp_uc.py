@@ -43,6 +43,20 @@ with the receiver clock ``dt`` defined by the first two frequencies (the
 ionosphere-free code combination), ``ifb_f`` the receiver code bias of the
 third frequency, ``w`` the phase wind-up [cycles] and ``A_f`` the
 ambiguity including the receiver phase bias.
+
+References
+----------
+* Schönemann et al. (2011), doi:10.2478/v10156-010-0023-2
+* Odijk et al. (2016), doi:10.1007/s00190-015-0854-9
+* Geng and Bock (2013), doi:10.1007/s00190-013-0619-2
+* Geng et al. (2022a), doi:10.1186/s43020-022-00084-0
+* Geng et al. (2022b), doi:10.1007/s00190-022-01602-3
+* Montenbruck et al. (2012), doi:10.1007/s10291-011-0232-x
+* Yunck (1993), doi:10.1029/GM073p0001
+* Yunck (1996), doi:10.2514/5.9781600866395.0559.0592
+* Shi et al. (2012), doi:10.1016/j.asr.2012.03.016
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

@@ -26,6 +26,15 @@ Optionally a Rauch-Tung-Striebel smoother is run over the filter states,
 and the integer ambiguities are resolved (:mod:`.ambiguity`): the fixed
 solution of an epoch is derived from the float (filtered or smoothed) state
 of that epoch without feeding anything back into the filter.
+
+References
+----------
+* Zumberge et al. (1997), doi:10.1029/96JB03860
+* Kouba and Héroux (2001), doi:10.1007/PL00012883
+* Kalman (1960), doi:10.1115/1.3662552
+* Rauch et al. (1965), doi:10.2514/3.3166
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

@@ -1,4 +1,12 @@
-"""Single point positioning (code-only, epoch-wise least squares)."""
+"""Single point positioning (code-only, epoch-wise least squares).
+
+References
+----------
+* IS-GPS-200, https://www.gps.gov/sites/default/files/2025-07/IS-GPS-200N.pdf
+* Øvstedal (2002), doi:10.1007/PL00012910
+
+Full entries: ``docs/references.md``.
+"""
 
 from __future__ import annotations
 

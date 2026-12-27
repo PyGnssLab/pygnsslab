@@ -3,6 +3,13 @@
 Orbits are interpolated with a Lagrange polynomial after removing the Earth
 rotation between the nodes and the requested epoch; clocks are interpolated
 linearly between adjacent nodes.
+
+References
+----------
+* Schenewerk (2003), doi:10.1007/s10291-002-0036-0
+* Kouba (2015), https://files.igs.org/pub/resource/pubs/UsingIGSProductsVer21_cor.pdf
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

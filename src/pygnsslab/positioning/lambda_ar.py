@@ -4,11 +4,15 @@ Given float ambiguities ``a`` with covariance ``Q`` the integer vector that
 minimises ``(a - z)^T Q^-1 (a - z)`` is searched after a decorrelating
 Z-transformation.
 
-References: Teunissen (1995), *The least-squares ambiguity decorrelation
-adjustment*, J. Geod. 70; Chang, Yang & Zhou (2005), *MLAMBDA: a modified
-LAMBDA method for integer least-squares estimation*, J. Geod. 79; Verhagen &
-Teunissen (2013), *The ratio test for future GNSS ambiguity resolution*, GPS
-Solut. 17.
+References
+----------
+* Teunissen (1995), doi:10.1007/BF00863419
+* Chang et al. (2005), doi:10.1007/s00190-005-0004-x
+* Teunissen (1999), doi:10.1007/s001900050269
+* Teunissen (1998), doi:10.1007/s001900050199
+* Verhagen and Teunissen (2013), doi:10.1007/s10291-012-0299-z
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

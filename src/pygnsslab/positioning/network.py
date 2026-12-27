@@ -36,6 +36,15 @@ The three established ways of providing them are implemented:
 The difference between the methods is where and how the corrections are
 interpolated; in post-processing, with the same network solution, they
 differ only by the interpolation model and the geometry of the base.
+
+References
+----------
+* Han and Rizos (1996), https://www.ion.org/publications/abstract.cfm?articleID=2720
+* Landau et al. (2002), doi:10.5081/jgps.1.2.137
+* Wübbena et al. (2001), https://www.geopp.de/pdf/gpsjin01_p.pdf
+* Euler et al. (2001), https://www.ion.org/publications/abstract.cfm?articleID=1727
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

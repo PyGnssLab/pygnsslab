@@ -18,6 +18,12 @@ or no name at all, means Earth-fixed.  The inferred value is stored in
 ``header["FRAME_TYPE"]`` and ``header["FRAME_TYPE_INFERRED"]`` is set to
 ``"yes"``.  :meth:`Orbex.nadir_misalignment` checks the result against an
 orbit: the body +z axis of a GNSS satellite points to the Earth's centre.
+
+References
+----------
+* Loyer et al. (2021), doi:10.1016/j.asr.2021.04.049
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

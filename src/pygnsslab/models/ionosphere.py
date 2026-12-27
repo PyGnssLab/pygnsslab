@@ -1,5 +1,18 @@
 """Ionospheric delay models for single-frequency use: Klobuchar broadcast
-model and single-layer mapping."""
+model and single-layer mapping.
+
+References
+----------
+* Klobuchar (1987), doi:10.1109/TAES.1987.310829
+* IS-GPS-200, https://www.gps.gov/sites/default/files/2025-07/IS-GPS-200N.pdf
+* Schaer (1999)
+* Bassiri and Hajj (1993), doi:10.1007/BF03655319
+* Petit and Luzum (2010), https://www.iers.org/iers/en/publications/technicalnotes/tn36
+* Hernández-Pajares et al. (2007), doi:10.1029/2006JB004707
+* Fritsche et al. (2005), doi:10.1029/2005GL024342
+
+Full entries: ``docs/references.md``.
+"""
 
 from __future__ import annotations
 

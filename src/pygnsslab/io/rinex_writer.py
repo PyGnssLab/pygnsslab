@@ -3,6 +3,12 @@
 Together with :meth:`ObsData.select` this gives the usual editing
 operations: conversion of RINEX 2 and Hatanaka files to plain RINEX 3,
 decimation, time windows and selection of constellations or satellites.
+
+References
+----------
+* Romero (2020), https://files.igs.org/pub/data/format/rinex305.pdf
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

@@ -37,6 +37,12 @@ The lookups accept a ``matching`` argument:
 :meth:`BiasData.find_code_osb` and :meth:`BiasData.find_phase_osb` also
 return the observation code whose value was used, so that the
 substitutions can be reported.
+
+References
+----------
+* Schaer (2018), https://files.igs.org/pub/data/format/sinex_bias_100.pdf
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

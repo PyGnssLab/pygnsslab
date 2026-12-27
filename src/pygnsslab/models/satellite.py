@@ -1,5 +1,14 @@
 """Satellite related models: nominal attitude, eclipse detection, phase
-wind-up, antenna phase centre corrections, relativistic effects."""
+wind-up, antenna phase centre corrections, relativistic effects.
+
+References
+----------
+* Wu et al. (1993), doi:10.1007/BF03655303
+* Montenbruck et al. (2015), doi:10.1016/j.asr.2015.06.019
+* Petit and Luzum (2010), https://www.iers.org/iers/en/publications/technicalnotes/tn36
+
+Full entries: ``docs/references.md``.
+"""
 
 from __future__ import annotations
 
