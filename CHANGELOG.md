@@ -4,7 +4,9 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
-## Unreleased
+## 0.6.0 (2026-12-27)
+
+Contains the changes of 0.5.1, which was not released separately.
 
 ### Added
 
@@ -26,7 +28,7 @@ change between minor versions).
 
 - `SPPConfig.troposphere` refuses unknown names; before, they switched the troposphere off without a message.
 
-## 0.5.1 (2026-12-27)
+## 0.5.1 (2026-12-27, not released separately)
 
 ### Fixed
 
