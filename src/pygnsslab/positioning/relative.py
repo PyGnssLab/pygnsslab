@@ -524,6 +524,11 @@ def relative(
         x0 = track_r[both][0] + xb - track_b[both][0]
         time_offset = clock_b - clock_r
         way, way_known = attitude.way_between(common, track_b, time_offset, base, ephemeris)
+        if not way_known[both].all() and np.median(np.linalg.norm(track_r[both] - track_b[both], axis=1)) < 100.0:
+            # both on one vehicle: the velocity of the other antenna will do
+            other, other_known = attitude.way_between(common, track_r, time_offset, rover, ephemeris)
+            way = np.where(way_known[:, None], way, other)
+            way_known |= other_known
         if np.any(known & ~way_known & (np.abs(np.nan_to_num(time_offset)) > 1e-4)):
             warnings.warn("the receivers do not measure at the same moment, and the velocity of the base is not known at all "
                           "epochs (no Doppler observations and a long interval): the vector contains the way in between", stacklevel=2)

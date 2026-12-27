@@ -572,9 +572,26 @@ Five low-cost receivers with patch antennas 4 to 8 km from the base reach 2 to 9
 sky are fixed late or never. With two frequencies the same sessions end at 2 / 2 / 7 mm (3 to 10 km) and 4 / 7 / 19 mm (19 to 24 km). Beyond some 15 km one in ten fixed sessions is more than 3 cm off, and near the
 magnetic equator the errors begin at a few kilometres: with one frequency the ionosphere stays in the position.
 
-**Moving base.** A car as moving base and a station at rest as rover, 50 minutes through a city: at all 1019 epochs with fixed ambiguities
+**Two antennas, heading and pitch.** Geodetic antennas with a free view of the sky, two frequencies, about 20 000 epochs
+(`studies/moving_base`, [study](studies/moving_base/README.md)):
+
+| pairs of permanent stations at rest, processed as if both moved | distance | heading, RMS | pitch, RMS |
+|---|---:|---:|---:|
+| the two shortest (used during the development) | 1.6 and 1.8 m | 0.05 - 0.06° | 0.13 - 0.16° |
+| WTZA - WTZR | 3.1 m | 0.03° | 0.07° |
+| GOP6 - GOPE | 4.1 m | 0.01° | 0.03° |
+| DELF - DLF1 | 14.3 m | 0.004° | 0.009° |
+| the worst of 14 pairs, WUH2 - WUHN | 3.9 m | 0.07° | 0.16° |
+
+With one frequency, GPS only and six satellites the ambiguities are fixed at 70 % of the epochs, the first time after 11 minutes; with the known distance of the
+antennas at 91 %, from the first epoch on.
+
+In a simulated drive with bends (15 m/s, real observations moved onto two antennas 1 m apart) the heading is good to 0.07° and the pitch to 0.15°. If one receiver measures 4 ms
+later than the other and the antennas stand side by side, the heading would be 3.4° wrong; with the correction it is good to 0.08°.
+
+Real motion: a car as moving base and a station at rest as rover, 50 minutes through a city: at all 1019 epochs with fixed ambiguities
 the vector agrees with the ordinary baseline of the same data (median difference 0.04 mm, largest 8.5 mm). The station measured 0.84 ms after the car; without the
-correction for this time the median difference would be 7 mm ([study](studies/moving_base/README.md)).
+correction for this time the median difference would be 7 mm.
 
 **GLONASS ambiguities in baselines.** 12 zero and short baselines (up to
 59 m) between Septentrio, Leica, Javad and Trimble receivers of the EPN,

@@ -73,7 +73,7 @@ ambiguities are fixed is nearly the same. So the second constellation saves time
 39 mm in height; processed as if they moved, 54 to 85 % of their epochs are fixed, and none of these is more than 5 cm off. It takes longer than with geodetic antennas: 62 to
 100 % of the sessions are fixed after one hour.
 
-Two receivers have a poor view of the sky, with 7.5 satellites on average instead of 11. BX05 (2 km) is fixed late and in 21 to 36 % of the epochs only. **BX17
+Two receivers have a poor view of the sky, with 7.5 satellites on average instead of 11. BX05 (2 km) is fixed late and in 21 to 37 % of the epochs only. **BX17
 is practically never fixed**: 7 % of its observations are flagged as loss of lock, and even its baselines of whole days with two frequencies differ by 6 cm
 between the two days. These of the other receivers that were compared (BX05, BX09, BX22) agree within 6 mm.
 

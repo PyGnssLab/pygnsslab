@@ -14,7 +14,7 @@ change between minor versions).
 - **Two antennas on one vehicle or ship** (`RelativeConfig(moving_base=True)`, `relative --moving-base`): the vector between them, heading and pitch with
   their uncertainties at every epoch. The position of the base is computed from its own data. The time between the measurements of the
   two receivers is taken into account, and a known distance (`baseline_length`, `--length`) helps to find the ambiguities.
-  (`studies/moving_base`)
+  Heading good to 0.05 to 0.06° at 1.7 m, 0.004° at 14 m (geodetic antennas, `studies/moving_base`).
 - `relative(..., ionex=...)`, `--gim`, `--ionex`: the difference of the ionosphere between the stations from a map. Used
   automatically with one frequency only.
 - A message if rover and base have only one frequency in common; before, the solution was empty without an explanation.

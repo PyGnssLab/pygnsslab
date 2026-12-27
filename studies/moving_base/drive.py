@@ -86,12 +86,8 @@ def move(obs, ephemeris, position, path, late=0.0):
             now, e = _distance(ephemeris, sats, obs.epochs[k], x[k], late - clock[k])
             change = now - old - C * late
             for j, code in enumerate(y.codes):
-                if code[0] == "C":
-                    new.values[rows, j] += change
-                elif code[0] == "L":
-                    new.values[rows, j] += change * freq[j] / C
-                elif code[0] == "D":
-                    new.values[rows, j] += (e @ v[k]) * freq[j] / C
+                shift = {"C": change, "L": change * freq[j] / C, "D": (e @ v[k]) * freq[j] / C}.get(code[0], 0.0)
+                new.values[rows, j] += np.where(y.values[rows, j] == 0.0, 0.0, shift)       # zero: not observed
         out.systems[letter] = new
     return out, t
 
@@ -142,17 +138,19 @@ def one(task):
     dh = ((x["heading"] - heading + 180.0) % 360.0 - 180.0)[fixed]
     dp = (x["pitch"] - pitch)[fixed]
     # without the correction for the time between the measurements
-    raw = direction_without(sol, base, ephemeris)
+    raw = direction_without(sol, x_base)
     dh0 = ((raw - heading + 180.0) % 360.0 - 180.0)[fixed]
     return task, 100.0 * fixed.mean(), *(np.sqrt(np.mean(v ** 2)) for v in (dh, dp, dh0)), np.abs(dh).max(), np.median(np.abs(x["baseline_length"][fixed] - distance))
 
 
-def direction_without(sol, base, ephemeris):
-    from pygnsslab.positioning.attitude import direction, track, way_between
-
-    position, _ = track(base, ephemeris, "GE")
-    path, _ = way_between(sol.epochs, position, sol.extra["time_offset"], base, ephemeris)
-    return direction(sol.extra["baseline"] + path, sol.cov, position)["heading"]
+def direction_without(sol, x_base):
+    """Heading [deg] with the way of the vehicle between the two measurements left in."""
+    t = (sol.epochs - sol.epochs[0]).astype("timedelta64[ns]").astype(np.int64) / 1e9
+    (e1, n1, _), (e0, n0, _) = way(t + 0.05), way(t - 0.05)
+    lat, lon, _ = (float(v) for v in ecef_to_geodetic(x_base))
+    enu = np.array([enu_rotation(lat, lon) @ v for v in sol.extra["baseline"]])
+    offset = sol.extra["time_offset"]
+    return np.degrees(np.arctan2(enu[:, 0] + (e1 - e0) / 0.1 * offset, enu[:, 1] + (n1 - n0) / 0.1 * offset)) % 360.0
 
 
 def main():

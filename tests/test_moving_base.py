@@ -148,6 +148,12 @@ def test_drive_with_bends(inputs, zimm_ref, zim2_ref):
         assert np.sqrt(np.mean(_turn(x["heading"], heading)[fixed] ** 2)) < 0.20
         assert np.sqrt(np.mean((x["pitch"] - pitch)[fixed] ** 2)) < 0.40
         assert np.median(np.abs(x["time_offset"] - late)) < 1e-3
+    # Doppler at the rover only
+    moving = _with_doppler(inputs["rover"], inputs["eph"], zim2_ref)
+    rover2, base2, heading2, _ = drive.vehicle(moving, inputs["base"], inputs["eph"], zim2_ref, zimm_ref, 1.0, True, 0.004)
+    y = _run(inputs, rover2, base2).extra
+    fixed2 = y["fixed"].astype(bool)
+    assert fixed2[5:].all() and np.sqrt(np.mean(_turn(y["heading"], heading2)[fixed2] ** 2)) < 0.20
     # 4 ms at 15 m/s are 6 cm, across the vector 3.4 degrees: without the correction
     way, known = way_between(sol.epochs, sol.xyz - x["baseline"], x["time_offset"], base, inputs["eph"])
     raw = direction(x["baseline"] + way, sol.cov, sol.xyz)["heading"]

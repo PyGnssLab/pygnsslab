@@ -64,8 +64,10 @@ def way_between(epochs: np.ndarray, position: np.ndarray, offset: np.ndarray, ob
 
     ``offset`` is the time by which the rover measured later than the base.  The
     velocity of the base comes from its Doppler observations, where there are none
-    from its positions, if these are at most 5 s apart.  Returns the way and
-    the mask of the epochs with a known velocity.
+    from its positions, if these are at most 5 s apart.  (If both antennas are on one
+    vehicle, the velocity of the other one is used instead of none, see
+    :func:`.relative.relative`.)  Returns the way and the mask of the epochs with a
+    known velocity.
     """
     base = PositionSolution(epochs, "base")
     base.xyz = position

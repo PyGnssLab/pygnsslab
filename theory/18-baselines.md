@@ -988,7 +988,23 @@ antennas 3.0 m apart: right integers without the distance 12%, with it 76%
 Without the distance one epoch in eight has the right integers. With it there are more than three in four. The shorter the distance, the more it
 helps, because on a small sphere there is room for few vectors only.
 
-**Measured with pygnsslab.** A car as moving base and a station at rest as rover, 50 minutes through a city: at all 1019 epochs with fixed ambiguities
+**Measured with pygnsslab.** Neighbouring permanent stations, whose vector is known, processed as if both moved:
+
+| pairs of permanent stations at rest, processed as if both moved | distance | heading, RMS | pitch, RMS |
+|---|---:|---:|---:|
+| the two shortest (used during the development) | 1.6 and 1.8 m | 0.05 to 0.06° | 0.13 to 0.16° |
+| WTZA - WTZR | 3.1 m | 0.03° | 0.07° |
+| GOP6 - GOPE | 4.1 m | 0.01° | 0.03° |
+| DELF - DLF1 | 14.3 m | 0.004° | 0.009° |
+| the worst of 14 pairs, WUH2 - WUHN | 3.9 m | 0.07° | 0.16° |
+
+The lines with 4.1 m and 3.9 m show the influence of the site: the distances are nearly the same, the errors differ by a factor of five. With one frequency, GPS only and six satellites the ambiguities are fixed at 70 % of the epochs, the first time after 11 minutes; with the known distance of the
+antennas at 91 %, from the first epoch on.
+
+In a simulated drive with bends (15 m/s, real observations moved onto two antennas 1 m apart) the heading is good to 0.07° and the pitch to 0.15°. If one receiver measures 4 ms
+later than the other and the antennas stand side by side, the heading would be 3.4° wrong; with the correction it is good to 0.08°.
+
+Real motion: a car as moving base and a station at rest as rover, 50 minutes through a city: at all 1019 epochs with fixed ambiguities
 the vector agrees with the ordinary baseline of the same data (median difference 0.04 mm, largest 8.5 mm). The station measured 0.84 ms after the car; without the
 correction for this time the median difference would be 7 mm.
 
