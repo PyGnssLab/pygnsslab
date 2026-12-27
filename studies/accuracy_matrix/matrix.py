@@ -67,6 +67,7 @@ CELLS["ppp G L1/L5 fixed"] = ("ppp", dict(systems="G", bands=L15, **AR), "WUM")
 CELLS["ppp E E1/E5b fixed"] = ("ppp", dict(systems="E", bands=E17, **AR), "WUM")
 CELLS["ppp C B1C/B2a fixed"] = ("ppp", dict(systems="C", bands=B1C2A, **AR), "WUM")
 CELLS["ppp GE float, CODE"] = ("ppp", dict(systems="GE"), "COD")
+CELLS["ppp GE fixed, not smoothed"] = ("ppp", dict(systems="GE", smoothing=False, **AR), "WUM")
 CELLS["ppp GE fixed, CODE"] = ("ppp", dict(systems="GE", **AR), "COD")
 for _s in ("G", "E", "C", "GE", "GEC"):
     CELLS[f"ppp-uc {_s} three frequencies fixed"] = ("ppp-uc", dict(systems=_s, fix_final=True), "WUM")
@@ -150,8 +151,10 @@ def reference(station: str, date: str) -> np.ndarray:
 # one station and day
 # ---------------------------------------------------------------------------
 
-def measure(name: str, place: str, date: str) -> list:
-    """All modes of one row of the table for one station (or baseline) and day; errors in millimetres."""
+def measure(name: str, place: str, date: str, epochs=None) -> list:
+    """All modes of one row of the table for one station (or baseline) and day; errors in millimetres.
+
+    The errors of all epochs are kept in the file ``epochs`` for later questions."""
     engine, settings, centre = {**CELLS, **RELATIVE_CELLS}[name]
     rover = place.partition("-")[0]
     truth = reference(rover, date)
@@ -180,10 +183,17 @@ def measure(name: str, place: str, date: str) -> list:
                 row["epochs"] = round(float(ok.mean()), 4)
                 if ok.any():
                     row["rms"] = [round(float(v), 2) for v in np.sqrt(np.mean(e ** 2, axis=0))]
-                    row["mean"] = [round(float(v), 2) for v in e.mean(axis=0)]
                     row["p95"] = [round(float(np.percentile(np.hypot(e[:, 0], e[:, 1]), 95)), 2),
                                   round(float(np.percentile(np.abs(e[:, 2]), 95)), 2)]
                     row["fixed"] = round(float(np.asarray(fixed)[ok].mean()), 4) if fixed is not None else None
+                    sigma = 1e3 * np.sqrt(np.trace(sol.cov, axis1=1, axis2=2))
+                    # epochs whose error is more than five times what the solution itself says
+                    row["beyond"] = round(float(np.mean(np.linalg.norm(e, axis=1) > 5.0 * sigma[ok])), 4)
+                    if epochs is not None:
+                        enu = np.full((ok.size, 3), np.nan)
+                        enu[ok] = e
+                        np.savez_compressed(epochs, enu=enu.astype("f4"), sigma=sigma.astype("f4"), n_sat=sol.n_sat.astype("u1"),
+                                            fixed=np.asarray(fixed, dtype=bool) if fixed is not None else np.zeros(0, dtype=bool))
         except Exception as exc:  # noqa: BLE001 - a crash is a result of this study
             row["error"] = f"{type(exc).__name__}: {exc}"[:300]
             row["traceback"] = traceback.format_exc()[-1500:]
@@ -199,7 +209,9 @@ def _task(args):
     for name in names:
         if name in done:
             continue
-        rows = measure(name, place, date)
+        folder = path.parent / "epochs"
+        folder.mkdir(exist_ok=True)
+        rows = measure(name, place, date, folder / f"{path.stem}_{name.replace(' ', '_').replace('/', '-').replace(',', '')}.npz")
         with path.open("a") as fh:
             fh.write("".join(json.dumps(r) + "\n" for r in rows))
     return place, date
@@ -226,7 +238,8 @@ def collect(raw: Path) -> dict:
     """Raw results in a compact form: row and mode -> place, day and start -> values.
 
     Static: errors east, north, up [mm] and 1 if fixed.  Kinematic: RMS east, north, up [mm], share of
-    fixed epochs and share of the epochs with a position.  ``None`` stands for a solution that failed.
+    fixed epochs, share of the epochs with a position, and share of the epochs whose error is more than five
+    times the standard deviation that the solution gives.  ``None`` stands for a solution that failed.
     """
     out: dict = {}
     for path in sorted(raw.glob("*.jsonl")):
@@ -237,7 +250,7 @@ def collect(raw: Path) -> dict:
             if r["mode"].startswith("static") and "enu" in r:
                 value = r["enu"] + [int(r["fixed"])]
             elif "rms" in r:
-                value = r["rms"] + [r["fixed"], r["epochs"]]
+                value = r["rms"] + [r["fixed"], r["epochs"], r["beyond"]]
             out.setdefault(r["cell"], {}).setdefault(r["mode"], {})[key] = value
     names = [n for n in (*CELLS, *RELATIVE_CELLS) if n in out]
     return {"version": pygnsslab.__version__, "results": {n: {m: out[n][m] for m in MODES if m in out[n]} for n in names}}
@@ -249,27 +262,43 @@ def _statistics(runs: dict) -> dict:
         return dict(n=0, failed=len(runs))
     e = np.array([x[:3] for x in v], dtype=float)
     fixed = [x[3] for x in v if x[3] is not None]
+    mean = lambda k: float(np.mean([x[k] for x in v])) if len(v[0]) > k else None  # noqa: E731
     return dict(n=len(v), failed=len(runs) - len(v), rms=np.sqrt(np.mean(e ** 2, axis=0)),
-                fixed=float(np.mean(fixed)) if fixed else None, epochs=float(np.mean([x[4] for x in v])) if len(v[0]) > 4 else None)
+                typical=(np.median(np.hypot(e[:, 0], e[:, 1])), np.median(np.abs(e[:, 2]))),
+                fixed=float(np.mean(fixed)) if fixed else None, epochs=mean(4), beyond=mean(5))
 
 
 def table(data: dict) -> str:
-    """The table in Markdown."""
-    show = lambda q: " / ".join(f"{x:.0f}" if x >= 99.5 else f"{x:.1f}" for x in q)  # noqa: E731
-    lines = ["| | static, 24 h | static, 1 h | fixed | as if moving, 24 h | fixed | epochs |", "|---|---:|---:|---:|---:|---:|---:|"]
-    for name, modes in data["results"].items():
-        s = {m: _statistics(modes[m]) if m in modes else None for m in MODES}
-        cells = []
-        for m in MODES:
-            q = s[m]
-            text = "" if q is None else "failed" if q["n"] == 0 else show(q["rms"])
-            if q and q["n"] and q["failed"]:
-                text += f" ({q['failed']} of {q['n'] + q['failed']} failed)"
-            cells.append(text)
-        pct = lambda q, k: "" if not q or q.get(k) is None or ("fixed" not in name and "relative" not in name and k == "fixed") \
-            else f"{100 * q[k]:.0f} %"  # noqa: E731
-        lines.append(f"| {name} | {cells[0]} | {cells[1]} | {pct(s[MODES[1]], 'fixed')} | {cells[2]} | "
-                     f"{pct(s[MODES[2]], 'fixed')} | {pct(s[MODES[2]], 'epochs')} |")
+    """The table in Markdown: median and RMS over all stations and days."""
+    number = lambda x: f"{x:.0f}" if x >= 99.5 else f"{x:.1f}"  # noqa: E731
+    lines = []
+    for title, names in (("Code", [n for n in data["results"] if n.startswith("spp")]),
+                         ("PPP", [n for n in data["results"] if n.startswith("ppp")]),
+                         ("Baselines", [n for n in data["results"] if n.startswith("relative")])):
+        if not names:
+            continue
+        modes = [m for m in MODES if any(m in data["results"][n] for n in names)]
+        head = [title]
+        for m in modes:
+            head += [f"{m}: median H / U", "RMS E / N / U"] + (["fixed"] if title != "Code" else [])
+        head += ["epochs with a position", "beyond 5 sigma"]
+        lines += ["| " + " | ".join(head) + " |", "|---" + "|---:" * (len(head) - 1) + "|"]
+        for name in names:
+            cells = [name]
+            for m in modes:
+                q = _statistics(data["results"][name].get(m, {}))
+                if q["n"]:
+                    failed = f" ({q['failed']} of {q['n'] + q['failed']} failed)" if q["failed"] else ""
+                    cells += [" / ".join(map(number, q["typical"])), " / ".join(map(number, q["rms"])) + failed]
+                else:
+                    cells += ["failed" if q["failed"] else "", ""]
+                if title != "Code":
+                    float_only = "float" in name or "ppp-uc" in name and "one frequency" in name
+                    cells.append("" if q.get("fixed") is None or float_only else f"{100 * q['fixed']:.0f} %")
+            q = _statistics(data["results"][name].get(MODES[2], {}))
+            cells += [f"{100 * q['epochs']:.1f} %", f"{100 * q['beyond']:.1f} %"] if q["n"] else ["", ""]
+            lines.append("| " + " | ".join(cells) + " |")
+        lines.append("")
     return "\n".join(lines)
 
 

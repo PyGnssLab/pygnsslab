@@ -20,7 +20,7 @@ def matrix():
 
 def _raw(folder, errors, failed=False):
     rows = [dict(cell="ppp G fixed", mode="static 24 h", place=p, date="2026-01-21", start="", enu=e, fixed=True) for p, e in errors.items()]
-    rows.append(dict(cell="ppp G fixed", mode="kinematic 24 h", place="DLF1", date="2026-01-21", start="", rms=[3.0, 4.0, 12.0], fixed=0.9, epochs=1.0))
+    rows.append(dict(cell="ppp G fixed", mode="kinematic 24 h", place="DLF1", date="2026-01-21", start="", rms=[3.0, 4.0, 12.0], fixed=0.9, epochs=1.0, beyond=0.01))
     if failed:
         rows[0] = dict(cell="ppp G fixed", mode="static 24 h", place=rows[0]["place"], date="2026-01-21", start="", error="ValueError")
     folder.mkdir()
@@ -33,7 +33,7 @@ def test_table_and_comparison(matrix, tmp_path):
     new = matrix.collect(_raw(tmp_path / "new", {"DLF1": [3.0, 0.0, 14.0], "ALIC": [0.0, 4.0, 0.05]}))
     s = matrix._statistics(old["results"]["ppp G fixed"]["static 24 h"])
     assert s["n"] == 2 and s["rms"] == pytest.approx([3 / np.sqrt(2), 4 / np.sqrt(2), 10 / np.sqrt(2)])
-    assert "| ppp G fixed | 2.1 / 2.8 / 7.1 |  |  | 3.0 / 4.0 / 12.0 | 90 % | 100 % |" in matrix.table(old)
+    assert "| ppp G fixed | 3.5 / 5.0 | 2.1 / 2.8 / 7.1 | 100 % | 5.0 / 12.0 | 3.0 / 4.0 / 12.0 | 90 % | 100.0 % | 1.0 % |" in matrix.table(old)
     assert matrix.compare(old, old) == []
     (row,) = matrix.compare(old, new)
     assert (row["part"], row["better"], row["worse"]) == ("up", 0, 1)

@@ -34,5 +34,10 @@ They were fixed before the first result was known.
 * **As if moving**: a new position at every epoch of 30 s although the antenna stands still. This shows the noise and the
   convergence, but not what a vehicle adds (obstructions, vibration); see `studies/moving_base` and `studies/po_valley_rtk_ppp`.
 * A solution that fails or crashes is counted and never left out silently.
+* **Statistics**: the median over the stations and days (a typical day) and the RMS over all of them (with the bad days). A station
+  stays in the table even if it turns out to be a difficult one: BREW receives E5a, L5 and B2a from only four of ten satellites. For the
+  kinematic solutions the table also gives the share of the epochs whose error is more than five times the standard deviation that the
+  solution itself states. A weak solution that says so is acceptable, a wrong one that claims to be good is not.
+* `ppp` smooths kinematic solutions by default, `ppp-uc` only filters forward. The row `ppp GE fixed, not smoothed` is the one to compare `ppp-uc` with.
 
 Network RTK is not in the table yet.

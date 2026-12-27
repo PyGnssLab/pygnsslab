@@ -76,7 +76,7 @@ from . import attitude
 from . import glonass as glo
 from .ambiguity import ARConfig, Resolver
 from .observables import SystemSignals, select_signals
-from .ppp import _append_copy, _reset, _rts_smooth, _thin
+from .ppp import _append_copy, _code_position_sigma, _reset, _rts_smooth, _thin
 from .solution import PositionSolution
 from .user_models import corrections, displacement, functions
 from .spp import SPPConfig, spp
@@ -965,6 +965,9 @@ def relative(
         fac_p = np.array([cfg.phase_factor.get(pairs[i].system, 1.0) for i in isys_a])
         code_sig = code_sigma * fac_c * sig_scale
         phase_sig = cfg.phase_sigma * fac_p * sig_scale
+        if cfg.mode == "kinematic" and cfg.kinematic_noise is None \
+                and not _code_position_sigma(e, idx, isys_a, code_sig / np.sqrt(nb)) <= cfg.position_sigma:
+            continue
         dcode = code_r - code_b
         dphase = phase_r - phase_b
         if own_corrections:

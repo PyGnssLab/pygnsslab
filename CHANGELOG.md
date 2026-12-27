@@ -17,6 +17,11 @@ change between minor versions).
 
 ### Fixed
 
+- **Kinematic positions could be wrong by up to kilometres for some epochs if the satellites were in a singular geometry**, for example four satellites with a PDOP of several
+  hundred, which happens with one constellation. Every epoch starts from a position computed with the code; the filter took it as known to 100 m
+  (`position_sigma`) although it was not, and the error also spoiled the troposphere and the ambiguities for the following quarter of an hour. Epochs whose
+  geometry does not give this position are left out now, like epochs with too few satellites. This concerns PPP, uncombined PPP and baselines. Results of all other
+  epochs do not change. Found with the new accuracy table.
 - PPP with one frequency stopped with an `IndexError` if the orbit of an observed satellite was missing at an epoch. `Ionex.vtec` returns NaN for such a satellite now.
 - The uncombined engine left out GLONASS without a word, and both PPP engines returned an empty solution if no constellation could be used. They warn now.
 

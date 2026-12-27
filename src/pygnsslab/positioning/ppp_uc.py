@@ -86,7 +86,7 @@ from ..preprocess.cycle_slip import (
 from .ambiguity import ARConfig, Resolver
 from ..io.bias import MATCHING_MODES
 from .observables import SubstitutionLog, SystemSignals, bias_priority, select_signals
-from .ppp import _beidou_wanted, _clock_groups, _code_position, _reset, _thin
+from .ppp import _beidou_wanted, _clock_groups, _code_position, _code_position_sigma, _reset, _thin
 from .solution import PositionSolution
 from .spp import SPPConfig, spp
 from .user_models import corrections, displacement, functions
@@ -636,6 +636,7 @@ def ppp_uc(
         k = _K_TECU / f1 ** 2
         return k * v * mf, k * sig * mf
 
+    white = cfg.mode == "kinematic" and cfg.kinematic_noise is None       # every epoch has a new position
     for k in range(n_ep):
         t = obs.epochs[k]
         tk_ns = int(t.astype("datetime64[ns]").astype(np.int64))
@@ -833,6 +834,16 @@ def ppp_uc(
                 td_var[gq] += 0.1 * (seen ** 2 - td_var[gq])
             td_prev[g_idx[use]], td_pos[g_idx[use]], td_dir[g_idx[use]] = now[use], xr, e[use]
 
+        idx = np.where(use)[0]
+        if white:
+            # noise of the code that gives the position at the start of the epoch
+            if cfg.code_weighting == "elevation":
+                sig_if = code_sig[:, 0] * 3.0
+            else:
+                sig_if = np.hypot(a_if * code_sig[:, 0], b_if * code_sig[:, 1])
+            if not _code_position_sigma(e, idx, grp_a, sig_if) <= cfg.position_sigma:
+                continue
+
         # ---- time update ------------------------------------------------------
         if t_prev is not None:
             dtk = float((t - t_prev).astype(np.int64)) / 1e9
@@ -863,7 +874,6 @@ def ppp_uc(
                     p[i, i] += cfg.kinematic_noise ** 2 * dtk
         t_prev = t
 
-        idx = np.where(use)[0]
         if cfg.iono_noise_mapping:
             ion_map[g_idx[idx]] = slm_mapping(el[idx])
         geo = rho + corr + mw * x[i_zwd]
@@ -875,11 +885,7 @@ def ppp_uc(
         def code_median(i):
             return float(np.median(pre_if[idx][grp_a[idx] == i]))
 
-        if cfg.mode == "kinematic" and cfg.kinematic_noise is None:
-            if cfg.code_weighting == "elevation":
-                sig_if = code_sig[:, 0] * 3.0
-            else:
-                sig_if = np.hypot(a_if * code_sig[:, 0], b_if * code_sig[:, 1])
+        if white:
             xr = _code_position(xr, code_median(ref_sys), pre_if, e, idx, grp_a, sig_if)
             for i in range(3):
                 _reset(x, p, i, xr[i], cfg.position_sigma ** 2)
