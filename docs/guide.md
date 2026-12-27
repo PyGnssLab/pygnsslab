@@ -338,10 +338,10 @@ the difference to the daily coordinates of CODE in north changed as follows:
 
 | north minus CODE | without | with correction |
 |---|---:|---:|
-| Cocos Islands, Kourou, Libreville, Port Vila [mm] | 3.1, 3.4, 3.2, 4.6 | 0.0, 1.0, 0.7, 2.3 |
+| Cocos Islands, Kourou, Libreville, Port Vila [mm] | 3.0, 3.3, 3.2, 4.7 | -0.1, 1.0, 0.7, 2.3 |
 | eight other stations [mm] | 0.3 to 1.8 | -0.4 to 1.3 |
 | RMS of the twelve stations [mm] | 2.3 | 0.9 |
-| correlation with the TEC, Cocos Islands | 0.71 | 0.07 |
+| correlation with the TEC, Cocos Islands | 0.71 | 0.04 |
 
 East and height hardly change.
 
@@ -379,7 +379,7 @@ The fields of `PPPConfig` with their defaults:
 | `solid_tides`, `pole_tide`, `ocean_loading`, `windup`, `satellite_antenna`, `receiver_antenna` | True | model switches |
 | `exclude_eclipsed` | False | drop satellites in the Earth's shadow |
 | `repair_clock_jumps` | True | millisecond jumps on code or phase only |
-| `slip` | `SlipConfig()` | cycle slip thresholds |
+| `slip` | `SlipConfig()` | cycle slip thresholds. If a file has a short interval and you process only some of its epochs, slips are searched in these epochs only. With more than 45 s between them the detection looks one step ahead (`gf_look_ahead`), so that an active ionosphere is not taken for slips ([study](../studies/cycle_slips/README.md)) |
 | `outlier_sigma`, `phase_floor`, `code_floor` | 4.0, 0.03, 3.0 | post-fit residual test |
 | `ambiguity_resolution` | False | resolve the integer ambiguities (next section) |
 | `ar` | `ARConfig()` | thresholds of the ambiguity resolution |

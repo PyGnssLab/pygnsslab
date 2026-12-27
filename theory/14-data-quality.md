@@ -77,32 +77,50 @@ During a scintillation, when the signal flickers in small irregularities of the 
 
 *The first step.* Directly after the start of an arc there is no previous change. The only possibility is to compare $g_k-g_{k-1}$ itself with a wider threshold. With sparse data and an active ionosphere this step is delicate: over five minutes even a normal change can exceed any threshold that would still show a slip.
 
-**The interval decides.** With one observation per second the ionosphere is no problem, and slips of one cycle stand out clearly. At 30 s the test works well in general. At several minutes it becomes unreliable. If data have to be thinned out, detect the slips *before*.
+**Sparse data: look ahead.** With one epoch every few minutes the ionosphere changes its rate from step to step by more than the threshold, and the test takes this for a slip. It then starts a new arc, the next epoch is again a "first step", and with a large rate this repeats itself until the satellite is lost. There is a way out, because a slip and a change of the rate look different *afterwards*. A slip happens once: the step $g_k-g_{k-1}$ contains it, the next step does not. A new rate goes on. So we also compare with the next step,
+
+```math
+e_k=(g_k-g_{k-1})-(g_{k+1}-g_k)\,\frac{t_k-t_{k-1}}{t_{k+1}-t_k} , \tag{14.7}
+```
+
+and call the jump a slip only if $\lvert d_k\rvert$ *and* $\lvert e_k\rvert$ exceed the threshold. At the first step of an arc, where $d_k$ does not exist, the wide limit for $g_k-g_{k-1}$ takes its place. Example: the changes of $L_{GF}$ over five minutes are 0.05, 0.05, 0.25, 0.26, 0.26 m. In the third step $d=0.20$ m, but $e=-0.01$ m: the rate has changed. With 0.05, 0.05, 0.25, 0.05, 0.05 m both are 0.20 m: a slip. Everything in this test is about the past and *one* later epoch, so it cannot be used in real time.
+
+This has a price. A slip can now hide behind a change of the rate that happens at the same time, and slips of one cycle are missed more often. The test of the residuals in the positioning filter (section 14.8) has to find them. Is it worth it? Measured at eight stations on three days, two of them with an active Sun:
+
+| interval | observations lost, simple test | looking ahead | slips of one cycle on L1 found, simple test | looking ahead |
+|---:|---:|---:|---:|---:|
+| 30 s | 0.0 % | not used | 88 % | not used |
+| 120 s | 4.8 % | 0.7 % | 84 % | 73 % |
+| 300 s | 17.0 % | 3.4 % | 80 % | 52 % |
+
+The positions decide. Six stations on four other days, processed as if they moved with one epoch every two minutes, came to 12, 21 and 43 mm (east, north, up) with the simple test and to 8, 8 and 25 mm with the look ahead, even though more slips were missed. A satellite that is there helps to find the slips of the others.
+
+**The interval decides.** With one observation per second the ionosphere is no problem, and slips of one cycle stand out clearly. At 30 s the simple test works well, and looking ahead would only hide small slips. At several minutes small slips remain undetected with any test. If data have to be thinned out, detect the slips *before*.
 
 ## 14.4 The Melbourne-Wübbena combination
 
 The second combination goes back to Melbourne (1985) and Wübbena (1985) and is derived in chapter 8, (8.26). We use it in cycles of the wide lane:
 
 ```math
-b_{MW}=\frac{1}{\lambda_{WL}}\left(\frac{f_1L_1-f_2L_2}{f_1-f_2}-\frac{f_1P_1+f_2P_2}{f_1+f_2}\right),\qquad \lambda_{WL}=\frac{c}{f_1-f_2} . \tag{14.7}
+b_{MW}=\frac{1}{\lambda_{WL}}\left(\frac{f_1L_1-f_2L_2}{f_1-f_2}-\frac{f_1P_1+f_2P_2}{f_1+f_2}\right),\qquad \lambda_{WL}=\frac{c}{f_1-f_2} . \tag{14.8}
 ```
 
 Distance, clocks, troposphere *and ionosphere* cancel. What remains is the wide-lane ambiguity $N_1-N_2$ plus constant biases, in cycles of $\lambda_{WL}=86.2$ cm for GPS L1/L2. A slip changes it by
 
 ```math
-\Delta b_{MW}=n_1-n_2 . \tag{14.8}
+\Delta b_{MW}=n_1-n_2 . \tag{14.9}
 ```
 
 The price is the noise of the code. With equal code noise $\sigma_P$ on both frequencies
 
 ```math
-\sigma_{MW}\approx\frac{\sqrt{f_1^2+f_2^2}}{f_1+f_2}\cdot\frac{\sigma_P}{\lambda_{WL}}=0.83\,\sigma_P\ [\text{cycles, }\sigma_P\text{ in metres}] . \tag{14.9}
+\sigma_{MW}\approx\frac{\sqrt{f_1^2+f_2^2}}{f_1+f_2}\cdot\frac{\sigma_P}{\lambda_{WL}}=0.83\,\sigma_P\ [\text{cycles, }\sigma_P\text{ in metres}] . \tag{14.10}
 ```
 
 A code with $\sigma_P=0.3$ m gives 0.25 cycles; at low elevation, with 1 m, it is 0.8 cycles. A single value is therefore compared with the *mean* of the arc so far. Because the combination is constant within an arc, there is no trend to predict. Mean and variance are carried along without storing the data (compare (5.1)):
 
 ```math
-\bar b_n=\bar b_{n-1}+\frac{b_n-\bar b_{n-1}}{n},\qquad s_n^2=s_{n-1}^2+\frac{(b_n-\bar b_{n-1})^2-s_{n-1}^2}{n} . \tag{14.10}
+\bar b_n=\bar b_{n-1}+\frac{b_n-\bar b_{n-1}}{n},\qquad s_n^2=s_{n-1}^2+\frac{(b_n-\bar b_{n-1})^2-s_{n-1}^2}{n} . \tag{14.11}
 ```
 
 A new value belongs to the arc if $\lvert b_n-\bar b_{n-1}\rvert\le\max(4 s_{n-1},\ 1.8)$. The lower limit prevents that arcs with very quiet code are cut by a slow error of the code. The idea to follow the wide lane with a running mean and to test every new value against its own scatter goes back to Blewitt (1990).
@@ -114,7 +132,7 @@ The two combinations complement each other. The geometry-free one sees single cy
 A slip is invisible in the geometry-free combination if $\lambda_1n_1\approx\lambda_2n_2$, that is if
 
 ```math
-\frac{n_1}{n_2}\approx\frac{\lambda_2}{\lambda_1}=\frac{f_1}{f_2}=\frac{154}{120}=\frac{77}{60}=1.2833 . \tag{14.11}
+\frac{n_1}{n_2}\approx\frac{\lambda_2}{\lambda_1}=\frac{f_1}{f_2}=\frac{154}{120}=\frac{77}{60}=1.2833 . \tag{14.12}
 ```
 
 Only 77 cycles on L1 together with 60 on L2 cancel exactly. But there are good approximations with small numbers, $4/3$, $5/4$ and $9/7$. It is invisible in the Melbourne-Wübbena combination if $n_1-n_2$ is small. Let us look for the pairs that escape both.
@@ -159,7 +177,7 @@ below 43 mm and below 1.8 cycles, all pairs up to 100 cycles:
 
 ![Pairs of slips on two frequencies and the combination that shows them](figures/ch14-pairs.svg)
 
-*Figure 14.1. Every point is a pair of slips on L1 and L2 of GPS. Blue: the geometry-free combination shows it (more than 43 mm). Green: only Melbourne-Wübbena shows it (two cycles or more). Red: neither. The line is the direction (14.11) in which the geometry-free combination is blind.*
+*Figure 14.1. Every point is a pair of slips on L1 and L2 of GPS. Blue: the geometry-free combination shows it (more than 43 mm). Green: only Melbourne-Wübbena shows it (two cycles or more). Red: neither. The line is the direction (14.12) in which the geometry-free combination is blind.*
 
 Of all pairs only two (and their negatives) are hidden from both tests for GPS L1/L2: (4, 3) and (5, 4). The pair (9, 7), only 3 mm in the geometry-free combination, changes the wide lane by two cycles. For Galileo E1/E5a the pair (4, 3) is almost perfectly invisible, with 3 mm. Does it matter? The last column answers: the ionosphere-free phase, from which the position is computed, jumps by
 0.8 m. Such an error does not hide in the position. It appears in the residuals of the filter, and there it is found (section 14.8). A third frequency helps too, because a slip that escapes one pair of frequencies is seen by another.
@@ -221,7 +239,7 @@ With one frequency there is no geometry-free combination. Code minus phase, $P-L
 Let $z^s$ be the observed phase minus everything that can be computed: distance from the approximate position, satellite clock, troposphere, wind-up, and an ionospheric delay from a map. What does its *change* from one epoch to the next contain?
 
 ```math
-y^s=\Delta z^s=c\,\Delta dt_r-(\mathbf u^s)^\top\mathbf d-\Delta I_{\text{rest}}^s+\Delta\varepsilon^s+\lambda\,n^s . \tag{14.12}
+y^s=\Delta z^s=c\,\Delta dt_r-(\mathbf u^s)^\top\mathbf d-\Delta I_{\text{rest}}^s+\Delta\varepsilon^s+\lambda\,n^s . \tag{14.13}
 ```
 
 * The ambiguity cancels, as long as it is constant.
@@ -233,7 +251,7 @@ y^s=\Delta z^s=c\,\Delta dt_r-(\mathbf u^s)^\top\mathbf d-\Delta I_{\text{rest}}
 **The adjustment.** For $n$ satellites this is a linear model $\mathbf y=\mathbf A\mathbf x+\mathbf e$ with the row $(\mathbf u^{s\top},\ 1)$ and four unknowns for a moving receiver, and with only a column of ones for one at rest. The sign of $\mathbf d$ does not matter, since its value does not interest us. With equal weights the residuals are
 
 ```math
-\mathbf r=\mathbf M\mathbf y,\qquad \mathbf M=\mathbf I-\mathbf A(\mathbf A^\top\mathbf A)^{-1}\mathbf A^\top . \tag{14.13}
+\mathbf r=\mathbf M\mathbf y,\qquad \mathbf M=\mathbf I-\mathbf A(\mathbf A^\top\mathbf A)^{-1}\mathbf A^\top . \tag{14.14}
 ```
 
 $\mathbf M$ is symmetric and $\mathbf M\mathbf M=\mathbf M$ (section 4.6). Its diagonal elements are the redundancy numbers. Because $\mathbf M\mathbf A=\mathbf 0$, clock and displacement have disappeared from $\mathbf r$, whatever they were.
@@ -242,7 +260,7 @@ $\mathbf M$ is symmetric and $\mathbf M\mathbf M=\mathbf M$ (section 4.6). Its d
 this correction $\boldsymbol\delta$, different for every satellite. It looks as if all satellites had slipped. All ambiguities are set up anew, and the filter starts from the beginning, epoch after epoch. The remedy is to refer both epochs to the *same* position. Since $\rho$ changes by $-\mathbf u^\top\boldsymbol\delta$, observed minus computed changes by $+\mathbf u^\top\boldsymbol\delta$, and the stored value is corrected by
 
 ```math
-z^s(t_{k-1})\ \leftarrow\ z^s(t_{k-1})+\mathbf u^s(t_{k-1})^\top(\mathbf x_k-\mathbf x_{k-1}), \tag{14.14}
+z^s(t_{k-1})\ \leftarrow\ z^s(t_{k-1})+\mathbf u^s(t_{k-1})^\top(\mathbf x_k-\mathbf x_{k-1}), \tag{14.15}
 ```
 
 where $\mathbf x_{k-1}$ and $\mathbf x_k$ are the positions that were used. For the same reason the estimated corrections of the troposphere are left out of $z^s$; only the model enters. A test of the data must rest on the data and on fixed models, not on states that are still moving.
@@ -256,7 +274,7 @@ where $\mathbf x_{k-1}$ and $\mathbf x_k$ are the positions that were used. For 
 Now $\mathbf M_{:,S}^\top\mathbf M_{:,S}$ is the part of $\mathbf M\mathbf M=\mathbf M$ with the rows and columns of $S$; we call it $\mathbf M_{SS}$. And $\mathbf M_{:,S}^\top\mathbf r$ is the part of $\mathbf M\mathbf r=\mathbf r$ that belongs to $S$. So
 
 ```math
-\hat{\mathbf s}=\mathbf M_{SS}^{-1}\,\mathbf r_S,\qquad \mathbf r'=\mathbf r-\mathbf M_{:,S}\,\mathbf M_{SS}^{-1}\,\mathbf r_S . \tag{14.15}
+\hat{\mathbf s}=\mathbf M_{SS}^{-1}\,\mathbf r_S,\qquad \mathbf r'=\mathbf r-\mathbf M_{:,S}\,\mathbf M_{SS}^{-1}\,\mathbf r_S . \tag{14.16}
 ```
 
 $\hat{\mathbf s}$ is the size of the slips, and $\mathbf r'$ are the residuals of the others. For a single satellite $\hat s_i=r_i/M_{ii}$: the residual shows only the part $M_{ii}$ of the slip, and the division restores the whole. For the group itself $\mathbf r'_S=\mathbf r_S-\mathbf M_{SS}\mathbf M_{SS}^{-1}\mathbf r_S=\mathbf 0$. An observation with an unknown of its own fits perfectly and contributes nothing to the other unknowns. Hence $\mathbf r'$ is the same as if the group had been *left out* of the adjustment. This is
@@ -265,7 +283,7 @@ a useful general fact, and it is the reason why a slip can be handled by a new a
 Written with one matrix, $\mathbf r'=\mathbf M'\mathbf y$ with
 
 ```math
-\mathbf M'=\mathbf M-\mathbf M_{:,S}\,\mathbf M_{SS}^{-1}\,\mathbf M_{S,:} . \tag{14.16}
+\mathbf M'=\mathbf M-\mathbf M_{:,S}\,\mathbf M_{SS}^{-1}\,\mathbf M_{S,:} . \tag{14.17}
 ```
 
 Multiplying out with $\mathbf M\mathbf M=\mathbf M$ shows that $\mathbf M'\mathbf M'=\mathbf M'$. So $\mathbf M'$ is a projection as well, and in units of the variance of one observation it is the covariance matrix of $\mathbf r'$. As in section 4.14 the residual of a remaining satellite is divided by $\sqrt{M'_{ii}}$ before it is compared with its threshold. We call $r'_i/\sqrt{M'_{ii}}$ its *misfit*. With these formulas any group can be tried without a new adjustment: only a small matrix is inverted.
@@ -295,8 +313,8 @@ def misfits(y, u, left_out=()):
     r, g = m @ y, list(left_out)
     if not g:
         return r / np.sqrt(np.diag(m))
-    size = np.linalg.solve(m[np.ix_(g, g)], r[g])                                       # (14.15)
-    red = np.diag(m) - np.sum(m[:, g].T * np.linalg.solve(m[np.ix_(g, g)], m[g]), axis=0)  # (14.16)
+    size = np.linalg.solve(m[np.ix_(g, g)], r[g])                                       # (14.16)
+    red = np.diag(m) - np.sum(m[:, g].T * np.linalg.solve(m[np.ix_(g, g)], m[g]), axis=0)  # (14.17)
     out = (r - m[:, g] @ size) / np.sqrt(np.maximum(red, 1e-9))
     out[g] = size
     return out
@@ -422,7 +440,7 @@ A slip of one cycle on L1 alone changes the ionosphere-free phase by 48 cm, on L
 
 **A suspicious code observation** is left out at this epoch. The next one has a new chance.
 
-**A suspicious phase observation** is treated as an undetected slip: the ambiguity is set up anew, and the observation stays in the update. By the argument after (14.15) the new unknown absorbs the observation completely. The effect on the other states *at this epoch* is the same as leaving it out. The advantage comes later. If it was a slip, the new ambiguity is right from now on. If we only left the observation out and
+**A suspicious phase observation** is treated as an undetected slip: the ambiguity is set up anew, and the observation stays in the update. By the argument after (14.16) the new unknown absorbs the observation completely. The effect on the other states *at this epoch* is the same as leaving it out. The advantage comes later. If it was a slip, the new ambiguity is right from now on. If we only left the observation out and
 kept the old ambiguity, the next epoch would be rejected for the same reason, and the next, and so on. The price is paid if it was just a single bad observation: the old ambiguity, perhaps known to a centimetre, is lost.
 
 **Limits of the method.** The number of rejections per epoch has to be limited. If a third of the observations is suspicious, the assumption "one is wrong, the others are right" does not hold any longer. A typical cause is then a wrong state and not wrong observations. And if the accuracy is assumed too well, good observations are thrown away, which makes the solution worse and the residuals of the others larger. The floors protect against that.
@@ -432,20 +450,20 @@ kept the old ambiguity, the next epoch would be rejected for the same reason, an
 The oscillator of an ordinary receiver drifts by some 0.1 to 1 microsecond per second. After an hour its clock would be wrong by a millisecond. Some receivers steer the clock continuously. Others let it run and correct it by exactly one millisecond whenever the error becomes too large. In the time of one millisecond light travels
 
 ```math
-c\cdot10^{-3}\ \mathrm s=299\,792.458\ \mathrm m . \tag{14.17}
+c\cdot10^{-3}\ \mathrm s=299\,792.458\ \mathrm m . \tag{14.18}
 ```
 
 If time tag, code and phase all follow the new clock, the jump is harmless: it is a change of the clock error, which is a new unknown at every epoch anyway. The trouble begins when a receiver corrects only the code and lets the phase run on (or the other way round). Then code minus phase jumps *for all satellites* by the same multiple of 299 792.458 m, and the
 ambiguities would have to change by the same value. A program without a test sees a slip of all satellites at once and loses all ambiguities.
 
-**Detection.** For each satellite the change of $P-L$ between two epochs is computed. It contains twice the change of the ionospheric delay and the noise, together some metres at most. The *median* over all satellites is compared with the nearest multiple of (14.17). A jump is accepted if
+**Detection.** For each satellite the change of $P-L$ between two epochs is computed. It contains twice the change of the ionospheric delay and the noise, together some metres at most. The *median* over all satellites is compared with the nearest multiple of (14.18). A jump is accepted if
 
 * the median is within a tolerance (50 m) of a multiple other than zero, and
 * most satellites (70 %, at least three) agree with it.
 
 The second condition distinguishes the clock from a cycle slip. A slip affects one satellite. A value of 1 575 420 cycles, one millisecond on L1, on all of them cannot be chance.
 
-**Repair.** The sum of all jumps so far, times (14.17), is added to the phases. This value is known exactly, so that the repair adds no error, and the ambiguities remain constant.
+**Repair.** The sum of all jumps so far, times (14.18), is added to the phases. This value is known exactly, so that the repair adds no error, and the ambiguities remain constant.
 
 ```python
 n_sat, n_ep = 8, 100
@@ -504,13 +522,13 @@ Before one processes data, it is worth to look at some numbers.
 The first equation gives $a=-1-b$. Inserting it into the second one: $2+b-\mu_2b=0$, therefore $b=2/(\mu_2-1)$. With the abbreviation $k=2/(\mu_2-1)$
 
 ```math
-MP_1=P_1-(1+k)\,L_1+k\,L_2=M_1+\text{constant}. \tag{14.18}
+MP_1=P_1-(1+k)\,L_1+k\,L_2=M_1+\text{constant}. \tag{14.19}
 ```
 
 For the second code, whose ionospheric delay is $\mu_2I$, the same calculation with $\mu_2-a-\mu_2b=0$ gives
 
 ```math
-MP_2=P_2-\mu_2k\,L_1+(\mu_2k-1)\,L_2=M_2+\text{constant}. \tag{14.19}
+MP_2=P_2-\mu_2k\,L_1+(\mu_2k-1)\,L_2=M_2+\text{constant}. \tag{14.20}
 ```
 
 For GPS L1/L2 $k=3.09$, so $MP_1=P_1-4.09 L_1+3.09 L_2$. The constant contains the ambiguities and biases. It changes at every slip. Therefore the mean of every arc is subtracted, and the RMS of the rest is the quality number (Estey and Meertens, 1999). The noise of the phases enters with the factor $\sqrt{4.09^2+3.09^2}=5.1$, about 1 to 2 cm, small compared with the code.
@@ -520,10 +538,10 @@ Because the mean is subtracted, a constant part of the code error is lost. $MP$ 
 The same quantity in another form is the *code-minus-carrier* combination, (8.29). The delay from two phases, $I=(L_1-L_2)/(\mu_2-1)$ plus a constant, is inserted into the difference of code and phase, $P_b-L_1=(\mu_b+1) I+M_b+\text{constant}$:
 
 ```math
-M_b+\text{constant}=P_b-L_1-(\mu_b+1)\,\frac{L_1-L_2}{\mu_2-1} . \tag{14.20}
+M_b+\text{constant}=P_b-L_1-(\mu_b+1)\,\frac{L_1-L_2}{\mu_2-1} . \tag{14.21}
 ```
 
-It works for the code of any band $b$. For $b=1$ it is (14.18), as one sees with $\mu_1=1$. The errors observed in this way can be used to weight the codes (section 4.13).
+It works for the code of any band $b$. For $b=1$ it is (14.19), as one sees with $\mu_1=1$. The errors observed in this way can be used to weight the codes (section 4.13).
 
 **A real file.** Three hours of the station Zimmerwald, 2024-04-09, GPS, every 30 seconds, from the test data of the repository:
 
@@ -547,7 +565,7 @@ high, seen = np.degrees(elevation) >= 10.0, np.isfinite(sig.phase).all(axis=2) &
 later = slip & (np.cumsum(slip, axis=0) > 1)                                            # without the first arc of each satellite
 print(f"above 10 degrees elevation: {(seen & high).sum()} observations, {(later & high).sum()} new arcs; below: {(seen & ~high).sum()} and {(later & ~high).sum()}")
 k2 = 2.0 / (mu2 - 1.0)
-mp1 = sig.code[:, :, 0] - (1 + k2) * sig.phase[:, :, 0] + k2 * sig.phase[:, :, 1]       # (14.18)
+mp1 = sig.code[:, :, 0] - (1 + k2) * sig.phase[:, :, 0] + k2 * sig.phase[:, :, 1]       # (14.19)
 arc = np.cumsum(slip, axis=0)
 for s in range(mp1.shape[1]):                                                           # subtract the mean of each arc
     for a_ in np.unique(arc[:, s]):
@@ -574,7 +592,7 @@ C/N0 [dB-Hz]   observations   RMS of the code error [m]
 
 ![Error of the L1 code against the signal strength at the station Zimmerwald](figures/ch14-code-noise.svg)
 
-*Figure 14.4. Measured with pygnsslab: error of the L1 code (14.18) of all satellites at Zimmerwald, against the signal strength. Orange: RMS in steps of 2 dB. The dashed line shows the factor of 2 per 6 dB that pure receiver noise would follow; it is fitted at 40 dB-Hz.*
+*Figure 14.4. Measured with pygnsslab: error of the L1 code (14.19) of all satellites at Zimmerwald, against the signal strength. Orange: RMS in steps of 2 dB. The dashed line shows the factor of 2 per 6 dB that pure receiver noise would follow; it is fitted at 40 dB-Hz.*
 
 The codes of the weakest signals are four times less accurate than those of the strongest. The noise law describes the general trend, but it would predict a factor of 10 for this difference of 20 dB. At the strong end reflections and slow variations remain that do not depend on the signal strength. At the weak end the subtracted mean of the short arcs makes the values too small.
 
@@ -585,12 +603,12 @@ Relative positioning compares observations that two receivers made *at the same 
 May we round the time? Not without a correction. The distance to a satellite changes by up to 800 m/s; a shift of 4 ms means 3 m. But time tag and observation are made with the *same* clock. The pseudorange is the difference of the reading $t_r$ of the receiver clock at reception and the time of emission $t^s$: $P=c (t_r-t^s)$. If we declare that the clock had shown $t_r-\delta$ instead of $t_r$, then the *same* event, the reception of the same signal at the same true moment, has the observations
 
 ```math
-P'=P-c\,\delta,\qquad \phi'=\phi-f\,\delta\ \text{(in cycles)},\qquad t_r'=t_r-\delta . \tag{14.21}
+P'=P-c\,\delta,\qquad \phi'=\phi-f\,\delta\ \text{(in cycles)},\qquad t_r'=t_r-\delta . \tag{14.22}
 ```
 
 The time of emission, $t_r'-P'/c=t_r-P/c$, has not changed, as it must be. Nothing is interpolated and nothing is lost. We have only moved the zero of the receiver clock, and the estimated clock error absorbs it. For the phase the same time $\delta$ corresponds to $f\delta$ cycles; in metres both corrections are equal.
 
-What cannot be repaired in this way is a receiver that really measured at another moment. After (14.21) the *true* time of reception still differs by the clock error between the two receivers. For an error of some milliseconds this has no effect on a static receiver. A moving antenna was in another place: at 20 m/s and 50 ms this is one metre. Therefore the shift is limited to 50 ms, and for fast vehicles
+What cannot be repaired in this way is a receiver that really measured at another moment. After (14.22) the *true* time of reception still differs by the clock error between the two receivers. For an error of some milliseconds this has no effect on a static receiver. A moving antenna was in another place: at 20 m/s and 50 ms this is one metre. Therefore the shift is limited to 50 ms, and for fast vehicles
 the position has to be assigned to the true time of reception, $t_r-dt_r$.
 
 ## 14.12 Common mistakes
@@ -624,7 +642,7 @@ the position has to be assigned to the true time of reception, $t_r-dt_r$.
 
 **14.3** The ionospheric delay on L1 grows steadily by 1.5 mm/s. How large is the change of $L_{GF}$ (GPS L1/L2) in 1, 30 and 300 s? How large is the test quantity (14.5)? The rate now changes by $10^{-6}\ \mathrm m/\mathrm s^2$. What is (14.5) then?
 
-**14.4** Derive the combination that corresponds to (14.18) for a code on a third frequency $f_3$ and the phases on $f_1$ and $f_2$. Check it with (14.20).
+**14.4** Derive the combination that corresponds to (14.19) for a code on a third frequency $f_3$ and the phases on $f_1$ and $f_2$. Check it with (14.21).
 
 **14.5** Prove that adding an unknown that appears only in observation $i$ has the same effect on the other unknowns as leaving out observation $i$. Use the reduced normal equations (4.32).
 
@@ -637,11 +655,11 @@ the position has to be assigned to the true time of reception, $t_r-dt_r$.
 ## Where this is used
 
 * `preprocess/cycle_slip.py`: `detect_cycle_slips` implements sections 14.3 and 14.4 with the limits of `SlipConfig` (4 cm + 0.1 mm per second, 4 times the running scatter, Melbourne-Wübbena 4 sigma and at least 1.8 cycles). The running scatter starts with 1.5 cm, so in the first epochs of a satellite the limit is 6 cm and a slip of (1, 1) can pass. A gap of more than 180 s (at least 2.5 sampling intervals) starts a new arc, arcs of fewer than three epochs are not used. For the first step of an arc 10 cm are added to the limit of the
-  geometry-free test. Slips are not repaired.
-* `detect_arcs_single` and `time_difference_slips`: sections 14.6 and 14.7. The limit is 7 cm plus 0.5 mm per second of the interval, or four times the running scatter of the satellite. The misfits use equal weights for all satellites. `ppp_uc.py` calls it when it processes one frequency, with at least five common satellites (three for a static receiver), and refers both epochs to the same position (14.14). Code minus phase is used for jumps above 15 m only.
+  geometry-free test. In data with more than 45 s between the epochs it looks ahead as in (14.7). Slips are not repaired.
+* `detect_arcs_single` and `time_difference_slips`: sections 14.6 and 14.7. The limit is 7 cm plus 0.5 mm per second of the interval, or four times the running scatter of the satellite. The misfits use equal weights for all satellites. `ppp_uc.py` calls it when it processes one frequency, with at least five common satellites (three for a static receiver), and refers both epochs to the same position (14.15). Code minus phase is used for jumps above 15 m only.
 * `detect_clock_jumps`, `repair_clock_jumps`: section 14.9, in all engines and on by default.
 * `positioning/ppp.py`, `ppp_uc.py`, `relative.py`: test after the update with $k=4$ and floors of 3 m (code) and 3 cm (phase, 2 cm for baselines), at most eight rejections per epoch. The residual is divided by the standard deviation of the observation. The uncombined engine sets up only the ambiguity of the affected frequency anew, the baseline engine those of both.
-* `preprocess/quality.py`: the numbers of section 14.10 (`pygnsslab qc`); `positioning/weighting.py`: (14.20).
+* `preprocess/quality.py`: the numbers of section 14.10 (`pygnsslab qc`); `positioning/weighting.py`: (14.21).
 * `ObsData.align_epochs` in `io/rinex_obs.py`: section 14.11, with a limit of 50 ms. It is done on request only (`--align-epochs`).
 
 ## Further reading

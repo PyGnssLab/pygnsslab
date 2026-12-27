@@ -267,7 +267,7 @@ Methods, accuracy and limits: [docs/atmosphere.md](docs/atmosphere.md).
 * **motion model**: velocity, seasonal motion, steps at antenna changes and earthquakes,
   outliers; uncertainties that account for the correlation between the days
 * suggests the date of a step that was forgotten
-* velocities agree with those of CODE to 0.14, 0.23 and 0.51 mm/yr (east, north, up; 12 stations, four years)
+* velocities agree with those of CODE to 0.12, 0.24 and 0.61 mm/yr (east, north, up; 12 stations, four years)
 
 ![Motion of Port Vila with the earthquake of December 2024](docs/images/timeseries.png)
 
@@ -814,7 +814,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 350 tests, a few minutes, no network needed
+pytest                 # 353 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 

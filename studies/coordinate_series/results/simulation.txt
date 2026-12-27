@@ -1,4 +1,18 @@
 RMS error / median of the stated standard deviation (velocity in brackets: with white noise only)
-monthly  400 runs | velocity 1.04 / 1.10 (0.73) mm/yr | robust 1.19 / 3.50 mm/yr | step 2.2 / 2.4 mm | annual 0.71 / 0.72 mm | scatter 2.8 mm
-weekly   200 runs | velocity 0.82 / 0.78 (0.34) mm/yr | robust 0.93 / 1.71 mm/yr | step 1.7 / 1.6 mm | annual 0.49 / 0.51 mm | scatter 2.9 mm
-daily     40 runs | velocity 0.75 / 0.66 (0.13) mm/yr | robust 0.82 / 0.66 mm/yr | step 1.2 / 1.2 mm | annual 0.46 / 0.45 mm | scatter 3.0 mm
+monthly  1200 runs | velocity 1.06 / 0.99 (0.73) mm/yr | robust 1.29 / 3.57 mm/yr | step 2.3 / 2.1 mm | annual 0.68 / 0.68 mm | scatter 2.7 mm
+weekly    600 runs | velocity 0.84 / 0.81 (0.34) mm/yr | robust 0.94 / 1.73 mm/yr | step 1.6 / 1.6 mm | annual 0.51 / 0.50 mm | scatter 2.9 mm
+daily     160 runs | velocity 0.72 / 0.71 (0.13) mm/yr | robust 0.72 / 0.66 mm/yr | step 1.1 / 1.2 mm | annual 0.47 / 0.44 mm | scatter 2.9 mm
+
+other mixtures, no step: velocity [mm/yr], RMS error / RMS of the stated standard deviation, and how often the error is within one and two of them
+monthly   4 years, white 2.0 mm, flicker 0.00 mm, 1200 runs | 0.27 / 0.43 | 88 %  100 % | estimated share of flicker noise 0.38
+monthly   4 years, white 2.0 mm, flicker 0.75 mm, 1200 runs | 0.45 / 0.51 | 74 %  97 % | estimated share of flicker noise 0.43
+monthly   4 years, white 2.0 mm, flicker 1.50 mm, 1200 runs | 0.75 / 0.68 | 62 %  92 % | estimated share of flicker noise 0.49
+monthly   4 years, white 1.0 mm, flicker 1.50 mm, 1200 runs | 0.70 / 0.57 | 57 %  89 % | estimated share of flicker noise 0.55
+weekly    4 years, white 2.0 mm, flicker 0.00 mm,  400 runs | 0.13 / 0.23 | 92 %  100 % | estimated share of flicker noise 0.12
+weekly    4 years, white 2.0 mm, flicker 0.75 mm,  400 runs | 0.37 / 0.38 | 70 %  94 % | estimated share of flicker noise 0.32
+weekly    4 years, white 2.0 mm, flicker 1.50 mm,  400 runs | 0.68 / 0.64 | 63 %  93 % | estimated share of flicker noise 0.60
+weekly    4 years, white 1.0 mm, flicker 1.50 mm,  400 runs | 0.67 / 0.57 | 58 %  91 % | estimated share of flicker noise 0.77
+monthly  10 years, white 2.0 mm, flicker 0.00 mm,  600 runs | 0.07 / 0.12 | 91 %  100 % | estimated share of flicker noise 0.21
+monthly  10 years, white 2.0 mm, flicker 0.75 mm,  600 runs | 0.14 / 0.16 | 73 %  96 % | estimated share of flicker noise 0.36
+monthly  10 years, white 2.0 mm, flicker 1.50 mm,  600 runs | 0.26 / 0.25 | 66 %  93 % | estimated share of flicker noise 0.57
+monthly  10 years, white 1.0 mm, flicker 1.50 mm,  600 runs | 0.25 / 0.22 | 64 %  90 % | estimated share of flicker noise 0.69

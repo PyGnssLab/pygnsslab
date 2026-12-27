@@ -261,7 +261,7 @@ Measured with pygnsslab. RMS errors at stations with geodetic receivers and a fr
 | baseline 2 to 10 km, every epoch | 4.9 to 8.6 mm | 5.7 to 6.4 mm | 14.5 to 18.2 mm | [18](18-baselines.md) |
 | baseline 42 km, every epoch, GPS only | 6.6 mm | 10.6 mm | 21.4 mm | [18](18-baselines.md) |
 | network of baselines, six sessions of 4 h, adjusted | 0.9 mm | 0.6 mm | 3.9 mm | [22](22-network-adjustment.md) |
-| velocity of a station, four years, one day per month | 0.14 mm/yr | 0.23 mm/yr | 0.51 mm/yr | [24](24-time-series.md) |
+| velocity of a station, four years, one day per month | 0.12 mm/yr | 0.24 mm/yr | 0.61 mm/yr | [24](24-time-series.md) |
 
 (PPP: GPS and Galileo. The last row compares with an analysis centre that uses the same orbits.)
 

@@ -44,6 +44,13 @@ class SlipConfig:
     #: the threshold is raised to this many times the running scatter of the
     #: detrended geometry-free changes of the arc (active ionosphere)
     gf_sigma: float = 4.0
+    #: in data with a longer sampling interval than this [s] a jump of the
+    #: geometry-free phase is a slip only if it also disagrees with the
+    #: following step: over minutes the ionosphere changes its rate by more than
+    #: the threshold, and the new rate goes on, whereas a slip happens once.  At
+    #: short intervals this is not needed and would hide small slips
+    #: (``studies/cycle_slips``)
+    gf_look_ahead: float = 45.0
     #: Melbourne-Wübbena: number of sigmas of the running arc statistics
     mw_sigma: float = 4.0
     #: Melbourne-Wübbena: minimum jump considered a slip [wide-lane cycles]
@@ -63,10 +70,14 @@ def effective_max_gap(epochs: np.ndarray, config: Optional["SlipConfig"] = None)
     least 2.5 sampling intervals, so that sparse data (e.g. one epoch every
     five minutes) are not cut into single epochs."""
     cfg = config or SlipConfig()
+    return max(cfg.max_gap, 2.5 * _sampling_interval(epochs))
+
+
+def _sampling_interval(epochs: np.ndarray) -> float:
+    """Median time step [s]; 0 for less than three epochs."""
     if epochs.size < 3:
-        return cfg.max_gap
-    step = float(np.median(np.diff(epochs).astype("timedelta64[ns]").astype(np.int64))) / 1e9
-    return max(cfg.max_gap, 2.5 * step)
+        return 0.0
+    return float(np.median(np.diff(epochs).astype("timedelta64[ns]").astype(np.int64))) / 1e9
 
 
 def geometry_free(phase: np.ndarray) -> np.ndarray:
@@ -117,6 +128,7 @@ def detect_cycle_slips(
     mw = melbourne_wubbena(code, phase, freq)
     t = (epochs - epochs[0]).astype(np.int64) / 1e9 if n_ep else np.zeros(0)
     max_gap = effective_max_gap(epochs, cfg)
+    look_ahead = _sampling_interval(epochs) > cfg.gf_look_ahead
     lli_flag = ((lli & 1) != 0).any(axis=2) if cfg.use_lli else np.zeros((n_ep, n_sat), dtype=bool)
     slip = np.zeros((n_ep, n_sat), dtype=bool)
     usable = valid.copy()
@@ -144,13 +156,17 @@ def detect_cycle_slips(
                 is_slip = True
             else:
                 thr = max(cfg.gf_threshold + cfg.gf_rate * dt, cfg.gf_sigma * np.sqrt(gf_var))
+                # the rate of the next step, if there is one in the same arc
+                goes_on = False
+                if look_ahead and i + 1 < idx.size and not fl[i + 1] and tt[i + 1] - tt[i] <= max_gap:
+                    goes_on = abs(dg - (g[i + 1] - g[i]) * dt / (tt[i + 1] - tt[i])) <= thr
                 if prev_dg is not None and prev_dt and prev_dt > 0:
                     d2 = dg - prev_dg * dt / prev_dt
-                    if abs(d2) > thr:
+                    if abs(d2) > thr and not goes_on:
                         is_slip = True
                     else:
                         gf_var += 0.1 * (d2 * d2 - gf_var)
-                elif abs(dg) > thr + 0.10:
+                elif abs(dg) > thr + 0.10 and not goes_on:
                     is_slip = True
                 if not is_slip:
                     sig = np.sqrt(var)
