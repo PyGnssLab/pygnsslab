@@ -63,7 +63,10 @@ from ..models.gpt import GPT2w
 from ..models.ionosphere import SecondOrderIonosphere, pierce_point, slm_mapping
 from ..models.satellite import nadir_angle, nominal_attitude, phase_windup, sagnac_rotate, shapiro_delay
 from ..orbits.sunmoon import sun_moon_ecef
-from ..preprocess.cycle_slip import SlipConfig, detect_clock_jumps, detect_cycle_slips, repair_clock_jumps
+from ..preprocess.cycle_slip import (
+    SlipConfig, detect_arcs_single, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
+    time_difference_slips,
+)
 from .ambiguity import ARConfig, Resolver
 from ..io.bias import MATCHING_MODES
 from .observables import SubstitutionLog, SystemSignals, bias_priority, select_signals
@@ -92,7 +95,8 @@ class UCPPPConfig:
     interval: Optional[float] = None
     #: bands per constellation (two or three); default :data:`DEFAULT_BANDS`
     bands: Dict[str, Sequence[str]] = field(default_factory=dict)
-    #: number of frequencies to use (2 or 3)
+    #: number of frequencies to use: 3, 2 or 1 (single-frequency receivers;
+    #: see :meth:`single` for suitable settings)
     frequencies: int = 3
     exclude_satellites: Sequence[str] = ()
     #: BeiDou-2 options, as in :class:`.ppp.PPPConfig`: use BeiDou-2, with
@@ -138,8 +142,10 @@ class UCPPPConfig:
     iono_noise_mapping: bool = False
     #: L5 phase of the GPS Block IIF satellites, whose bias against the
     #: L1/L2 clocks varies by up to more than 10 cm within hours
-    #: (inter-frequency clock bias, IFCB) while the products give a constant:
-    #: ``"ignore"``, ``"exclude"`` (do not use these observations) or
+    #: (inter-frequency clock bias, IFCB).  The Wuhan products contain it as a
+    #: phase bias every 15 minutes, which is applied (at most 2 cm remain); for
+    #: products with one value per day: ``"ignore"`` (default), ``"exclude"``
+    #: (do not use these observations) or
     #: ``"estimate"`` (random walk of the L5 ambiguity, which is then not
     #: fixed)
     ifcb: str = "ignore"
@@ -158,6 +164,16 @@ class UCPPPConfig:
     #: also constrain the delays at every later epoch (with the same
     #: standard deviation); otherwise only when they are set up
     map_every_epoch: bool = False
+
+    #: one frequency only: the slant delay follows the changes of the map; its
+    #: difference to the map is a random process with the standard deviation
+    #: of the map and this correlation time [s]
+    map_correlation_time: float = 3600.0
+    #: one frequency only: standard deviation of an offset of the vertical TEC
+    #: of the map above the station [TECU], estimated as a random walk with
+    #: ``map_offset_noise`` [TECU/sqrt(h)]; 0: no offset
+    map_offset_sigma: float = 3.0
+    map_offset_noise: float = 0.5
 
     # ---- models -----------------------------------------------------------
     solid_tides: bool = True
@@ -197,6 +213,22 @@ class UCPPPConfig:
         settings = dict(systems="GEC", ar=ARConfig.fast(min_arc_time=120.0), fix_final=True)
         return cls(**{**settings, **changes})
 
+    @classmethod
+    def single(cls, **changes) -> "UCPPPConfig":
+        """Settings for single-frequency receivers.
+
+        The ionosphere is not observed directly but taken from the map
+        (``ionex``) and corrected by the difference between code and phase.
+        The wet delay cannot be separated from its errors and stays close to
+        the troposphere model.  Ambiguities are not resolved."""
+        settings = dict(frequencies=1, ambiguity_resolution=False, zwd_sigma=0.02, zwd_noise=5e-6)
+        return cls(**{**settings, **changes})
+
+
+def _n_bands(cfg: UCPPPConfig) -> int:
+    """Bands to look for: one, or at least two."""
+    return 1 if cfg.frequencies == 1 else max(2, cfg.frequencies)
+
 
 def _block_iif(sats, antex, t) -> np.ndarray:
     """Which satellites are GPS Block IIF, from the satellite antenna file."""
@@ -217,9 +249,12 @@ class _USys:
         self.nb = len(sig.bands)
         self.lam = C / sig.freq                                     # (n_sats, nb)
         self.mu = (sig.freq[:, :1] / sig.freq) ** 2                 # (n_sats, nb)
-        f1, f2 = sig.freq[:, 0], sig.freq[:, 1]
-        g = f1 * f1 - f2 * f2
-        self.a, self.b = f1 * f1 / g, -f2 * f2 / g
+        if self.nb > 1:
+            f1, f2 = sig.freq[:, 0], sig.freq[:, 1]
+            g = f1 * f1 - f2 * f2
+            self.a, self.b = f1 * f1 / g, -f2 * f2 / g
+        else:
+            self.a, self.b = np.ones(sig.n_sats), np.zeros(sig.n_sats)
         self.freq_codes = tuple(f"{sig.system}{int(b):02d}" for b in sig.bands)
         self.code_ok = np.zeros((sig.n_sats, self.nb), dtype=bool)
         self.phase_ok = np.zeros((sig.n_sats, self.nb), dtype=bool)
@@ -238,7 +273,8 @@ def _select(obs: ObsData, system: str, bands: Sequence[str], priority=None) -> O
     """Signals of up to three bands; bands without data are dropped (the
     first two are required)."""
     use = [b for b in bands if select_signals(obs, system, (b,), require_phase=True) is not None]
-    if len(use) < 2 or use[0] != bands[0] or use[1] != bands[1]:
+    need = min(2, len(bands))
+    if tuple(use[:need]) != tuple(bands[:need]):
         return None
     return select_signals(obs, system, tuple(use), require_phase=True, priority=priority)
 
@@ -292,8 +328,8 @@ def ppp_uc(
     systems: List[_USys] = []
     offset = 0
     for system in cfg.systems:
-        bands = tuple(cfg.bands.get(system, DEFAULT_BANDS.get(system, ())))[: max(2, cfg.frequencies)]
-        if len(bands) < 2:
+        bands = tuple(cfg.bands.get(system, DEFAULT_BANDS.get(system, ())))[: _n_bands(cfg)]
+        if len(bands) < min(2, _n_bands(cfg)):
             continue
         sig = _select(obs, system, bands, bias_priority(bias, system, cfg.osb_matching))
         if sig is None:
@@ -328,8 +364,14 @@ def ppp_uc(
         if np.count_nonzero(jumps):
             for sy in systems:
                 sy.sig.phase = repair_clock_jumps(sy.sig.phase, jumps)
+    single = _n_bands(cfg) == 1
     for sy in systems:
         sg = sy.sig
+        if single:
+            sy.slip, use0 = detect_arcs_single(obs.epochs, sg.code[:, :, 0], sg.phase[:, :, 0], sg.lli[:, :, 0], cfg.slip)
+            sy.usable = use0[:, :, None]
+            sy.slip3 = np.zeros_like(sy.slip)
+            continue
         slip, use01 = detect_cycle_slips(obs.epochs, sg.code[:, :, :2], sg.phase[:, :, :2], sg.lli[:, :, :2], sg.freq[:, :2], cfg.slip)
         sy.slip = slip
         sy.usable = np.zeros(sg.code.shape, dtype=bool)
@@ -418,7 +460,11 @@ def ppp_uc(
     else:
         keep = np.zeros(n_ep, dtype=bool)
         keep[:: max(1, n_ep // 60)] = True
-        s0 = spp(_thin(obs, keep), ephemeris, config=SPPConfig(systems="".join(s.system for s in systems)))
+        scfg = SPPConfig(systems="".join(s.system for s in systems))
+        if single:
+            scfg.bands = {s.system: s.sig.bands for s in systems}
+            scfg.ionosphere = "ionex" if ionex is not None else "none"
+        s0 = spp(_thin(obs, keep), ephemeris, config=scfg, ionex=ionex)
         x0 = s0.mean_position()
         if not np.isfinite(x0).all():
             x0 = obs.header.approx_position.astype(float).copy()
@@ -494,7 +540,7 @@ def ppp_uc(
     # ambiguities that absorb the variable bias are not integers
     ifcb_slots = 3 * np.where(iif)[0] + 2 if cfg.ifcb == "estimate" else np.zeros(0, dtype=int)
     amb_group[ifcb_slots] = -1
-    ar_on = bool(cfg.ambiguity_resolution and (amb_group >= 0).sum() > cfg.ar.min_fixed)
+    ar_on = bool(cfg.ambiguity_resolution and not single and (amb_group >= 0).sum() > cfg.ar.min_fixed)
     resolver = Resolver(cfg.ar, static=cfg.mode == "static", ppp=True)
     fix_xyz = np.full((n_ep, 3), np.nan)
     fix_cov = np.full((n_ep, 3, 3), np.nan)
@@ -510,7 +556,16 @@ def ppp_uc(
     azim = np.full((n_ep, n_sat_total), np.nan)
     iono = np.full((n_ep, n_sat_total), np.nan)
     iono_sig = np.full((n_ep, n_sat_total), np.nan)
-    n_reject = n_reset = 0
+    n_reject = n_reset = n_slips = 0
+    moving = cfg.mode == "kinematic"
+    td_prev = np.full(n_sat_total, np.nan)            # one frequency: observed minus computed phase
+    td_pos, td_dir = np.zeros((n_sat_total, 3)), np.zeros((n_sat_total, 3))       # computed there, direction
+    td_var = np.zeros(n_sat_total)                    # running variance of its change between epochs
+    ion_last_map = np.zeros(n_sat_total)
+    tecu_last = np.zeros(n_sat_total)
+    if single and ionex is not None:
+        p[i_dcb, i_dcb] = cfg.map_offset_sigma ** 2
+    slip_gap = effective_max_gap(obs.epochs, cfg.slip)
     el_mask = np.radians(cfg.elevation_mask)
     t_prev = None
     min_arc_ns = int(cfg.ar.min_arc_time * 1e9)
@@ -545,7 +600,7 @@ def ppp_uc(
             sl3 = sy.slip3[k]
             if sl3.any():
                 pending3[sy.offset + np.where(sl3)[0]] = True
-            ok = np.where(sy.usable[k, :, 0] & sy.code_ok[:, 0] & sy.code_ok[:, 1])[0]
+            ok = np.where(sy.usable[k, :, 0] & sy.code_ok[:, :2].all(axis=1))[0]
             if ok.size:
                 g_l.append(sy.offset + ok)
                 sys_l.append(np.full(ok.size, isys))
@@ -582,7 +637,7 @@ def ppp_uc(
             freq3[m, :nb] = sy.sig.freq[j, :nb] ** 3
         a_if = np.array([systems[i].a[l] for i, l in zip(isys_a, loc)])
         b_if = np.array([systems[i].b[l] for i, l in zip(isys_a, loc)])
-        p_if = a_if * code[:, 0] + b_if * code[:, 1]
+        p_if = code[:, 0] if single else a_if * code[:, 0] + b_if * code[:, 1]
 
         _, clk0 = ephemeris.state(sats, t, -p_if / C)
         spos, sclk = ephemeris.state(sats, t, -p_if / C - np.nan_to_num(clk0))
@@ -675,7 +730,18 @@ def ppp_uc(
             windup_prev[g_idx] = phw
         else:
             phw = np.zeros(n)
-        p_if = a_if * code[:, 0] + b_if * code[:, 1]          # with the code corrections
+        if single:
+            # approximate slant delays: map, or the mean of a quiet day
+            if ionex is not None:
+                ion_now_map, ion_map_sig = map_delay(t, lat, lon, az, el, f1)
+            else:
+                ion_now_map = _K_TECU / f1 ** 2 * 10.0 * slm_mapping(el)
+                ion_map_sig = ion_now_map.copy()
+            # delay of one TECU above the station; an offset of the map is state i_dcb
+            tecu = _K_TECU / f1 ** 2 * slm_mapping(el)
+            p_if = code[:, 0] - ion_now_map
+        else:
+            p_if = a_if * code[:, 0] + b_if * code[:, 1]      # with the code corrections
         trop = tropo.model_delay(gpt, t, lat, lon, hgt, el, az)
         zhd, mw = trop.zhd, trop.mw
         if not zwd_set and getattr(gpt, "zwd_is_informative", False):
@@ -687,6 +753,29 @@ def ppp_uc(
             grad_n, grad_e = mg * np.cos(az), mg * np.sin(az)
             corr = corr + grad_n * x[i_grad] + grad_e * x[i_grad + 1]
 
+        if single:
+            # small cycle slips: change of the phases since the last epoch.  Estimated values must not
+            # enter, because they jump when the filter learns: no zenith delay and gradients, and
+            # the last epoch is referred to the position of this one
+            now = phase[:, 0] - rho - corr - dant[:, 0] - lam[:, 0] * phw + ion_now_map
+            if gradients:
+                now = now + grad_n * x[i_grad] + grad_e * x[i_grad + 1]
+            before = td_prev[g_idx] + np.einsum("ij,ij->i", td_dir[g_idx], xr - td_pos[g_idx])
+            since = (tk_ns - last_epoch_ns[g_idx]) / 1e9
+            both = use & ~pending[g_idx] & (since <= slip_gap) & np.isfinite(now) & np.isfinite(before)
+            if both.sum() >= (5 if moving else 3):
+                q = np.where(both)[0]
+                limit = cfg.slip.single_threshold + cfg.slip.single_rate * float(since[q].max())
+                gq = g_idx[q]
+                jumped, misfit = time_difference_slips(now[q] - before[q], e[q],
+                                                       np.maximum(limit, cfg.slip.single_sigma * np.sqrt(td_var[gq])), moving)
+                pending[gq[jumped]] = True
+                n_slips += int(jumped.sum())
+                # the scatter also learns from the jumps, but slowly
+                seen = np.where(jumped, np.minimum(np.abs(misfit), 2.0 * limit), misfit)
+                td_var[gq] += 0.1 * (seen ** 2 - td_var[gq])
+            td_prev[g_idx[use]], td_pos[g_idx[use]], td_dir[g_idx[use]] = now[use], xr, e[use]
+
         # ---- time update ------------------------------------------------------
         if t_prev is not None:
             dtk = float((t - t_prev).astype(np.int64)) / 1e9
@@ -696,8 +785,20 @@ def ppp_uc(
                 p[i_grad + 1, i_grad + 1] += cfg.gradient_noise ** 2 * dtk
             for i in range(ngrp - 1):
                 p[i_isb + i, i_isb + i] += cfg.isb_noise ** 2 * dtk
-            ii = i_ion + np.where(ion_init)[0]
-            p[ii, ii] += (cfg.iono_noise * ion_map[ion_init]) ** 2 * dtk
+            if single and ionex is not None:
+                # the delay follows the map, its difference to the map fades
+                for q in np.where(use & ion_init[g_idx])[0]:
+                    g, col = g_idx[q], i_ion + g_idx[q]
+                    phi = float(np.exp(-(tk_ns - last_epoch_ns[g]) / 1e9 / cfg.map_correlation_time))
+                    couple = tecu[q] - phi * tecu_last[g]
+                    x[col] = ion_now_map[q] + phi * (x[col] - ion_last_map[g]) + couple * x[i_dcb]
+                    p[col, :] = phi * p[col, :] + couple * p[i_dcb, :]
+                    p[:, col] = phi * p[:, col] + couple * p[:, i_dcb]
+                    p[col, col] += (1.0 - phi ** 2) * ion_map_sig[q] ** 2
+                p[i_dcb, i_dcb] += cfg.map_offset_noise ** 2 * dtk / 3600.0 if cfg.map_offset_sigma > 0.0 else 0.0
+            else:
+                ii = i_ion + np.where(ion_init)[0]
+                p[ii, ii] += (cfg.iono_noise * ion_map[ion_init]) ** 2 * dtk
             ii = i_amb + ifcb_slots
             p[ii, ii] += cfg.ifcb_noise ** 2 * dtk
             if cfg.mode == "kinematic" and cfg.kinematic_noise is not None:
@@ -745,7 +846,7 @@ def ppp_uc(
             if not ifb_init[isys]:
                 _reset(x, p, i_ifb + isys, 0.0, cfg.rcv_bias_sigma ** 2)
                 ifb_init[isys] = True
-            if ionex is not None and not dcb_init[isys]:
+            if ionex is not None and not single and not dcb_init[isys]:
                 _reset(x, p, i_dcb + isys, 0.0, cfg.rcv_bias_sigma ** 2)
                 dcb_init[isys] = True
         cols = isb_col[grp_a]
@@ -756,12 +857,23 @@ def ppp_uc(
         for ii in idx:
             gi = g_idx[ii]
             if not ion_init[gi] or tk_ns - last_epoch_ns[gi] > ion_gap_ns:
+                if single:
+                    col = i_ion + gi
+                    _reset(x, p, col, ion_now_map[ii] + tecu[ii] * x[i_dcb], 0.0)
+                    p[col, :] = tecu[ii] * p[i_dcb, :]
+                    p[:, col] = tecu[ii] * p[:, i_dcb]
+                    p[col, col] = tecu[ii] ** 2 * p[i_dcb, i_dcb] + ion_map_sig[ii] ** 2
+                    ion_init[gi] = True
+                    continue
                 gf = (code[ii, 1] - code[ii, 0]) / (mu[ii, 1] - 1.0)
                 _reset(x, p, i_ion + gi, gf if np.isfinite(gf) else 0.0, cfg.iono_sigma ** 2)
                 ion_init[gi] = True
                 new_ion.append(ii)
         pseudo = []
-        if ionex is not None and cfg.map_every_epoch:
+        if single:
+            ion_last_map[g_idx[idx]] = ion_now_map[idx]
+            tecu_last[g_idx[idx]] = tecu[idx]
+        elif ionex is not None and cfg.map_every_epoch:
             new_ion = list(idx)
         if ionex is not None and new_ion:
             ni = np.array(new_ion)
@@ -931,6 +1043,8 @@ def ppp_uc(
     }
     sol.info["rejected_observations"] = n_reject
     sol.info["ambiguity_resets"] = n_reset
+    if single:
+        sol.info["cycle_slips"] = n_slips
     sol.info["a_priori"] = x0
     sol.info["frequencies"] = {s.system: tuple(s.sig.bands) for s in systems}
     sol.info["code_signals"] = {s.system: sorted({tuple(str(v) for v in row) for row in s.sig.code_names}) for s in systems}

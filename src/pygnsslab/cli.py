@@ -546,7 +546,15 @@ def cmd_ppp_uc(args) -> int:
               map_sigma_tecu=args.map_sigma, map_every_epoch=args.map_every_epoch, estimate_gradients=args.gradients)
     if args.min_arc is not None:
         kw["ar"] = (ARConfig.fast if args.fast_ar else ARConfig)(min_arc_time=args.min_arc)
-    cfg = UCPPPConfig.fast(**kw) if args.fast_ar else UCPPPConfig(**kw)
+    if args.frequencies == 1:
+        if args.fast_ar:
+            print("error: --fast-ar needs two frequencies", file=sys.stderr)
+            return 2
+        kw["ambiguity_resolution"] = False
+        args.gim = True
+        cfg = UCPPPConfig.single(**kw)
+    else:
+        cfg = UCPPPConfig.fast(**kw) if args.fast_ar else UCPPPConfig(**kw)
     use_map = args.ionex or bool(args.gim)
     target = args.target
     window = args.start is not None or args.end is not None
@@ -931,7 +939,7 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--systems", default=None,
                    help="constellations: G, E, C (BeiDou-3), J; default GE, with --fast-ar GEC")
     u.add_argument("--mode", default="static", choices=("static", "kinematic"))
-    u.add_argument("--frequencies", type=int, default=3, choices=(2, 3),
+    u.add_argument("--frequencies", type=int, default=3, choices=(1, 2, 3),
                    help="frequencies per constellation (default 3 where the receiver tracks them)")
     u.add_argument("--bands", nargs="+", metavar="SYS+BANDS",
                    help="bands per constellation, e.g. G125 E157 C265 (default: these)")

@@ -881,12 +881,12 @@ def reference_position(station: str, date, downloader: Optional[Downloader] = No
 
 def _uc_bands(cfg) -> Dict[str, tuple]:
     """Bands per constellation that the uncombined engine will look for."""
-    from .positioning.ppp_uc import DEFAULT_BANDS
+    from .positioning.ppp_uc import DEFAULT_BANDS, _n_bands
 
     out = {}
     for system in cfg.systems:
-        bands = tuple(cfg.bands.get(system, DEFAULT_BANDS.get(system, ())))[: max(2, cfg.frequencies)]
-        if len(bands) >= 2:
+        bands = tuple(cfg.bands.get(system, DEFAULT_BANDS.get(system, ())))[: _n_bands(cfg)]
+        if len(bands) >= min(2, _n_bands(cfg)):
             out[system] = bands
     return out
 
@@ -966,7 +966,7 @@ def ppp_uc_auto(
     config=None,
     downloader: Optional[Downloader] = None,
     obs: Union[PathLike, ObsData, None] = None,
-    ionosphere_map: Union[bool, PathLike] = False,
+    ionosphere_map: Union[bool, PathLike, None] = None,
     troposphere: str = "vmf3",
     ambiguity_resolution: Optional[bool] = None,
     uniform_signals: bool = True,
@@ -981,7 +981,8 @@ def ppp_uc_auto(
     station, date : station id and day (as in :func:`ppp_auto`)
     systems, mode, frequencies : shortcuts for the
         :class:`~pygnsslab.positioning.ppp_uc.UCPPPConfig` fields (ignored
-        if ``config`` is given)
+        if ``config`` is given); ``frequencies=1`` uses
+        :meth:`~pygnsslab.positioning.ppp_uc.UCPPPConfig.single`
     ac, campaign, solution : product line; by default the Wuhan
         all-frequency rapid products (CDDIS, Earthdata login), else the
         CODE final ones, see :func:`resolve_products`.  Products with
@@ -990,7 +991,7 @@ def ppp_uc_auto(
     obs : use this observation file instead of downloading one
     ionosphere_map : constrain the slant ionospheric delays with the CODE
         final global ionosphere map of the day (``True``) or with the given
-        IONEX file
+        IONEX file; default (``None``): only with one frequency
     troposphere : one of :data:`TROPOSPHERE_MODELS` as in :func:`ppp_auto`
     ambiguity_resolution : overrides the field of ``config``
     uniform_signals : see :func:`ppp_uc_files`
@@ -1002,7 +1003,11 @@ def ppp_uc_auto(
     from .positioning.ppp_uc import UCPPPConfig
 
     dl = downloader or Downloader()
+    if config is None and frequencies == 1:
+        config = UCPPPConfig.single(systems=systems, mode=mode)
     cfg = config or UCPPPConfig(systems=systems, mode=mode, frequencies=frequencies)
+    if ionosphere_map is None:
+        ionosphere_map = cfg.frequencies == 1
     if ambiguity_resolution is not None and ambiguity_resolution != cfg.ambiguity_resolution:
         cfg = replace(cfg, ambiguity_resolution=bool(ambiguity_resolution))
     files, (ac, campaign, solution) = resolve_products(date, cfg.systems, True, ac, campaign, solution, dl)

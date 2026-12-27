@@ -73,6 +73,7 @@ def spp(
     config: Optional[SPPConfig] = None,
     initial_position: Optional[np.ndarray] = None,
     ionex=None,
+    bias=None,
 ) -> PositionSolution:
     """Compute a code-based position for every epoch of an observation file.
 
@@ -87,6 +88,10 @@ def spp(
     initial_position : a priori ECEF position; defaults to the RINEX header value
     ionex : :class:`~pygnsslab.io.ionex.Ionex` maps, needed for
         ``ionosphere="ionex"``
+    bias : :class:`~pygnsslab.io.bias.BiasData` with the satellite code biases
+        that belong to precise clocks.  Without them a position from
+        precise products is one to several metres worse.  Broadcast clocks
+        do not need them, their group delays are applied
     """
     cfg = config or SPPConfig()
     if cfg.ionosphere not in ("auto", "iono-free", "klobuchar", "ionex", "none"):
@@ -101,6 +106,7 @@ def spp(
     # ---- observables per constellation -----------------------------------
     signals: List[SystemSignals] = []
     modes: List[str] = []
+    corrected: List[str] = []
     for system in cfg.systems:
         if system not in obs.systems:
             continue
@@ -125,6 +131,16 @@ def spp(
         has_orbit = np.array([ephemeris.has(str(s)) for s in sig.sats])
         if not has_orbit.any():
             continue
+        if bias is not None and obs.n_epochs:
+            osb = np.full((sig.n_sats, len(sig.bands)), np.nan)
+            for j, sat in enumerate(sig.sats):
+                for b in range(len(sig.bands)):
+                    if sig.code_names[j, b]:
+                        value = bias.code_osb(str(sat), str(sig.code_names[j, b]), obs.epochs[0], "lenient")
+                        osb[j, b] = np.nan if value is None else value
+            if np.isfinite(osb).any():
+                sig.code = sig.code - osb[None]             # satellites without a bias are not used
+                corrected.append(system)
         signals.append(sig)
         if len(sig.bands) >= 2 and cfg.ionosphere in ("iono-free", "auto"):
             modes.append("if")
@@ -137,6 +153,8 @@ def spp(
 
     sol = PositionSolution(obs.epochs, "spp")
     sol.info["systems"] = "".join(s.system for s in signals)
+    if bias is not None:
+        sol.info["code_biases"] = "".join(corrected)
     sol.info["signals"] = {s.system: (s.bands, m) for s, m in zip(signals, modes)}
     for s in signals:
         sol.clock[s.system] = np.full(obs.n_epochs, np.nan)
