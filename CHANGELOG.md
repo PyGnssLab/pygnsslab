@@ -15,6 +15,11 @@ change between minor versions).
   the positions computed with the old model contain 0.88 ± 0.09 (east), 0.92 ± 0.10 (north) and 0.77 ± 0.17 (up) of the difference between the two models. **Results of PPP change by up to a few millimetres at single epochs and in short sessions, daily positions by less than 0.5 mm.** `solid_earth_tide` needs the epoch
   for this (`t=`); without it only the K1 term is applied, now with 12.00 instead of 12.65 mm.
 
+### Fixed
+
+- PPP with one frequency stopped with an `IndexError` if the orbit of an observed satellite was missing at an epoch. `Ionex.vtec` returns NaN for such a satellite now.
+- The uncombined engine left out GLONASS without a word, and both PPP engines returned an empty solution if no constellation could be used. They warn now.
+
 ### Documentation
 
 - **Theory book: citations in the text.** Methods, formulas and numbers that the book does not derive or measure name their source where they are used,

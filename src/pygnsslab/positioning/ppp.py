@@ -39,6 +39,7 @@ Full entries: ``docs/references.md``.
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Union
 
@@ -660,6 +661,7 @@ def ppp(
         s.system: sorted({(str(a), str(b)) for a, b in s.sig.code_names}) for s in systems
     }
     if not systems:
+        warnings.warn("no constellation with usable observations and orbits: the solution is empty")
         return sol
     all_sats = np.concatenate([s.sig.sats for s in systems])
     sol.info["satellites"] = all_sats

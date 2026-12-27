@@ -262,6 +262,11 @@ def test_ionex(data):
     assert 1.0 < v < 100.0
     d = inx.slant_delay(np.datetime64("2024-04-09T00:30:00"), np.radians(41.1), np.radians(29.0), 0.3, np.radians(30), 1575.42e6)
     assert d > 0.162 * v  # more than the vertical delay
+    # a satellite without orbit has no pierce point
+    lat, lon = np.radians([41.1, np.nan]), np.radians([29.0, 29.0])
+    two = inx.vtec(np.datetime64("2024-04-09T00:30:00"), lat, lon)
+    assert two[0] == pytest.approx(v) and np.isnan(two[1])
+    assert np.isnan(inx.vtec(np.datetime64("2024-04-09T00:30:00"), np.nan, 0.5))
 
 
 def test_met(data):

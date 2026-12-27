@@ -61,6 +61,7 @@ Full entries: ``docs/references.md``.
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Union
 
@@ -69,6 +70,7 @@ import numpy as np
 from .. import extensions, gtime
 from ..constants import C
 from ..coords import azimuth_elevation, ecef_to_geodetic, enu_to_ecef
+from ..gnss import SYSTEMS
 from ..io.rinex_obs import ObsData
 from ..models import beidou
 from ..models import tides
@@ -356,6 +358,8 @@ def ppp_uc(
     for system in cfg.systems:
         bands = tuple(cfg.bands.get(system, DEFAULT_BANDS.get(system, ())))[: _n_bands(cfg)]
         if len(bands) < min(2, _n_bands(cfg)):
+            warnings.warn(f"{SYSTEMS.get(system, system)} is not processed by the uncombined engine"
+                          + (" (use the ionosphere-free one, ppp)" if system == "R" else ": no frequencies given (bands)"))
             continue
         sig = _select(obs, system, bands, bias_priority(bias, system, cfg.osb_matching))
         if sig is None:
@@ -379,6 +383,7 @@ def ppp_uc(
         systems.append(sy)
         offset += sig.n_sats
     if not systems:
+        warnings.warn("no constellation with usable observations and orbits: the solution is empty")
         return sol
     n_sat_total = offset
     if cfg.repair_clock_jumps:
