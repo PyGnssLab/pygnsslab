@@ -252,7 +252,7 @@ excursion above 10 cm moves it by an hour).
 ## 6. Geostationary satellites
 
 `exclude_geo=True` drops the GEO satellites of both generations
-(BeiDou-2 C01-C05, BeiDou-3 C59-C62). The reasons:
+(BeiDou-2 C01-C05, BeiDou-3 C59-C63). The reasons:
 
 * Their orbits and clocks are the least accurate of all BeiDou
   satellites, often by decimetres to metres along track.

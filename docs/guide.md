@@ -17,7 +17,11 @@ Contents
 8. [Uncombined PPP](#8-uncombined-ppp)
 9. [Network RTK](#9-network-rtk)
 10. [Quality check, editing, plots](#10-quality-check-editing-plots)
-11. [Extending the library](#11-extending-the-library)
+11. [Reference frames and maps](#11-reference-frames-and-maps)
+12. [Extending the library](#12-extending-the-library)
+
+The publications behind every module are listed in [references.md](references.md). The theory behind it all, from the
+beginning and with derivations, is in the textbook [GNSS from the ground up](../theory/README.md).
 
 ## 1. Conventions
 
@@ -173,6 +177,35 @@ Other options: `elevation_mask`, `code_sigma`, `system_weight`, `max_pdop`,
 `outlier_sigma`, `bands`.
 
 `pipeline.spp_auto("WTZR", "2024-04-09")` downloads the files and runs this.
+
+With precise orbits and clocks (`spp(obs, pre, ...)`) give the satellite code biases of the same products as well,
+`spp(..., bias=bias)`. Without them a position from one frequency is two to three times worse, because the clocks refer to other
+signals. With broadcast ephemerides the group delays of the message are applied automatically.
+
+### Velocity from Doppler
+
+Receivers also record the Doppler shift of the carriers (observation codes `D1C`, `D2W`, ...). It gives the
+velocity of the receiver at every epoch, without a difference between epochs and without
+ambiguities:
+
+```python
+from pygnsslab.positioning.velocity import VelocityConfig, doppler_velocity
+
+doppler_velocity(obs.select(interval=300), brd, sol, VelocityConfig(systems="GE"))    # adds to any solution:
+sol.extra["velocity_east"], sol.extra["velocity_north"], sol.extra["velocity_up"]     # [m/s]
+sol.extra["speed"], sol.extra["course"]        # horizontal [m/s], clockwise from north [deg]
+```
+
+```
+pygnsslab spp rover.rnx --velocity --out rover.csv
+pygnsslab relative rover.rnx base.rnx --mode kinematic --velocity --out rover.csv
+```
+
+At the station JOZE, which does not move, 3000 epochs at 1 Hz (2025-11-27, broadcast orbits, GPS + Galileo +
+BeiDou) have a scatter of 2.3, 2.7 and 6.0 mm/s (east, north, up) and a mean below 1 mm/s; with
+GPS alone 4.7, 4.9 and 16.6 mm/s. In motion the noise of the Doppler loops and multipath are larger. A
+position with an error of some metres is sufficient. The value belongs to the epoch or to the time
+just before it, depending on how the receiver measures the Doppler shift.
 
 ## 6. Precise point positioning
 
@@ -336,7 +369,7 @@ The fields of `PPPConfig` with their defaults:
 | `beidou2_code_correction` | True | with `beidou2`: Wanninger & Beer correction of the BeiDou-2 IGSO/MEO code |
 | `beidou2_ambiguity_resolution` | False | with `beidou2`: also fix the BeiDou-2 ambiguities |
 | `exclude_geo` | False | leave out the geostationary satellites (BeiDou-2 and BeiDou-3) |
-| `code_sigma`, `phase_sigma` | 0.30, 0.003 | metres, per frequency at zenith |
+| `code_sigma`, `phase_sigma` | 0.30, 0.003 | metres, per frequency; multiplied by √(1 + 1/sin²E) for the elevation E |
 | `code_factor`, `phase_factor` | R: 5 / 1.5, C: 1.5 / 1.5 | extra factors per constellation |
 | `code_weighting` | `"elevation"` | relative code weights: `"elevation"`, `"signal"` (also the usual quality of each signal), `"snr"` or `"adaptive"` (also the code errors observed in the code-minus-carrier combination), see `positioning.weighting` |
 | `kinematic_noise` | None | position random walk [m/√s]; None = no dynamics |
@@ -694,7 +727,26 @@ pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --a
 The option moves the epochs of both files to full seconds (or multiples of the sampling
 interval) and corrects code and phase for the same time, as `-TADJ` does in RTKLIB; nothing
 is interpolated. `ObsData.align_epochs()` does this for one file. Epochs more than 50 ms off
-are not moved: such a receiver measured at other times than the base.
+are not moved: such a receiver measured at other times than the base. The position of a moving rover still belongs to
+the moment of the measurement, not to the new time tag: at 20 m/s, 4 ms are 8 cm along the track.
+
+**Smoothing.** `RelativeConfig(smoothing=True)` (`--smooth`) runs backwards through the data after the filter,
+so that every epoch of a kinematic baseline uses the observations before and after it, and resolves the ambiguities
+from these states. An ambiguity that became known only minutes later then also helps the
+epochs before. This is for post-processing and off by default. An epoch counts as fixed only
+if its position is determined to better than `smoothing_fix_sigma` (10 cm): at the end of a tunnel
+the ambiguities may be known although too few satellites are tracked for a position.
+
+Four stations of known position, processed as if they moved, 23 to 71 km from the base, in 48 windows of two hours:
+
+| | all epochs, RMS east / north / up | fixed epochs |
+|---|---:|---:|
+| filter | 25.5 / 20.6 / 57.3 mm | 87.8 % |
+| smoothed | 4.2 / 5.7 / 13.6 mm | 100.0 % |
+
+On the drive through a city of the README the share of fixed epochs rises from 34 to 46 %, but also the share
+of fixed epochs that differ by more than 5 cm from RTKLIB (1.2 to 3.0 %). See the
+[study](../studies/baselines/README.md).
 
 Other fields of `RelativeConfig`: `systems`, `mode`, `elevation_mask` (10°),
 `interval`, `bands`, `phase_sigma`, `kinematic_noise`,
@@ -711,6 +763,7 @@ Things to keep in mind:
   `relative_auto` looks for reference coordinates first.
 * Give an ANTEX file when the antennas differ; the type calibrations are
   applied at both ends.
+* The phase wind-up is not modelled. It is the same at both ends of a short baseline and small on a long one.
 * The two receivers must track the same two frequency bands. Ambiguities are fixed between satellites that both
   receivers track with the same pair of signals; GLONASS is fixed as well
   (see below).
@@ -754,6 +807,51 @@ A known rate (from an earlier session of the same receiver pair) is given
 as `RelativeConfig(glonass_ifb_rate=-0.0245)` (or one value per band) and
 fixes GLONASS from the first epoch on. `glonass_ar=False` keeps GLONASS
 float as in earlier versions.
+
+### Networks of baselines
+
+Several baselines between the same stations control each other. `positioning.adjustment` computes the
+coordinates that fit best to all of them, tests every baseline, and gives uncertainties that are
+scaled with the real disagreement:
+
+```
+pygnsslab relative B.rnx A.rnx --save-baseline net.csv        # once per baseline and session, static
+pygnsslab adjust net.csv --fix A 4467540.7301 897307.6837 4447975.4399 --remove-outliers --loops --out coordinates.csv
+```
+
+```python
+from pygnsslab.positioning.adjustment import Baseline, adjust_network, loop_misclosures
+
+baselines = []
+for start, end in (("2024-04-09T00:00", "2024-04-09T05:59:30"), ("2024-04-09T12:00", "2024-04-09T17:59:30")):
+    window = dict(start=start, end=end)
+    part = relative(rover.select(**window), obs.select(**window), brd, base_position=base_xyz, antex=atx,
+                    config=RelativeConfig(systems="GE"))
+    baselines.append(Baseline.from_solution(part, "WTZR", "WTZZ", start))
+# or a vector with its covariance: Baseline("A", "B", [dx, dy, dz], cov)
+net = adjust_network(baselines, fixed={"WTZR": base_xyz})
+print(net.summary())
+net.coordinates("WTZZ"), net.sigma("WTZZ"), net.ellipse("WTZZ")   # [m]; standard deviations east, north, up
+loop_misclosures(baselines)                                       # of every triangle; none here
+```
+
+* `fixed` stations give the datum; without any the network is adjusted freely about the centre of
+  `approximate` coordinates.
+* The formal uncertainties of baselines are too small, because they know nothing of errors
+  that last for hours. The *variance factor* tells by how much; the results are scaled with it.
+* The *test* of a baseline is its largest standardised residual. With `remove_outliers=True` the worst
+  one is left out as long as it exceeds `limit`, unless a station would lose its connection.
+  `redundancy` tells how well a baseline is controlled by the others; near 0 an error in it stays unnoticed.
+* If `n` stations observe at the same time, only `n - 1` of the baselines between them are independent. Use further
+  sessions, not further baselines, for control.
+* Short and long baselines together: give the errors that grow with the length by
+  `relative_error=1e-7` (0.1 mm/km), constant ones by `constant_error`.
+
+Test with six EPN stations in northern Italy, 30 baselines of four hours (23 to 103 km) in six
+sessions, one station held fixed: single baselines differ from the EPN coordinates by 1.6 / 2.5 / 7.3 mm
+(east / north / up, RMS), the adjusted coordinates by 0.9 / 0.6 / 3.9 mm. The ratio of these differences
+to the standard deviations of the adjustment is 1.1. One baseline falsified by 5 cm is
+found and left out ([study](../studies/baselines/README.md)).
 
 ### Positions at other times (cameras, sensors)
 
@@ -885,11 +983,12 @@ Galileo and BeiDou-3, and `fix_final=True`.
 
 **L5 of the GPS Block IIF satellites.** The L5 phase of these satellites has
 a bias against the L1/L2 clocks that changes with the illumination by the Sun
-(inter-frequency clock bias, IFCB), at BRUX by up to 13 cm within some hours
-against 1 cm for Block IIIA and Galileo; the bias products give one value per
-day. `ifcb="exclude"` leaves these observations out, `ifcb="estimate"` lets
-the bias vary (`ifcb_noise`) and does not fix the ambiguity. In one-hour
-sessions neither changed the results noticeably.
+(inter-frequency clock bias, IFCB). At BRUX, KIRU and WTZR on 2026-10-13 it changed by 2 to 12 cm within
+some hours, against at most 1 cm for the other GPS satellites
+([measurement](../studies/ppp_ar_convergence/results/l5_bias.txt), given there for the ionosphere-free combination, 1.26 times as much). The Wuhan products
+contain it as a phase bias every 15 minutes, which is applied epoch by epoch; at most 2 cm remain. Other
+products give one value per day. With those, `ifcb="exclude"` leaves these observations out, and `ifcb="estimate"`
+lets the bias vary (`ifcb_noise`) and does not fix the ambiguity.
 
 ### Options
 
@@ -900,10 +999,10 @@ The fields of `UCPPPConfig` with their defaults:
 | `systems` | `"GE"` | constellations: G, E, C (BeiDou-3; BeiDou-2 with `beidou2=True`), J; GLONASS is not supported |
 | `mode` | `"kinematic"` | or `"static"` (`ppp_uc_auto` and the command line default to static) |
 | `elevation_mask`, `interval` | 7.0, None | degrees; decimation [s] |
-| `frequencies` | 3 | 2 or 3 per constellation |
+| `frequencies` | 3 | 2 or 3 per constellation; 1: see below |
 | `bands` | {} | bands per constellation, default G 1/2/5, E 1/5/7, C 2/6/5, J 1/2/5; the first two define the clock and must be present |
 | `exclude_satellites` | () | satellites not to use |
-| `code_sigma`, `phase_sigma` | 0.30, 0.003 | metres at zenith, elevation dependent |
+| `code_sigma`, `phase_sigma` | 0.30, 0.003 | metres; multiplied by √(1 + 1/sin²E) for the elevation E |
 | `code_factor`, `phase_factor` | C: 1.5 / 1.5 | extra factors per constellation |
 | `kinematic_noise` | None | position random walk [m/√s]; None = new position at every epoch |
 | `zwd_noise`, `isb_noise` | 1e-4, 1e-3 | m/√s |
@@ -929,6 +1028,45 @@ constellation), `info["ionosphere_map"]`, `info["ambiguity_resolution"]`
 the float ambiguities from the integers in units of their variances),
 `extra["ztd"]`, `residuals`.
 
+### One frequency
+
+Simple receivers observe L1 and E1 only. `frequencies=1` (class method `UCPPPConfig.single`, `--frequencies 1`)
+processes them:
+
+```python
+one = pipeline.ppp_uc_auto("WTZR", day, systems="GE", frequencies=1, obs=obs.select(interval=300), downloader=dl)
+one.info["frequencies"], one.info["ionosphere_map"]            # {"G": ("1",), "E": ("1",)}, True
+```
+
+```
+pygnsslab ppp-uc rover.rnx --systems GE --frequencies 1 --mode static
+```
+
+The ionosphere cannot be eliminated. It is taken from the global map of the day (downloaded
+automatically), and the difference to the map is estimated for every satellite (`map_correlation_time`)
+together with an offset of the vertical electron content that they share (`map_offset_sigma`,
+`map_offset_noise`): the delay has opposite signs in code and phase, so that the data correct the
+map. Without a map (`ppp_uc_files(..., ionex=None)`) the same is done from code and phase alone.
+Ambiguities are not resolved.
+
+Accuracy against the coordinates of CODE, eight stations on two days that were not used to choose the settings,
+L1 and E1 only (RMS, east / north / up [mm]):
+
+| session | with the map | without | code alone, with the map |
+|---|---:|---:|---:|
+| static, 24 h | 24 / 25 / 61 | 25 / 25 / 93 | |
+| static, 3 h | 41 / 31 / 66 | 46 / 32 / 107 | |
+| static, 1 h | 134 / 60 / 107 | 106 / 61 / 99 | |
+| moving, every epoch after one hour | 59 / 60 / 131 | 91 / 92 / 241 | 468 / 613 / 1501 |
+
+Five low-cost receivers with patch antennas (u-blox ZED-F9P, GPS L1 only, two days): 74 / 76 / 138 mm after
+24 hours, 168 / 111 / 222 mm after 3 hours, 264 / 279 / 479 mm as if moving, against 0.5 / 0.7 / 1.6 m with the code
+alone.
+
+For comparison: with two frequencies static days are good to some millimetres. Errors of the code that depend on
+the direction do not average out and limit whole days to some centimetres
+([study](../studies/single_frequency/README.md)).
+
 ### Signals
 
 Ambiguities can be fixed only between satellites that share the receiver
@@ -948,7 +1086,8 @@ E:L7Q`.
 The uncombined engine is the newer and slower one, and in our tests it does
 not converge faster than the ionosphere-free one (study in
 [studies/po_valley_rtk_ppp](../studies/po_valley_rtk_ppp/README.md), 36
-two-hour kinematic cold starts of an EPN station, Wuhan products):
+two-hour kinematic cold starts of an EPN station, Wuhan products, measured with
+`iono_noise=0.004`, the default of that time):
 
 | solution | time to first fix, median | converged (5 cm H, 10 cm U), median / 90 % | H / U RMS after convergence |
 |---|---|---|---|
@@ -980,7 +1119,7 @@ pygnsslab ppp-uc rover.rnx --mode kinematic --systems GEC --out uc.csv --plot uc
 pygnsslab ppp-uc rover.rnx --sp3 a.sp3 --clk a.clk --bias a.bia --antex igs20.atx --ionex gim.inx
 ```
 
-Options beyond those of `pygnsslab ppp`: `--frequencies 2|3`, `--bands`
+Options beyond those of `pygnsslab ppp`: `--frequencies 1|2|3`, `--bands`
 (constellation letter followed by the band digits, e.g. `G125 E157 C265`),
 `--float`, `--min-arc` (seconds before an arc is used for fixing), `--gim`
 (CODE map of the day) or `--ionex FILE`, `--map-sigma` (TECU),
@@ -1302,7 +1441,58 @@ print(wv.summary())
 **Coordinate time series.** Velocity, seasonal motion and steps of a station from daily
 positions over years (`pygnsslab series`) are described in [timeseries.md](timeseries.md).
 
-## 11. Extending the library
+## 11. Reference frames and maps
+
+### Another reference frame, another epoch
+
+Positions refer to the frame of the orbits (IGS20, which is ITRF2020, for products since
+27 November 2022) and to the day of the observations. In this frame Europe moves by about
+2.5 cm per year. Coordinates of national networks are therefore usually given in ETRS89,
+which moves with the stable part of the Eurasian plate; they differ from the IGS20
+coordinates by 0.92 m in April 2024 and by 0.99 m at the end of 2026 (Wettzell).
+
+```python
+from pygnsslab import frames
+
+etrf, _ = frames.transform(rel.final_xyz, "IGS20", "ETRF2000", day)          # the same day
+v = frames.plate_velocity(rel.final_xyz, "EURA")                            # motion of the plate [m/yr]
+x2010, v2010 = frames.transform(rel.final_xyz, "IGS20", "IGS14", day, velocity=v, target_epoch=2010.0)
+```
+
+```
+pygnsslab transform 4075580.2420 931854.1279 4801568.3264 --from IGS20 --to ETRF2000 --epoch 2024-04-09
+pygnsslab transform 49.144201141 12.878915128 666.0219 --geodetic --from IGS20 --to ITRF2014 --epoch 2024-04-09 --to-epoch 2010.0 --plate EURA
+```
+
+Available are ITRF2020, 2014, 2008, 2005, 2000 and 97, ETRF2020, 2014 and 2000, and the IGS
+realisations as other names of their ITRF. The parameters are those of the EPSG dataset;
+all pairs agree with an independent evaluation of the parameters in PROJ to better than
+0.001 mm. Two things to keep in mind:
+
+* A transformation changes the frame, not the time: without a velocity the result refers to
+  the same epoch. A velocity comes from a coordinate time series ([timeseries.md](timeseries.md)), from
+  a SINEX file, or from the plate motion model (`plate=`). At six European stations the model
+  agrees with the published horizontal velocities to 1 mm/yr. Near plate boundaries,
+  in all of Turkey, Greece or Italy for example, and for heights it is wrong.
+* National realisations of ETRS89 can differ from ETRF2000 by some centimetres; ask the
+  national agency for the transformation to them.
+
+### Google Earth, GPS programs, web maps
+
+`sol.write(path)` chooses the format by the extension: `.kml`, `.gpx`, `.geojson` or `.csv`;
+so does `--out` on the command line.
+
+```python
+kin.write("/tmp/track.kml")                    # Google Earth; one colour for fixed, one for float epochs
+kin.write("/tmp/track.gpx")
+kin.write("/tmp/track.geojson")                # QGIS, web maps; with ellipsoidal heights
+```
+
+pygnsslab computes heights above the ellipsoid. GeoJSON expects these. KML refers altitudes to
+the geoid, and GPX elevations are usually taken as heights above sea level; without
+a geoid model the KML track is drawn on the ground and the GPX track has no elevations.
+
+## 12. Extending the library
 
 The packages depend on each other in one direction only:
 

@@ -126,6 +126,8 @@ al. 1997), from the difference of the two phases. It needs no products and no
 calibration. Quiet: below 0.05; values above 0.5 are usually taken for irregularities.
 A cycle slip of the same small number of cycles on both frequencies looks like a jump of
 the TEC (one cycle: ROTI about 0.3) if the receiver does not flag it.
+A slip of one cycle on a single frequency that the receiver does not flag (1.8 to 2.3 TECU) stays below the limit as well
+and gives a ROTI of 1.1 to 1.4 for one satellite in one window. Look at several satellites before you call it a disturbance.
 
 **ROTI and ambiguity resolution.** The one-hour cold starts of
 [the convergence study](../studies/ppp_ar_convergence/README.md) (kinematic, POTS, KIRU,

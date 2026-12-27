@@ -105,7 +105,9 @@ like a step, so check the date.
 mixture of white and flicker noise. With white noise alone the standard deviation of the
 velocity of a daily series would be five times too small. The share of flicker noise is
 estimated from the series; as short series determine it badly, the result is the mean over
-all shares, weighted with their likelihood.
+all shares, weighted with their likelihood. The model lets the noise begin with the first position,
+although it has been there before; the stated standard deviations of velocities are therefore 5 to 14 %
+too small (simulated, [chapter 24](../theory/24-time-series.md) of the theory book).
 
 **Outliers** farther than five robust standard deviations from the model are left out.
 
