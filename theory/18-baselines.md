@@ -879,7 +879,8 @@ delays from the global map, $k$ = 1.5 mm/km for the rest:
 | 11 km | 0 / 25 / 100 / 100 | 5 / 4 / 15 | 9 / 9 / 26 |
 | 19 to 24 km | 0 / 0 / 0 / 80 | 52 / 30 / 81 | 13 / 24 / 48 |
 
-Up to ten kilometres one frequency is enough, if one can wait some minutes. In the last line the sessions are fixed as well, but one in ten is
+Up to ten kilometres one frequency is enough, if one can wait some minutes. (With two frequencies the static sessions end at 2 / 2 / 7 mm for 3 to 10 km and at
+4 / 7 / 19 mm in the last line.) In the last line the sessions are fixed as well, but one in ten is
 more than 3 cm off, at the island of Guam near the magnetic equator by decimetres. That is (18.21). Without the map the
 error in east of a baseline of 22 km was 35 instead of 13 mm, about 1.5 ppm of its length.
 

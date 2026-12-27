@@ -31,6 +31,21 @@ then, and up to which length can it be trusted? (`RelativeConfig.single`, `pygns
   17 / 9 / 23 cm on one day.
 * **Near the magnetic equator** the limit is much lower: 2.5 km in Tahiti gave errors of 2 cm, 19 km in Guam wrong integers.
 
+## Compared with two frequencies
+
+The same sessions with L1 and L2, E1 and E5a (`--variant two`, the default settings with GPS and Galileo):
+
+| length | static: fixed after 5 / 10 / 20 / 60 min, one - two frequencies [%] | RMS after 2 h, one - two [mm] | as if moving: epochs fixed, one - two | RMS of the fixed epochs, one - two [mm] |
+|---|---:|---:|---:|---:|
+| up to 3 km | 94 / 96 / 99 / 100 - 94 / 94 / 98 / 100 | 2 / 7 / 8 - 2 / 3 / 5 | 98 - 98 % | 3 / 8 / 11 - 4 / 6 / 11 |
+| 3 to 10 km | 34 / 88 / 100 / 100 - 98 / 98 / 100 / 100 | 4 / 5 / 11 - 2 / 2 / 7 | 93 - 97 % | 6 / 7 / 17 - 5 / 6 / 15 |
+| 11 km | 0 / 25 / 100 / 100 - 75 / 100 / 100 / 100 | 5 / 4 / 15 - 3 / 1 / 13 | 86 - 95 % | 9 / 9 / 26 - 6 / 6 / 20 |
+| 19 to 24 km | 0 / 0 / 0 / 80 - 5 / 31 / 59 / 89 | 52 / 30 / 81 - 4 / 7 / 19 | 45 - 76 % | 13 / 24 / 48 - 9 / 11 / 31 |
+
+Up to 10 km the second frequency saves some minutes and makes a static position of two hours one and a half to two times more accurate; for a moving receiver
+the difference is small. At 20 km it decides whether the result can be trusted. (The comparison favours two frequencies a little: the baselines
+compared with are computed from the same data with two frequencies.)
+
 ## The ionosphere map
 
 The same sessions without the map (`--variant nomap`):
@@ -76,7 +91,7 @@ improve the result.
 
 ```
 python validate.py --day 2025-03-20 2026-06-15 --jobs 4                       # results/one_frequency.txt
-python validate.py --day 2025-03-20 2026-06-15 --variant nomap --jobs 4       # one_frequency_without_map.txt
+python validate.py --day 2025-03-20 2026-06-15 --variant nomap --jobs 4       # one_frequency_without_map.txt; also: two
 python validate.py --day 2021-03-19 2021-03-24 --low-cost --jobs 4            # results/low_cost.txt
 python validate.py --development --day 2024-04-09 2025-11-27 --variant nomap --ppm 3 --every 6 --jobs 4
 ```

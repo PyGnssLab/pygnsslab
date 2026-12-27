@@ -822,6 +822,8 @@ hours, against the baselines of the whole day with two frequencies:
 Low-cost receivers with patch antennas (u-blox ZED-F9P, 4 to 8 km from the base, five receivers on two days): 2 to 9 mm horizontally and 5 to 39 mm in
 height after two hours; as if moving, 54 to 85 % of the epochs are fixed. Two more receivers with an obstructed sky were fixed late or never.
 
+With two frequencies the same sessions end at 2 / 2 / 7 mm (3 to 10 km) and 4 / 7 / 19 mm (19 to 24 km).
+
 **Up to about 10 km the result is reliable. Beyond some 15 km a fixed solution can be wrong** by several
 centimetres (one in ten sessions), and near the magnetic equator much earlier: the ionosphere is in the position, and neither the
 ratio nor the formal standard deviation shows it. Without the map the errors are larger, because even a uniform ionosphere shortens

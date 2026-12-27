@@ -566,7 +566,7 @@ this day near the solar maximum.
 | 19 to 24 km | 0 / 0 / 0 / 80 | 52 / 30 / 81 | 45 % | 13 / 24 / 48 |
 
 Five low-cost receivers with patch antennas 4 to 8 km from the base reach 2 to 9 mm horizontally after two hours; two more with an obstructed
-sky are fixed late or never. Beyond some 15 km one in ten fixed sessions is more than 3 cm off, and near the
+sky are fixed late or never. With two frequencies the same sessions end at 2 / 2 / 7 mm (3 to 10 km) and 4 / 7 / 19 mm (19 to 24 km). Beyond some 15 km one in ten fixed sessions is more than 3 cm off, and near the
 magnetic equator the errors begin at a few kilometres: with one frequency the ionosphere stays in the position.
 
 **GLONASS ambiguities in baselines.** 12 zero and short baselines (up to
