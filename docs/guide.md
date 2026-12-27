@@ -801,7 +801,8 @@ kin_one = relative(rover, obs, brd, base_position=base_xyz, antex=atx, config=cf
 
 What is different:
 
-* **GPS and Galileo together** are the default. With GPS alone it takes much longer until the ambiguities are fixed.
+* **GPS and Galileo together** are the default. With GPS alone it takes much longer until the ambiguities are fixed (3 to 10 km: 18 instead of
+  88 % of the sessions within ten minutes).
 * **The ionosphere** cannot be measured. Its difference between the stations is taken from the CODE map of the day
   (`--no-gim` or `ionosphere_map=False`: not; `--ionex FILE`: from this file), and what remains is estimated with a size of
   1.5 ppm of the length. If the map cannot be downloaded, a message says so and the baseline is computed without it.

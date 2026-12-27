@@ -61,6 +61,12 @@ The map does not make the fix faster. It removes the systematic part: a uniform 
 per TECU ([section 18.4 of the theory book](../../theory/18-baselines.md)). At PASA - SCOA (22 km, nearly east - west) the RMS of the
 fixed epochs in east fell from 35 to 13 mm.
 
+## GPS alone
+
+The same sessions with L1 of GPS only (`--variant gps`): at 3 to 10 km 0 / 18 / 59 / 100 % of the sessions are fixed after 5 / 10 / 20 / 60
+minutes, instead of 34 / 88 / 100 / 100 % with Galileo; as if moving, 77 instead of 93 % of the epochs, the first one after 26 instead of 9 minutes. The accuracy once the
+ambiguities are fixed is nearly the same. So the second constellation saves time.
+
 ## Low-cost receivers
 
 `results/low_cost.txt`, 104 sessions. Nine of the 13 station days (BX06, BX08, BX09, BX15, BX22) end at 2 to 9 mm in east and north and 5 to
@@ -91,7 +97,7 @@ improve the result.
 
 ```
 python validate.py --day 2025-03-20 2026-06-15 --jobs 4                       # results/one_frequency.txt
-python validate.py --day 2025-03-20 2026-06-15 --variant nomap --jobs 4       # one_frequency_without_map.txt; also: two
+python validate.py --day 2025-03-20 2026-06-15 --variant nomap --jobs 4       # one_frequency_without_map.txt; also: two, gps
 python validate.py --day 2021-03-19 2021-03-24 --low-cost --jobs 4            # results/low_cost.txt
 python validate.py --development --day 2024-04-09 2025-11-27 --variant nomap --ppm 3 --every 6 --jobs 4
 ```
