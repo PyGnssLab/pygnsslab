@@ -4,6 +4,48 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
+## 0.5.0 (2026-12-27)
+
+### Added
+
+- **Single-frequency PPP** (`UCPPPConfig.single()`, `ppp-uc --frequencies 1`): L1 and E1 only, with
+  the ionosphere from the global map (downloaded automatically) and an estimated difference to it,
+  or from code and phase alone. Eight stations on two days: 24 / 25 / 61 mm (east / north / up)
+  after 24 hours, 41 / 31 / 66 mm after 3 hours, 59 / 60 / 131 mm as if moving
+  (`studies/single_frequency`).
+- **Velocity from Doppler observations** (`positioning.velocity`, `--velocity` of `spp` and
+  `relative`): 2.3 / 2.7 / 6.0 mm/s scatter at a station that does not move.
+- `spp(..., bias=...)` applies the satellite code biases that belong to precise clocks. Off by default; with one frequency
+  and an ionosphere map the epoch-wise position improves from 1.1 / 1.2 / 2.8 m to 0.5 / 0.6 / 1.5 m (eight stations).
+- **Smoothing of kinematic baselines** (`RelativeConfig(smoothing=True)`, `--smooth`), off by
+  default: four stations processed as if they moved are fixed at 100 instead of 88 % of the epochs.
+- **Adjustment of a network of baselines** (`positioning.adjustment`, command `adjust`,
+  `relative --save-baseline`) with outlier test, error ellipses and uncertainties scaled with the
+  disagreement of the baselines.
+- **GNSS from the ground up** (`theory/`, https://pygnsslab.github.io/theory/): a textbook in 24 chapters on the theory
+  behind everything that pygnsslab computes, from zero, with derivations, runnable examples, exercises and
+  solutions.
+- **References** (`docs/references.md`): the publication, standard or data set behind every module,
+  each looked up at its publisher; the modules name their sources.
+- **Reference frames** (`pygnsslab.frames`, command `transform`): coordinates and velocities
+  between ITRF2020 ... ITRF97, their IGS realisations and ETRF2020, ETRF2014, ETRF2000, and
+  at another epoch with a given velocity or the ITRF2020 plate motion model.
+- **KML, GPX and GeoJSON** (`sol.write("track.kml")`, `--out track.kml`) for Google Earth,
+  GPS programs, QGIS and web maps; fixed and float parts of a track in different colours.
+
+### Fixed
+
+- **`ppp` with L1/L5 (`bands={"G": ("1", "5")}`)**: phase biases that change during the day are applied at every epoch, as
+  `ppp_uc` has done before; until now `ppp` used the value of the first epoch. With the Wuhan products the kinematic
+  solutions of BRUX and WTZR (GPS, 2026-10-13) improve from 42 / 44 / 62 to 13 / 11 / 26 mm (east / north / up, float), and
+  98 instead of 66 to 76 % of the epochs are fixed. L1/L2 is not affected.
+- Phase biases that a SINEX_BIAS file gives in cycles are converted to metres; before, the number
+  was taken as metres. No product used by pygnsslab gives them in cycles.
+- The guide said that the bias products contain one value per day for L5 of GPS Block IIF. The Wuhan
+  products contain one every 15 minutes, and `ppp_uc` has always applied them.
+- Two wrong citations in the documentation: the DOI of Banville et al. (2013) belonged to another
+  paper, the title of Marini (1972) was misquoted.
+
 ## 0.4.1 (2026-12-27)
 
 ### Added

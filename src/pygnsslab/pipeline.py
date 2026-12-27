@@ -708,11 +708,14 @@ def spp_files(
     nav: Union[PathLike, Sequence[PathLike], NavData],
     config: Optional[SPPConfig] = None,
     ionex=None,
+    velocity: bool = False,
 ) -> PositionSolution:
     """Single point positioning with broadcast ephemerides from files.
 
     ``ionex`` (a file path or loaded maps) is needed for
-    ``SPPConfig(ionosphere="ionex")``.
+    ``SPPConfig(ionosphere="ionex")``.  ``velocity``: also compute the velocity
+    from the Doppler observations
+    (:func:`~pygnsslab.positioning.velocity.doppler_velocity`).
     """
     data = obs if isinstance(obs, ObsData) else read_rinex_obs(obs)
     navd = nav if isinstance(nav, NavData) else read_rinex_nav(*_as_list(nav))
@@ -720,20 +723,33 @@ def spp_files(
         from .io.ionex import read_ionex
 
         ionex = read_ionex(ionex)
-    sol = spp(data, BroadcastEphemeris(navd), navd, config, ionex=ionex)
+    eph = BroadcastEphemeris(navd)
+    sol = spp(data, eph, navd, config, ionex=ionex)
+    if velocity:
+        _add_velocity(data, eph, sol, config.systems if config else "GREC", navd)
     sol.info["station"] = data.header.station
     return sol
 
 
+def _add_velocity(obs, ephemeris, solution, systems: str, nav=None) -> None:
+    from .positioning.velocity import VelocityConfig, doppler_velocity
+
+    channels = dict(obs.header.glonass_slots)
+    if nav is not None:
+        for sat, number in nav.glonass_channels().items():
+            channels.setdefault(sat, number)
+    doppler_velocity(obs, ephemeris, solution, VelocityConfig(systems=systems), channels)
+
+
 def spp_auto(
-    station: str, date, config: Optional[SPPConfig] = None, downloader: Optional[Downloader] = None
+    station: str, date, config: Optional[SPPConfig] = None, downloader: Optional[Downloader] = None, velocity: bool = False
 ) -> PositionSolution:
     """Download the observation and navigation files of a station and day
     (and the CODE ionosphere map if ``config.ionosphere == "ionex"``) and
-    compute single point positions."""
+    compute single point positions; ``velocity`` as in :func:`spp_files`."""
     dl = downloader or Downloader()
     ionex = dl.ionex(date) if config is not None and config.ionosphere == "ionex" else None
-    return spp_files(dl.obs(station, date), dl.nav(date), config, ionex)
+    return spp_files(dl.obs(station, date), dl.nav(date), config, ionex, velocity)
 
 
 def relative_files(
@@ -746,6 +762,7 @@ def relative_files(
     antex: Optional[PathLike] = None,
     config: Optional[RelativeConfig] = None,
     gpt=None,
+    velocity: bool = False,
 ) -> PositionSolution:
     """Baseline solution of two observation files.
 
@@ -753,7 +770,8 @@ def relative_files(
     (``sp3``, ``clk``); for baselines up to some tens of kilometres the
     broadcast ones are sufficient.  ``base_position`` are the coordinates
     of the base marker that are held fixed (default: the approximate
-    position of its RINEX header).
+    position of its RINEX header).  ``velocity``: also compute the velocity
+    of the rover from its Doppler observations.
     """
     rov = rover if isinstance(rover, ObsData) else read_rinex_obs(rover)
     bas = base if isinstance(base, ObsData) else read_rinex_obs(base)
@@ -766,7 +784,10 @@ def relative_files(
     if isinstance(gpt, (str, Path)):
         gpt = _load_gpt(gpt)
     atx = read_antex(antex) if isinstance(antex, (str, Path)) else antex
-    return relative(rov, bas, eph, base_position, atx, config, gpt)
+    sol = relative(rov, bas, eph, base_position, atx, config, gpt)
+    if velocity:
+        _add_velocity(rov, eph, sol, sol.info.get("systems") or "G", getattr(eph, "nav", None))
+    return sol
 
 
 def relative_auto(
@@ -780,6 +801,7 @@ def relative_auto(
     base_position=None,
     orbits: str = "broadcast",
     troposphere: str = "vmf3",
+    velocity: bool = False,
 ) -> PositionSolution:
     """Download the data of two stations and compute the baseline.
 
@@ -793,6 +815,7 @@ def relative_auto(
         frame), else the RINEX header
     orbits : ``"broadcast"`` or ``"precise"`` (CODE final products)
     troposphere : one of :data:`TROPOSPHERE_MODELS` as in :func:`ppp_auto`
+    velocity : also compute the velocity of the rover from Doppler
     """
     dl = downloader or Downloader()
     cfg = config or RelativeConfig(systems=systems, mode=mode)
@@ -814,7 +837,7 @@ def relative_auto(
         source = "reference coordinates" if base_position is not None else "RINEX header"
     sol = relative_files(
         dl.obs(rover, date), dl.obs(base, date), base_position=base_position, antex=antex, config=cfg, gpt=gpt,
-        **eph_args,
+        velocity=velocity, **eph_args,
     )
     sol.info["orbits"] = orbits
     sol.info["base_position_source"] = source
@@ -858,12 +881,12 @@ def reference_position(station: str, date, downloader: Optional[Downloader] = No
 
 def _uc_bands(cfg) -> Dict[str, tuple]:
     """Bands per constellation that the uncombined engine will look for."""
-    from .positioning.ppp_uc import DEFAULT_BANDS
+    from .positioning.ppp_uc import DEFAULT_BANDS, _n_bands
 
     out = {}
     for system in cfg.systems:
-        bands = tuple(cfg.bands.get(system, DEFAULT_BANDS.get(system, ())))[: max(2, cfg.frequencies)]
-        if len(bands) >= 2:
+        bands = tuple(cfg.bands.get(system, DEFAULT_BANDS.get(system, ())))[: _n_bands(cfg)]
+        if len(bands) >= min(2, _n_bands(cfg)):
             out[system] = bands
     return out
 
@@ -943,7 +966,7 @@ def ppp_uc_auto(
     config=None,
     downloader: Optional[Downloader] = None,
     obs: Union[PathLike, ObsData, None] = None,
-    ionosphere_map: Union[bool, PathLike] = False,
+    ionosphere_map: Union[bool, PathLike, None] = None,
     troposphere: str = "vmf3",
     ambiguity_resolution: Optional[bool] = None,
     uniform_signals: bool = True,
@@ -958,7 +981,8 @@ def ppp_uc_auto(
     station, date : station id and day (as in :func:`ppp_auto`)
     systems, mode, frequencies : shortcuts for the
         :class:`~pygnsslab.positioning.ppp_uc.UCPPPConfig` fields (ignored
-        if ``config`` is given)
+        if ``config`` is given); ``frequencies=1`` uses
+        :meth:`~pygnsslab.positioning.ppp_uc.UCPPPConfig.single`
     ac, campaign, solution : product line; by default the Wuhan
         all-frequency rapid products (CDDIS, Earthdata login), else the
         CODE final ones, see :func:`resolve_products`.  Products with
@@ -967,7 +991,7 @@ def ppp_uc_auto(
     obs : use this observation file instead of downloading one
     ionosphere_map : constrain the slant ionospheric delays with the CODE
         final global ionosphere map of the day (``True``) or with the given
-        IONEX file
+        IONEX file; default (``None``): only with one frequency
     troposphere : one of :data:`TROPOSPHERE_MODELS` as in :func:`ppp_auto`
     ambiguity_resolution : overrides the field of ``config``
     uniform_signals : see :func:`ppp_uc_files`
@@ -979,7 +1003,11 @@ def ppp_uc_auto(
     from .positioning.ppp_uc import UCPPPConfig
 
     dl = downloader or Downloader()
+    if config is None and frequencies == 1:
+        config = UCPPPConfig.single(systems=systems, mode=mode)
     cfg = config or UCPPPConfig(systems=systems, mode=mode, frequencies=frequencies)
+    if ionosphere_map is None:
+        ionosphere_map = cfg.frequencies == 1
     if ambiguity_resolution is not None and ambiguity_resolution != cfg.ambiguity_resolution:
         cfg = replace(cfg, ambiguity_resolution=bool(ambiguity_resolution))
     files, (ac, campaign, solution) = resolve_products(date, cfg.systems, True, ac, campaign, solution, dl)

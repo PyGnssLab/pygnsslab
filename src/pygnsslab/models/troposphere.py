@@ -14,6 +14,16 @@ provides them, the a priori slant delay of the horizontal gradients.  The
 positioning engines only call :func:`model_delay`, so any object with this
 method can be passed where they take a troposphere model (their ``gpt``
 argument).  See ``docs/troposphere.md``.
+
+References
+----------
+* Saastamoinen (1972), doi:10.1029/GM015p0247
+* Davis et al. (1985), doi:10.1029/RS020i006p01593
+* Marini (1972), doi:10.1029/RS007i002p00223
+* Niell (1996), doi:10.1029/95JB03048
+* Chen and Herring (1997), doi:10.1029/97JB01739
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

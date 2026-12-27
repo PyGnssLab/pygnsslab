@@ -1,0 +1,9 @@
+static 24 h, GPS L1 only, 2023-09-15, minus CODE - east north up [mm]
+SUTM  observed code            with map     18    -39   -140    without map     45    -39     69
+SUTM  code without multipath   with map      3     -6     -5    without map     28     -6    203
+KIRU  observed code            with map     42    -42    -32    without map     45    -44    156
+KIRU  code without multipath   with map     14     -1      9    without map     15      1    179
+MATE  observed code            with map    -28      0      9    without map    -18     16    485
+MATE  code without multipath   with map     -3      0     10    without map     -2      4    331
+HOB2  observed code            with map     27     19     20    without map     17     19    224
+HOB2  code without multipath   with map      7      4     34    without map     -6      3    232

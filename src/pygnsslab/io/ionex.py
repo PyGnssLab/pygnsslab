@@ -1,4 +1,11 @@
-"""IONEX global ionosphere maps."""
+"""IONEX global ionosphere maps.
+
+References
+----------
+* Schaer et al. (1998)
+
+Full entries: ``docs/references.md``.
+"""
 
 from __future__ import annotations
 

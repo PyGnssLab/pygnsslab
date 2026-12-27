@@ -97,9 +97,9 @@ All numbers: [`results/summary.csv`](results/summary.csv) (per solution),
 | RTK VLFR (85 km) | 18.0 / 21.8 | 16.8 / 21.3 | 100 | 84.5 | 0.0 | 0.8 / 1.6 | 10.6 | 16.1 |
 | RTK ENZA (101 km) | 18.8 / 25.3 | 18.5 / 25.3 | 100 | 83.0 | 0.0 | 0.8 / 2.0 | 13.0 | 16.0 |
 | RTK GARI (103 km) | 22.0 / 32.8 | 21.0 / 32.5 | 100 | 78.3 | 0.0 | 1.0 / 2.1 | 12.4 | 14.7 |
-| NRTK VRS | 3.0 / 39.0 | 21.5 / - | 91.7 | 83.1 | 2.6 | 1.0 / 2.0 | 34.7 | 10.4 |
-| NRTK FKP | 2.5 / 21.3 | 4.5 / - | 91.7 | 89.0 | 2.1 | 1.0 / 1.9 | 28.0 | 10.4 |
-| NRTK MAC | 5.5 / 25.8 | 9.0 / - | 97.2 | 89.1 | 2.3 | 1.0 / 2.0 | 12.6 | 9.2 |
+| NRTK VRS | 3.0 / 39.0 | 21.5 / 116.0 | 91.7 | 83.1 | 2.6 | 1.0 / 2.0 | 34.7 | 10.4 |
+| NRTK FKP | 2.5 / 21.3 | 4.5 / 113.5 | 91.7 | 89.0 | 2.1 | 1.0 / 1.9 | 28.0 | 10.4 |
+| NRTK MAC | 5.5 / 25.8 | 9.0 / 108.5 | 97.2 | 89.1 | 2.3 | 1.0 / 2.0 | 12.6 | 9.2 |
 | PPP float | - | 22.0 / 37.3 | 100 | - | - | 1.8 / 2.4 | 12.7 | 16.3 |
 | PPP-AR | 8.8 / 15.0 | 8.8 / 14.0 | 100 | 91.7 | 0.0 | 0.7 / 1.7 | 10.5 | 16.3 |
 | UC-PPP-AR 2f | 12.8 / 18.0 | 13.5 / 17.8 | 100 | 88.7 | 0.08 | 1.0 / 2.6 | 14.0 | 16.3 |
@@ -107,7 +107,8 @@ All numbers: [`results/summary.csv`](results/summary.csv) (per solution),
 | UC-PPP-AR 3f+GIM | 15.8 / 21.8 | 15.3 / 21.0 | 100 | 86.2 | 0.01 | 1.0 / 2.5 | 14.5 | 16.3 |
 | UC-PPP-AR 3f(E)+GIM | 14.3 / 18.8 | 14.0 / 18.5 | 100 | 87.8 | 0.07 | 1.0 / 2.6 | 14.5 | 16.3 |
 
-"-" in the p90 column: more than 10 % of the sessions did not converge.
+p90: sessions that never converged count with the length of the session, 120 minutes. The values of network RTK near
+this length come mostly from the sessions around midday.
 3f = GPS L1/L2/L5 and Galileo E1/E5a/E5b; 3f(E) = only Galileo with three
 frequencies.
 

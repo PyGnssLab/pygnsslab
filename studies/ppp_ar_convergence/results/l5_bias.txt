@@ -1,0 +1,62 @@
+2026-10-13: change of (L1/L2 - L1/L5) within the longest arc, range of half-hour means [cm]
+station  satellite  hours  observed  with the bias of the product  values per day
+BRUX     G03 IIF     6.7      12.3                           1.8              96
+BRUX     G06 IIF     5.0       7.9                           1.1              96
+BRUX     G08 IIF     3.7       5.6                           1.1              96
+BRUX     G09 IIF     5.9       5.0                           0.9              96
+BRUX     G10 IIF     3.6       6.0                           0.9              96
+BRUX     G24 IIF     6.5       4.2                           1.1              96
+BRUX     G25 IIF     6.7      12.6                           2.2              96
+BRUX     G26 IIF     5.9      12.2                           1.4              96
+BRUX     G27 IIF     3.6       4.0                           1.0              96
+BRUX     G30 IIF     5.8       3.5                           0.9              96
+BRUX     G32 IIF     4.8       3.4                           0.9              96
+BRUX     G01         6.7       0.8                           0.8               1
+BRUX     G04         6.2       0.8                           0.8               1
+BRUX     G11         5.0       0.3                           0.3               1
+BRUX     G13         6.7       1.3                           1.3               1
+BRUX     G14         5.3       1.0                           1.0               1
+BRUX     G18         5.3       0.8                           0.8               1
+BRUX     G20         6.6       0.8                           0.8               1
+BRUX     G21         6.2       0.5                           0.5               1
+BRUX     G23         4.1       0.3                           0.3               1
+BRUX     G28         5.0       0.8                           0.8               1
+KIRU     G03 IIF     4.3      11.0                           0.9              96
+KIRU     G06 IIF     4.6       8.1                           1.0              96
+KIRU     G08 IIF     3.6       5.5                           0.4              96
+KIRU     G09 IIF     5.1       4.1                           0.7              96
+KIRU     G24 IIF     4.9       2.5                           0.6              96
+KIRU     G25 IIF     5.0       8.3                           1.9              96
+KIRU     G26 IIF     4.6       7.8                           1.5              96
+KIRU     G30 IIF     5.5       3.0                           1.3              96
+KIRU     G32 IIF     3.4       2.6                           0.8              96
+KIRU     G01         5.2       0.5                           0.5               1
+KIRU     G04         5.6       0.4                           0.4               1
+KIRU     G11         3.8       0.6                           0.6               1
+KIRU     G13         5.3       0.5                           0.5               1
+KIRU     G14         4.8       0.9                           0.9               1
+KIRU     G18         4.5       0.4                           0.4               1
+KIRU     G20         5.3       0.5                           0.5               1
+KIRU     G21         5.2       1.0                           1.0               1
+KIRU     G28         4.3       0.8                           0.8               1
+WTZR     G03 IIF     6.7      12.1                           2.3              96
+WTZR     G06 IIF     5.2       7.5                           1.5              96
+WTZR     G08 IIF     4.3       5.5                           0.7              96
+WTZR     G09 IIF     6.2       5.0                           0.7              96
+WTZR     G10 IIF     3.4       9.2                           0.6              96
+WTZR     G24 IIF     6.4       4.6                           1.3              96
+WTZR     G25 IIF     6.3      15.6                           2.4              96
+WTZR     G26 IIF     5.7      13.5                           1.0              96
+WTZR     G27 IIF     3.4       2.7                           0.6              96
+WTZR     G30 IIF     6.6       2.8                           0.9              96
+WTZR     G32 IIF     4.8       4.2                           0.7              96
+WTZR     G01         6.5       1.0                           1.0               1
+WTZR     G04         6.5       1.3                           1.3               1
+WTZR     G11         4.3       0.9                           0.9               1
+WTZR     G13         6.3       0.8                           0.8               1
+WTZR     G14         5.6       0.4                           0.4               1
+WTZR     G18         5.6       0.7                           0.7               1
+WTZR     G20         6.5       1.2                           1.2               1
+WTZR     G21         5.2       1.2                           1.2               1
+WTZR     G23         3.2       0.2                           0.2               1
+WTZR     G28         5.4       0.5                           0.5               1

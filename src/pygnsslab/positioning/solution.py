@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Dict, Optional
 
 import numpy as np
@@ -169,6 +170,18 @@ class PositionSolution:
             data.update({"east": enu[:, 0], "north": enu[:, 1], "up": enu[:, 2]})
         return pd.DataFrame(data, index=pd.Index(self.epochs, name="epoch"))
 
+    def write(self, path, reference=None) -> None:
+        """Write the solution in the format given by the extension: ``.kml``
+        (Google Earth), ``.gpx``, ``.geojson`` (see :mod:`pygnsslab.io.geo`),
+        anything else as the text file of :meth:`write_csv`."""
+        from ..io import geo
+
+        writer = {".kml": geo.write_kml, ".gpx": geo.write_gpx, ".geojson": geo.write_geojson}.get(Path(path).suffix.lower())
+        if writer is None:
+            self.write_csv(path, reference)
+        else:
+            writer(self, path)
+
     def write_csv(self, path, reference=None) -> None:
         """Write the epoch solutions to a text file (no pandas needed)."""
         cols = ["epoch", "x", "y", "z", "lat", "lon", "height", "sx", "sy", "sz", "n_sat", "pdop", "rms"]
@@ -197,6 +210,13 @@ class PositionSolution:
                     else:
                         row.append(f"{val:.5f}")
                 fh.write(",".join(row) + "\n")
+
+    def _speed_line(self):
+        speed = self.extra.get("speed")
+        if speed is None or not np.isfinite(speed).any():
+            return []
+        n = int(np.isfinite(speed).sum())
+        return [f"  horizontal speed from Doppler: median {np.nanmedian(speed):.3f}, largest {np.nanmax(speed):.3f} m/s ({n} epochs)"]
 
     def summary(self, reference=None) -> str:
         v = self.valid
@@ -243,6 +263,7 @@ class PositionSolution:
             lines.append(
                 f"  epoch-wise RMS vs reference: E {st['rms'][0]:.3f}  N {st['rms'][1]:.3f}  U {st['rms'][2]:.3f} m"
             )
+        lines += self._speed_line()
         return "\n".join(lines)
 
     def __repr__(self) -> str:

@@ -8,6 +8,14 @@ Slips that change both carriers by nearly the same length (for GPS L1/L2
 e.g. 4 and 3 or 5 and 4 cycles) are below the noise of both combinations at
 usual sampling rates; they change the ionosphere-free phase by decimetres
 and are caught by the residual test of the positioning filter instead.
+
+References
+----------
+* Blewitt (1990), doi:10.1029/GL017i003p00199
+* Melbourne (1985)
+* Wübbena (1985)
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations
@@ -40,6 +48,12 @@ class SlipConfig:
     mw_sigma: float = 4.0
     #: Melbourne-Wübbena: minimum jump considered a slip [wide-lane cycles]
     mw_min: float = 1.8
+    #: single-frequency data: largest misfit of the change of a phase between
+    #: two epochs [m], additional allowance per second between them [m/s], and
+    #: multiple of the running scatter of the satellite (active ionosphere)
+    single_threshold: float = 0.07
+    single_rate: float = 0.0005
+    single_sigma: float = 4.0
     #: arcs shorter than this many epochs are flagged unusable
     min_arc: int = 3
 
@@ -160,6 +174,111 @@ def detect_cycle_slips(
         if idx.size - arc_start < cfg.min_arc:
             usable[idx[arc_start:], s] = False
     return slip, usable
+
+
+def detect_arcs_single(epochs: np.ndarray, code: np.ndarray, phase: np.ndarray, lli: np.ndarray, config: Optional[SlipConfig] = None):
+    """Arcs of single-frequency observations.
+
+    Without a second frequency there is no combination free of the geometry
+    that shows single cycles.  This finds the start of the data of a satellite,
+    gaps, loss-of-lock flags and jumps of code minus phase of many metres; the
+    engine finds small slips from the change of the phases between two epochs
+    (:func:`time_difference_slips`).
+
+    ``code``, ``phase``, ``lli``: (n_epochs, n_sats) [m]; returns ``slip`` and
+    ``usable`` as :func:`detect_cycle_slips`.
+    """
+    cfg = config or SlipConfig()
+    usable = np.isfinite(code) & np.isfinite(phase)
+    slip = np.zeros(usable.shape, dtype=bool)
+    t = (epochs - epochs[0]).astype(np.int64) / 1e9 if epochs.size else np.zeros(0)
+    max_gap = effective_max_gap(epochs, cfg)
+    for s in range(usable.shape[1]):
+        idx = np.where(usable[:, s])[0]
+        if idx.size == 0:
+            continue
+        slip[idx[0], s] = True
+        jump = np.abs(np.diff(code[idx, s] - phase[idx, s])) > 15.0
+        lost = (lli[idx[1:], s] & 1) != 0 if cfg.use_lli else False
+        slip[idx[1:], s] = (np.diff(t[idx]) > max_gap) | jump | lost
+    return slip, usable
+
+
+def time_difference_slips(change: np.ndarray, direction: np.ndarray, threshold: np.ndarray, moving: bool = True):
+    """Satellites whose phase jumped between two epochs.
+
+    ``change`` is the change of observed minus computed phase [m].  Without a
+    slip it follows from the change of the receiver clock and, for a receiver
+    in motion, from an error of the change of its position, which are common to
+    all satellites; ``direction`` (n, 3) are the unit vectors to the satellites.
+    If the satellites do not agree within their ``threshold`` (n,) [m], the
+    smallest group is looked for without which the others do: every
+    satellite, every pair, then larger groups step by step.  (Taking out the
+    worst satellite again and again goes wrong with few satellites: a
+    wrong choice leaves a small group that agrees by chance on a position far
+    away.)  If fewer than half of the satellites agree, or so few that their
+    agreement means nothing, all are taken to have jumped.
+
+    Returns which satellites jumped, and the misfits of all [m].
+    """
+    n = change.size
+    out = np.zeros(n, dtype=bool)
+    a = np.column_stack([direction, np.ones(n)]) if moving else np.ones((n, 1))
+    unknowns = a.shape[1]
+    if n <= unknowns:
+        return out, np.zeros(n)
+    q, rr = np.linalg.qr(a)
+    if np.min(np.abs(np.diag(rr))) < 1e-3:
+        return out, np.zeros(n)
+    m = np.eye(n) - q @ q.T                                 # residuals = m @ change
+    r = m @ change
+
+    def without(group):
+        """Misfits if the satellites of ``group`` are left out: theirs against
+        the others, and those of the others among themselves."""
+        g = list(group)
+        if not g:
+            return r / np.sqrt(np.maximum(np.diag(m), 0.05))
+        try:
+            size = np.linalg.solve(m[np.ix_(g, g)], r[g])
+        except np.linalg.LinAlgError:
+            return None
+        left = r - m[:, g] @ size
+        red = np.diag(m) - np.einsum("ij,ji->i", m[:, g], np.linalg.solve(m[np.ix_(g, g)], m[g, :]))
+        w = left / np.sqrt(np.maximum(red, 0.05))
+        w[g] = size
+        return w
+
+    def cost(w, group):
+        rest = np.ones(n, dtype=bool)
+        rest[list(group)] = False
+        v = np.abs(w[rest]) / threshold[rest]
+        return float(v.max()), float(np.sum(v ** 2))
+
+    misfit = without(())
+    if cost(misfit, ())[0] <= 1.0:
+        return out, misfit
+    most = n - max(unknowns + 2, (n + 1) // 2)              # so many may be left out
+    best: tuple = ()
+    for size in range(1, most + 1):
+        if size <= 2:
+            groups = [(i,) for i in range(n)] if size == 1 else [(i, k) for i in range(n) for k in range(i + 1, n)]
+        else:
+            groups = [best + (i,) for i in range(n) if i not in best]
+        found = []
+        for group in groups:
+            w = without(group)
+            if w is not None:
+                found.append((*cost(w, group), group, w))
+        if not found:
+            break
+        fits = [f for f in found if f[0] <= 1.0]
+        _, _, best, misfit = min(fits or found, key=lambda f: f[1])
+        if fits:
+            out[list(best)] = True
+            return out, misfit
+    out[:] = True
+    return out, without(())
 
 
 #: range equivalent of one millisecond [m]

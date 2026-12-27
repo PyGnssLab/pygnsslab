@@ -1,6 +1,13 @@
 """Quality analysis of observation files: data completeness, cycle slips,
 code multipath and signal strength (in the spirit of the classic TEQC
-summary)."""
+summary).
+
+References
+----------
+* Estey and Meertens (1999), doi:10.1007/PL00012778
+
+Full entries: ``docs/references.md``.
+"""
 
 from __future__ import annotations
 

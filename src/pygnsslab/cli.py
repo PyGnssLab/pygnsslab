@@ -184,8 +184,8 @@ def _finish(sol, args, station, date) -> int:
     ref = _reference(args, station, date)
     print(sol.summary(ref))
     if args.out:
-        sol.write_csv(args.out, ref)
-        print(f"epoch solutions written to {args.out}")
+        sol.write(args.out, ref)
+        print(f"solution written to {args.out}")
     if args.plot:
         from . import plot
 
@@ -208,7 +208,7 @@ def cmd_spp(args) -> int:
         ionex = args.ionex
         if cfg.ionosphere == "ionex" and not ionex:
             ionex = _downloader(args).ionex(obs.epochs[0])
-        sol = spp_files(obs, nav, cfg, ionex)
+        sol = spp_files(obs, nav, cfg, ionex, args.velocity)
         station = sol.info.get("station")
         date = sol.epochs[0] if sol.epochs.size else None
     else:
@@ -217,9 +217,9 @@ def cmd_spp(args) -> int:
             return 2
         if args.ionex:
             dl = _downloader(args)
-            sol = spp_files(dl.obs(target, args.date), dl.nav(args.date), cfg, args.ionex)
+            sol = spp_files(dl.obs(target, args.date), dl.nav(args.date), cfg, args.ionex, args.velocity)
         else:
-            sol = spp_auto(target, args.date, cfg, _downloader(args))
+            sol = spp_auto(target, args.date, cfg, _downloader(args), args.velocity)
         station, date = target, args.date
     return _finish(sol, args, station, date)
 
@@ -396,6 +396,27 @@ def cmd_series(args) -> int:
     return 0 if series else 1
 
 
+def cmd_transform(args) -> int:
+    from .coords import ecef_to_enu, ecef_to_geodetic, geodetic_to_ecef
+    from .frames import decimal_year, transform
+
+    v = np.array(args.coordinates, dtype=float)
+    if args.geodetic:
+        v = np.array(geodetic_to_ecef(np.radians(v[0]), np.radians(v[1]), v[2]))
+    elif np.linalg.norm(v) < 6.0e6:
+        raise ValueError("X Y Z are Earth-fixed coordinates in metres (latitude, longitude and height: --geodetic)")
+    out, vel = transform(v, args.source, args.target, args.epoch, args.velocity, args.plate, args.to_epoch)
+    lat, lon, h = (float(q) for q in ecef_to_geodetic(out))
+    end = decimal_year(args.to_epoch if args.to_epoch is not None else args.epoch)
+    print(f"{args.source} at {decimal_year(args.epoch):.4f} -> {args.target} at {end:.4f}")
+    print(f"  X {out[0]:.4f}  Y {out[1]:.4f}  Z {out[2]:.4f} m")
+    print(f"  lat {np.degrees(lat):.10f} deg  lon {np.degrees(lon):.10f} deg  h {h:.4f} m")
+    if vel is not None:
+        e = 1e3 * ecef_to_enu(vel, lat, lon)
+        print(f"  velocity  X {vel[0]:.4f}  Y {vel[1]:.4f}  Z {vel[2]:.4f} m/yr   (east {e[0]:.1f}, north {e[1]:.1f}, up {e[2]:.1f} mm/yr)")
+    return 0
+
+
 def cmd_glonass_biases(args) -> int:
     from .pipeline import glonass_biases
 
@@ -429,7 +450,7 @@ def cmd_relative(args) -> int:
         systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
         ambiguity_resolution=not args.float, glonass_ar=not args.no_glonass_ar, glonass_ifb=args.glonass_ifb,
         glonass_ifb_rate=tuple(args.glonass_ifb_rate) if args.glonass_ifb_rate else None,
-        align_epochs=args.align_epochs,
+        align_epochs=args.align_epochs, smoothing=args.smooth,
     )
     base_pos = np.array(args.base_position, dtype=float) if args.base_position else None
     if Path(args.rover).exists() and Path(args.base).exists():
@@ -452,7 +473,8 @@ def cmd_relative(args) -> int:
                 antex = None
         if base_pos is None and args.compare:
             base_pos = reference_position(bas.header.station, date, _downloader(args))
-        sol = relative_files(rov, bas, nav, args.sp3, args.clk, base_pos, antex, cfg, gpt=_troposphere(args, date))
+        sol = relative_files(rov, bas, nav, args.sp3, args.clk, base_pos, antex, cfg, gpt=_troposphere(args, date),
+                             velocity=args.velocity)
         station = sol.info.get("station")
     else:
         if not args.date:
@@ -461,6 +483,7 @@ def cmd_relative(args) -> int:
         sol = relative_auto(
             args.rover, args.base, args.date, config=cfg, downloader=_downloader(args), base_position=base_pos,
             orbits="precise" if args.precise else "broadcast", troposphere=_tropo_auto(args, args.date),
+            velocity=args.velocity,
         )
         station, date = args.rover, args.date
     print(f"rover {sol.info.get('station')}   base {sol.info.get('base_station')}   constellations: {sol.info.get('systems')}"
@@ -470,7 +493,34 @@ def cmd_relative(args) -> int:
         rate = g.get("rate")
         text = "not determined" if rate is None else f"{1000.0 * rate:+.1f} mm per channel"
         print(f"GLONASS {name}: inter-frequency bias rate {text} ({g.get('source')})")
+    if args.save_baseline:
+        from .positioning.adjustment import Baseline, write_baselines
+
+        if sol.final_xyz is None:
+            print("error: --save-baseline needs a static solution", file=sys.stderr)
+            return 2
+        write_baselines(args.save_baseline, [Baseline.from_solution(sol, label=str(sol.epochs[0])[:16])])
+        print(f"baseline added to {args.save_baseline}")
     return _finish(sol, args, station, date)
+
+
+def cmd_adjust(args) -> int:
+    from .positioning.adjustment import adjust_network, loop_misclosures, read_baselines
+
+    def positions(items):
+        return {name: np.array([float(v) for v in xyz], dtype=float) for name, *xyz in items or ()}
+
+    baselines = read_baselines(args.baselines)
+    net = adjust_network(baselines, positions(args.fix), positions(args.approximate), args.remove_outliers, args.limit,
+                         args.relative_error * 1e-6, args.constant_error * 1e-3)
+    print(net.summary())
+    if args.loops:
+        print("  misclosure of the triangles [mm]")
+        for names, d in loop_misclosures([r.baseline for r in net.baselines if r.used]):
+            print(f"  {' - '.join(names):30s} dX {1e3 * d[0]:7.1f}  dY {1e3 * d[1]:7.1f}  dZ {1e3 * d[2]:7.1f}")
+    if args.out:
+        print(f"coordinates written to {net.write_csv(args.out)}")
+    return 0
 
 
 def _bands(items) -> dict:
@@ -496,7 +546,15 @@ def cmd_ppp_uc(args) -> int:
               map_sigma_tecu=args.map_sigma, map_every_epoch=args.map_every_epoch, estimate_gradients=args.gradients)
     if args.min_arc is not None:
         kw["ar"] = (ARConfig.fast if args.fast_ar else ARConfig)(min_arc_time=args.min_arc)
-    cfg = UCPPPConfig.fast(**kw) if args.fast_ar else UCPPPConfig(**kw)
+    if args.frequencies == 1:
+        if args.fast_ar:
+            print("error: --fast-ar needs two frequencies", file=sys.stderr)
+            return 2
+        kw["ambiguity_resolution"] = False
+        args.gim = True
+        cfg = UCPPPConfig.single(**kw)
+    else:
+        cfg = UCPPPConfig.fast(**kw) if args.fast_ar else UCPPPConfig(**kw)
     use_map = args.ionex or bool(args.gim)
     target = args.target
     window = args.start is not None or args.end is not None
@@ -691,7 +749,7 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--solution", default=None, help="FIN, RAP or ULT (default: FIN, RAP for WUM)")
 
     def output_opts(sp):
-        sp.add_argument("--out", help="write the epoch solutions to this CSV file")
+        sp.add_argument("--out", help="write the solution to this file: .kml (Google Earth), .gpx, .geojson, otherwise CSV")
         sp.add_argument("--plot", help="write an overview figure to this file (PNG, PDF or SVG; needs matplotlib)")
         sp.add_argument("--ref", nargs=3, type=float, metavar=("X", "Y", "Z"), help="reference ECEF coordinates [m]")
         sp.add_argument("--ref-sinex", help="SINEX file with reference coordinates")
@@ -746,6 +804,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--ionosphere", default="auto", choices=("auto", "iono-free", "klobuchar", "ionex", "none"),
                    help="ionosphere handling; 'ionex' uses a global ionosphere map on one frequency")
     s.add_argument("--ionex", help="IONEX file for --ionosphere ionex (downloaded if omitted)")
+    s.add_argument("--velocity", action="store_true", help="also compute the velocity from the Doppler observations")
     output_opts(s)
     common(s)
     s.set_defaults(func=cmd_spp)
@@ -846,6 +905,17 @@ def build_parser() -> argparse.ArgumentParser:
     common(ts)
     ts.set_defaults(func=cmd_series)
 
+    tf = sub.add_parser("transform", help="coordinates in another reference frame (ITRF, IGS, ETRF) and at another epoch")
+    tf.add_argument("coordinates", nargs=3, type=float, metavar=("X", "Y", "Z"), help="Earth-fixed coordinates [m]")
+    tf.add_argument("--geodetic", action="store_true", help="the coordinates are latitude, longitude [deg] and ellipsoidal height [m] (GRS80)")
+    tf.add_argument("--from", dest="source", required=True, metavar="FRAME", help="e.g. IGS20, ITRF2014")
+    tf.add_argument("--to", dest="target", required=True, metavar="FRAME", help="e.g. ETRF2000")
+    tf.add_argument("--epoch", required=True, help="epoch of the coordinates: date or decimal year")
+    tf.add_argument("--to-epoch", help="epoch of the result (needs --velocity or --plate)")
+    tf.add_argument("--velocity", nargs=3, type=float, metavar=("VX", "VY", "VZ"), help="velocity in the source frame [m/yr]")
+    tf.add_argument("--plate", help="velocity of a tectonic plate, e.g. EURA, NUBI, NOAM (ITRF2020 plate motion model)")
+    tf.set_defaults(func=cmd_transform)
+
     gb = sub.add_parser("glonass-biases",
                         help="estimate GLONASS satellite phase biases for PPP ambiguity resolution from a network")
     gb.add_argument("date", help="day, e.g. 2026-10-12")
@@ -869,7 +939,7 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--systems", default=None,
                    help="constellations: G, E, C (BeiDou-3), J; default GE, with --fast-ar GEC")
     u.add_argument("--mode", default="static", choices=("static", "kinematic"))
-    u.add_argument("--frequencies", type=int, default=3, choices=(2, 3),
+    u.add_argument("--frequencies", type=int, default=3, choices=(1, 2, 3),
                    help="frequencies per constellation (default 3 where the receiver tracks them)")
     u.add_argument("--bands", nargs="+", metavar="SYS+BANDS",
                    help="bands per constellation, e.g. G125 E157 C265 (default: these)")
@@ -916,6 +986,10 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--elevation", type=float, default=10.0, help="elevation mask [deg]")
     r.add_argument("--interval", type=float, default=None, help="decimate the observations to this interval [s]")
     align_opt(r)
+    r.add_argument("--save-baseline", metavar="FILE", help="add the static baseline to a file for the adjustment of a network (command adjust)")
+    r.add_argument("--smooth", action="store_true",
+                   help="kinematic mode: smooth forward and backward and fix the ambiguities from the smoothed states")
+    r.add_argument("--velocity", action="store_true", help="also compute the velocity of the rover from its Doppler observations")
     r.add_argument("--base-position", nargs=3, type=float, metavar=("X", "Y", "Z"),
                    help="ECEF coordinates of the base marker [m] (default: reference coordinates or RINEX header)")
     r.add_argument("--float", action="store_true", help="do not resolve the integer ambiguities")
@@ -936,6 +1010,20 @@ def build_parser() -> argparse.ArgumentParser:
     output_opts(r)
     common(r)
     r.set_defaults(func=cmd_relative)
+
+    ad = sub.add_parser("adjust", help="least-squares adjustment of a network of baselines")
+    ad.add_argument("baselines", help="file of baselines, see relative --save-baseline")
+    ad.add_argument("--fix", nargs=4, action="append", metavar=("STATION", "X", "Y", "Z"),
+                    help="station that is held fixed, with its coordinates [m]; may be repeated")
+    ad.add_argument("--approximate", nargs=4, action="append", metavar=("STATION", "X", "Y", "Z"),
+                    help="approximate coordinates of a station of a network without fixed stations")
+    ad.add_argument("--remove-outliers", action="store_true", help="leave out baselines that contradict the others")
+    ad.add_argument("--limit", type=float, default=3.29, help="of the standardised residuals (default 3.29)")
+    ad.add_argument("--relative-error", type=float, default=0.0, metavar="PPM", help="additional error proportional to the length [mm/km]")
+    ad.add_argument("--constant-error", type=float, default=0.0, metavar="MM", help="additional constant error [mm]")
+    ad.add_argument("--loops", action="store_true", help="also print the misclosures of the triangles")
+    ad.add_argument("--out", help="write the coordinates to a CSV file")
+    ad.set_defaults(func=cmd_adjust)
 
     n = sub.add_parser("nrtk", help="network RTK (VRS, FKP or MAC) from a reference station network")
     n.add_argument("rover", help="RINEX observation file of the rover, or a station id (with --date)")

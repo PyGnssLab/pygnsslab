@@ -2,6 +2,12 @@
 
 The file is indexed when opened; individual antenna blocks are parsed on
 demand, so that opening the 25 MB IGS file stays fast.
+
+References
+----------
+* Rothacher and Schmid (2010), https://files.igs.org/pub/data/format/antex14.txt
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

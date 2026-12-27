@@ -41,6 +41,11 @@ station. With `ambiguity_resolution=True` the integer ambiguities are
 resolved, which brings a 30-minute session to the 5 mm level horizontally;
 see [Validation](#validation).
 
+New to GNSS? [**GNSS from the ground up**](theory/README.md) is a textbook that starts from zero, derives every
+formula and ends with everything this software computes, with examples and exercises
+([on the website](https://pygnsslab.github.io/theory/) as well).
+
+The [references](docs/references.md) name the publication behind every method.
 The [user guide](docs/guide.md) goes through every part with runnable
 examples; [uncombined PPP](docs/guide.md#8-uncombined-ppp) and
 [network RTK](docs/guide.md#9-network-rtk) have their own sections, water
@@ -119,7 +124,8 @@ dl.product("sp3", "2010-04-10", ac="IGS")    # legacy name: igs15786.sp3.Z
 **SPP** — epoch-wise weighted least squares on pseudoranges, broadcast or
 precise orbits; ionosphere-free, Klobuchar or a global ionosphere map (IONEX)
 on one frequency; Saastamoinen troposphere, one clock per constellation,
-outlier rejection, PDOP limit.
+outlier rejection, PDOP limit. **Velocity** of the receiver at every epoch from
+the Doppler observations (`--velocity`).
 
 **PPP** — extended Kalman filter on undifferenced ionosphere-free code and
 phase observations:
@@ -193,6 +199,10 @@ code and phase observations:
   ionospheric delay of each satellite is estimated with a constraint
   proportional to the baseline length, a relative zenith delay on longer or
   steeper baselines
+* **smoothing** of kinematic baselines on request (`--smooth`), so that the ambiguities
+  found later also fix the epochs before
+* **adjustment of a network of baselines** (`positioning.adjustment`, `pygnsslab adjust`) with outlier test,
+  realistic uncertainties and error ellipses
 * receiver antenna calibrations at both ends, troposphere model (VMF3,
   GPT3, GPT2w/VMF1 or standard atmosphere), solid Earth tides, cycle slip and outlier handling
   as in PPP
@@ -207,6 +217,8 @@ ionosphere-free combination:
 * GPS, Galileo, BeiDou-3, QZSS on up to three frequencies (GPS L1/L2/L5,
   Galileo E1/E5a/E5b, BeiDou B1I/B3I/B2a by default); receiver code bias of
   the third frequency estimated
+* **receivers with one frequency** (`--frequencies 1`): the ionosphere from the global map, corrected by
+  the data; centimetres to a decimetre in static, one to two decimetres in kinematic mode
 * integer ambiguities of every frequency resolved at every epoch with the
   all-frequency phase biases of the Wuhan products (LAMBDA, partial
   fixing); one signal per band and constellation is chosen automatically
@@ -261,6 +273,13 @@ Methods, accuracy and limits: [docs/atmosphere.md](docs/atmosphere.md).
 
 Methods, accuracy and limits: [docs/timeseries.md](docs/timeseries.md).
 
+### Reference frames and maps
+
+* `pygnsslab.frames` (`pygnsslab transform`) — coordinates and velocities between ITRF2020 ... ITRF97, their
+  IGS realisations and ETRF2020, 2014, 2000 (ETRS89), and at another epoch with a velocity or the
+  ITRF2020 plate motion model
+* `sol.write("track.kml")`, `.gpx`, `.geojson` — solutions for Google Earth, GPS programs, QGIS and web maps
+
 ### Quality check, editing and plots
 
 * `pygnsslab.preprocess.quality.quality_check` — data completeness, cycle
@@ -289,10 +308,15 @@ pygnsslab ppp WTZR --date 2024-04-09 --systems GE --compare --out wtzr.csv --plo
 pygnsslab ppp WTZR --date 2024-04-09 --systems GE --ar --compare    # integer ambiguities
 pygnsslab relative WTZZ WTZR --date 2024-04-09 --systems GE --compare   # baseline rover - base
 pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --out track.csv
+pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --smooth --velocity --out track.kml
+pygnsslab relative B.rnx A.rnx --save-baseline net.csv     # collect static baselines ...
+pygnsslab adjust net.csv --fix A X Y Z --remove-outliers    # ... and adjust the network
 pygnsslab relative WTZS WTZ2 --date 2026-10-12 --systems GER --mode kinematic   # GLONASS ambiguities fixed too
 pygnsslab glonass-biases 2026-10-13 --station-file epn.txt -o GLO.BIA.gz --jobs 4   # GLONASS biases for PPP-AR
 pygnsslab ppp VIS0 --date 2026-10-13 --systems GER --ar --ac WUM --campaign MGX --solution RAP --glonass-biases GLO.BIA.gz
 pygnsslab ppp-uc WTZR --date 2024-04-09 --systems GE --compare           # uncombined, three frequencies
+pygnsslab ppp-uc rover.rnx --systems GE --frequencies 1                  # single-frequency receiver
+pygnsslab transform X Y Z --from IGS20 --to ETRF2000 --epoch 2024-04-09
 pygnsslab ppp-uc WTZR --date 2024-04-09 --mode kinematic --gim --start 2024-04-09T06:00:00 --end 2024-04-09T07:59:30
 pygnsslab pwv POTS --date 2026-10-13 --average 30 --plot pwv.png          # water vapour
 pygnsslab tec NKLG --date 2026-10-13 --out tec.csv --plot tec.png         # electron content
@@ -538,7 +562,8 @@ resolution](docs/glonass.md).
 **Moving receivers (open data from Zenodo).** The tests above use antennas
 that do not move. A public car drive was processed as well
 ([Zenodo 19347614](https://doi.org/10.5281/zenodo.19347614), CC BY 4.0):
-Septentrio PolaRx5S with a choke-ring antenna on a car, 1 Hz, 50 minutes on
+Septentrio PolaRx5S with a choke-ring antenna (the record only says "kinematic receiver"; the route
+along streets at up to 60 km/h is that of a car), 1 Hz, 50 minutes on
 2025-11-27, driving from the city centre to the EPN station
 JOZE (base, PolaRx5) with stops at traffic lights; the baseline shrinks from
 14 km to 0.4 km. No reference trajectory is included, so the same data were
@@ -726,6 +751,10 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   ionosphere map is too coarse to help. GLONASS is not processed. Code
   biases of all frequencies used are needed, so a third frequency without
   biases in the products stays float.
+* PPP with one frequency is limited by errors of the code that do not average out: some centimetres
+  even after a day ([study](studies/single_frequency/README.md)). Its ambiguities are not resolved.
+* Transformations between reference frames need a velocity for another epoch; the plate motion model is
+  not valid near plate boundaries. There is no geoid model: all heights are ellipsoidal.
 * Network RTK interpolates the corrections for one rover position per run
   and does not extrapolate (the rover must be inside the network);
   dual-frequency GPS, Galileo (BeiDou with `--bands`), no GLONASS;
@@ -754,14 +783,15 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   noon-turn models); GLONASS code observations are down-weighted instead of
   estimating inter-frequency biases.
 * Relative positioning uses the original frequencies of a dual-frequency
-  pair; it is validated up to 42 km. There is no ionosphere-free
-  long-baseline mode, no network adjustment (network RTK corrections, see
-  above, are something else) and no moving base. GLONASS double
+  pair; it is validated up to 103 km (static, four hours). There is no ionosphere-free
+  long-baseline mode, no single-frequency mode and no moving base. The adjustment of a network combines
+  finished baselines; correlations between baselines of the same session are not taken into
+  account. GLONASS double
   differences are fixed (validated on baselines up to 59 m, static
   receivers processed kinematically); network RTK leaves GLONASS out.
   Baselines of more than a few kilometres in
   a city, with frequent signal blockages, are fixed only now and then.
-* Moving receivers were tested with one public data set (a car, see
+* Moving receivers were tested with one public data set (the drive above, see
   Validation) that has no independent reference trajectory, only an RTKLIB
   solution of the same data. In the car data the cycle slip detector
   starts many more Galileo arcs than the receiver's loss-of-lock flags and
@@ -784,7 +814,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 291 tests, a few minutes, no network needed
+pytest                 # 350 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
@@ -795,15 +825,17 @@ there for their origin).
 
 ```
 src/pygnsslab/
-  constants.py  gnss.py  gtime.py  coords.py   physical constants, signals, time scales, frames
-  io/            file readers (one module per format), Hatanaka, compression
+  constants.py  gnss.py  gtime.py  coords.py   physical constants, signals, time scales, coordinates
+  frames.py      ITRF and ETRF realisations, plate motion
+  io/            file readers (one module per format), Hatanaka, compression; KML, GPX, GeoJSON
   download/      archive access and file-name resolution
   orbits/        broadcast and precise ephemerides, Sun and Moon
   models/        troposphere, ionosphere, tides, satellite and antenna models
   preprocess/    cycle slip and clock jump detection, quality check
   positioning/   observable selection, SPP, PPP (ionosphere-free and uncombined), relative positioning,
                  network RTK corrections, ambiguity resolution (LAMBDA), GLONASS FDMA handling
-                 and network GLONASS satellite biases for PPP, solution container
+                 and network GLONASS satellite biases for PPP, velocity from Doppler,
+                 adjustment of baseline networks, solution container
   atmosphere/    water vapour, total electron content, rate of TEC index
   timeseries.py  velocity, seasonal motion and steps of a station over the years
   pipeline.py    high-level "download and process" functions
@@ -812,7 +844,9 @@ src/pygnsslab/
 examples/        validation scripts (stations, sessions, a car drive from Zenodo)
 studies/         comparison studies with their scripts, results and reports
 docs/            user guide (its code blocks are run by docs/check_guide.py), atmosphere,
-                 coordinate time series, troposphere models, BeiDou-2 and GLONASS ambiguity resolution notes
+                 coordinate time series, troposphere models, BeiDou-2 and GLONASS ambiguity resolution notes,
+                 references (publications behind every module)
+theory/          GNSS from the ground up, a textbook of the theory (its examples are run by theory/check_examples.py)
 tests/           pytest suite and sample data
 ```
 

@@ -4,6 +4,12 @@ Pure-Python implementation of the CRINEX 1.0 (RINEX 2) and CRINEX 3.0
 (RINEX 3/4) formats defined by Y. Hatanaka (GSI).  Only decompression is
 provided, which is what is needed to read archive data (``*.crx``,
 ``*.??d``).
+
+References
+----------
+* Hatanaka (2008), https://www.gsi.go.jp/common/000045517.pdf
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

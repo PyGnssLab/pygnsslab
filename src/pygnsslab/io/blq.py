@@ -1,5 +1,12 @@
 """Ocean tide loading coefficients in BLQ format (as provided by the
-Onsala Space Observatory loading service)."""
+Onsala Space Observatory loading service).
+
+References
+----------
+* Bos and Scherneck, loading provider, https://barre.oso.chalmers.se/loading/
+
+Full entries: ``docs/references.md``.
+"""
 
 from __future__ import annotations
 

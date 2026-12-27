@@ -1,0 +1,71 @@
+"""The theory book: links, figures, sources, formulas and short examples.
+All examples are run by ``python theory/check_examples.py``."""
+
+import importlib.util
+import re
+from pathlib import Path
+
+import pytest
+
+BOOK = Path(__file__).parent.parent / "theory"
+FILES = sorted(BOOK.glob("*.md"))
+
+
+def _text(path):
+    return path.read_text(encoding="utf-8")
+
+
+def _prose(text):
+    return re.sub(r"```.*?```", "", text, flags=re.S)
+
+
+def test_the_book_is_complete():
+    names = {p.name for p in FILES}
+    listed = set(re.findall(r"\]\(([\w-]+\.md)\)", _text(BOOK / "README.md")))
+    assert listed == names - {"README.md"}
+    assert {f"{n:02d}" for n in range(1, 25)} <= {n[:2] for n in names}
+    for p in FILES:
+        if p.name[0].isdigit():
+            for heading in ("## Summary", "## Exercises", "## Where this is used", "## Further reading"):
+                assert heading in _text(p), f"{p.name}: {heading}"
+
+
+def test_links_figures_and_numbers():
+    used = set()
+    for p in FILES:
+        text = _text(p)
+        for target in re.findall(r"\]\((?!https?:)([^)#\s]+)", text):
+            assert (BOOK / target).exists(), f"{p.name}: {target}"
+            used.add(target)
+        tags = re.findall(r"\\tag\{([^}]+)\}", text)
+        assert len(tags) == len(set(tags)), f"{p.name}: an equation number is used twice"
+        number = p.name[:2]
+        if number.isdigit():
+            assert all(t.startswith(f"{int(number)}.") for t in tags), p.name
+    figures = {f"figures/{p.name}" for p in (BOOK / "figures").glob("*.svg")}
+    assert figures <= used, f"not used: {sorted(figures - used)}"
+
+
+def test_references_to_equations():
+    tags = {t for p in FILES for t in re.findall(r"\\tag\{([^}]+)\}", _text(p))}
+    for p in FILES:
+        for ref in re.findall(r"(?<![\w}])\(([1-9]\d?\.\d{1,2}[a-z]?)\)", _prose(_text(p))):
+            assert ref in tags, f"{p.name}: equation ({ref}) does not exist"
+
+
+def test_formulas_can_be_shown_on_github():
+    for p in FILES:
+        text = _text(p)
+        assert "\\operatorname" not in text, p.name                          # not allowed there
+        for formula in re.findall(r"(?<![\$\\])\$([^$\n]+)\$(?!\$)", _prose(text)):
+            assert not re.search(r"\\[,;:!{}_]", formula), f"{p.name}: {formula}"
+
+
+@pytest.mark.parametrize("chapter", ["04", "08", "17"])
+def test_examples(chapter, monkeypatch, capsys):
+    monkeypatch.chdir(BOOK.parent)
+    spec = importlib.util.spec_from_file_location("check_examples", BOOK / "check_examples.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    path = next(p for p in FILES if p.name.startswith(chapter))
+    assert module.check(path) == 0, capsys.readouterr().out

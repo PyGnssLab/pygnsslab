@@ -1,0 +1,5 @@
+2026-10-13, GPS L1/L5, one epoch per minute, east north up [mm]
+BRUX  first value of the day   float  41.6  42.2  61.5   fixed  76.4 % of the epochs  37.7  49.8  91.8
+BRUX  value of every epoch     float  12.6  10.1  25.9   fixed  98.1 % of the epochs  10.3   9.3  24.9
+WTZR  first value of the day   float  40.1  44.4  60.7   fixed  66.4 % of the epochs  37.3  49.6  75.9
+WTZR  value of every epoch     float  13.0  10.9  23.2   fixed  97.9 % of the epochs   8.3   9.7  21.0

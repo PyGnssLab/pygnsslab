@@ -26,6 +26,15 @@ Optionally a Rauch-Tung-Striebel smoother is run over the filter states,
 and the integer ambiguities are resolved (:mod:`.ambiguity`): the fixed
 solution of an epoch is derived from the float (filtered or smoothed) state
 of that epoch without feeding anything back into the filter.
+
+References
+----------
+* Zumberge et al. (1997), doi:10.1029/96JB03860
+* Kouba and Héroux (2001), doi:10.1007/PL00012883
+* Kalman (1960), doi:10.1115/1.3662552
+* Rauch et al. (1965), doi:10.2514/3.3166
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations
@@ -639,6 +648,7 @@ def ppp(
     # ---- satellite code and phase biases -----------------------------------
     if bias is not None:
         subst = SubstitutionLog()
+        varying = []
         for sy in systems:
             ref = _REFERENCE_CODES.get(sy.system, {})
             for j, sat in enumerate(sy.sig.sats):
@@ -650,14 +660,11 @@ def ppp(
                         sy.phase_bias[j, ib] = posb
                         n_osb += 1
                         subst.add(str(sat), pname, pused)
-                        if sy.system == "R":
-                            # GLONASS biases of a network estimate change
-                            # during the day (:mod:`.glonass_bias`)
-                            series = bias.phase_osb_series(str(sat), pused, obs.epochs)
-                            if series is not None:
-                                if sy.phase_bias_t is None:
-                                    sy.phase_bias_t = np.repeat(sy.phase_bias[None], n_ep, axis=0)
-                                sy.phase_bias_t[:, j, ib] = series
+                        # biases that change during the day: GLONASS ones of a network
+                        # estimate (:mod:`.glonass_bias`), L5 of GPS Block IIF
+                        series = bias.phase_osb_series(str(sat), pused, obs.epochs)
+                        if series is not None:
+                            varying.append((sy, j, ib, series))
                     name = str(sy.sig.code_names[j, ib])
                     if not name:
                         continue
@@ -674,6 +681,10 @@ def ppp(
                             sy.code_bias[j, ib] = d
                 # "no phase bias, no ambiguity resolution"
                 sy.ar_ok[j] = n_osb == 4 and (cfg.beidou2_ambiguity_resolution or not sy.bds2[j])
+        for sy, j, ib, series in varying:
+            if sy.phase_bias_t is None:
+                sy.phase_bias_t = np.repeat(sy.phase_bias[None], n_ep, axis=0)
+            sy.phase_bias_t[:, j, ib] = series
         sol.info["bias_substitutions"] = subst.summary()
 
     # ---- antennas -----------------------------------------------------------
@@ -1320,15 +1331,18 @@ def _rts_smooth(store):
     were carried over from the previous epoch and the arc numbers of the
     ambiguities.  States that were re-initialised (receiver clock, kinematic
     position, new ambiguities) receive no information from their own past,
-    only through their correlation with the carried ones.
+    only through their correlation with the carried ones.  A ninth element
+    holds the factors by which the states decayed since the epoch before
+    (Gauss-Markov processes); without it they are 1.
 
     Yields ``(epoch index, state indices, state, covariance, arc numbers)``
     from the last epoch to the first.
     """
-    k_next, act_next, xs, ps, xp_next, pp_next, carried_next, arcs = store[-1]
+    k_next, act_next, xs, ps, xp_next, pp_next, carried_next, arcs = store[-1][:8]
+    decay_next = store[-1][8] if len(store[-1]) > 8 else None
     yield k_next, act_next, xs, ps, arcs
     for n in range(len(store) - 2, -1, -1):
-        k, act, xf, pf, xp, pp, carried, arcs = store[n]
+        k, act, xf, pf, xp, pp, carried, arcs = store[n][:8]
         # states present at both epochs and carried over into the later one
         pos_next = {int(i): j for j, i in enumerate(act_next)}
         a, b = [], []
@@ -1344,10 +1358,11 @@ def _rts_smooth(store):
             # ruin the covariance of the ambiguities after many steps)
             bb = np.ix_(b, b)
             pb = pp_next[bb]
+            cross = pf[:, a] if decay_next is None else pf[:, a] * decay_next[b]
             try:
-                gain = np.linalg.solve(pb, pf[:, a].T).T
+                gain = np.linalg.solve(pb, cross.T).T
             except np.linalg.LinAlgError:
-                gain = pf[:, a] @ np.linalg.pinv(pb)
+                gain = cross @ np.linalg.pinv(pb)
             x_new = xf + gain @ (xs[b] - xp_next[b])
             p_new = pf + gain @ (ps[bb] - pb) @ gain.T
             p_new = 0.5 * (p_new + p_new.T)
@@ -1355,6 +1370,7 @@ def _rts_smooth(store):
             x_new, p_new = xf, pf
         yield k, act, x_new, p_new, arcs
         k_next, act_next, xs, ps, xp_next, pp_next, carried_next = k, act, x_new, p_new, xp, pp, carried
+        decay_next = store[n][8] if len(store[n]) > 8 else None
 
 
 def _thin(obs: ObsData, keep: np.ndarray) -> ObsData:

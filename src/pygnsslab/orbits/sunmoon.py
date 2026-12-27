@@ -4,6 +4,12 @@ Analytical series (Montenbruck & Gill, *Satellite Orbits*, section 3.3.2)
 referred to the mean equator and equinox of date; accurate to roughly
 0.1-1 % in direction and distance, which is ample for tidal displacements,
 satellite attitude and eclipse detection.
+
+References
+----------
+* Montenbruck and Gill (2000), doi:10.1007/978-3-642-58351-3
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

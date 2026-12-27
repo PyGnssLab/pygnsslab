@@ -7,6 +7,7 @@ from pygnsslab import cli, io, pipeline
 from pygnsslab.coords import ecef_to_enu, ecef_to_geodetic
 from pygnsslab.orbits.broadcast import BroadcastEphemeris
 from pygnsslab.positioning.ambiguity import ARConfig, Resolver
+from pygnsslab.positioning.ppp import _rts_smooth
 from pygnsslab.positioning.relative import RelativeConfig, relative
 
 ROVER = "ZIM200CHE_R_20241000000_03H_30S_GO.rnx.gz"
@@ -233,3 +234,76 @@ def test_ionosphere_follows_the_baseline_length(inputs, zimm_ref, zim2_ref):
     fixed = sol.extra["fixed"].astype(bool)
     assert fixed[10:].all()             # the first minutes still use the distant a priori position
     assert np.all(_rms(_enu(sol.xyz, zim2_ref)[fixed]) < [0.003, 0.003, 0.007])
+
+
+def test_smoother_with_decaying_states_equals_batch():
+    """Constant, first-order Gauss-Markov and white-noise state against the
+    least-squares solution of all epochs together."""
+    rng = np.random.default_rng(3)
+    n, phi, q, r = 12, 0.7, 0.3, 0.05
+    a = rng.normal(size=(n, 4, 3))
+    z = rng.normal(size=(n, 4))
+    first = 5                                              # the constant starts anew here (a cycle slip)
+    x, p = np.zeros(3), np.diag([4.0, 1.0, 9.0])           # constant, decaying, new at every epoch
+    store = []
+    for k in range(n):
+        xp, pp, carried = x.copy(), p.copy(), np.array([k != first and k > 0, k > 0, False])
+        if k:
+            f = np.diag([1.0, phi, 1.0])
+            xp, pp = f @ x, f @ p @ f
+            pp[1, 1] += q
+        for i, v0 in ((0, 4.0), (2, 9.0)):
+            if not carried[i]:
+                xp[i], pp[i], pp[:, i] = 0.0, 0.0, 0.0
+                pp[i, i] = v0
+        gain = pp @ a[k].T @ np.linalg.inv(a[k] @ pp @ a[k].T + r * np.eye(4))
+        x, p = xp + gain @ (z[k] - a[k] @ xp), pp - gain @ a[k] @ pp
+        store.append((k, np.arange(3), x.copy(), p.copy(), xp, pp, carried, None, np.array([1.0, phi, 1.0])))
+    smooth = {k: (xs, ps) for k, _, xs, ps, _ in _rts_smooth(store)}
+    # unknowns: two constants, n decaying values, n white ones
+    m = 2 + 2 * n
+    normal, right = np.zeros((m, m)), np.zeros(m)
+
+    def add(row, value, variance):
+        normal[:] += np.outer(row, row) / variance
+        right[:] += row * value / variance
+
+    unit = np.eye(m)
+    add(unit[0], 0.0, 4.0), add(unit[1], 0.0, 4.0), add(unit[2], 0.0, 1.0)
+    for k in range(n):
+        idx = [int(k >= first), 2 + k, 2 + n + k]
+        add(unit[idx[2]], 0.0, 9.0)
+        if k:
+            add(unit[2 + k] - phi * unit[1 + k], 0.0, q)
+        for i in range(4):
+            add(a[k, i] @ unit[idx], z[k, i], r)
+    cov = np.linalg.inv(normal)
+    best = cov @ right
+    for k in range(n):
+        idx = [int(k >= first), 2 + k, 2 + n + k]
+        assert np.allclose(smooth[k][0], best[idx], atol=1e-9)
+        assert np.allclose(smooth[k][1], cov[np.ix_(idx, idx)], atol=1e-9)
+
+
+def test_smoothed_kinematic_baseline(inputs, zimm_ref, zim2_ref):
+    # an ionosphere as on a long baseline, so that the ambiguities take time
+    kw = dict(mode="kinematic", estimate_ionosphere=True, iono_sigma_floor=0.05, elevation_mask=15.0)
+    part = {k: v.select(end="2024-04-09T01:30:00") if k in ("rover", "base") else v for k, v in inputs.items()}
+    forward = _run(part, zimm_ref, **kw)
+    smooth = _run(part, zimm_ref, smoothing=True, **kw)
+    f, s = forward.extra["fixed"].astype(bool), smooth.extra["fixed"].astype(bool)
+    assert "smoothed" not in forward.info and smooth.info["smoothed"]
+    # the forward solution is the same
+    assert np.array_equal(smooth.info["forward_fixed"], f)
+    assert np.allclose(smooth.info["forward_xyz"], forward.info["float_xyz"], atol=1e-9)
+    # the beginning gains: later data determine its ambiguities
+    assert f[:20].mean() < 0.5 and s[:20].mean() > 0.9 and s.mean() > f.mean()
+    assert np.all(_rms(_enu(smooth.info["float_xyz"], zim2_ref)) < 0.8 * _rms(_enu(forward.info["float_xyz"], zim2_ref)))
+    assert np.all(_rms(_enu(smooth.xyz, zim2_ref)[s]) < [0.01, 0.01, 0.03])
+    # epochs whose position is not determined well enough do not count as fixed
+    strict = _run(part, zimm_ref, smoothing=True, smoothing_fix_sigma=1e-5, **kw)
+    assert not strict.extra["fixed"].any()
+    # without enough memory the forward solution remains
+    small = _run(part, zimm_ref, smoothing=True, smoothing_memory_limit=1e4, **kw)
+    assert small.info["smoothing_skipped"] and "smoothed" not in small.info
+    assert np.allclose(small.xyz, forward.xyz, atol=1e-12, equal_nan=True)

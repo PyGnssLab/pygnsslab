@@ -1,7 +1,7 @@
 """Empirical troposphere models GPT2w and GPT3, and the Vienna Mapping
 Function 1.
 
-GPT2w (Böhm et al. 2014, GPS Solutions, doi:10.1007/s10291-014-0403-7)
+GPT2w (Böhm et al. 2015, GPS Solutions, doi:10.1007/s10291-014-0403-7)
 provides pressure, temperature, water vapour pressure and the VMF1 mapping
 function coefficients anywhere on Earth from a global grid of mean values
 and annual / semi-annual amplitudes.  GPT3 (Landskron & Böhm 2018, J Geod
@@ -12,6 +12,16 @@ horizontal gradients.  The grid files (``gpt2_5w.grd``, ``gpt2_1w.grd``,
 this package; :meth:`pygnsslab.download.Downloader.gpt_grid` fetches them.
 
 VMF1: Böhm, Werl & Schuh (2006), J. Geophys. Res. 111, B02406.
+
+References
+----------
+* Böhm et al. (2015), doi:10.1007/s10291-014-0403-7
+* Landskron and Böhm (2018a), doi:10.1007/s00190-017-1066-2
+* Boehm et al. (2006), doi:10.1029/2005JB003629
+* Askne and Nordius (1987), doi:10.1029/RS022i003p00379
+* Thayer (1974), doi:10.1029/RS009i010p00803
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

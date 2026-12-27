@@ -11,6 +11,15 @@ by uncombined PPP (:mod:`pygnsslab.positioning.ppp_uc`), whose precision is that
 of the carrier phase once the ambiguities are fixed.  They still contain one
 receiver bias per constellation, which is separated from the ionosphere here,
 either with a model of the vertical TEC around the station or with a global map.
+
+References
+----------
+* Pi et al. (1997), doi:10.1029/97GL02273
+* Schaer (1999)
+* Dach et al. (2015), doi:10.7892/boris.72297
+* Hernández-Pajares et al. (2009), doi:10.1007/s00190-008-0266-1
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations
@@ -114,10 +123,11 @@ def roti(
     position : ECEF receiver position [m] (default: the one of the header)
     window : length of the windows [s]
     elevation_mask : degrees
-    max_rate : a larger change [TECU/min] is taken for a cycle slip.  Slips of
-        the same number of cycles on both frequencies below it (one cycle: 1
-        TECU/min at 30 s) cannot be told from the ionosphere, unless the
-        receiver flags them.
+    max_rate : a larger change [TECU/min] is taken for a cycle slip.  Smaller
+        slips cannot be told from the ionosphere, unless the receiver flags
+        them: one cycle on both frequencies is 1 TECU/min at 30 s, one cycle on
+        a single frequency 3 to 5 TECU/min, which gives a ROTI of 1.1 to
+        1.4 in that window of that satellite.
     """
     xyz = np.asarray(position if position is not None else obs.header.approx_position, dtype=float)
     t = (obs.epochs - obs.epochs[0]).astype("timedelta64[ns]").astype(np.int64) / 1e9

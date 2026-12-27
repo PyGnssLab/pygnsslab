@@ -93,6 +93,18 @@ def test_lookup_strict_and_lenient():
     assert b2.code_osb("E11", "C1X", matching="lenient") == pytest.approx(2.5 * NS)
 
 
+def test_phase_biases_in_cycles():
+    b = _bias({("G05", "L1C"): 0.5, ("R01", "L1C"): 0.5, ("G05", "C1C"): 2.0})
+    for key in (("G05", "L1C"), ("R01", "L1C")):
+        b.osb[key] = [(*e[:3], "cyc") for e in b.osb[key]]
+    assert b.phase_osb("G05", "L1C") == pytest.approx(0.5 * 299792458.0 / 1575.42e6)
+    assert b.phase_osb("R01", "L1C") is None                                         # the wavelength is not known
+    t = np.datetime64("2026-01-01", "ns")
+    b.osb["G05", "L1C"] = [(t, t + np.timedelta64(1, "h"), 0.5, "cyc"), (t + np.timedelta64(1, "h"), t + np.timedelta64(2, "h"), 1.0, "cyc")]
+    series = b.phase_osb_series("G05", "L1C", t + np.array([10, 70]) * np.timedelta64(1, "m"))
+    assert np.allclose(series, np.array([0.5, 1.0]) * 0.190293673, atol=1e-9)
+
+
 def test_lenient_lookup_on_a_real_file(data):
     b = io.read_bias(data / CODE["bias"])
     # CODE publishes identical phase OSBs for all tracking modes of a band
@@ -332,3 +344,35 @@ def test_cli_osb_matching(data, capsys, w_phase_only):
     assert "bias substitutions" not in out and "ambiguity resolution: 0 epochs fixed" in out
     with pytest.raises(SystemExit):
         cli.main(base + ["--osb-matching", "fuzzy"])
+
+
+@pytest.mark.parametrize("engine", ["ppp", "ppp_uc"])
+def test_phase_biases_that_change_during_the_day(data, engine):
+    """A phase bias that varies in the data and in the product (as L5 of GPS
+    Block IIF) must leave the solution as it was."""
+    from pygnsslab.positioning.ppp import PPPConfig, ppp
+    from pygnsslab.positioning.ppp_uc import UCPPPConfig, ppp_uc
+
+    f = lambda n: data / f"COD0OPSFIN_20241000000_{n}_sample"  # noqa: E731
+    p = pipeline.load_products([str(f("ORB")) + ".SP3.gz"], str(f("CLK")) + ".CLK.gz", data / "igs20_sample.atx.gz",
+                               data / "COD0OPSFIN_20241000000_OSB_GPS_sample.BIA.gz")
+    obs = io.read_rinex_obs(data / "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz").select(systems="G", end="2024-04-09T01:00:00")
+    cfg = PPPConfig(systems="G") if engine == "ppp" else UCPPPConfig(systems="G", frequencies=2)
+    run = lambda o, b: (ppp if engine == "ppp" else ppp_uc)(o, p.ephemeris, p.antex, b, config=cfg)  # noqa: E731
+    base = run(obs, p.bias)
+    half = obs.epochs[obs.n_epochs // 2]
+    step = 0.02                                                       # [m] on L2 in the second half
+    moved, bias = obs.select(), io.read_bias(p.bias.path)
+    g = moved.systems["G"]
+    g.values = g.values.copy()
+    seen = [str(s) for s in g.sats[np.unique(g.sat_idx)]][::2]         # every other satellite
+    for sat in seen:
+        rows = (g.sat_idx == list(g.sats).index(sat)) & (obs.epochs[g.epoch_idx] >= half)
+        for code in [c for c in g.codes if c.startswith("L2")]:
+            g.values[rows, g.codes.index(code)] += step * 1227.60e6 / 299792458.0
+            if (sat, code) in bias.osb:
+                start, end, value, unit = bias.osb[sat, code][0]
+                bias.osb[sat, code] = [(start, half, value, unit), (half, end, value + step / 0.299792458, unit)]
+    after = run(moved, bias)
+    assert np.abs(after.xyz - base.xyz).max() < 2e-3
+    assert np.abs(run(moved, p.bias).xyz - base.xyz).max() > 1e-2

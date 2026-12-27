@@ -742,7 +742,7 @@ of the validation (the Zenodo car data have no GLONASS).
   7(3):57-61
 * Banville S, Collins P, Lahaye F (2013) GLONASS ambiguity resolution of
   mixed receiver types without external calibration. GPS Solut
-  17:275-282, doi:10.1007/s10291-012-0277-5
+  17:275-282, doi:10.1007/s10291-013-0319-7
 * RINEX 3.02 and later: header record `GLONASS COD/PHS/BIS`
 * Ge M, Gendt G, Rothacher M, Shi C, Liu J (2008) Resolution of GPS
   carrier-phase ambiguities in Precise Point Positioning (PPP) with daily

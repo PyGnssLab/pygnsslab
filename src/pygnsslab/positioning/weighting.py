@@ -16,6 +16,12 @@ The models beyond ``"elevation"`` are options: in the tests of
 ``studies/ppp_ar_convergence`` they made the float solution of open-sky
 stations slightly faster but not the first fix, and lowered the fix rate of a
 car in a city.
+
+References
+----------
+* Estey and Meertens (1999), doi:10.1007/PL00012778
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

@@ -3,6 +3,17 @@
 All functions return the displacement of the station as an ECEF vector in
 metres, to be *added* to the (tide-free) coordinates to obtain the
 instantaneous position.
+
+References
+----------
+* Petit and Luzum (2010), https://www.iers.org/iers/en/publications/technicalnotes/tn36
+* Mathews et al. (1997), doi:10.1029/97JB01515
+* Scherneck (1991), doi:10.1111/j.1365-246X.1991.tb06339.x
+* Bos and Scherneck (2013), doi:10.1007/978-3-642-28000-9_1
+* Bos and Scherneck, loading provider, https://barre.oso.chalmers.se/loading/
+* Lyard et al. (2021), doi:10.5194/os-17-615-2021
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

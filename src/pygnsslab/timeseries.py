@@ -13,6 +13,17 @@ of a velocity comes out several times too small; here the share of flicker
 noise is estimated from the likelihood (fractionally integrated noise, Hosking
 1981; Bos et al. 2008) and taken into account.  :func:`robust_velocity` gives a
 second estimate that needs no model of the oscillations and the noise.
+
+References
+----------
+* Blewitt and Lavallée (2002), doi:10.1029/2001JB000570
+* Zhang et al. (1997), doi:10.1029/97JB01380
+* Williams (2003), doi:10.1007/s00190-002-0283-4
+* Hosking (1981), doi:10.1093/biomet/68.1.165
+* Bos et al. (2008), doi:10.1007/s00190-007-0165-x
+* Blewitt et al. (2016), doi:10.1002/2015JB012552
+
+Full entries: ``docs/references.md``.
 """
 
 from __future__ import annotations

@@ -24,9 +24,9 @@ of the CDMA systems (GPS, Galileo, BeiDou, QZSS):
    integers ``N_i`` of the other satellites are resolved relative to it.
    A datum that is off by ``M`` cycles changes every ``x_i - x_r`` by
    ``-(lam_i - lam_r) * M``, which, to first order, is linear in the
-   channel number: about ``M * 0.066 mm`` per channel on both bands.  The
-   error is absorbed by the inter-frequency bias rate (Banville et al.
-   2016), so the datum does not have to be correct, only constant.
+   channel number: about ``M * 0.066 mm`` per channel on G1, ``M * 0.084 mm``
+   on G2.  The error is absorbed by the inter-frequency bias rate (Banville et
+   al. 2013), so the datum does not have to be correct, only constant.
 
 2. **Inter-frequency phase biases.**  Receivers delay the signals of
    different frequencies by different amounts.  Within one make and
@@ -61,7 +61,7 @@ References
   7(3):57-61
 * Banville S, Collins P, Lahaye F (2013) GLONASS ambiguity resolution of
   mixed receiver types without external calibration. GPS Solut 17:275-282,
-  doi:10.1007/s10291-012-0277-5
+  doi:10.1007/s10291-013-0319-7
 """
 
 from __future__ import annotations
