@@ -203,6 +203,35 @@ def conventions():
     save(fig, "ch03-conventions")
 
 
+def mercator():
+    from pygnsslab.projection import TransverseMercator
+
+    p = TransverseMercator(0.0, 1.0, 0.0, 0.0)
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(7.4, 4.3), gridspec_kw=dict(width_ratios=(1.0, 1.35)))
+    bare(ax)
+    line = np.linspace(-30, 30, 121)
+    for lat in range(0, 81, 10):
+        e, n = p.forward(np.full(line.size, float(lat)), line)
+        ax.plot(e / 1e6, n / 1e6, color=GREY, lw=0.8)
+        ax.text(e[-1] / 1e6 + 0.12, n[-1] / 1e6, f"{lat}\u00b0", color=GREY, fontsize=8, va="center")
+    line = np.linspace(0, 80, 121)
+    for lon in range(-30, 31, 10):
+        e, n = p.forward(line, np.full(line.size, float(lon)))
+        ax.plot(e / 1e6, n / 1e6, color=ORANGE if lon == 0 else BLUE, lw=1.8 if lon == 0 else 0.9)
+        ax.text(e[0] / 1e6, -0.18, f"{lon}\u00b0".replace("-", "\u2212"), color=ORANGE if lon == 0 else BLUE, fontsize=8, ha="center", va="top")
+    ax.set(xlim=(-3.7, 4.0), ylim=(-0.75, 9.6))
+    y = np.linspace(-300, 300, 301)
+    for k0, color, text, at in ((0.9996, BLUE, "UTM, scale 0.9996", (-60, -520)), (1.0, ORANGE, "scale 1", (0, 90))):
+        q = TransverseMercator(0.0, k0, 0.0, 0.0)
+        lat, lon = q.inverse(1e3 * y, np.full(y.size, 4.5e6))
+        bx.plot(y, 1e6 * (q.factors(lat, lon)[1] - 1), color=color, lw=1.8)
+        bx.text(*at, text, color=color, ha="center")
+    bx.axhline(0, color=INK, lw=0.7)
+    bx.set(xlabel="distance from the central meridian [km]", ylabel="map longer than ellipsoid [mm per km]", xlim=(-300, 300), ylim=(-620, 1150))
+    fig.tight_layout()
+    save(fig, "ch03-mercator")
+
+
 def drift():
     x0 = np.array([4075580.2420, 931854.1279, 4801568.3264])
     lat, lon, _ = (float(v) for v in coords.ecef_to_geodetic(x0))
@@ -225,4 +254,5 @@ ellipsoid()
 enu()
 ellipse()
 conventions()
+mercator()
 drift()

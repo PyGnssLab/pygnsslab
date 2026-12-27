@@ -173,6 +173,11 @@ SOAM   12.8 mm/yr   pole at latitude  -22.2, longitude  -132.8 deg
 
 **3.9** The rotation is added instead of subtracted, or the other way round, so the error is twice the rotation term: $2\lVert\boldsymbol\rho_R\times\mathbf x\rVert=1.75$ m at WTZR in April 2024. The term is largest for points at right angles to the axis of the rotation, which passes through 57.9° north, 99.4° west and the opposite point. There the error reaches $2\lVert\boldsymbol\rho_R\rVert\cdot6378\ \text{km}=2.04$ m, for example on the equator at 9° west.
 
+**3.10** With (3.40) $k=0.9996 (1+\frac12(90/6371)^2)=0.9996997$. The projection to the ellipsoid contributes $6371/6371.8=0.9998744$. The product is $0.999574$, so the road is 4997.87 m long in the map, 2.13 m shorter. Map and ground agree where $k=1+h/R=1.0001256$, that is $y^2/2R^2=5.26\times10^{-4}$ and $y=207$ km.
+
+**3.11** On the central meridian $\lambda_g=0$, so $\xi'=\chi$ and $\eta'=0$, and $\sin\chi=\tanh q$ is the definition of the conformal latitude. On the equator $\chi=0$, $\xi'=0$ and $\eta'=\mathrm{arsinh}(\tan\lambda_g)$. Then $\sin(\mathrm i\eta')=\mathrm i\sinh\eta'=\mathrm i\tan\lambda_g=\tanh(\mathrm i\lambda_g)$. (The two sides are differentiable functions of $q+\mathrm i\lambda_g$ that agree on a line, so they agree everywhere.) At
+$\lambda_g=90^\circ$ the tangent is infinite: on the sphere this point lies infinitely far away and cannot be shown. The projection is made for a strip.
+
 ## Chapter 4
 
 **4.1** Weights $1/2^2=0.25$ and $1/0.3^2=11.11$ (in $\text{cm}^{-2}$). The mean is $(0.25\cdot50.020+11.11\cdot50.005)/11.36=50.0053$ m, its standard deviation $1/\sqrt{11.36}=0.297$ cm. The tape has 2.2 % of the weight. It moves the result by 0.3 mm and improves the standard deviation from 3.00 to 2.97 mm. Its real use is control: a gross error of the laser of 10 cm would be noticed.

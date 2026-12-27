@@ -553,7 +553,7 @@ Multipath and antenna have one property in common: their error is a function of 
 For the phase these are millimetres. The code has variations of the group delay with the direction, similar to the PCV but of some decimetres; in most calibrations they are missing. In precise positioning with two frequencies the code only gives the level of the clock, and its errors hardly matter. In positioning with *one* frequency, the difference between code and phase is needed all the time to separate the ionosphere
 ([chapter 16](16-uncombined-ppp.md)), and directional errors of the code enter the coordinates.
 
-Measured with pygnsslab (studies/single_frequency/README.md): static PPP with one frequency over 24 hours has an RMS error of 23, 25 and 61 mm in east, north and up. At some stations the error is the same on every day. When the code was replaced by a code without multipath and antenna effects, constructed from the phases of two frequencies, the errors of the station SUTM changed from
+Measured with pygnsslab (studies/single_frequency/README.md): static PPP with one frequency over 24 hours has an RMS error of 24, 25 and 61 mm in east, north and up. At some stations the error is the same on every day. When the code was replaced by a code without multipath and antenna effects, constructed from the phases of two frequencies, the errors of the station SUTM changed from
 18 / −39 / −143 mm to 3 / −6 / −8 mm. The limit is thus set by the direction-dependent errors of the code, and more data of the same kind do not help.
 
 ## 11.10 The elevation mask
