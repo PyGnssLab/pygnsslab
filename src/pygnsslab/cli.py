@@ -429,6 +429,7 @@ def cmd_relative(args) -> int:
         systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
         ambiguity_resolution=not args.float, glonass_ar=not args.no_glonass_ar, glonass_ifb=args.glonass_ifb,
         glonass_ifb_rate=tuple(args.glonass_ifb_rate) if args.glonass_ifb_rate else None,
+        align_epochs=args.align_epochs,
     )
     base_pos = np.array(args.base_position, dtype=float) if args.base_position else None
     if Path(args.rover).exists() and Path(args.base).exists():
@@ -573,7 +574,8 @@ def cmd_nrtk(args) -> int:
         return 2
     cfg = NetworkConfig(systems=args.systems, bands=bands, elevation_mask=args.elevation, interval=args.interval)
     rcfg = rover_config(systems=args.systems, mode=args.mode, elevation_mask=args.elevation, bands=bands,
-                        iono_sigma=args.iono_sigma, ambiguity_resolution=not args.float, interval=args.interval)
+                        iono_sigma=args.iono_sigma, ambiguity_resolution=not args.float, interval=args.interval,
+                        align_epochs=args.align_epochs)
     rpos = np.array(args.rover_position, dtype=float) if args.rover_position else None
     files = [args.rover, args.master, *args.aux]
     if all(Path(f).exists() for f in files):
@@ -665,6 +667,11 @@ def build_parser() -> argparse.ArgumentParser:
                                                "downloaded if omitted)")
         g.add_argument("--no-tropo-gradients", action="store_true",
                        help="do not apply the a priori gradients of VMF3 / GPT3")
+
+    def align_opt(sp):
+        sp.add_argument("--align-epochs", action="store_true",
+                        help="move the epochs to full seconds (or multiples of the sampling interval) if the receiver "
+                             "gives times like 10:00:00.996; code and phase are corrected accordingly")
 
     def blq_opt(sp):
         sp.add_argument("--blq", nargs="?", const=True, metavar="FILE",
@@ -908,6 +915,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--mode", default="static", choices=("static", "kinematic"), help="motion of the rover")
     r.add_argument("--elevation", type=float, default=10.0, help="elevation mask [deg]")
     r.add_argument("--interval", type=float, default=None, help="decimate the observations to this interval [s]")
+    align_opt(r)
     r.add_argument("--base-position", nargs=3, type=float, metavar=("X", "Y", "Z"),
                    help="ECEF coordinates of the base marker [m] (default: reference coordinates or RINEX header)")
     r.add_argument("--float", action="store_true", help="do not resolve the integer ambiguities")
@@ -942,6 +950,7 @@ def build_parser() -> argparse.ArgumentParser:
     n.add_argument("--mode", default="kinematic", choices=("static", "kinematic"), help="motion of the rover")
     n.add_argument("--elevation", type=float, default=10.0, help="elevation mask [deg]")
     n.add_argument("--interval", type=float, default=None, help="decimate the observations to this interval [s]")
+    align_opt(n)
     n.add_argument("--start", default=None, help="first epoch, e.g. 2025-11-27T08:00:00")
     n.add_argument("--end", default=None, help="last epoch")
     n.add_argument("--coordinates", help="SINEX file with the coordinates of the network stations "
@@ -964,7 +973,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    import warnings
+
     args = build_parser().parse_args(argv)
+    form = warnings.formatwarning
+    warnings.formatwarning = lambda message, *_, **__: f"warning: {message}\n"
     try:
         return int(args.func(args) or 0)
     except KeyboardInterrupt:
@@ -977,6 +990,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"error: {exc}", file=sys.stderr)
             return 1
         raise
+    finally:
+        warnings.formatwarning = form
 
 
 if __name__ == "__main__":

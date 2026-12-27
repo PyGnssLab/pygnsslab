@@ -36,6 +36,7 @@ both ends, receiver antenna offsets and variations, solid Earth tides.
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence
 
@@ -72,6 +73,10 @@ class RelativeConfig:
     elevation_mask: float = 10.0
     #: process only epochs whose seconds of day are a multiple of this [s]
     interval: Optional[float] = None
+    #: move the epochs of both receivers to full seconds (or multiples of the
+    #: sampling interval) if they are up to 50 ms off, see
+    #: :meth:`~pygnsslab.io.rinex_obs.ObsData.align_epochs`
+    align_epochs: bool = False
     #: band digits per constellation, overriding the default pairs
     bands: Dict[str, Sequence[str]] = field(default_factory=dict)
 
@@ -216,6 +221,37 @@ def _common_signals(rover: ObsData, base: ObsData, system: str, bands, ephemeris
     return None
 
 
+def _epoch_mismatch(rover: np.ndarray, base: np.ndarray, aligned: bool = False) -> Optional[str]:
+    """Why epochs of the two receivers have no counterpart, or ``None``.
+
+    Gaps and different sampling intervals are normal: then the epoch missing in
+    one file is at least one interval away from its neighbours.  If it is nearer,
+    the two receivers use different times.
+    """
+    if rover.size == 0 or base.size == 0:
+        return "no observations of the " + ("rover" if rover.size == 0 else "base")
+    start, end = max(rover[0], base[0]), min(rover[-1], base[-1])
+    half = np.timedelta64(500, "ms")
+    span = lambda e: f"{str(e[0])[:19]} to {str(e[-1])[:19]}"  # noqa: E731
+    if start > end + half:
+        return f"the observations of rover ({span(rover)}) and base ({span(base)}) do not overlap in time"
+    a, b = (e[(e >= start - half) & (e <= end + half)].astype("datetime64[ns]").astype(np.int64) for e in (rover, base))
+    few, many = (a, b) if a.size <= b.size else (b, a)
+    if few.size == 0 or many.size < 2:
+        return None
+    k = np.clip(np.searchsorted(many, few), 1, many.size - 1)
+    off = np.minimum(np.abs(few - many[k - 1]), np.abs(few - many[k]))
+    wrong = (off > 0) & (off <= 0.501 * np.median(np.diff(many)))
+    if wrong.sum() <= 0.01 * few.size:
+        return None
+    worst = float(off[wrong].max()) / 1e6
+    text = (f"rover and base are not time-aligned: {int(wrong.sum())} of {few.size} epochs have no counterpart at the "
+            f"same time and are not used (difference up to {f'{worst:.4g} ms' if worst < 1000 else f'{worst / 1e3:.4g} s'})")
+    if worst > 50.0:
+        return text + "; the receivers did not measure at the same times"
+    return text if aligned else text + "; RelativeConfig(align_epochs=True) or --align-epochs aligns them"
+
+
 class _Station:
     """Geometry and corrections of one receiver at one epoch."""
 
@@ -266,7 +302,8 @@ def relative(
     Parameters
     ----------
     rover, base : observation data (dual-frequency code and phase) with
-        common epochs
+        common epochs; a warning tells if their times do not match (see
+        ``config.align_epochs``)
     ephemeris : broadcast or precise ephemeris
         (:class:`~pygnsslab.orbits.broadcast.BroadcastEphemeris` or
         :class:`~pygnsslab.orbits.precise.PreciseEphemeris`)
@@ -291,10 +328,16 @@ def relative(
     cfg = config or RelativeConfig()
     if cfg.mode not in ("static", "kinematic"):
         raise ValueError("mode must be 'static' or 'kinematic'")
+    if cfg.align_epochs:
+        channels = glo.channel_table(rover.header, base.header, ephemeris) if "R" in cfg.systems else None
+        rover, base = (o.align_epochs(glonass_channels=channels) for o in (rover, base))
     if cfg.interval:
         rover = rover.select(interval=cfg.interval)
         base = base.select(interval=cfg.interval)
     # common epochs
+    problem = _epoch_mismatch(rover.epochs, base.epochs, cfg.align_epochs)
+    if problem:
+        warnings.warn(problem, stacklevel=2)
     common, ir, ib = np.intersect1d(rover.epochs, base.epochs, return_indices=True)
     keep_r = np.zeros(rover.n_epochs, dtype=bool)
     keep_r[ir] = True

@@ -271,6 +271,66 @@ class ObsData:
             out, [], self.path,
         )
 
+    def align_epochs(
+        self,
+        step: Optional[float] = None,
+        max_shift: float = 0.05,
+        glonass_channels: Optional[Dict[str, int]] = None,
+    ) -> "ObsData":
+        """Move the epochs to multiples of ``step`` seconds.
+
+        Receivers whose clock is not steered (e.g. u-blox modules) give times
+        like 10:00:00.996, which have no counterpart in the file of a base
+        station.  The time tag of an epoch and the clock offset in its code and
+        phase observations belong together: if the tag is moved by ``dt``, the
+        code changes by ``c dt`` and the phase by ``f dt`` cycles.  Nothing is
+        interpolated and no information is lost (``-TADJ`` in RTKLIB).
+
+        Parameters
+        ----------
+        step : default: the sampling interval, at most one second
+        max_shift : epochs farther than this from a multiple [s] are not
+            changed.  A receiver that measured at other times is not
+            corrected by a new time tag: a moving antenna was elsewhere
+        glonass_channels : frequency channel numbers (default: those of the
+            header); the phases of satellites without one are removed where the
+            epoch is moved
+        """
+        from ..constants import C
+        from ..gnss import frequency
+
+        ns = self.epochs.astype("datetime64[ns]").astype(np.int64)
+        if step is None:
+            sampling = float(np.median(np.diff(ns))) / 1e9 if ns.size > 1 else 1.0
+            step = min(max(round(sampling, 2), 0.01), 1.0)
+        unit = int(round(step * 1e9))
+        if unit <= 0:
+            raise ValueError("step must be positive")
+        target = (ns + unit // 2) // unit * unit
+        shift = ns - target
+        shift[np.abs(shift) > max_shift * 1e9] = 0
+        # two epochs at the same multiple: only the nearest one is moved
+        order = np.lexsort((np.abs(ns - target), target))
+        repeated = np.zeros(ns.size, dtype=bool)
+        repeated[order[1:]] = np.diff(target[order]) == 0
+        shift[repeated] = 0
+        dt = shift / 1e9
+        channels = glonass_channels if glonass_channels is not None else self.header.glonass_slots
+        out: Dict[str, SystemObs] = {}
+        for key, s in self.systems.items():
+            values = s.values.copy()
+            by_row = dt[s.epoch_idx]
+            for c, code in enumerate(s.codes):
+                if code[0] == "C":
+                    values[:, c] -= C * by_row
+                elif code[0] == "L":
+                    f = np.array([frequency(key, code[1], channels.get(str(sat)) if key == "R" else None) for sat in s.sats])
+                    moved = by_row != 0.0
+                    values[moved, c] -= f[s.sat_idx[moved]] * by_row[moved]
+            out[key] = SystemObs(key, list(s.codes), s.sats, s.epoch_idx, s.sat_idx, values, s.lli, s.ssi)
+        epochs = (ns - shift).astype("datetime64[ns]")
+        return ObsData(self.header, epochs, self.epoch_flags, self.clock_offsets - dt, out, list(self.events or []), self.path)
+
     def to_dataframe(self, system: Optional[str] = None):
         """Observations as a pandas DataFrame indexed by (epoch, sat).
 

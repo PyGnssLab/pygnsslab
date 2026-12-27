@@ -8,6 +8,11 @@ change between minor versions).
 
 ### Added
 
+- **Rover and base with different epoch times** (#13). `relative` and network RTK warn if
+  epochs are lost because the times of the two files differ (10:00:00.996 and 10:00:01), or if
+  the files do not overlap; before, these epochs were left out without a message.
+  `--align-epochs`, `RelativeConfig(align_epochs=True)` and `ObsData.align_epochs()` move the
+  epochs to full seconds and correct code and phase accordingly.
 - **Second-order effect of the ionosphere** (`--second-order`, `second_order=True` or an
   IONEX file) for `ppp`, `ppp_uc` and coordinate series, from the TEC maps and the
   magnetic field IGRF-14 (`models.geomagnetic.MagneticField`,

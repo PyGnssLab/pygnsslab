@@ -678,6 +678,24 @@ diffraction in a city) are large and correlated over many seconds, and with
 0.3 m the float solution of a car drive became over-optimistic, so that wrong
 integers passed the ratio test (see the README, "Moving receivers").
 
+**Epochs of rover and base.** Only epochs that both files give with the same time are
+processed. Many receivers, e.g. u-blox modules, do not steer their clock and give times like
+10:00:00.996, while a base station gives full seconds. A warning tells if epochs are lost for
+this reason:
+
+```
+warning: rover and base are not time-aligned: 3600 of 3600 epochs have no counterpart at the same time and are not used (difference up to 4 ms); RelativeConfig(align_epochs=True) or --align-epochs aligns them
+```
+
+```
+pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --align-epochs
+```
+
+The option moves the epochs of both files to full seconds (or multiples of the sampling
+interval) and corrects code and phase for the same time, as `-TADJ` does in RTKLIB; nothing
+is interpolated. `ObsData.align_epochs()` does this for one file. Epochs more than 50 ms off
+are not moved: such a receiver measured at other times than the base.
+
 Other fields of `RelativeConfig`: `systems`, `mode`, `elevation_mask` (10°),
 `interval`, `bands`, `phase_sigma`, `kinematic_noise`,
 `ambiguity_resolution`, `ar` (an `ARConfig`), `slip`, `outlier_sigma`, and
@@ -693,8 +711,7 @@ Things to keep in mind:
   `relative_auto` looks for reference coordinates first.
 * Give an ANTEX file when the antennas differ; the type calibrations are
   applied at both ends.
-* The two receivers must have common epochs and track the same two
-  frequency bands. Ambiguities are fixed between satellites that both
+* The two receivers must track the same two frequency bands. Ambiguities are fixed between satellites that both
   receivers track with the same pair of signals; GLONASS is fixed as well
   (see below).
 * Beyond some tens of kilometres use precise orbits
