@@ -14,7 +14,8 @@ left out until all pass.
 The covariances of baselines come from their float or fixed solutions, which
 know nothing of errors that last for hours (multipath, troposphere) and are
 too small.  The variance factor ``s0^2`` of the adjustment tells by how much;
-the uncertainties of the result are scaled with it.  Baselines computed from the
+the uncertainties of the result are scaled with it.  They are not made smaller
+than the baselines state: a factor below 1 happens by chance in a small network.  Baselines computed from the
 same observations are not independent: with ``n`` stations observing together
 only ``n - 1`` of them are, further ones do not add information but improve
 ``s0^2`` and the uncertainties only seemingly.
@@ -131,7 +132,7 @@ class NetworkAdjustment:
 
     stations: List[str]
     xyz: np.ndarray                       # (n, 3) adjusted coordinates [m]
-    cov: np.ndarray                       # (3 n, 3 n), scaled with the variance factor
+    cov: np.ndarray                       # (3 n, 3 n), scaled with the variance factor if it is larger than 1
     fixed: List[str]
     baselines: List[BaselineResult]
     variance_factor: float
@@ -157,10 +158,13 @@ class NetworkAdjustment:
     def ellipse(self, station: str, confidence: float = 0.95) -> Tuple[float, float, float]:
         """Horizontal error ellipse: semi-major and semi-minor axis [m] and
         azimuth of the major axis [deg]; ``confidence`` 0.394 is the standard
-        ellipse."""
+        ellipse of a network with many redundant observations.  With few of
+        them the variance factor is uncertain and the ellipse larger (it
+        follows from the F-distribution with 2 and ``dof`` degrees of freedom)."""
         c = self._enu_cov(station)[:2, :2]
         w, v = np.linalg.eigh(c)
-        k = np.sqrt(-2.0 * np.log(1.0 - confidence))
+        miss = 1.0 - confidence
+        k = np.sqrt(self.dof * (miss ** (-2.0 / self.dof) - 1.0) if self.dof > 0 else -2.0 * np.log(miss))
         a, b = np.sqrt(np.maximum(w[::-1], 0.0)) * k
         return float(a), float(b), float(np.degrees(np.arctan2(v[0, 1], v[1, 1])) % 180.0)
 
@@ -182,7 +186,7 @@ class NetworkAdjustment:
             low, high = self.limits
             verdict = "agrees with" if low <= self.variance_factor <= high else "is not within"
             lines.append(f"  variance factor {self.variance_factor:.2f}, which {verdict} {low:.2f} to {high:.2f}; standard deviations of the "
-                         f"baselines times {np.sqrt(self.variance_factor):.1f}")
+                         f"baselines times {np.sqrt(max(self.variance_factor, 1.0)):.1f}")
         else:
             lines.append("  no redundancy: errors cannot be detected")
         lines.append(f"  {'station':9s} {'X':>15s} {'Y':>15s} {'Z':>15s}   {'sigma E   N   U [mm]':>20s}   ellipse 95 % [mm]")
@@ -340,7 +344,7 @@ def adjust_network(
         used[worst] = False
 
     limits = (_chi2_quantile(-1.96, dof) / dof, _chi2_quantile(1.96, dof) / dof) if dof > 0 else (np.nan, np.nan)
-    return NetworkAdjustment(names, x, q_all * s2, sorted(fixed), rows, float(s2), int(dof), limits,
+    return NetworkAdjustment(names, x, q_all * max(s2, 1.0), sorted(fixed), rows, float(s2), int(dof), limits,
                              {"left_out": [f"{b.start} - {b.end}" for b, u in zip(obs, used) if not u]})
 
 

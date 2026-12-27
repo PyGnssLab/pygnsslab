@@ -742,7 +742,7 @@ def relative(
             ii = i_ion + np.where(ion_init)[0]
             dtk = float((t - t_prev).astype(np.int64)) / 1e9
             phi = np.exp(-dtk / cfg.iono_correlation_time)
-            ion_phi = float(phi)
+            ion_phi *= float(phi)                          # since the last stored epoch
             x[ii] *= phi
             p[ii, :] *= phi
             p[:, ii] *= phi
@@ -954,6 +954,7 @@ def relative(
             ix = np.ix_(act, act)
             store.append((k, act, x[act].copy(), p[ix].copy(), x_pred[act].copy(), p_pred[ix].copy(), carried,
                           (arc.copy(), amb_n0.copy()), decay))
+            ion_phi = 1.0
             store_bytes += 16.0 * act.size * act.size
             if store_bytes > cfg.smoothing_memory_limit:
                 smoothing = False

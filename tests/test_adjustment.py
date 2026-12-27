@@ -44,7 +44,7 @@ def test_against_a_direct_solution():
     for i, s in enumerate(names):
         assert np.allclose(net.coordinates(s), x[3 * i: 3 * i + 3], rtol=0, atol=1e-6)
         k = net.stations.index(s)
-        assert np.allclose(net.cov[3 * k: 3 * k + 3, 3 * k: 3 * k + 3], s2 * q[3 * i: 3 * i + 3, 3 * i: 3 * i + 3], rtol=1e-6, atol=1e-14)
+        assert np.allclose(net.cov[3 * k: 3 * k + 3, 3 * k: 3 * k + 3], max(s2, 1.0) * q[3 * i: 3 * i + 3, 3 * i: 3 * i + 3], rtol=1e-6, atol=1e-14)
     assert np.array_equal(net.coordinates("A"), TRUE["A"]) and np.all(net.sigma("A") == 0.0)
     # redundancy numbers add up to the redundancy of the network
     assert 3 * sum(r.redundancy for r in net.baselines) == pytest.approx(12, abs=1e-6)
@@ -121,6 +121,18 @@ def test_ellipse_and_loops():
     b = [Baseline("A", "B", TRUE["B"] - TRUE["A"], q)]
     a, c, az = adjust_network(b, fixed={"A": TRUE["A"]}).ellipse("B", confidence=1.0 - np.exp(-0.5))
     assert (a, c) == (pytest.approx(0.006, rel=1e-3), pytest.approx(0.002, rel=1e-3)) and min(az, 180.0 - az) < 0.5
+    # a small network: the 95 % ellipse of the F-distribution, sqrt(2 * F(2, 9)) = sqrt(2 * 4.2565) from tables,
+    # contains 95 % of the simulated errors
+    inside = []
+    for seed in range(1500):
+        net = adjust_network(_network(np.random.default_rng(seed), scale=3.0), fixed={"A": TRUE["A"]})
+        a, c, az = net.ellipse("D")
+        e = ROT @ (net.coordinates("D") - TRUE["D"])
+        s, t = np.sin(np.radians(az)), np.cos(np.radians(az))
+        inside.append(((e[0] * s + e[1] * t) / a) ** 2 + ((e[0] * t - e[1] * s) / c) ** 2 < 1.0)
+    assert net.dof == 9 and a / net.ellipse("D", 1.0 - np.exp(-0.5))[0] == pytest.approx(
+        np.sqrt(2 * 4.2565) / np.sqrt(9 * (np.exp(1.0 / 9.0) - 1.0)), rel=1e-3)
+    assert np.mean(inside) == pytest.approx(0.95, abs=0.015)
     exact = [Baseline(p[0], p[1], TRUE[p[1]] - TRUE[p[0]], q) for p in PAIRS]
     exact[1].vector = exact[1].vector + [0.0, 0.0, 0.01]                                       # A - C
     loops = dict(loop_misclosures(exact))
