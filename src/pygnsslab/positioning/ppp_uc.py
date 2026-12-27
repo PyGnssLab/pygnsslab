@@ -62,11 +62,11 @@ Full entries: ``docs/references.md``.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence, Union
 
 import numpy as np
 
-from .. import gtime
+from .. import extensions, gtime
 from ..constants import C
 from ..coords import azimuth_elevation, ecef_to_geodetic, enu_to_ecef
 from ..io.rinex_obs import ObsData
@@ -87,7 +87,8 @@ from .observables import SubstitutionLog, SystemSignals, bias_priority, select_s
 from .ppp import _beidou_wanted, _clock_groups, _code_position, _reset, _thin
 from .solution import PositionSolution
 from .spp import SPPConfig, spp
-from .weighting import CodeWeights, code_minus_carrier, elevation_scale
+from .user_models import corrections, displacement, functions
+from .weighting import code_minus_carrier, make_code_weights
 
 #: TEC unit -> metres of delay on frequency f: K / f^2 with K = 40.3e16
 _K_TECU = 40.308193e16
@@ -130,7 +131,12 @@ class UCPPPConfig:
     #: (:class:`.weighting.CodeWeights`): ``"elevation"``, ``"signal"``
     #: (also the usual quality of each signal), ``"snr"`` or ``"adaptive"``
     #: (also the code errors observed in the code-minus-carrier combination)
-    code_weighting: str = "elevation"
+    #: or an own class (:data:`pygnsslab.extensions.code_weights`)
+    code_weighting: Union[str, Callable] = "elevation"
+    #: increase of the errors towards the horizon: ``"sine"``
+    #: (``sqrt(1 + 1 / sin(el)^2)``), or an own function of the elevation
+    #: (:data:`pygnsslab.extensions.elevation_weights`)
+    elevation_weighting: Union[str, Callable] = "sine"
     position_sigma: float = 100.0
     kinematic_noise: Optional[float] = None
     clock_sigma: float = 100.0
@@ -197,6 +203,11 @@ class UCPPPConfig:
     windup: bool = True
     satellite_antenna: bool = True
     receiver_antenna: bool = True
+    #: own corrections of the observations and own displacements of the
+    #: station: names or functions (:data:`pygnsslab.extensions.corrections`,
+    #: :data:`pygnsslab.extensions.displacements`)
+    corrections: Sequence[Union[str, Callable]] = ()
+    displacements: Sequence[Union[str, Callable]] = ()
 
     # ---- ambiguity resolution ---------------------------------------------
     ambiguity_resolution: bool = True
@@ -528,7 +539,10 @@ def ppp_uc(
     pending3 = np.ones(n_sat_total, dtype=bool)
     last_epoch_ns = np.full(n_sat_total, np.iinfo(np.int64).min // 2, dtype=np.int64)
     windup_prev = np.full(n_sat_total, np.nan)
-    weights = CodeWeights(n_sat_total, 3, cfg.code_weighting)
+    el_scale = extensions.elevation_weights.resolve(cfg.elevation_weighting)
+    weights = make_code_weights(cfg.code_weighting, n_sat_total, 3, el_scale)
+    own_corrections = functions(extensions.corrections, cfg.corrections)
+    own_displacements = functions(extensions.displacements, cfg.displacements)
     for sy in systems:
         weights.set_signals(slice(sy.offset, sy.offset + sy.sig.n_sats), [f"{sy.system}{b}" for b in sy.sig.bands])
     ion_map = np.ones(n_sat_total)            # scale of the ionospheric process noise
@@ -673,6 +687,8 @@ def ppp_uc(
             disp += tides.pole_tide(xr, t, xp, yp)
         if loading is not None:
             disp += tides.ocean_loading(xr, t, *loading)
+        if own_displacements:
+            disp += displacement(own_displacements, t, xr)
         arp_off = disp + enu_to_ecef(delta_enu, lat, lon)
 
         def geometry(xm):
@@ -694,6 +710,14 @@ def ppp_uc(
             s2 = second(t, arp, e)[:, None] / freq3
             code -= 2.0 * s2
             phase += s2
+
+        if own_corrections:
+            fq = np.full((n, 3), np.nan)
+            for ii, (i, l) in enumerate(zip(isys_a, loc)):
+                fq[ii, :systems[i].nb] = systems[i].sig.freq[l, :systems[i].nb]
+            cc, cp = corrections(own_corrections, t, sats, az, el, fq)
+            code -= cc
+            phase -= cp
 
         # ---- corrections per band (common part + antenna) -------------------
         corr = shapiro_delay(arp, prot) - C * sclk
@@ -738,7 +762,7 @@ def ppp_uc(
             snr[:, :sy.nb] = sy.sig.snr[k, j]
             sc = weights.scale(gm, el[m], snr, code_minus_carrier(code[m], phase[m], mu[m]))
             code_sig[m] = cfg.code_sigma * cfg.code_factor.get(sy.system, 1.0) * sc
-            phase_sig[m] = cfg.phase_sigma * cfg.phase_factor.get(sy.system, 1.0) * elevation_scale(el[m])
+            phase_sig[m] = cfg.phase_sigma * cfg.phase_factor.get(sy.system, 1.0) * el_scale(el[m])
         if cfg.windup:
             phw = phase_windup(arp, prot, ex, ey, windup_prev[g_idx])
             windup_prev[g_idx] = phw

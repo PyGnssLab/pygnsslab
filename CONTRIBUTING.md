@@ -14,6 +14,21 @@ python docs/check_guide.py           # runs the examples of the user guide (down
 python theory/check_examples.py      # runs the examples of the theory book
 ```
 
+## Where a new model, format or method is connected
+
+`src/pygnsslab/extensions.py` has one list for every kind of exchangeable part: geoid models, projections, frames, file formats, archives,
+troposphere and ionosphere models, corrections, weights, cycle slip detectors, integer search, network methods, noise models, engines
+and more. To add one to the library:
+
+1. Write the function or class in the module where it belongs, with the interface that is stated in the list (`pygnsslab extensions` prints
+   them, [docs/extending.md](docs/extending.md) has an example of each).
+2. Add one line, `"name": ("module:function", "description")`. Settings, command line, listings and error messages follow from it.
+3. `tests/test_extensions.py` checks the entry against its interface by itself.
+
+The engines are not touched. If a method does not fit into any list, add the list: a new `Registry` in `extensions.py`, and
+`extensions.<kind>.resolve(value)` where the method is called, instead of an `if` on the name. Something that only you need is a plugin
+and does not have to be part of pygnsslab at all.
+
 ## What belongs to a new method
 
 The software, its documentation, the theory book and the website say the same thing. A method, model or format is finished when all

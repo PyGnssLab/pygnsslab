@@ -26,9 +26,12 @@ Full entries: ``docs/references.md``.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Dict, Optional
 
 import numpy as np
+
+from .. import extensions
 
 #: assumed size of the code error relative to Galileo E1, by constellation
 #: and band: rounded, closer to good receivers than to the mean of the four
@@ -60,6 +63,7 @@ class CodeWeights:
         and the code errors observed so far in the code-minus-carrier
         combination of the satellite)
     window : number of epochs over which ``"adaptive"`` averages
+    elevation : function of the elevation [rad], the factor towards the horizon
     """
 
     #: ``"adaptive"``: standard deviation of an E1 code error against the
@@ -68,10 +72,10 @@ class CodeWeights:
     REFERENCE = 0.055
     PRIOR = 10.0
 
-    def __init__(self, n_sats: int, n_bands: int, model: str = "elevation", window: float = 40.0):
+    def __init__(self, n_sats: int, n_bands: int, model: str = "elevation", window: float = 40.0, elevation=elevation_scale):
         if model not in MODELS:
             raise ValueError(f"code_weighting must be one of {MODELS}")
-        self.model, self.window = model, float(window)
+        self.model, self.window, self.elevation = model, float(window), elevation
         self.factor = np.ones((n_sats, n_bands))
         self.count = np.zeros((n_sats, n_bands))
         self.mean = np.zeros((n_sats, n_bands))
@@ -90,7 +94,7 @@ class CodeWeights:
     def scale(self, rows, elevation, snr: Optional[np.ndarray] = None, cmc: Optional[np.ndarray] = None) -> np.ndarray:
         """Factors to be applied to the standard deviation of a code
         observation, ``(len(rows), n_bands)``."""
-        el = elevation_scale(elevation)[:, None]
+        el = self.elevation(elevation)[:, None]
         out = self.factor[rows] * el
         if self.model == "snr" and snr is not None:
             # the error follows the signal strength; 50 dBHz corresponds to the zenith
@@ -108,6 +112,17 @@ class CodeWeights:
             self.count[rows], self.mean[rows], self.ratio2[rows] = n, m, r2
             out = out * np.sqrt(np.clip(r2, 0.25, 16.0))
         return out
+
+
+def _builtin_weights(model: str):
+    return partial(CodeWeights, model=model)
+
+
+def make_code_weights(weighting, n_sats: int, n_bands: int, elevation=elevation_scale):
+    """The object that weights the code observations: ``weighting`` is a name
+    or a class of :data:`pygnsslab.extensions.code_weights`."""
+    make = extensions.code_weights.resolve(weighting)
+    return make(n_sats, n_bands, elevation=elevation) if isinstance(weighting, str) and weighting in MODELS else make(n_sats, n_bands)
 
 
 def code_minus_carrier(code: np.ndarray, phase: np.ndarray, mu: np.ndarray) -> np.ndarray:

@@ -56,7 +56,7 @@ from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 
-from .. import gtime
+from .. import extensions, gtime
 from ..constants import C
 from ..coords import ecef_to_enu, ecef_to_geodetic
 from ..io.rinex_obs import ObsData, ObsHeader, SystemObs
@@ -245,13 +245,14 @@ class NetworkCorrections:
         ``method``: ``"vrs"`` (linear combination model, all stations),
         ``"fkp"`` (gradients of a plane through the master fitted to all
         auxiliary stations) or ``"mac"`` (linear interpolation in the
-        enclosing triangle master - auxiliary - auxiliary).  Returns an
-        array (n_epochs, n_sats, 2); NaN where the stations needed have no
-        correction.
+        enclosing triangle master - auxiliary - auxiliary), or an own one: a
+        name or a function (:data:`pygnsslab.extensions.network_methods`).
+        Returns an array (n_epochs, n_sats, 2); NaN where the stations needed
+        have no correction.
         """
-        method = method.lower()
-        if method not in METHODS:
-            raise ValueError(f"unknown method {method!r}")
+        return extensions.network_methods.resolve(method)(self, xyz)
+
+    def _interpolate(self, xyz, method: str) -> np.ndarray:
         u = self.offset(xyz)[:2]
         v = self.values
         n_st = v.shape[0]
@@ -362,6 +363,18 @@ class NetworkCorrections:
         nd, ion = self.split(corr)
         mu2 = (self.freq[:, 0] / self.freq[:, 1]) ** 2
         return np.stack([nd + ion, nd + mu2 * ion], axis=-1)
+
+
+def _method_vrs(net: NetworkCorrections, xyz) -> np.ndarray:
+    return net._interpolate(xyz, "vrs")
+
+
+def _method_fkp(net: NetworkCorrections, xyz) -> np.ndarray:
+    return net._interpolate(xyz, "fkp")
+
+
+def _method_mac(net: NetworkCorrections, xyz) -> np.ndarray:
+    return net._interpolate(xyz, "mac")
 
 
 def _inside(pts: np.ndarray, u: np.ndarray) -> bool:

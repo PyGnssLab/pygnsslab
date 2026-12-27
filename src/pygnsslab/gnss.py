@@ -177,6 +177,41 @@ def pick_signal(
     return None
 
 
+def add_system(letter: str, name: str) -> None:
+    """Make a new constellation known by its RINEX letter."""
+    if len(letter) != 1 or not letter.isalpha():
+        raise ValueError("a constellation is identified by one letter")
+    SYSTEMS[letter] = name
+    for table in (FREQUENCIES, BAND_NAMES, ATTRIBUTE_PRIORITY):
+        table.setdefault(letter, {})
+    DEFAULT_BAND_PAIRS.setdefault(letter, [])
+
+
+def add_band(system: str, band: str, frequency_hz: float, name: str = "", attributes: str = "", pair_with: str = "") -> None:
+    """Make a new signal frequency known, or change one.
+
+    Parameters
+    ----------
+    system : letter of the constellation, see :func:`add_system`
+    band : RINEX band digit
+    frequency_hz : carrier frequency
+    name : e.g. ``"L5"``
+    attributes : tracking modes (third character of the observation codes),
+        best first
+    pair_with : band that is combined with this one if the settings do not
+        say otherwise
+    """
+    if system not in FREQUENCIES:
+        raise ValueError(f"unknown constellation {system!r}: add_system() makes it known")
+    if not frequency_hz > 0.0:
+        raise ValueError("the frequency must be positive")
+    FREQUENCIES[system][str(band)] = float(frequency_hz)
+    BAND_NAMES[system][str(band)] = name or f"band {band}"
+    ATTRIBUTE_PRIORITY[system][str(band)] = attributes or ATTRIBUTE_PRIORITY[system].get(str(band), "")
+    if pair_with and (pair_with, str(band)) not in DEFAULT_BAND_PAIRS[system]:
+        DEFAULT_BAND_PAIRS[system].append((pair_with, str(band)))
+
+
 # ---------------------------------------------------------------------------
 # RINEX 2 -> RINEX 3 observation code mapping
 # ---------------------------------------------------------------------------

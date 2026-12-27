@@ -59,12 +59,15 @@ Every entry was looked up at its publisher, at the institution or in a library c
 * Johnston G, Riddell A, Hausler G (2017) The International GNSS Service. In: Teunissen PJG, Montenbruck O (eds) Springer Handbook of Global Navigation Satellite Systems, 967-982. [doi:10.1007/978-3-319-42928-1_33](https://doi.org/10.1007/978-3-319-42928-1_33)
 * Kalman RE (1960) A new approach to linear filtering and prediction problems. J Basic Eng 82(1):35-45. [doi:10.1115/1.3662552](https://doi.org/10.1115/1.3662552)
 * Kaplan ED, Hegarty CJ (eds) (2017) Understanding GPS/GNSS: Principles and Applications, 3rd edn. Artech House, section 2.6 "Obtaining User Velocity"
+* Karney CFF (2011) Transverse Mercator with an accuracy of a few nanometers. J Geodesy 85(8):475-485. [doi:10.1007/s00190-011-0445-3](https://doi.org/10.1007/s00190-011-0445-3)
+* Keys RG (1981) Cubic convolution interpolation for digital image processing. IEEE Trans Acoust Speech Signal Process 29(6):1153-1160. [doi:10.1109/TASSP.1981.1163711](https://doi.org/10.1109/TASSP.1981.1163711)
 * Klobuchar JA (1987) Ionospheric time-delay algorithm for single-frequency GPS users. IEEE Trans Aerosp Electron Syst AES-23(3):325-331. [doi:10.1109/TAES.1987.310829](https://doi.org/10.1109/TAES.1987.310829)
 * Koch KR (1999) Parameter Estimation and Hypothesis Testing in Linear Models, 2nd edn. Springer. [doi:10.1007/978-3-662-03976-2](https://doi.org/10.1007/978-3-662-03976-2)
 * Kouba J (2008) Implementation and testing of the gridded Vienna Mapping Function 1 (VMF1). J Geod 82:193-205. [doi:10.1007/s00190-007-0170-0](https://doi.org/10.1007/s00190-007-0170-0)
 * Kouba J (2009) A simplified yaw-attitude model for eclipsing GPS satellites. GPS Solutions 13(1):1-12. [doi:10.1007/s10291-008-0092-1](https://doi.org/10.1007/s10291-008-0092-1)
 * Kouba J (2015) A Guide to Using International GNSS Service (IGS) Products. Natural Resources Canada, Ottawa. <https://files.igs.org/pub/resource/pubs/UsingIGSProductsVer21_cor.pdf>
 * Kouba J, Héroux P (2001) Precise point positioning using IGS orbit and clock products. GPS Solutions 5(2):12-28. [doi:10.1007/PL00012883](https://doi.org/10.1007/PL00012883)
+* Krüger L (1912) Konforme Abbildung des Erdellipsoids in der Ebene. Veröffentlichung des Königlich Preuszischen Geodätischen Institutes, Neue Folge 52. Teubner, Leipzig. [doi:10.2312/GFZ.b103-krueger28](https://doi.org/10.2312/GFZ.b103-krueger28)
 * Landau H, Vollath U, Chen X (2002) Virtual reference station systems. Journal of Global Positioning Systems 1(2):137-143. [doi:10.5081/jgps.1.2.137](https://doi.org/10.5081/jgps.1.2.137)
 * Landskron D, Böhm J (2018a) VMF3/GPT3: refined discrete and empirical troposphere mapping functions. J Geod 92:349-360. [doi:10.1007/s00190-017-1066-2](https://doi.org/10.1007/s00190-017-1066-2)
 * Landskron D, Böhm J (2018b) Refined discrete and empirical horizontal gradients in VLBI analysis. J Geod 92:1387-1399. [doi:10.1007/s00190-018-1127-1](https://doi.org/10.1007/s00190-018-1127-1)
@@ -82,6 +85,7 @@ Every entry was looked up at its publisher, at the institution or in a library c
 * Odijk D, Zhang B, Khodabandeh A, Odolinski R, Teunissen PJG (2016) On the estimability of parameters in undifferenced, uncombined GNSS network and PPP-RTK user models by means of S-system theory. J Geod 90(1):15-44. [doi:10.1007/s00190-015-0854-9](https://doi.org/10.1007/s00190-015-0854-9)
 * Øvstedal O (2002) Absolute positioning with single-frequency GPS receivers. GPS Solutions 5(4):33-44. [doi:10.1007/PL00012910](https://doi.org/10.1007/PL00012910)
 * Pacione R, Douša J (2020) SINEX_TRO - Solution (Software/Technique) INdependent EXchange Format for TROpospheric and meteorological parameters, Version 2.00. <https://files.igs.org/pub/data/format/sinex_tro_v2.00.pdf>
+* Pavlis NK, Holmes SA, Kenyon SC, Factor JK (2012) The development and evaluation of the Earth Gravitational Model 2008 (EGM2008). J Geophys Res Solid Earth 117(B4):B04406. [doi:10.1029/2011JB008916](https://doi.org/10.1029/2011JB008916)
 * Petit G, Luzum B (eds) (2010) IERS Conventions (2010). IERS Technical Note 36, Verlag des Bundesamts für Kartographie und Geodäsie, Frankfurt am Main. <https://www.iers.org/iers/en/publications/technicalnotes/tn36>
 * Pi X, Mannucci AJ, Lindqwister UJ, Ho CM (1997) Monitoring of global ionospheric irregularities using the Worldwide GPS Network. Geophys Res Lett 24(18):2283-2286. [doi:10.1029/97GL02273](https://doi.org/10.1029/97GL02273)
 * Pope AJ (1976) The statistics of residuals and the detection of outliers. NOAA Technical Report NOS 65 NGS 1, National Geodetic Survey, Rockville, MD. <https://geodesy.noaa.gov/library/pdfs/NOAA_TR_NOS_0065_NGS_0001.pdf>

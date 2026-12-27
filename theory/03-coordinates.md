@@ -357,10 +357,32 @@ Earth are unevenly distributed, it has bumps and hollows. With respect to the el
 H = h - h_g . \tag{3.20}
 ```
 
-In central Europe $h_g$ is some 40 to 50 m. The ellipsoidal height of WTZR is 666 m; its height above the sea is lower by this amount. To convert heights you need a **geoid model**, a table of $h_g$ from gravity
-measurements. A second consequence is that two points with the same ellipsoidal height are not necessarily level: water in a canal between them can flow.
+In central Europe $h_g$ is some 40 to 50 m. The ellipsoidal height of WTZR is 666 m; its height above the sea is lower by this amount. A second consequence is that two points with the same ellipsoidal height are not necessarily level: water in a canal between them can flow.
 
-This book, and pygnsslab, always mean ellipsoidal heights.
+**Geoid models.** To convert heights one needs a table of $h_g$. It is computed from measurements of gravity: satellites feel the large bumps of the field, gravimeters on land and the height of the sea surface show the small ones. The result is published as a sum of spherical harmonics or as a grid. The global model EGM2008 (Pavlis et al., 2012) resolves details down to about
+10 km. Where good gravity data exist, it agrees with levelled heights to 5 to 10 cm; in mountains and in regions without data the errors are larger. National models are better, and they contain one thing that no gravity measurement can supply: the zero of the national height system, which was once defined by the mean water level at some harbour and
+differs from the global geoid by up to several decimetres. For heights that must fit an official map use the model of the country.
+
+Between the nodes of the grid one interpolates. With the four surrounding values (bilinear) the error of a 5' grid of EGM2008 is 12 mm on average, with sixteen values and a cubic formula (Keys, 1981) 4 mm, both measured at 500 000 points with values computed directly from the harmonics.
+
+```python
+from pygnsslab.geoid import load_geoid
+
+geoid = load_geoid("tests/data/egm2008_alps_sample.gtx")                # a small part of EGM2008
+print(geoid)
+lat, lon, h = 46.877100, 7.465277, 956.35                                # Zimmerwald, close to the station ZIMM
+n = geoid.height(lat, lon)
+print(f"geoid height {n:.2f} m, height above sea level {h - n:.2f} m")
+```
+
+```text
+<Geoid egm2008_alps_sample: 46..48 deg north, 6..9 deg east, 5' x 5'>
+geoid height 49.60 m, height above sea level 906.75 m
+```
+
+(`load_geoid("egm2008")` downloads the whole Earth.)
+
+Except where it says otherwise, this book means ellipsoidal heights, and so does pygnsslab.
 
 The plumb line is not exactly the ellipsoidal normal either. The angle between them, the deflection of the vertical, is a few seconds of arc, in mountains up to about a minute. "Up" in GNSS is the normal of the
 ellipsoid. A spirit level shows the plumb line.
@@ -713,7 +735,159 @@ ITRF2014 at 2010.0:  [4075580.4598  931853.8865 4801568.1839]
 
 The two frames ITRF2020 and ITRF2014 differ by only 4 mm at this place. Forgetting the epoch would cost 14.27 years times 25 mm, that is 36 cm.
 
-## 3.13 Common mistakes
+## 3.13 Coordinates on a map
+
+A surveyor wants neither X, Y, Z nor angles, but two numbers in metres on a plane: an **easting** $E$ and a **northing** $N$ (in this section these letters do not mean elevation and ambiguity). The surface of an ellipsoid cannot be spread out on a plane without distortion; try it with the peel of an orange. One can choose, however, what is to be preserved. For surveying one preserves the *angles*: a small triangle keeps its shape and only changes its
+size. Such a map is called **conformal**.
+
+### A first conformal map
+
+A small step on the ellipsoid has the length $ds$ with
+
+```math
+ds^2=R_M^2\,d\varphi^2+R_N^2\cos^2\varphi\,d\lambda_g^2 , \tag{3.33}
+```
+
+$R_M$ in the direction of the meridian and $R_N\cos\varphi$, the radius of the parallel, across it. If one plots latitude and longitude directly as $x$ and $y$, squares become rectangles, because the two factors differ. We repair this with a new variable $q$ instead of the latitude, which grows just so that both factors become equal:
+
+```math
+dq=\frac{R_M}{R_N\cos\varphi}\,d\varphi\qquad\Rightarrow\qquad ds^2=R_N^2\cos^2\varphi\,(dq^2+d\lambda_g^2) . \tag{3.34}
+```
+
+In the plane with the coordinates $q$ and $\lambda_g$ a small step is the same multiple of the true length in all directions. This is a conformal map, the famous one of Mercator. With $R_M=a(1-e^2)/(1-e^2\sin^2\varphi)^{3/2}$ and $R_N$ from section 3.3 the integral can be solved (check it by differentiation):
+
+```math
+q=\mathrm{artanh}(\sin\varphi)-e\,\mathrm{artanh}(e\sin\varphi) . \tag{3.35}
+```
+
+Its scale $1/(R_N\cos\varphi)$ depends strongly on the latitude. Greenland appears as large as Africa. For surveying this is useless.
+
+### All others: complex functions
+
+Now a piece of mathematics that seems made for maps. Take $q$ and $\lambda_g$ as one complex number $w=q+\mathrm i\lambda_g$ and apply a function $F$ that can be differentiated:
+
+```math
+z=x+\mathrm iy=F(q+\mathrm i\lambda_g) . \tag{3.36}
+```
+
+A small step $dw$ becomes $dz=F'(w) dw$. Multiplying by a complex number means to stretch by its magnitude and to turn by its angle. Both are the same for all directions of $dw$. So the map $F$ is conformal again, *whatever* function we take (where $F'$ is not zero). We may choose $F$ such that it does what we want on one line.
+
+What do we want? A zone extends a few degrees to the east and west of a **central meridian**. On this meridian ($\lambda_g=0$, counted from it) lengths should be true: the northing is the distance $G$ from the equator along the meridian. This fixes $F$ for real arguments, $F(q)=G(\varphi(q))$, and with it everywhere, because a differentiable complex function is determined by its values
+on a line. The result is the **Transverse Mercator projection**, also named after Gauss and Krüger.
+
+### How to compute it
+
+The function $G(\varphi(q))$ is not elementary. Krüger (1912) found the way in two steps.
+
+*Step 1: a sphere.* Define a latitude $\chi$ by $q=\mathrm{artanh}(\sin\chi)$, the formula (3.35) for a sphere ($e=0$). This **conformal latitude** differs from $\varphi$ by at most 0.19°. On a sphere of radius 1 the meridian distance is simply $\chi$, so $F$ is the function $\chi(q)$, $\sin\chi=\tanh q$, now with a complex argument. Its result $\zeta'=\xi'+\mathrm i\eta'$ can be separated into
+
+```math
+\xi'=\mathrm{atan2}(\tan\chi,\ \cos\lambda_g),\qquad \eta'=\mathrm{arsinh}\frac{\sin\lambda_g}{\sqrt{\tan^2\chi+\cos^2\lambda_g}} . \tag{3.37}
+```
+
+*Step 2: back to the ellipsoid.* The true meridian distance is not proportional to $\chi$, but nearly. Write $G=R_m\mu$, where $R_m=6367.449$ km is the mean radius of the meridian and $\mu$ the **rectifying latitude**, which runs from 0 to 90° like $\chi$. The difference $\mu-\chi$ is a smooth function that is zero at the equator and at the pole and repeats itself over the globe. So it is a Fourier series of sines:
+
+```math
+\mu=\chi+\sum_{j=1}^{\infty}\alpha_j\sin2j\chi\qquad\Rightarrow\qquad \xi+\mathrm i\eta=\zeta'+\sum_{j}\alpha_j\sin2j\zeta' . \tag{3.38}
+```
+
+On the right the complex number $\zeta'$ has taken the place of $\chi$; that is all. The coefficients fall by a factor of 600 to 1000 from one to the next, $\alpha_1=8.4\times10^{-4}$, $\alpha_2=7.6\times10^{-7}$, $\alpha_3=1.2\times10^{-9}$. Krüger gave formulas for them; the program below simply computes them from the definition, as the sums that belong to a Fourier series. Finally
+
+```math
+E=E_0+k_0R_m\eta,\qquad N=N_0+k_0R_m\xi . \tag{3.39}
+```
+
+$k_0$ is the scale on the central meridian, $E_0$ and $N_0$ are constants that avoid negative numbers. With more terms of the series the errors are only some nanometres up to 3900 km from the central meridian (Karney, 2011).
+
+### Zones
+
+| | width | $k_0$ | $E_0$ | $N_0$ |
+|---|---:|---:|---:|---:|
+| UTM (Universal Transverse Mercator), zones 1 to 60 | 6° | 0.9996 | 500 km | 0, in the south 10 000 km |
+| 3-degree zones, for example TM30 in Turkey | 3° | 1 | 500 km | 0 |
+
+UTM zone $Z$ has the central meridian $6Z-183$ degrees. An easting without the zone is worthless: every zone contains the point $E=600$ km, $N=4500$ km.
+
+### Scale and direction
+
+The scale factor is $k=\lvert F'\rvert/(R_N\cos\varphi)$, by (3.34) and (3.36). On a sphere it is $k_0\cosh\eta'$, and with the distance $y=E-E_0$ from the central meridian, for small $y$,
+
+```math
+k\approx k_0\left(1+\frac{y^2}{2R^2}\right) . \tag{3.40}
+```
+
+At 50, 100 and 180 km this is 31, 123 and 400 parts per million. Now the number 0.9996 of UTM becomes clear: the scale is 400 ppm too small in the middle and correct at 180 km, so that the error stays within about 0.1 % over 6°. With 3-degree zones and $k_0=1$ it is at most about 200 ppm at 40° latitude.
+
+The meridians are curved lines on the map, except the central one. The angle between true north and the northing axis is the **meridian convergence** $\gamma$, the angle of $F'$. Approximately
+
+```math
+\gamma\approx\Delta\lambda_g\sin\varphi , \tag{3.41}
+```
+
+positive to the east of the central meridian in the northern hemisphere. An azimuth $\alpha$ on the ellipsoid becomes the grid bearing $\alpha-\gamma$.
+
+![Left: meridians and parallels in a Transverse Mercator map; right: scale error against the distance from the central meridian for UTM and for a zone with scale one](figures/ch03-mercator.svg)
+
+*Left: a wide strip of the northern hemisphere in the Transverse Mercator projection, lines every 10°. The central meridian is straight; the others bend towards it. Right: how much longer a line is on the map than on the ellipsoid.*
+
+**Distances on the map are not distances on the ground.** A baseline of exactly 1 km between two points at a height of 1000 m loses 157 mm when it is projected down to the ellipsoid (factor $R/(R+h)$), and on the central meridian of UTM another 400 mm. A builder who takes the distance from UTM coordinates and measures it with a tape misses it by half a metre. Use the factor
+$k R/(R+h)$, or the local system of section 3.5.
+
+### Our own projection
+
+```python
+import numpy as np
+from pygnsslab import projection
+
+a, f = 6378137.0, 1 / 298.257223563
+e = np.sqrt(f * (2 - f))
+
+def iso(lat):
+    """(3.35)"""
+    return np.arctanh(np.sin(lat)) - e * np.arctanh(e * np.sin(lat))
+
+# meridian distance by numerical integration, on a fine grid of latitudes
+fine = np.linspace(0, np.pi / 2, 200001)
+r_m = a * (1 - e ** 2) / (1 - e ** 2 * np.sin(fine) ** 2) ** 1.5
+G = np.concatenate([[0], np.cumsum(0.5 * (r_m[1:] + r_m[:-1]) * np.diff(fine))])
+radius = G[-1] / (np.pi / 2)
+chi = np.arcsin(np.tanh(iso(fine[:-1])))                                 # without the pole, where q is infinite
+chi, mu = np.append(chi, np.pi / 2), G / radius
+
+# Fourier coefficients of mu - chi, with values at equally spaced chi
+x = (np.arange(1000) + 0.5) / 1000 * np.pi / 2
+d = np.interp(x, chi, mu - chi)
+alpha = [2 * np.mean(d * np.sin(2 * j * x)) for j in (1, 2, 3)]
+print(f"R_m = {radius:.3f} m, alpha =", " ".join(f"{v:.4e}" for v in alpha))
+
+def transverse_mercator(lat, lon, lon0, k0, e0):
+    chi_, dl = np.arcsin(np.tanh(iso(np.radians(lat)))), np.radians(lon - lon0)
+    z = np.arctan2(np.tan(chi_), np.cos(dl)) + 1j * np.arcsinh(np.sin(dl) / np.hypot(np.tan(chi_), np.cos(dl)))
+    z = z + sum(v * np.sin(2 * (j + 1) * z) for j, v in enumerate(alpha))
+    return e0 + k0 * radius * z.imag, k0 * radius * z.real
+
+lat, lon = 41.0151, 28.9795                                              # Istanbul
+for name, lon0, k0 in (("utm35n", 27, 0.9996), ("tm30", 30, 1.0)):
+    E, N = transverse_mercator(lat, lon, lon0, k0, 500000.0)
+    p = projection.get_projection(name)
+    E_, N_ = p.forward(lat, lon)
+    gamma, k = p.factors(lat, lon)
+    print(f"{p.name:12s}  E {E:.4f}  N {N:.4f} m   difference to pygnsslab {1e3 * np.hypot(E - E_, N - N_):.3f} mm")
+    print(f"              scale {1e6 * (k - 1):+.1f} ppm, by (3.40) {1e6 * (k0 * (1 + (E - 5e5) ** 2 / 2 / 6.37e6 ** 2) - 1):+.1f};"
+          f"   convergence {gamma:+.4f} deg, by (3.41) {(lon - lon0) * np.sin(np.radians(lat)):+.4f}")
+```
+
+```text
+R_m = 6367449.146 m, alpha = 8.3773e-04 7.6085e-07 1.1976e-09
+UTM zone 35N  E 666445.6391  N 4542320.6159 m   difference to pygnsslab 0.009 mm
+              scale -59.0 ppm, by (3.40) -58.8;   convergence +1.2994 deg, by (3.41) +1.2991
+TM30          E 414159.0025  N 4542751.9194 m   difference to pygnsslab 0.009 mm
+              scale +90.7 ppm, by (3.40) +90.8;   convergence -0.6698 deg, by (3.41) -0.6697
+```
+
+The same point has eastings that differ by 250 km in the two zones, and a line of one kilometre is 150 mm longer in one than in the other. Nothing is wrong; it is the meaning of the numbers that differs.
+
+## 3.14 Common mistakes
 
 * **Forgetting the epoch.** An ITRF coordinate without an epoch is incomplete. After ten years it is 25 cm wrong in Europe, in Australia or on Pacific islands even 70 cm.
 * **Mixing frames in one calculation.** The base station in ETRS89 and the PPP solution of a second point in IGS20 give a baseline that is wrong by 90 cm. For relative positioning the orbits are in the ITRF; the base should strictly be too. An error of the base position of 1 m changes a baseline of 10 km by
@@ -722,6 +896,7 @@ The two frames ITRF2020 and ITRF2014 differ by only 4 mm at this place. Forgetti
 * **Confusing ellipsoid and frame.** An ellipsoid is only a rule for calculating latitude and height from X, Y, Z, equations (3.7) and (3.9). Changing the ellipsoid changes these numbers, but it does not move the point.
 * **Wrong sign of the rotations.** See section 3.9.
 * **Ellipsoidal height taken as height above sea level.** Section 3.6.
+* **Distances calculated from map coordinates** without the scale factor and the height, or map coordinates without their zone. Section 3.13.
 * **Swapping the arguments of atan2.** Azimuth is atan2(east, north), the mathematical angle would be atan2(north, east).
 
 ## Summary
@@ -735,6 +910,7 @@ The two frames ITRF2020 and ITRF2014 differ by only 4 mm at this place. Forgetti
 * $\mathbf x_2 = \mathbf x_1 + \mathbf T + D\mathbf x_1 + \boldsymbol\rho_R\times\mathbf x_1$ with parameters at the epoch of the coordinates; check the sign convention of the rotations.
 * Plates rotate: $\mathbf v = \boldsymbol\omega\times\mathbf x$. ETRS89 rotates with Eurasia and coincided with the ITRS in 1989.
 * Changing the frame does not change the epoch; that needs a velocity.
+* Transverse Mercator coordinates keep angles. Lengths change by $k\approx k_0(1+y^2/2R^2)$, directions by the meridian convergence. UTM: $k_0=0.9996$, zones of 6°.
 
 ## Exercises
 
@@ -756,14 +932,20 @@ The two frames ITRF2020 and ITRF2014 differ by only 4 mm at this place. Forgetti
 
 **3.9** (computer) Transform WTZR with the rotations in the wrong convention. How large is the error in ETRF2000? Where on the Earth would it be largest?
 
+**3.10** A road of 5 km runs from west to east at 800 m above the ellipsoid, 90 km from the central meridian of its UTM zone. How long is it in the map? At which distance from the central meridian would map and ground agree at this height?
+
+**3.11** Show that (3.37) satisfies $\sin(\xi'+\mathrm i\eta')=\tanh(q+\mathrm i\lambda_g)$ on the central meridian and on the equator ($q=0$). What happens on the equator at $\lambda_g=90^\circ$?
+
 Solutions are in [appendix D](appendix-d-solutions.md).
 
 ## Where this is used
 
 * `pygnsslab.coords`: `geodetic_to_ecef` (3.7), `ecef_to_geodetic` (3.9) with eight iterations, `enu_rotation` (3.15), `ecef_to_enu`, `enu_to_ecef`, `azimuth_elevation` (3.18), `rot1`, `rot2`, `rot3` (3.17).
-* `pygnsslab.frames`: `transform` (3.29) to (3.31) between ITRF2020, 2014, 2008, 2005, 2000, 97 and ETRF2020, 2014, 2000, always through ITRF2020; `plate_velocity` (3.32); `PARAMETERS` and `PLATES` contain the numbers. IGS frames are treated as equal to their ITRF, and the negligible terms of (3.31) are left out.
+* `pygnsslab.frames`: `transform` (3.29) to (3.31) between ITRF2020, 2014, 2008, 2005, 2000, 97, 96, 94 and ETRF2020, 2014, 2000, always through ITRF2020; `plate_velocity` (3.32); `PARAMETERS` and `PLATES` contain the numbers. IGS frames are treated as equal to their ITRF, and the negligible terms of (3.31) are left out.
 * `positioning.adjustment`: `ellipse` calculates the error ellipse of section 3.7 from the eigenvalues. The factor for 95 % is 2.45 only if the variance factor is well known; with few redundant observations it is larger ([chapter 22](22-network-adjustment.md)). `PositionSolution.enu` gives solutions in the local system.
-* On the command line: `pygnsslab transform`. The heights of the software are ellipsoidal; a geoid model is not included.
+* `pygnsslab.projection`: `TransverseMercator` computes (3.37) to (3.39) with eight coefficients, found numerically as in our program; `utm`, `tm` and `get_projection` make the zones, `factors` gives scale and convergence without approximation.
+* `pygnsslab.geoid`: `load_geoid`, `read_geoid` and `Geoid.height`, section 3.6. Other projections than Transverse Mercator are not included.
+* On the command line: `pygnsslab transform` for frames and epochs, `pygnsslab coords` for the kinds of coordinates, and the options `--map` and `--geoid` of all commands that compute positions. Heights are ellipsoidal unless `--geoid` is given.
 
 ## Further reading
 
@@ -773,3 +955,5 @@ Solutions are in [appendix D](appendix-d-solutions.md).
 * EPSG: the dataset with the parameters of coordinate transformations.
 * Petit and Luzum (eds) (2010): the conventions of the terrestrial reference system.
 * Bowring (1976): a fast formula for the latitude.
+* Karney (2011) and Krüger (1912): the Transverse Mercator projection.
+* Pavlis et al. (2012): the geoid model EGM2008.

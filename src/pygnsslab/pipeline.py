@@ -17,15 +17,14 @@ from typing import Dict, List, Optional, Sequence, Union
 
 import numpy as np
 
-from . import gtime
+from . import extensions, gtime
 from .download import Downloader, DownloadError
-from .io.antex import Antex, CombinedAntex, read_antex
-from .io.bias import BiasData, read_bias
-from .io.erp import ERP, read_erp
-from .io.rinex_clk import read_rinex_clk
-from .io.rinex_nav import NavData, read_rinex_nav
-from .io.rinex_obs import ObsData, read_rinex_obs
-from .io.sp3 import read_sp3
+from .io import read_as
+from .io.antex import Antex, CombinedAntex
+from .io.bias import BiasData
+from .io.erp import ERP
+from .io.rinex_nav import NavData
+from .io.rinex_obs import ObsData
 from .orbits.broadcast import BroadcastEphemeris
 from .orbits.precise import PreciseEphemeris
 from .positioning.ppp import PPPConfig, ppp
@@ -51,9 +50,26 @@ class Products:
 def _as_list(x) -> List:
     if x is None:
         return []
-    if isinstance(x, (str, Path)):
-        return [x]
-    return list(x)
+    return list(x) if isinstance(x, (list, tuple)) else [x]
+
+
+def _load(content: str, value):
+    """Files are read with the reader of their format, also a registered one
+    (:data:`pygnsslab.extensions.formats`); an object that was read before
+    is returned as it is."""
+    files = _as_list(value)
+    if files and all(isinstance(f, (str, Path)) for f in files):
+        return read_as(content, *files)
+    return value
+
+
+def _broadcast(nav):
+    """Ephemeris object and navigation data of navigation files, of loaded
+    data or of an own ephemeris (object with ``state``)."""
+    data = _load("navigation", nav)
+    if hasattr(data, "state"):
+        return data, getattr(data, "nav", None)
+    return BroadcastEphemeris(data), data
 
 
 def load_products(
@@ -68,6 +84,10 @@ def load_products(
 ) -> Products:
     """Read precise products from files.
 
+    Instead of file names loaded objects can be given: every argument
+    accepts what :data:`pygnsslab.extensions.CONTENTS` says, ``sp3`` also an own
+    ephemeris (object with ``has`` and ``state``, then without ``clk``).
+
     Several SP3 / clock / ERP / attitude files (e.g. three consecutive
     days) may be given; they are merged.  ``satellite_antex`` is an ANTEX
     file from which the satellite antennas are taken instead of ``antex``
@@ -81,19 +101,17 @@ def load_products(
     attitude is used instead (``files["attitude_rejected"]`` holds the
     angle).
     """
-    orbit = read_sp3(*_as_list(sp3))
-    clock = read_rinex_clk(*_as_list(clk)) if _as_list(clk) else None
-    atx = read_antex(antex) if antex else None
+    orbit = _load("orbits", sp3)
+    clock = _load("clocks", clk) if _as_list(clk) else None
+    atx = _load("antennas", antex) if antex else None
     if satellite_antex:
-        sat_atx = read_antex(satellite_antex)
+        sat_atx = _load("antennas", satellite_antex)
         atx = CombinedAntex(atx, sat_atx) if atx is not None else sat_atx
     att = None
     if _as_list(attitude):
-        from .io.orbex import read_orbex
-
-        att = read_orbex(*_as_list(attitude))
+        att = _load("attitude", attitude)
     rejected = None
-    if att is not None and check_attitude:
+    if check_attitude and hasattr(att, "nadir_misalignment") and not hasattr(orbit, "state"):
         angle = att.nadir_misalignment(orbit)
         if np.isfinite(angle) and angle > 10.0:
             warnings.warn(
@@ -103,10 +121,10 @@ def load_products(
             )
             att, rejected = None, angle
     return Products(
-        ephemeris=PreciseEphemeris(orbit, clock),
+        ephemeris=orbit if hasattr(orbit, "state") else PreciseEphemeris(orbit, clock),
         antex=atx,
-        bias=read_bias(*_as_list(bias)) if _as_list(bias) else None,
-        erp=read_erp(*_as_list(erp)) if _as_list(erp) else None,
+        bias=_load("biases", bias) if _as_list(bias) else None,
+        erp=_load("earth rotation", erp) if _as_list(erp) else None,
         attitude=att,
         files={
             "sp3": _as_list(sp3), "clk": _as_list(clk), "antex": antex, "bias": _as_list(bias),
@@ -144,7 +162,7 @@ def ppp_files(
     see :func:`load_products`.  ``second_order`` is an IONEX file (or loaded
     maps) for the correction of the second-order effect of the ionosphere.
     """
-    data = obs if isinstance(obs, ObsData) else read_rinex_obs(obs)
+    data = _load("observations", obs)
     prod = load_products(sp3, clk, antex, bias, erp, attitude, satellite_antex)
     blq_rec = _station_blq(blq, data.header.station) if blq is not None else None
     if isinstance(gpt, (str, Path)):
@@ -163,11 +181,7 @@ def _tec_map(source, date=None, downloader=None):
     the day."""
     if source is True:
         source = downloader.ionex(date)
-    if isinstance(source, (str, Path)):
-        from .io.ionex import read_ionex
-
-        source = read_ionex(source)
-    return source or None
+    return _load("ionosphere maps", source) or None
 
 
 _GPT_CACHE: Dict[str, object] = {}
@@ -187,10 +201,7 @@ def _load_gpt(path):
 def _station_blq(blq, station: str):
     """Accept BLQ coefficients as a file path, a parsed table or one record;
     warns if a table does not contain the station."""
-    if isinstance(blq, (str, Path)):
-        from .io.blq import read_blq
-
-        blq = read_blq(blq)
+    blq = _load("ocean loading", blq)
     if isinstance(blq, dict) and "amplitude" in blq:
         return blq
     if isinstance(blq, dict):
@@ -335,7 +346,7 @@ def ppp_auto(
     if glonass_biases is not None:
         bias_files = bias_files + _as_list(glonass_biases)
     if "R" in cfg.systems:
-        obs_path = obs_path if isinstance(obs_path, ObsData) else read_rinex_obs(obs_path)
+        obs_path = _load("observations", obs_path)
         _fill_glonass_channels(obs_path, date, dl)
     gpt = troposphere_model(troposphere, date, dl)
     sol = ppp_files(
@@ -376,14 +387,13 @@ def water_vapour_auto(
     Returns ``(water_vapour, solution)``.
     """
     from .atmosphere import water_vapour
-    from .io.rinex_met import read_rinex_met
 
     dl = downloader or Downloader()
     cfg = config or PPPConfig(systems=systems, mode="static", smoothing=True)
     model = troposphere_model(troposphere, date, dl)
     if met is True:
         met = dl.met(station, date)
-    data = read_rinex_met(met) if met else None
+    data = _load("meteorology", met) if met else None
     sol = ppp_auto(station, date, config=cfg, downloader=dl, obs=obs, troposphere=model, **kwargs)
     sol.info["station"] = sol.info.get("station") or station.upper()[:4]
     return water_vapour(sol, model, troposphere_model("gpt3", date, dl), data), sol
@@ -410,7 +420,6 @@ def ionosphere_auto(
     Returns ``(total_electron_content, solution)``.
     """
     from .atmosphere import total_electron_content
-    from .io.ionex import read_ionex
     from .positioning.ppp_uc import UCPPPConfig
 
     if calibration not in ("local", "map"):
@@ -420,7 +429,7 @@ def ionosphere_auto(
     cfg = config or UCPPPConfig(systems=systems, mode="static", frequencies=2, iono_noise=0.05)
     sol = ppp_uc_auto(station, date, config=cfg, downloader=dl, obs=obs, **kwargs)
     sol.info["station"] = sol.info.get("station") or station.upper()[:4]
-    source = read_ionex(dl.ionex(date)) if calibration == "map" else "local"
+    source = read_as("ionosphere maps", dl.ionex(date)) if calibration == "map" else "local"
     return total_electron_content(sol, source, elevation_mask), sol
 
 
@@ -431,30 +440,50 @@ def _fill_glonass_channels(obs: ObsData, date, dl: Downloader) -> None:
     from .positioning.glonass import channel_table
 
     try:
-        nav = read_rinex_nav(dl.nav(date))
+        nav = read_as("navigation", dl.nav(date))
     except (DownloadError, OSError) as exc:
         warnings.warn(f"no broadcast navigation file for the GLONASS channel numbers ({exc})")
         return
     obs.header.glonass_slots = channel_table(obs.header, nav)
 
 
+def _own_series_row(engine, station: str, date, dl: Downloader, min_hours: float) -> tuple:
+    """Position of one station and day from an own engine."""
+    sol = extensions.engines.resolve(engine)(station, date, downloader=dl)
+    if not sol.valid.any():
+        raise ValueError("no position")
+    used = sol.epochs[sol.valid]
+    hours = (used[-1] - used[0]) / np.timedelta64(3600, "s")
+    if hours < min_hours:
+        raise ValueError(f"only {hours:.1f} hours of data")
+    sigma = np.sqrt(np.diag(sol.final_cov)) if sol.final_cov is not None else np.nanmedian(sol.sigma[sol.valid], axis=0)
+    return (used[0] + (used[-1] - used[0]) // 2, sol.position, sigma, bool(sol.info.get("final_fixed", False)),
+            str(sol.info.get("antenna_type", "")), str(sol.info.get("receiver_type", "")))
+
+
 def _series_day(args):
     """All stations of one day of :func:`coordinate_series` (module level for
     multiprocessing); the products are read once."""
-    date, stations, cfg, line, troposphere, blq, cache, min_hours, second_order = args
-    dl = Downloader(cache) if cache else Downloader()
+    date, stations, cfg, line, troposphere, blq, cache, min_hours, second_order, engine, archive = args
+    dl = Downloader(cache, archive=archive) if cache else Downloader(archive=archive)
     out = []
     try:
-        files, _ = resolve_products(date, cfg.systems, cfg.ambiguity_resolution, *line, dl)
-        prod = load_products(files["sp3"], files.get("clk"), files.get("antex"), files.get("bias"), files.get("erp"),
-                             files.get("attitude"), files.get("satellite_antex"))
-        gpt = troposphere_model(troposphere, date, dl)
-        maps = _tec_map(second_order, date, dl)
+        if engine is not None:
+            files = {}
+        else:
+            files, _ = resolve_products(date, cfg.systems, cfg.ambiguity_resolution, *line, dl)
+            prod = load_products(files["sp3"], files.get("clk"), files.get("antex"), files.get("bias"), files.get("erp"),
+                                 files.get("attitude"), files.get("satellite_antex"))
+            gpt = troposphere_model(troposphere, date, dl)
+            maps = _tec_map(second_order, date, dl)
     except Exception as exc:
         return date, [(s, None, f"{type(exc).__name__}: {exc}") for s in stations]
     for station in stations:
         try:
-            obs = read_rinex_obs(dl.obs(station, date))
+            if engine is not None:
+                out.append((station, _own_series_row(engine, station, date, dl, min_hours), None))
+                continue
+            obs = read_as("observations", dl.obs(station, date))
             sol = ppp(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, _station_blq(blq, station) if blq else None,
                       cfg, None, gpt, attitude=prod.attitude, second_order=maps)
             if sol.final_xyz is None:
@@ -487,6 +516,7 @@ def coordinate_series(
     jobs: int = 1,
     downloader: Optional[Downloader] = None,
     progress=None,
+    engine=None,
 ):
     """Daily static positions of stations over many days.
 
@@ -512,6 +542,9 @@ def coordinate_series(
     jobs : days processed in parallel (processes; on macOS and Windows call
         this from under ``if __name__ == "__main__":``)
     progress : called as ``progress(date, station, error_or_None)``
+    engine : own engine (name or function, :data:`pygnsslab.extensions.engines`),
+        called as ``engine(station, date, downloader=...)`` instead of the
+        static PPP described above
 
     Returns a :class:`~pygnsslab.timeseries.CoordinateSeries`, or for several
     stations a dictionary of them; ``failed`` lists the days without a position.
@@ -527,10 +560,7 @@ def coordinate_series(
         raise ValueError("a coordinate series needs static positions")
     if blq is True:
         blq = dl.ocean_loading()
-    if isinstance(blq, (str, Path)):
-        from .io.blq import read_blq
-
-        blq = read_blq(blq)
+    blq = _load("ocean loading", blq)
     days = [np.datetime64(gtime.to_datetime64(d), "D") for d in dates]
     rows: Dict[str, list] = {s: [] for s in names}
     paths = {}
@@ -543,8 +573,8 @@ def coordinate_series(
                 rows[s] = [(old.epochs[i], old.xyz[i], old.sigma[i], old.fixed[i], old.antenna[i], old.receiver[i])
                            for i in range(len(old))]
     done = {s: {np.datetime64(r[0], "D") for r in rows[s]} for s in names}
-    cache = str(dl.cache_dir)
-    tasks = [(str(d), todo, cfg, (ac, campaign, solution), troposphere, blq, cache, min_hours, second_order)
+    cache, archive = str(dl.cache_dir), getattr(dl, "archive", "bkg")
+    tasks = [(str(d), todo, cfg, (ac, campaign, solution), troposphere, blq, cache, min_hours, second_order, engine, archive)
              for d in days for todo in [[s for s in names if d not in done[s]]] if todo]
     failed: Dict[str, Dict[str, str]] = {s: {} for s in names}
 
@@ -604,7 +634,7 @@ def _network_station(args):
     station, date, files, channels, cfg, troposphere, cache = args
     dl = Downloader(cache) if cache else Downloader()
     try:
-        obs = read_rinex_obs(dl.obs(station, date))
+        obs = read_as("observations", dl.obs(station, date))
         obs.header.glonass_slots = {**channels, **obs.header.glonass_slots}
         gpt = troposphere_model(troposphere, date, dl)
         sol = ppp_files(
@@ -670,7 +700,7 @@ def glonass_biases(
     files = dl.ppp_products(date, ac, campaign, solution, ambiguity_resolution=True)
     if files.get("bias") is None or files.get("clk") is None:
         raise DownloadError(f"{ac} {campaign} {solution}: clock or bias file missing for {date}")
-    channels = channel_table(read_rinex_nav(dl.nav(date)))
+    channels = channel_table(read_as("navigation", dl.nav(date)))
     # GLONASS float, GPS and Galileo fixed; a nearly constant inter-system
     # bias ties the GLONASS arcs of different hours together
     cfg = PPPConfig(systems="GER", mode="static", ambiguity_resolution=True, record_arcs=True, glonass_ar=False,
@@ -717,13 +747,9 @@ def spp_files(
     from the Doppler observations
     (:func:`~pygnsslab.positioning.velocity.doppler_velocity`).
     """
-    data = obs if isinstance(obs, ObsData) else read_rinex_obs(obs)
-    navd = nav if isinstance(nav, NavData) else read_rinex_nav(*_as_list(nav))
-    if isinstance(ionex, (str, Path)):
-        from .io.ionex import read_ionex
-
-        ionex = read_ionex(ionex)
-    eph = BroadcastEphemeris(navd)
+    data = _load("observations", obs)
+    eph, navd = _broadcast(nav)
+    ionex = _load("ionosphere maps", ionex)
     sol = spp(data, eph, navd, config, ionex=ionex)
     if velocity:
         _add_velocity(data, eph, sol, config.systems if config else "GREC", navd)
@@ -773,17 +799,16 @@ def relative_files(
     position of its RINEX header).  ``velocity``: also compute the velocity
     of the rover from its Doppler observations.
     """
-    rov = rover if isinstance(rover, ObsData) else read_rinex_obs(rover)
-    bas = base if isinstance(base, ObsData) else read_rinex_obs(base)
+    rov, bas = _load("observations", rover), _load("observations", base)
     if _as_list(sp3):
         eph = load_products(sp3, clk).ephemeris
     elif nav is not None:
-        eph = BroadcastEphemeris(nav if isinstance(nav, NavData) else read_rinex_nav(*_as_list(nav)))
+        eph = _broadcast(nav)[0]
     else:
         raise ValueError("give broadcast ephemerides (nav) or precise orbits (sp3)")
     if isinstance(gpt, (str, Path)):
         gpt = _load_gpt(gpt)
-    atx = read_antex(antex) if isinstance(antex, (str, Path)) else antex
+    atx = _load("antennas", antex)
     sol = relative(rov, bas, eph, base_position, atx, config, gpt)
     if velocity:
         _add_velocity(rov, eph, sol, sol.info.get("systems") or "G", getattr(eph, "nav", None))
@@ -938,7 +963,7 @@ def ppp_uc_files(
     from .positioning.ppp_uc import UCPPPConfig, ppp_uc
 
     cfg = config or UCPPPConfig()
-    data = obs if isinstance(obs, ObsData) else read_rinex_obs(obs)
+    data = _load("observations", obs)
     if uniform_signals:
         data = restrict_signals(data, common_signals([data], _uc_bands(cfg))[0], strength=True)
     prod = load_products(sp3, clk, antex, bias, erp, attitude, satellite_antex)
@@ -1045,7 +1070,8 @@ def troposphere_model(
 
     Parameters
     ----------
-    kind : one of :data:`TROPOSPHERE_MODELS`, or an already loaded model
+    kind : one of :data:`TROPOSPHERE_MODELS`, the name of an own model
+        (:data:`pygnsslab.extensions.troposphere`), or an already loaded model
         object, which is returned as it is
 
         * ``"vmf3"``: grid-wise VMF3 with GRAD gradients (``V3GR`` files of
@@ -1081,8 +1107,8 @@ def troposphere_model(
     if not isinstance(kind, str):
         return kind                     # an already loaded model (or None)
     kind = kind.lower()
-    if kind not in TROPOSPHERE_MODELS:
-        raise ValueError(f"troposphere must be one of {', '.join(TROPOSPHERE_MODELS)}")
+    if kind not in TROPOSPHERE_MODELS or kind in dict(extensions.troposphere.own()):
+        return extensions.troposphere.get(kind)(date, downloader or Downloader(), start, end)
     if kind == "niell":
         return None
     dl = downloader or Downloader()
@@ -1133,6 +1159,14 @@ def troposphere_model(
         model.apply_gradients = False
         model.name = "GPT3 + VMF3"
     return model
+
+
+def _troposphere_factory(kind: str):
+    """The built-in models with the interface of the extension point."""
+    def make(date=None, downloader=None, start=None, end=None, **options):
+        return troposphere_model(kind, date, downloader, start, end, **options)
+
+    return make
 
 
 _TROPO_CACHE: Dict[tuple, object] = {}
@@ -1241,12 +1275,12 @@ def _ephemeris(nav=None, sp3=None, clk=None):
     if _as_list(sp3):
         return load_products(sp3, clk).ephemeris
     if nav is not None:
-        return BroadcastEphemeris(nav if isinstance(nav, NavData) else read_rinex_nav(*_as_list(nav)))
+        return _broadcast(nav)[0]
     raise ValueError("give broadcast ephemerides (nav) or precise orbits (sp3)")
 
 
 def _read(obs) -> ObsData:
-    return obs if isinstance(obs, ObsData) else read_rinex_obs(obs)
+    return _load("observations", obs)
 
 
 def _window(obs: ObsData, start, end) -> ObsData:
@@ -1322,7 +1356,7 @@ def network_files(
     crd = _coordinates_dict(coordinates)
     if isinstance(gpt, (str, Path)):
         gpt = _load_gpt(gpt)
-    atx = read_antex(antex) if isinstance(antex, (str, Path)) else antex
+    atx = _load("antennas", antex)
     net = network_corrections(m, aux, crd, _ephemeris(nav, sp3, clk), atx, gpt, cfg)
     net.info["signals"] = signals
     net.info["master_observations"] = m
@@ -1377,17 +1411,17 @@ def network_rtk_files(
     ``info["network"]`` describes the network and the method.
     """
     from .positioning.network import (
-        METHODS, NetworkConfig, corrected_master, restrict_signals, rover_config as default_rover_config,
+        NetworkConfig, corrected_master, restrict_signals, rover_config as default_rover_config,
         virtual_station,
     )
 
-    method = method.lower()
-    if method not in METHODS:
-        raise ValueError(f"method must be one of {', '.join(METHODS)}")
+    extensions.network_methods.resolve(method)
+    method = method.lower() if isinstance(method, str) else method
+    label = method if isinstance(method, str) else getattr(method, "__name__", type(method).__name__)
     cfg = config or NetworkConfig()
     rov = _window(_read(rover), start, end)
     eph = _ephemeris(nav, sp3, clk)
-    atx = read_antex(antex) if isinstance(antex, (str, Path)) else antex
+    atx = _load("antennas", antex)
     if isinstance(gpt, (str, Path)):
         gpt = _load_gpt(gpt)
     net = corrections
@@ -1415,7 +1449,7 @@ def network_rtk_files(
         raise ValueError("no approximate rover position (single point positioning failed)")
     if not np.isfinite(net.at(xr, method)).any():
         raise ValueError(
-            f"the rover is outside the network: {method.upper()} corrections cannot be interpolated at its "
+            f"the rover is outside the network: {label.upper()} corrections cannot be interpolated at its "
             "position (stations must surround the rover; MAC needs a triangle of master and two auxiliaries)"
         )
     rcfg = rover_config or default_rover_config(
@@ -1429,10 +1463,10 @@ def network_rtk_files(
         base_xyz = net.master_xyz
     sol = relative(rov, base, eph, base_xyz, atx, rcfg, gpt)
     sol.info["station"] = rov.header.station
-    sol.info["base_station"] = "VRS" if method == "vrs" else f"{net.master} ({method.upper()})"
+    sol.info["base_station"] = "VRS" if method == "vrs" else f"{net.master} ({label.upper()})"
     enu = net.offset(xr)
     sol.info["network"] = {
-        "method": method,
+        "method": label,
         "master": net.master,
         "auxiliaries": list(net.stations),
         "baselines": net.info.get("baselines", {}),

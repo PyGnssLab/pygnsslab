@@ -179,6 +179,58 @@ class ObsData:
         self.events: List[ObsEvent] = events or []
         self.path = path
 
+    @classmethod
+    def from_records(cls, epochs, satellites, values: Dict[str, object], lli: Optional[Dict[str, object]] = None, **header) -> "ObsData":
+        """Observations from arrays, one element per epoch and satellite; for
+        data that come from another source than a RINEX file.
+
+        Parameters
+        ----------
+        epochs : time of each record (GPS time)
+        satellites : e.g. ``"G05"``
+        values : RINEX 3 observation code -> values, e.g. ``"C1C"`` [m],
+            ``"L1C"`` [cycles], ``"D1C"`` [Hz], ``"S1C"`` [dBHz]; NaN: missing
+        lli : loss-of-lock indicators (1: cycle slip) for some of the codes
+        header : fields of :class:`ObsHeader`, e.g. ``marker_name``,
+            ``approx_position``, ``antenna_type``, ``antenna_delta``
+
+        A table with one row per epoch and satellite is converted with
+        ``from_records(t.epoch, t.sat, {c: t[c] for c in codes})``.
+        """
+        time = np.atleast_1d(gtime.to_datetime64(np.asarray(epochs))).astype("datetime64[ns]")
+        sats = np.asarray(satellites).astype(str)
+        if sats.shape != time.shape:
+            raise ValueError("epochs and satellites must have the same length")
+        table = {str(c): np.asarray(v, dtype=float) for c, v in values.items()}
+        wrong = [c for c, v in table.items() if len(c) != 3 or v.shape != time.shape]
+        if wrong:
+            raise ValueError(f"{wrong[0]!r}: a RINEX 3 code with one value per record is expected")
+        unique, row = np.unique(time, return_inverse=True)
+        fields = dict(header)
+        for name in ("approx_position", "antenna_delta"):
+            if name in fields:
+                fields[name] = np.asarray(fields[name], dtype=float)
+        head = ObsHeader(version=3.05, time_first=unique[0] if unique.size else None, time_last=unique[-1] if unique.size else None, **fields)
+        systems = {}
+        for letter in dict.fromkeys(s[0] for s in sats):
+            m = np.where(np.char.startswith(sats, letter))[0]
+            codes = [c for c, v in table.items() if np.isfinite(v[m]).any()]
+            if not codes:
+                continue
+            ids, column = np.unique(sats[m], return_inverse=True)
+            if np.unique(row[m].astype(np.int64) * ids.size + column).size < m.size:
+                raise ValueError("a satellite has two records at the same epoch")
+            order = np.lexsort((column, row[m]))
+            m = m[order]
+            flags = np.zeros((m.size, len(codes)), dtype=np.int8)
+            for j, c in enumerate(codes):
+                if lli and c in lli:
+                    flags[:, j] = np.asarray(lli[c])[m]
+            head.obs_types[letter] = codes
+            systems[letter] = SystemObs(letter, codes, ids, row[m].astype(np.int32), column[order].astype(np.int16),
+                                        np.column_stack([table[c][m] for c in codes]), flags, np.zeros_like(flags))
+        return cls(head, unique, np.zeros(unique.size, dtype=int), np.full(unique.size, np.nan), systems)
+
     # -- basic properties ---------------------------------------------------
     @property
     def n_epochs(self) -> int:

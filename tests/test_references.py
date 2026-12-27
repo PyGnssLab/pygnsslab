@@ -37,7 +37,7 @@ def test_every_module_is_listed():
     listed = set(re.findall(r"^\| `([\w.]+)` \|", text, flags=re.M))
     source = ROOT / "src" / "pygnsslab"
     # no methods of their own: helpers, interfaces and data tables of listed modules
-    without = {"cli", "pipeline", "plot", "positioning.solution", "positioning.observables", "io.common", "download.http", "download.manager"}
+    without = {"cli", "pipeline", "plot", "positioning.solution", "positioning.observables", "positioning.user_models", "extensions", "io.common", "download.http", "download.manager"}
     for f in source.rglob("*.py"):
         name = ".".join(f.relative_to(source).with_suffix("").parts)
         if f.name.startswith("_") or name in without:

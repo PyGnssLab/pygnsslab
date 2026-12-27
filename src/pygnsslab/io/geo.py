@@ -5,10 +5,11 @@ GPS time to UTC.
 
 Heights: pygnsslab computes heights above the ellipsoid.  GeoJSON expects
 these (RFC 7946, section 4).  Altitudes in KML refer to the geoid (OGC 12-007r2,
-section 16.1.1), which would need a geoid model, and GPX does not say what its
-elevations refer to (they are usually taken as heights above sea level).  There
-the track lies on the ground (KML) or has no elevation (GPX), and the
-ellipsoidal height is given in the description.
+section 16.1.1), and GPX does not say what its elevations refer to (they are
+usually taken as heights above sea level).  With a geoid model
+(:mod:`pygnsslab.geoid`) both get heights above the geoid.  Without one the track
+lies on the ground (KML) or has no elevation (GPX), and the ellipsoidal height
+of a point is given in the description.
 Longitude and latitude refer to the frame of the solution (IGS20 for present
 products); maps in ETRS89 differ from it by about one metre in Europe,
 see :mod:`pygnsslab.frames`.
@@ -85,8 +86,21 @@ def _final(solution):
     return np.degrees(lon), np.degrees(lat), h
 
 
-def write_kml(solution, path, name: Optional[str] = None) -> None:
+def _altitudes(geoid, lon, lat, h):
+    """Heights above the geoid, ``None`` without a model or outside of it."""
+    if geoid is None:
+        return None
+    from ..geoid import geoid_height, load_geoid
+
+    out = h - geoid_height(load_geoid(geoid), lat, lon)
+    return out if np.isfinite(out).all() else None
+
+
+def write_kml(solution, path, name: Optional[str] = None, geoid=None) -> None:
     """Write a solution as KML 2.2 for Google Earth.
+
+    With a ``geoid`` (:func:`pygnsslab.geoid.load_geoid`) at its true height,
+    otherwise on the ground.
 
     Tracks are drawn in one colour for epochs with resolved ambiguities and in
     another for the others.
@@ -99,38 +113,46 @@ def write_kml(solution, path, name: Optional[str] = None) -> None:
     if _moving(solution):
         k, lon, lat, h = _points(solution)
         status = _status(solution, k)
+        alt = _altitudes(geoid, lon, lat, h)
+        shape = "<tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode>" if alt is None else "<altitudeMode>absolute</altitudeMode>"
         for seg in _segments(solution, k, status) if k.size else []:
             kind = status[seg[-1]]
             label = {"fixed": "ambiguities resolved", "float": "float", "track": "track"}[kind]
             begin, end = (_utc(solution.epochs[k[seg[i]]]) for i in (0, -1))
-            line = " ".join(f"{lon[i]:.9f},{lat[i]:.9f}" for i in seg)
+            line = " ".join(f"{lon[i]:.9f},{lat[i]:.9f}" + ("" if alt is None else f",{alt[i]:.3f}") for i in seg)
             out.append(f"<Placemark><name>{label}</name><TimeSpan><begin>{begin}</begin><end>{end}</end></TimeSpan>"
-                       f"<styleUrl>#{kind}</styleUrl><LineString><tessellate>1</tessellate>"
-                       f"<altitudeMode>clampToGround</altitudeMode><coordinates>{line}</coordinates></LineString></Placemark>")
+                       f"<styleUrl>#{kind}</styleUrl><LineString>{shape}<coordinates>{line}</coordinates></LineString></Placemark>")
     else:
         lon, lat, h = _final(solution)
+        alt = _altitudes(geoid, lon, lat, h)
+        mode, z = ("clampToGround", "") if alt is None else ("absolute", f",{float(alt):.3f}")
         out.append(f"<Placemark><name>{title}</name><description>ellipsoidal height {h:.4f} m</description>"
-                   f"<Point><altitudeMode>clampToGround</altitudeMode><coordinates>{lon:.9f},{lat:.9f}</coordinates></Point></Placemark>")
+                   f"<Point><altitudeMode>{mode}</altitudeMode><coordinates>{lon:.9f},{lat:.9f}{z}</coordinates></Point></Placemark>")
     out += ["</Document>", "</kml>"]
     Path(path).write_text("\n".join(out) + "\n", encoding="utf-8")
 
 
-def write_gpx(solution, path, name: Optional[str] = None) -> None:
-    """Write a solution as GPX 1.1: a track, or a waypoint for a fixed station."""
+def write_gpx(solution, path, name: Optional[str] = None, geoid=None) -> None:
+    """Write a solution as GPX 1.1: a track, or a waypoint for a fixed station;
+    with elevations if a ``geoid`` is given (:func:`pygnsslab.geoid.load_geoid`)."""
     title = escape(_title(solution, name))
     out = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<gpx version="1.1" creator="pygnsslab" xmlns="http://www.topografix.com/GPX/1/1">']
     if _moving(solution):
         k, lon, lat, h = _points(solution)
+        alt = _altitudes(geoid, lon, lat, h)
+        ele = [""] * k.size if alt is None else [f"<ele>{v:.3f}</ele>" for v in alt]
         out.append(f"<trk><name>{title}</name>")
         for seg in _segments(solution, k, np.full(k.size, "track")) if k.size else []:
             out.append("<trkseg>")
-            out += [f'<trkpt lat="{lat[i]:.9f}" lon="{lon[i]:.9f}"><time>{_utc(solution.epochs[k[i]])}</time></trkpt>' for i in seg]
+            out += [f'<trkpt lat="{lat[i]:.9f}" lon="{lon[i]:.9f}">{ele[i]}<time>{_utc(solution.epochs[k[i]])}</time></trkpt>' for i in seg]
             out.append("</trkseg>")
         out.append("</trk>")
     else:
         lon, lat, h = _final(solution)
-        out.append(f'<wpt lat="{lat:.9f}" lon="{lon:.9f}"><name>{title}</name><desc>ellipsoidal height {h:.4f} m</desc></wpt>')
+        alt = _altitudes(geoid, lon, lat, h)
+        z = "" if alt is None else f"<ele>{float(alt):.3f}</ele>"
+        out.append(f'<wpt lat="{lat:.9f}" lon="{lon:.9f}">{z}<name>{title}</name><desc>ellipsoidal height {h:.4f} m</desc></wpt>')
     out.append("</gpx>")
     Path(path).write_text("\n".join(out) + "\n", encoding="utf-8")
 

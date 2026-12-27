@@ -40,11 +40,11 @@ Full entries: ``docs/references.md``.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence, Union
 
 import numpy as np
 
-from .. import gtime
+from .. import extensions, gtime
 from ..constants import C
 from ..coords import azimuth_elevation, ecef_to_geodetic, enu_to_ecef
 from ..io.antex import Antex
@@ -68,7 +68,8 @@ from .ambiguity import ARConfig, Resolver, WidelaneArcs
 from .observables import SubstitutionLog, SystemSignals, bias_priority, select_signals
 from .solution import PositionSolution
 from .spp import SPPConfig, spp
-from .weighting import CodeWeights, code_minus_carrier, elevation_scale
+from .user_models import corrections, displacement, functions
+from .weighting import code_minus_carrier, make_code_weights
 
 #: code observables the clock products of each constellation refer to
 _REFERENCE_CODES = {
@@ -132,7 +133,12 @@ class PPPConfig:
     #: (:class:`.weighting.CodeWeights`): ``"elevation"``, ``"signal"``
     #: (also the usual quality of each signal), ``"snr"`` or ``"adaptive"``
     #: (also the code errors observed in the code-minus-carrier combination)
-    code_weighting: str = "elevation"
+    #: or an own class (:data:`pygnsslab.extensions.code_weights`)
+    code_weighting: Union[str, Callable] = "elevation"
+    #: increase of the errors towards the horizon: ``"sine"``
+    #: (``sqrt(1 + 1 / sin(el)^2)``), or an own function of the elevation
+    #: (:data:`pygnsslab.extensions.elevation_weights`)
+    elevation_weighting: Union[str, Callable] = "sine"
 
     # ---- process noise ----------------------------------------------------
     #: initial standard deviation of the position [m]
@@ -157,6 +163,11 @@ class PPPConfig:
     windup: bool = True
     satellite_antenna: bool = True
     receiver_antenna: bool = True
+    #: own corrections of the observations and own displacements of the
+    #: station: names or functions (:data:`pygnsslab.extensions.corrections`,
+    #: :data:`pygnsslab.extensions.displacements`)
+    corrections: Sequence[Union[str, Callable]] = ()
+    displacements: Sequence[Union[str, Callable]] = ()
     #: exclude satellites while they are in the Earth's shadow
     exclude_eclipsed: bool = False
     #: apply a Rauch-Tung-Striebel smoother after the forward filter, so that
@@ -789,7 +800,10 @@ def ppp(
     # GLONASS is fixed only after the CDMA systems: those decide whether AR runs
     ar_on = bool(cfg.ambiguity_resolution and ((amb_group >= 0) & ~is_fdma).sum() >= cfg.ar.min_fixed + 1)
     wl_arcs = WidelaneArcs(n_sat_total, cfg.ar)
-    weights = CodeWeights(n_sat_total, 2, cfg.code_weighting)
+    el_scale = extensions.elevation_weights.resolve(cfg.elevation_weighting)
+    weights = make_code_weights(cfg.code_weighting, n_sat_total, 2, el_scale)
+    own_corrections = functions(extensions.corrections, cfg.corrections)
+    own_displacements = functions(extensions.displacements, cfg.displacements)
     for sy in systems:
         weights.set_signals(slice(sy.offset, sy.offset + sy.sig.n_sats), [f"{sy.system}{b}" for b in sy.sig.bands[:2]])
     resolver = Resolver(cfg.ar, static=cfg.mode == "static", ppp=True)
@@ -923,6 +937,8 @@ def ppp(
             disp += tides.pole_tide(xr, t, xp, yp)
         if blq_amp is not None:
             disp += tides.ocean_loading(xr, t, blq_amp, blq_pha)
+        if own_displacements:
+            disp += displacement(own_displacements, t, xr)
         arp_off = disp + enu_to_ecef(delta_enu, lat, lon)
 
         def geometry(xm):
@@ -951,6 +967,16 @@ def ppp(
             l_if += s_if
             if ar_on:
                 mwc += s2 * ((fa ** -2.0 - fb ** -2.0) / (fa - fb) + 2.0 * (fa ** -2.0 + fb ** -2.0) / (fa + fb))
+
+        if own_corrections:
+            fq = np.array([systems[i].sig.freq[l, :2] for i, l in zip(isys_a, loc)])
+            cc, cp = corrections(own_corrections, t, sats, az, el, fq)
+            fa, fb = fq[:, 0], fq[:, 1]
+            wa, wb = fa ** 2 / (fa ** 2 - fb ** 2), -fb ** 2 / (fa ** 2 - fb ** 2)
+            p_if -= wa * cc[:, 0] + wb * cc[:, 1]
+            l_if -= wa * cp[:, 0] + wb * cp[:, 1]
+            if ar_on:
+                mwc -= (fa * cp[:, 0] - fb * cp[:, 1]) / (fa - fb) - (fa * cc[:, 0] + fb * cc[:, 1]) / (fa + fb)
 
         # ---- range corrections ---------------------------------------------
         corr = shapiro_delay(arp, prot) - C * sclk
@@ -1014,11 +1040,11 @@ def ppp(
                 code_minus_carrier(sy.sig.code[k, j, :2], sy.sig.phase[k, j, :2], (sy.sig.freq[j, :1] / sy.sig.freq[j, :2]) ** 2),
             )
             if cfg.code_weighting == "elevation":
-                sc = sy.scale[j] * elevation_scale(el[m])          # the same for both signals
+                sc = sy.scale[j] * el_scale(el[m])                 # the same for both signals
             else:
                 sc = np.sqrt((sy.a[j] * sc[:, 0]) ** 2 + (sy.b[j] * sc[:, 1]) ** 2)
             code_sig[m] = cfg.code_sigma * cfg.code_factor.get(sy.system, 1.0) * sc
-            phase_sig[m] = cfg.phase_sigma * cfg.phase_factor.get(sy.system, 1.0) * sy.scale[j] * elevation_scale(el[m])
+            phase_sig[m] = cfg.phase_sigma * cfg.phase_factor.get(sy.system, 1.0) * sy.scale[j] * el_scale(el[m])
         if cfg.windup:
             phw = phase_windup(arp, prot, ex, ey, windup_prev[g_idx])
             windup_prev[g_idx] = phw

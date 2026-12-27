@@ -24,12 +24,13 @@ from __future__ import annotations
 
 import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from .. import gtime
+from .. import extensions, gtime
 from .http import DownloadError, HttpClient
 
 BKG = "https://igs.bkg.bund.de/root_ftp"
@@ -39,6 +40,7 @@ CDDIS = "https://cddis.nasa.gov/archive/gnss"
 IERS = "https://datacenter.iers.org/data/latestVersion"
 VMF = "https://vmf.geo.tuwien.ac.at"
 ZENODO = "https://zenodo.org"
+GEOIDS = "https://downloads.sourceforge.net/project/geographiclib/geoids-distrib"
 
 #: first GPS week with the long product file names
 LONG_NAME_WEEK = 2238
@@ -73,6 +75,73 @@ _SAMPLING = {
 }
 
 
+@dataclass
+class Archive:
+    """Where an archive keeps its files.
+
+    The functions return directories, on a server with directory listings
+    (``https://...``) or on this computer; the files in them have the usual
+    names (IGS long names, or the legacy short ones).
+
+    Attributes
+    ----------
+    observations, navigation : function (year, day of year) -> directories
+    products : function (GPS week, campaign, long names?) -> directories
+    centres : analysis centres whose products are looked for here if no
+        archive is named, e.g. ``("COD",)``
+    locate : for archives with other file names: function (what, **details) ->
+        path or URL of the file, or ``None``.  ``what`` is ``"observations"``
+        (details: station, date, rate), ``"navigation"`` (date, version) or
+        ``"products"`` (kind, date, ac, campaign, solution)
+    """
+
+    observations: Optional[Callable[[int, int], Sequence[str]]] = None
+    navigation: Optional[Callable[[int, int], Sequence[str]]] = None
+    products: Optional[Callable[[int, str, bool], Sequence[str]]] = None
+    centres: Sequence[str] = ()
+    locate: Optional[Callable] = None
+
+    @classmethod
+    def folder(cls, path) -> "Archive":
+        """All files in one folder of this computer."""
+        where = [str(Path(path).expanduser().resolve())]
+        return cls(lambda year, doy: where, lambda year, doy: where, lambda week, campaign, long_names: where)
+
+    def directories(self, what: str, name: str, *args) -> List[str]:
+        function = getattr(self, what)
+        if function is None and self.locate is not None:
+            return []
+        if function is None:
+            raise ValueError(f"the archive {name!r} has no {what}")
+        return [str(d) for d in function(*args)]
+
+
+_ARCHIVE_BKG = Archive(
+    observations=lambda year, doy: [f"{BKG}/{net}/obs/{year}/{doy:03d}/" for net in ("IGS", "EUREF", "MGEX", "GREF")],
+    navigation=lambda year, doy: [f"{BKG}/IGS/BRDC/{year}/{doy:03d}/"],
+    products=lambda week, campaign, long_names: (
+        ([f"{BKG}/IGS/products/mgex/{week:04d}/"] if campaign == "MGX" else []) if long_names
+        else [f"{BKG}/IGS/products/orbits/{week:04d}/"]) + [f"{BKG}/IGS/products/{week:04d}/"],
+    centres=("IGS", "CAS"),
+)
+_ARCHIVE_CDDIS = Archive(
+    observations=lambda year, doy: [f"{CDDIS}/data/daily/{year}/{doy:03d}/{year % 100:02d}{k}/" for k in "do"],
+    navigation=lambda year, doy: [f"{CDDIS}/data/daily/{year}/{doy:03d}/{year % 100:02d}{k}/" for k in "pn"],
+    products=lambda week, campaign, long_names: (
+        [f"{CDDIS}/products/mgex/{week:04d}/"] if campaign == "MGX" and long_names else []) + [f"{CDDIS}/products/{week:04d}/"],
+)
+#: without directory listings: the names of the files are formed in :meth:`Downloader.product`
+_ARCHIVE_CODE = Archive(centres=("COD",))
+
+
+def _local(url: str) -> Optional[Path]:
+    """Path of a file or directory on this computer, ``None`` for a URL."""
+    text = str(url)
+    if text.startswith("file://"):
+        return Path(text[7:])
+    return None if "://" in text else Path(text).expanduser()
+
+
 def default_cache_dir() -> Path:
     """Cache directory: ``$PYGNSSLAB_DATA`` or ``~/.pygnsslab``."""
     env = os.environ.get("PYGNSSLAB_DATA")
@@ -98,7 +167,10 @@ class Downloader:
     offline : never access the network, only return cached files
     """
 
-    def __init__(self, cache_dir=None, verbose: bool = False, offline: bool = False, timeout: float = 180.0):
+    def __init__(self, cache_dir=None, verbose: bool = False, offline: bool = False, timeout: float = 180.0, archive: str = "bkg"):
+        #: archive of observations and navigation files: a name of
+        #: :data:`pygnsslab.extensions.archives` or a folder with files
+        self.archive = archive
         self.cache_dir = Path(cache_dir).expanduser() if cache_dir else default_cache_dir()
         self.http = HttpClient(timeout=timeout, verbose=verbose)
         self.verbose = verbose
@@ -116,6 +188,28 @@ class Downloader:
             raise DownloadError(f"{dest} is not in the cache (offline mode)")
         return self.http.fetch(url, dest)
 
+    def _archive(self, name: Optional[str]) -> Tuple[Archive, str]:
+        """Archive of this name, or a folder of this computer."""
+        name = str(name or self.archive)
+        if name not in extensions.archives and Path(name).expanduser().is_dir():
+            return Archive.folder(name), name
+        return extensions.archives.get(name), name
+
+    def _directories(self, what: str, source: Optional[str], *args) -> List[str]:
+        archive, name = self._archive(source)
+        return archive.directories(what, name, *args)
+
+    def _located(self, what: str, source: Optional[str], subdir: str, **details) -> Optional[Path]:
+        """File named by the ``locate`` function of the archive, if it has one."""
+        archive, _ = self._archive(source)
+        found = archive.locate(what, **details) if archive.locate is not None else None
+        if found is None:
+            return None
+        here = _local(found)
+        if here is None:
+            return self.fetch(str(found), subdir)
+        return here if here.is_file() else None
+
     def _cached(self, subdir: str, pattern: str) -> Optional[Path]:
         d = self.cache_dir / subdir
         if not d.is_dir():
@@ -125,14 +219,23 @@ class Downloader:
         return hits[0] if hits else None
 
     def _from_listing(self, dirs: Sequence[str], pattern: str, subdir: str, rank=None) -> Optional[Path]:
-        """Find the first file matching ``pattern`` in the listed directories."""
+        """Find the first file matching ``pattern`` in the listed directories.
+        Files of this computer are used where they are."""
+        rx = re.compile(pattern, re.IGNORECASE)
+        for d in dirs:
+            here = _local(d)
+            if here is not None and here.is_dir():
+                names = [n.name for n in here.iterdir() if n.is_file() and rx.fullmatch(n.name)]
+                if names:
+                    return here / min(names, key=rank)
         hit = self._cached(subdir, pattern)
         if hit is not None:
             return hit
         if self.offline:
             return None
-        rx = re.compile(pattern, re.IGNORECASE)
         for d in dirs:
+            if _local(d) is not None:
+                continue
             names = [n for n in self.http.list_dir(d) if rx.fullmatch(n)]
             if not names:
                 continue
@@ -162,12 +265,14 @@ class Downloader:
     # ------------------------------------------------------------------
     # observations and navigation
     # ------------------------------------------------------------------
-    def obs(self, station: str, date, rate: str = "30S", source: str = "bkg") -> Path:
+    def obs(self, station: str, date, rate: str = "30S", source: Optional[str] = None) -> Path:
         """Daily RINEX observation file of a station.
 
         ``station`` is the four-character id (``"ISTA"``) or the nine-character
         long name (``"ISTA00TUR"``).  Long-name (RINEX 3/4) files are
-        preferred, legacy RINEX 2 names are the fallback.
+        preferred, legacy RINEX 2 names are the fallback.  ``source`` is an
+        archive (:data:`pygnsslab.extensions.archives`) or a folder; default:
+        the ``archive`` of this object.
         """
         year, doy, _, _ = _date_parts(date)
         sta = station.upper()
@@ -176,15 +281,18 @@ class Downloader:
         long_pat = name + rf"_[RSU]_{year}{doy:03d}0000_01D_{rate}_MO\.(crx|rnx)(\.gz)?"
         short_pat = rf"{sta4}{doy:03d}0\.{year % 100:02d}[do](\.Z|\.gz)?"
         subdir = f"obs/{year}/{doy:03d}"
+        hit = self._located("observations", source, subdir, station=sta, date=date, rate=rate)
+        if hit is not None:
+            return hit
         dirs = self._obs_dirs(source, year, doy)
         # prefer the receiver-generated file (R) and Hatanaka compression
         rank = lambda n: (0 if "_R_" in n else 1, 0 if ".crx" in n else 1, n)  # noqa: E731
         hit = self._from_listing(dirs, long_pat, subdir, rank) or self._from_listing(dirs, short_pat, subdir)
         if hit is None:
-            raise DownloadError(f"no observation file found for {sta} on {year}-{doy:03d} ({source})")
+            raise DownloadError(f"no observation file found for {sta} on {year}-{doy:03d} ({source or self.archive})")
         return hit
 
-    def met(self, station: str, date, source: str = "bkg") -> Path:
+    def met(self, station: str, date, source: Optional[str] = None) -> Path:
         """Daily RINEX meteorological file of a station (few stations have one)."""
         year, doy, _, _ = _date_parts(date)
         sta = station.upper()
@@ -192,23 +300,24 @@ class Downloader:
         pattern = name + rf"_[RSU]_{year}{doy:03d}0000_01D_\w+_MM\.rnx(\.gz)?"
         hit = self._from_listing(self._obs_dirs(source, year, doy), pattern, f"obs/{year}/{doy:03d}")
         if hit is None:
-            raise DownloadError(f"no meteorological file found for {sta} on {year}-{doy:03d} ({source})")
+            raise DownloadError(f"no meteorological file found for {sta} on {year}-{doy:03d} ({source or self.archive})")
         return hit
 
-    def _obs_dirs(self, source: str, year: int, doy: int) -> List[str]:
-        if source == "bkg":
-            return [f"{BKG}/{net}/obs/{year}/{doy:03d}/" for net in ("IGS", "EUREF", "MGEX", "GREF")]
-        if source == "cddis":
-            yy = year % 100
-            return [f"{CDDIS}/data/daily/{year}/{doy:03d}/{yy:02d}d/", f"{CDDIS}/data/daily/{year}/{doy:03d}/{yy:02d}o/"]
-        raise ValueError(f"unknown observation source {source!r}")
+    def _obs_dirs(self, source: Optional[str], year: int, doy: int) -> List[str]:
+        return self._directories("observations", source, year, doy)
 
-    def stations(self, date, source: str = "bkg") -> List[str]:
+    def _names(self, directory: str) -> List[str]:
+        here = _local(directory)
+        if here is not None:
+            return sorted(n.name for n in here.iterdir()) if here.is_dir() else []
+        return self.http.list_dir(directory)
+
+    def stations(self, date, source: Optional[str] = None) -> List[str]:
         """Station ids with a daily observation file on the given day."""
         year, doy, _, _ = _date_parts(date)
         out = set()
         for d in self._obs_dirs(source, year, doy):
-            for n in self.http.list_dir(d):
+            for n in self._names(d):
                 m = re.match(r"([A-Z0-9]{9})_[RSU]_\d{11}_01D_30S_MO\.", n)
                 if m:
                     out.add(m.group(1))
@@ -218,7 +327,7 @@ class Downloader:
                     out.add(m.group(1).upper())
         return sorted(out)
 
-    def nav(self, date, version: int = 3, source: str = "bkg") -> Path:
+    def nav(self, date, version: int = 3, source: Optional[str] = None) -> Path:
         """Daily merged broadcast navigation file (all constellations).
 
         ``version=4`` requests the RINEX 4 file of DLR; ``version=2`` the
@@ -227,12 +336,10 @@ class Downloader:
         year, doy, _, _ = _date_parts(date)
         yy = year % 100
         subdir = f"nav/{year}/{doy:03d}"
-        if source == "bkg":
-            dirs = [f"{BKG}/IGS/BRDC/{year}/{doy:03d}/"]
-        elif source == "cddis":
-            dirs = [f"{CDDIS}/data/daily/{year}/{doy:03d}/{yy:02d}p/", f"{CDDIS}/data/daily/{year}/{doy:03d}/{yy:02d}n/"]
-        else:
-            raise ValueError(f"unknown navigation source {source!r}")
+        hit = self._located("navigation", source, subdir, date=date, version=version)
+        if hit is not None:
+            return hit
+        dirs = self._directories("navigation", source, year, doy)
         stamp = f"{year}{doy:03d}0000_01D_MN"
         patterns = {
             4: [rf"BRD400DLR_S_{stamp}\.rnx(\.gz)?"],
@@ -245,13 +352,13 @@ class Downloader:
                 hit = self._from_listing(dirs, pat, subdir)
                 if hit is not None:
                     return hit
-        raise DownloadError(f"no broadcast navigation file found for {year}-{doy:03d} ({source})")
+        raise DownloadError(f"no broadcast navigation file found for {year}-{doy:03d} ({source or self.archive})")
 
-    def glonass_nav(self, date, source: str = "bkg") -> Path:
+    def glonass_nav(self, date, source: Optional[str] = None) -> Path:
         """Legacy RINEX 2 GLONASS navigation file (``brdcDDD0.YYg``)."""
         year, doy, _, _ = _date_parts(date)
         hit = self._from_listing(
-            [f"{BKG}/IGS/BRDC/{year}/{doy:03d}/"], rf"brdc{doy:03d}0\.{year % 100:02d}g(\.Z|\.gz)?", f"nav/{year}/{doy:03d}"
+            self._directories("navigation", source, year, doy), rf"brdc{doy:03d}0\.{year % 100:02d}g(\.Z|\.gz)?", f"nav/{year}/{doy:03d}"
         )
         if hit is None:
             raise DownloadError(f"no GLONASS navigation file found for {year}-{doy:03d}")
@@ -279,8 +386,9 @@ class Downloader:
         ac : analysis centre, e.g. ``"IGS"``, ``"COD"``
         campaign : ``"OPS"`` (operational) or ``"MGX"`` (multi-GNSS)
         solution : ``"FIN"`` (final), ``"RAP"`` (rapid) or ``"ULT"`` (ultra-rapid)
-        source : archive key; chosen automatically if omitted (``code`` for
-            CODE products, ``bkg`` for the IGS combination, ``cddis`` for
+        source : archive (:data:`pygnsslab.extensions.archives`) or folder;
+            chosen automatically if omitted (an own archive that names the
+            analysis centre in ``centres``, ``code`` for CODE products, ``bkg`` for the IGS combination, ``cddis`` for
             the other analysis centres if an Earthdata login is available)
         """
         kind = kind.lower()
@@ -294,13 +402,19 @@ class Downloader:
             # CODE products from AIUB, the IGS combination from BKG, those of
             # the other analysis centres (e.g. WUM) from CDDIS when an
             # Earthdata login is available
-            if ac == "COD":
+            own = [n for n, a in extensions.archives.own() if ac in a.centres]
+            if own:
+                source = own[0]
+            elif ac in _ARCHIVE_CODE.centres:
                 source = "code"
-            elif ac in ("IGS", "CAS") or not getattr(self.http, "has_earthdata_login", False):
+            elif ac in _ARCHIVE_BKG.centres or not getattr(self.http, "has_earthdata_login", False):
                 source = "bkg"
             else:
                 source = "cddis"
         subdir = f"products/{week:04d}"
+        hit = self._located("products", source, subdir, kind=kind, date=date, ac=ac, campaign=campaign, solution=solution)
+        if hit is not None:
+            return hit
         if week >= LONG_NAME_WEEK:
             hit = self._long_product(kind, ac, campaign, solution, year, doy, week, dow, source, subdir)
         else:
@@ -316,7 +430,7 @@ class Downloader:
         cnum = "0"
         stamp = f"{year}{doy:03d}0000"
         prefix = f"{ac}{cnum}{campaign}{solution}"
-        if source == "code":
+        if self._archive(source)[0] is _ARCHIVE_CODE:
             if campaign == "MGX":
                 base = [f"{AIUB}/CODE_MGEX/CODE/{year}"]
             elif solution == "FIN":
@@ -339,27 +453,22 @@ class Downloader:
                     name = f"{prefix}_{stamp}_{span}_{samp}_{content}.{ext}"
                     urls += [f"{b}/{name}.gz", f"{b}/{name}"]
             return self._first_existing(urls, subdir)
-        if source in ("bkg", "cddis"):
-            root = f"{BKG}/IGS/products" if source == "bkg" else f"{CDDIS}/products"
-            dirs = [f"{root}/{week:04d}/"]
-            if campaign == "MGX":
-                dirs.insert(0, f"{root}/mgex/{week:04d}/")
-            pat = rf"{prefix}_{stamp}_\d\d[DWLMY]_\d\d[SMHD]_{content}\.{ext}(\.gz)?"
-            pref = _SAMPLING.get(kind, ())
+        dirs = self._directories("products", source, week, campaign, True)
+        pat = rf"{prefix}_{stamp}_\d\d[DWLMY]_\d\d[SMHD]_{content}\.{ext}(\.gz)?"
+        pref = _SAMPLING.get(kind, ())
 
-            def rank(n):
-                samp = n.split("_")[3] if n.count("_") >= 4 else ""
-                return (pref.index(samp) if samp in pref else len(pref), n)
+        def rank(n):
+            samp = n.split("_")[3] if n.count("_") >= 4 else ""
+            return (pref.index(samp) if samp in pref else len(pref), n)
 
-            hit = self._from_listing(dirs, pat, subdir, rank)
-            if hit is None and kind == "erp":
-                # weekly ERP file of the IGS combination, named after the week start
-                t0 = gtime.from_gps_week(week, 0.0)
-                y0, d0 = gtime.year_doy(t0)
-                pat = rf"{prefix}_{int(y0)}{int(d0):03d}0000_07D_01D_ERP\.ERP(\.gz)?"
-                hit = self._from_listing(dirs, pat, subdir)
-            return hit
-        raise ValueError(f"unknown product source {source!r}")
+        hit = self._from_listing(dirs, pat, subdir, rank)
+        if hit is None and kind == "erp":
+            # weekly ERP file of the IGS combination, named after the week start
+            t0 = gtime.from_gps_week(week, 0.0)
+            y0, d0 = gtime.year_doy(t0)
+            pat = rf"{prefix}_{int(y0)}{int(d0):03d}0000_07D_01D_ERP\.ERP(\.gz)?"
+            hit = self._from_listing(dirs, pat, subdir)
+        return hit
 
     def _short_product(self, kind, ac, campaign, solution, year, doy, week, dow, source, subdir):
         if kind not in _SHORT:
@@ -370,7 +479,7 @@ class Downloader:
         elif solution == "ULT" and acl == "igs":
             acl = "igu"
         exts = "|".join(re.escape(e) for e in _SHORT[kind])
-        if source == "code":
+        if self._archive(source)[0] is _ARCHIVE_CODE:
             base = f"{AIUB}/CODE/{year}"
             urls = []
             for e in _SHORT[kind]:
@@ -381,8 +490,7 @@ class Downloader:
             if kind == "ionex":
                 urls = [f"{base}/CODG{doy:03d}0.{year % 100:02d}I.Z"]
             return self._first_existing(urls, subdir)
-        root = f"{BKG}/IGS/products" if source == "bkg" else f"{CDDIS}/products"
-        dirs = [f"{root}/orbits/{week:04d}/", f"{root}/{week:04d}/"] if source == "bkg" else [f"{root}/{week:04d}/"]
+        dirs = self._directories("products", source, week, campaign, False)
         pat = rf"{acl}{week:04d}{dow}\.({exts})(\.Z|\.gz)?"
         order = list(_SHORT[kind])
 
@@ -564,6 +672,29 @@ class Downloader:
         """BLQ file with the ocean tide loading coefficients (FES2014b, from the
         Onsala loading service) of the about 1300 stations that CODE processes."""
         return self.fetch(f"{AIUB}/BSWUSER54/REF/FES2014b.BLQ", "models", "FES2014b.BLQ")
+
+    def geoid(self, model: str = "egm2008-5") -> Path:
+        """Grid of a global geoid model (files of GeographicLib):
+        ``egm2008-5``, ``egm2008-2_5``, ``egm2008-1``, ``egm96-5``, ``egm96-15``,
+        ``egm84-15``, ``egm84-30``.  The number is the spacing in minutes; 5' of
+        EGM2008 is a download of 10 MB, 1' one of 170 MB."""
+        import tarfile
+
+        name = str(model).strip().lower()
+        name = {"egm2008": "egm2008-5", "egm96": "egm96-5", "egm84": "egm84-15"}.get(name, name)
+        if name not in ("egm2008-5", "egm2008-2_5", "egm2008-1", "egm96-5", "egm96-15", "egm84-15", "egm84-30"):
+            raise ValueError(f"unknown geoid model {model!r}: egm2008, egm2008-2_5, egm2008-1, egm96, egm84 or the name of a file")
+        dest = self.cache_dir / "geoid" / f"{name}.pgm"
+        if dest.exists() and dest.stat().st_size > 0:
+            return dest
+        archive = self.fetch(f"{GEOIDS}/{name}.tar.bz2", "geoid")
+        part = dest.with_suffix(".part")
+        with tarfile.open(archive, "r:bz2") as tar, tar.extractfile(f"geoids/{name}.pgm") as src, open(part, "wb") as out:
+            while chunk := src.read(1 << 20):
+                out.write(chunk)
+        part.replace(dest)
+        archive.unlink()
+        return dest
 
     def gpt_grid(self, resolution: int = 5, model: str = "gpt2w") -> Path:
         """Grid file of the empirical troposphere model GPT2w (default) or

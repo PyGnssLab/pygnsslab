@@ -1464,7 +1464,7 @@ pygnsslab transform 4075580.2420 931854.1279 4801568.3264 --from IGS20 --to ETRF
 pygnsslab transform 49.144201141 12.878915128 666.0219 --geodetic --from IGS20 --to ITRF2014 --epoch 2024-04-09 --to-epoch 2010.0 --plate EURA
 ```
 
-Available are ITRF2020, 2014, 2008, 2005, 2000 and 97, ETRF2020, 2014 and 2000, and the IGS
+Available are ITRF2020, 2014, 2008, 2005, 2000, 97, 96 and 94, ETRF2020, 2014 and 2000, and the IGS
 realisations as other names of their ITRF. The parameters are those of the EPSG dataset;
 all pairs agree with an independent evaluation of the parameters in PROJ to better than
 0.001 mm. Two things to keep in mind:
@@ -1476,6 +1476,57 @@ all pairs agree with an independent evaluation of the parameters in PROJ to bett
   in all of Turkey, Greece or Italy for example, and for heights it is wrong.
 * National realisations of ETRS89 can differ from ETRF2000 by some centimetres; ask the
   national agency for the transformation to them.
+
+### Map coordinates and heights above sea level
+
+Every command that computes positions takes `--map` and `--geoid`, and adds easting, northing and the height above the
+geoid to its output and to the CSV file:
+
+```
+pygnsslab ppp WTZR --date 2024-04-09 --ar --map utm --geoid
+pygnsslab adjust baselines.csv --fix ZIMM X Y Z --map utm --geoid --out network.csv
+pygnsslab coords 41.0151 28.9795 40 --geodetic --map tm30                 # convert single coordinates
+pygnsslab coords 666445.639 4542320.616 40 --from-map utm35n --orthometric --geoid
+```
+
+```python
+from pygnsslab.geoid import load_geoid
+from pygnsslab.projection import get_projection, map_positions
+
+zone = get_projection("utm32n")
+east, north = zone.forward(46.8771, 7.4653)                       # degrees
+convergence, scale = zone.factors(46.8771, 7.4653)
+geoid = load_geoid("egm2008")                                      # downloaded once, 10 MB; or load_geoid("national.gtx")
+print(geoid.height(46.8771, 7.4653), geoid.orthometric(46.8771, 7.4653, 956.35))
+print("\n".join(map_positions(rel.final_xyz, "utm", geoid).lines()))
+kin.write("/tmp/track.csv", projection="utm", geoid=geoid)
+```
+
+| `--map` | projection |
+|---|---|
+| `utm` | UTM zone of the position (with the exceptions in Norway and Svalbard) |
+| `utm35n`, `utm23s` | a UTM zone |
+| `tm` | 3-degree zone of the position: scale 1, 500 km added to the easting |
+| `tm30` | the zone with the central meridian 30° E |
+| `tm:9,0.9999,600000,0` | central meridian, scale, false easting, false northing |
+
+* **The frame comes first.** Map coordinates are those of the frame of the solution, IGS20 today. For an official map
+  transform the position to its frame and epoch, in the same command. Turkey uses ITRF96 at the epoch 2005.0 with
+  3-degree zones ([regulation of 2005](https://www.resmigazete.gov.tr/eskiler/2005/07/20050715-5.htm)); the velocity must come from a velocity field or a time series:
+
+  ```
+  pygnsslab transform X Y Z --from IGS20 --to ITRF96 --epoch 2026-10-15 --to-epoch 2005.0 --velocity VX VY VZ --map tm30
+  ```
+
+* **Lengths on the map** differ from those on the ground: `scale` is that between ellipsoid and map; a point at the height
+  `h` contributes another factor `6371 km / (6371 km + h)`.
+* **Which geoid?** EGM2008 agrees with levelling to 5 to 10 cm where good gravity data exist (Pavlis et al. 2012), elsewhere it is worse, and
+  national height systems have their own zero. Use the model of the country if you have it: GTX files (NOAA, PROJ), ISG files
+  (International Service for the Geoid) and the PGM files of GeographicLib are read.
+
+**Checked:** Transverse Mercator against 287 000 points computed with elliptic functions (test data of GeographicLib): errors of about
+5 nm up to 1000 km from the central meridian, below 0.01 mm up to 5000 km; against PROJ in all UTM zones. Geoid heights against 500 000 values computed from the spherical harmonics:
+RMS 4 mm with the 5' grid of EGM2008, 1 mm with EGM96. ISG and GTX files against GDAL.
 
 ### Google Earth, GPS programs, web maps
 
@@ -1489,15 +1540,15 @@ kin.write("/tmp/track.geojson")                # QGIS, web maps; with ellipsoida
 ```
 
 pygnsslab computes heights above the ellipsoid. GeoJSON expects these. KML refers altitudes to
-the geoid, and GPX elevations are usually taken as heights above sea level; without
-a geoid model the KML track is drawn on the ground and the GPX track has no elevations.
+the geoid, and GPX elevations are usually taken as heights above sea level: with `geoid=` (`--geoid`)
+both get heights above the geoid. Without it the KML track is drawn on the ground and the GPX track has no elevations.
 
 ## 12. Extending the library
 
 The packages depend on each other in one direction only:
 
 ```
-constants, gnss, gtime, coords
+constants, gnss, gtime, coords, extensions
    └─ io            readers return plain data objects, no processing
    └─ download      knows archives and file names, nothing about formats
    └─ orbits        consume io objects, expose state(sats, t, dt)
@@ -1507,27 +1558,15 @@ constants, gnss, gtime, coords
    └─ pipeline, cli convenience layers
 ```
 
-* **A new file format**: add a module in `pygnsslab/io` with a `read_*`
-  function returning a small class or dataclass, export it in
-  `io/__init__.py`, and add it to `detect_format` if it can be recognised.
-* **A new orbit source**: any object with `has(sat)`, `state(sats, t, dt,
-  velocity)`, `name` and `reference_point` can be passed to `spp`, `ppp`,
-  `ppp_uc`, `relative` and the network functions.
-* **Other ionosphere information for uncombined PPP**: `ppp_uc` uses the
-  map through `ionex.vtec(t, lat, lon)`, `ionex.height`,
-  `ionex.base_radius` (and optionally `ionex.rms`); an object with these
-  attributes (a regional model, network corrections) can be passed as
-  `ionex`.
-* **Another network interpolation**: `NetworkCorrections.at` dispatches on
-  the method name; a new model needs weights per pattern of available
-  stations (see `_weights`) and an entry in `network.METHODS`.
-* **A new correction model**: write a function in `pygnsslab/models` and add
-  its contribution where the engine builds the range corrections (the
-  section "range corrections" in `positioning/ppp.py`), behind a
-  `PPPConfig` switch.
-* **A new archive**: add URL patterns in `download/manager.py`; the
-  `_from_listing` and `_first_existing` helpers cover archives with and
-  without directory listings.
-* **A new engine** (for example ambiguity resolution or baselines) can build
-  on `positioning.observables.select_signals`, the cycle slip detector, the
-  orbit providers and the model functions without touching the readers.
+Own models, file formats, data archives and methods are connected without changing pygnsslab: [extending.md](extending.md)
+describes the extension points with an example for each, and how the same lists are used to add something to pygnsslab
+itself. In short: wherever a name is accepted, an own object or function is accepted too; registered with
+`extensions.<kind>.register(name, ...)` it works by name, and with `--plugin FILE` on the command line.
+
+```
+pygnsslab extensions                                     # what can be extended, and what is available
+pygnsslab --plugin mine.py ppp WTZR --date 2024-04-09 --geoid mygeoid --set slip.detector=mydetector
+```
+
+A complete engine of your own can build on `positioning.observables.select_signals`, the cycle slip detector, the orbit providers
+and the model functions without touching the readers.

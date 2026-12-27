@@ -29,11 +29,11 @@ Full entries: ``docs/references.md``.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence, Union
 
 import numpy as np
 
-from . import gtime
+from . import extensions, gtime
 from .coords import ecef_to_enu, ecef_to_geodetic, enu_rotation
 
 COMPONENTS = ("east", "north", "up")
@@ -201,11 +201,15 @@ class ComponentFit:
     parameters: np.ndarray                # of the model, see predict
     origin: float                         # epoch the offset refers to [years]
     step_times: np.ndarray                # [years]
+    terms: np.ndarray = field(default_factory=lambda: np.zeros(0))        # factors of the own terms
+    term_sigmas: np.ndarray = field(default_factory=lambda: np.zeros(0))
+    term_functions: tuple = ()
 
     def predict(self, t) -> np.ndarray:
         """Coordinate [m] of the model at the epochs ``t`` [years], see
         :func:`decimal_years`."""
-        return _design(np.asarray(t, dtype=float), self.step_times, list(self.amplitudes), self.origin) @ self.parameters
+        return _design(np.asarray(t, dtype=float), self.step_times, list(self.amplitudes), self.origin,
+                       self.term_functions) @ self.parameters
 
 
 @dataclass
@@ -245,16 +249,20 @@ class Motion:
         for i, e in enumerate(self.step_epochs):
             size = ", ".join(f"{n} {1e3 * c.steps[i]:+.1f} +- {1e3 * c.step_sigmas[i]:.1f}" for n, c in self.components.items())
             lines.append(f"  step {str(e)[:10]} [mm]: {size}")
+        for i, f in enumerate(next(iter(self.components.values())).term_functions):
+            size = ", ".join(f"{n} {1e3 * c.terms[i]:+.1f} +- {1e3 * c.term_sigmas[i]:.1f}" for n, c in self.components.items())
+            lines.append(f"  {getattr(f, '__name__', 'term')} [mm]: {size}")
         if span < 2.5:
             lines.append("  less than 2.5 years: velocity and oscillations cannot be separated reliably")
         return "\n".join(lines)
 
 
-def _design(t, steps, periods, t0: float) -> np.ndarray:
+def _design(t, steps, periods, t0: float, terms=()) -> np.ndarray:
     cols = [np.ones_like(t), t - t0]
     for p in periods:
         cols += [np.cos(2 * np.pi * t / p), np.sin(2 * np.pi * t / p)]
     cols += [(t >= s).astype(float) for s in steps]
+    cols += [np.broadcast_to(np.asarray(f(t), dtype=float), t.shape) for f in terms]
     return np.column_stack(cols)
 
 
@@ -301,6 +309,8 @@ def fit_component(
     periods: Sequence[float] = (1.0, 0.5),
     outlier_sigma: float = 5.0,
     flicker: Optional[float] = None,
+    noise: Union[str, Callable] = "flicker",
+    terms: Sequence[Callable] = (),
 ) -> ComponentFit:
     """Motion model of one component.
 
@@ -313,13 +323,19 @@ def fit_component(
     outlier_sigma : values farther from the model than this many robust
         standard deviations are left out
     flicker : share of flicker noise in the variance; ``None``: estimated
+    noise : correlated noise besides white noise: ``"flicker"`` or an own model
+        (:data:`pygnsslab.extensions.noise_models`), whose share ``flicker`` then is
+    terms : own parts of the motion: functions (decimal years) -> values, of
+        which a multiple is estimated, for example the decaying motion after
+        an earthquake, ``lambda t: np.log1p(np.maximum(t - t0, 0) / 0.1)``
     """
     t, y = np.asarray(t, dtype=float), np.asarray(y, dtype=float)
     # a step outside the data, or two without data in between, cannot be determined
     good = np.isfinite(y)
     steps = np.asarray(steps, dtype=float)
     origin = 0.5 * (t[0] + t[-1])
-    a_all = _design(t, steps, periods, origin)
+    terms = tuple(terms)
+    a_all = _design(t, steps, periods, origin, terms)
     if good.sum() < 3:
         raise ValueError("at least three positions are needed")
     use = good.copy()
@@ -339,7 +355,7 @@ def fit_component(
         raise ValueError(f"{use.sum()} positions are not enough for {keep.sum()} parameters")
     # the eigenvectors of the flicker covariance make the values independent
     # for every share of flicker noise
-    lam, vec = np.linalg.eigh(_flicker(t[use]))
+    lam, vec = np.linalg.eigh(extensions.noise_models.resolve(noise)(t[use]))
     shares = [float(flicker)] if flicker is not None else list(np.linspace(0.0, 0.95, 20))
     ar, yr = vec.T @ a[:, keep], vec.T @ y[use]
     fits = [_solve(ar, yr, (1.0 - f) + f * np.maximum(lam, 0.0)) for f in shares]
@@ -364,10 +380,11 @@ def fit_component(
         amp_s[p] = float(np.sqrt(g @ q[2 + 2 * i: 4 + 2 * i, 2 + 2 * i: 4 + 2 * i] @ g))
         pha[p] = float(np.arctan2(s, c) / (2 * np.pi) % 1.0)
     first = 2 + 2 * len(periods)
+    last = first + steps.size
     v, vs = robust_velocity(t[good], y[good] - a_all[good][:, first:] @ x[first:])
-    return ComponentFit(float(x[1]), float(sig[1]), amp, amp_s, pha, np.where(keep[first:], x[first:], np.nan), sig[first:], model,
+    return ComponentFit(float(x[1]), float(sig[1]), amp, amp_s, pha, np.where(keep[first:last], x[first:last], np.nan), sig[first:last], model,
                         good & ~use, float(np.sqrt(np.mean((y[use] - model[use]) ** 2))), float(weight @ shares), v, vs,
-                        x, origin, steps)
+                        x, origin, steps, np.where(keep[last:], x[last:], np.nan), sig[last:], terms)
 
 
 def _determined(a) -> np.ndarray:

@@ -141,7 +141,8 @@ def water_vapour(
         The empirical models and the standard atmosphere (``None``) do not
         know the weather of the day and are too inaccurate.
     temperature : mean temperature of the vapour: a value or array [K], or a
-        GPT2w / GPT3 model.  ``None``: from the surface temperature of
+        GPT2w / GPT3 model, or an own function (epochs, latitude, longitude
+        [rad], height [m]) -> temperature [K].  ``None``: from the surface temperature of
         ``met``, else from the standard temperature of the height, both with
         :func:`mean_temperature`
     met : measured meteorological data
@@ -174,6 +175,9 @@ def water_vapour(
     if temperature is not None and hasattr(temperature, "at"):
         tm = _series(epochs, lambda t: temperature.at(t, lat, lon, h).tm, 3600.0)
         origin = getattr(temperature, "name", type(temperature).__name__)
+    elif callable(temperature):
+        tm = np.broadcast_to(np.asarray(temperature(epochs, lat, lon, h), dtype=float), ztd.shape).copy()
+        origin = getattr(temperature, "__name__", type(temperature).__name__)
     elif temperature is not None:
         tm = np.broadcast_to(np.asarray(temperature, dtype=float), ztd.shape).copy()
         origin = "given"
