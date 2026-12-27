@@ -10,4 +10,4 @@ Sub-packages
 ``pygnsslab.atmosphere``  water vapour, total electron content, rate of TEC index
 """
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
