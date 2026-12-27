@@ -749,7 +749,7 @@ of fixed epochs that differ by more than 5 cm from RTKLIB (1.2 to 3.0 %). See th
 [study](../studies/baselines/README.md).
 
 Other fields of `RelativeConfig`: `systems`, `mode`, `elevation_mask` (10°),
-`interval`, `bands`, `phase_sigma`, `kinematic_noise`,
+`interval`, `frequencies`, `bands`, `phase_sigma`, `kinematic_noise`,
 `ambiguity_resolution`, `ar` (an `ARConfig`), `slip`, `outlier_sigma`, and
 for GLONASS `glonass_ar`, `glonass_ifb`, `glonass_ifb_rate`,
 `glonass_calibration_sigma`, `glonass_consistency` (see below).
@@ -764,7 +764,7 @@ Things to keep in mind:
 * Give an ANTEX file when the antennas differ; the type calibrations are
   applied at both ends.
 * The phase wind-up is not modelled. It is the same at both ends of a short baseline and small on a long one.
-* The two receivers must track the same two frequency bands. Ambiguities are fixed between satellites that both
+* The two receivers must track the same two frequency bands, or one with `frequencies=1`. Ambiguities are fixed between satellites that both
   receivers track with the same pair of signals; GLONASS is fixed as well
   (see below).
 * Beyond some tens of kilometres use precise orbits
@@ -780,6 +780,55 @@ pygnsslab relative WTZZ WTZR --date 2024-04-09 --systems GE --compare
 pygnsslab relative rover.rnx base.rnx --base-position 4075580.33 931853.98 4801568.33 --mode kinematic --out track.csv
 pygnsslab relative WTZS WTZ2 --date 2026-10-12 --systems GER --mode kinematic --glonass-ifb-rate -0.0242 -0.0250
 ```
+
+### Baselines with one frequency
+
+For receivers that observe L1 and E1 only, or one such receiver and a base station with two frequencies:
+
+```
+pygnsslab relative rover.rnx base.rnx --base-position X Y Z --frequencies 1
+pygnsslab relative IENG TORI --date 2025-11-27 --frequencies 1 --mode kinematic --compare
+```
+
+```python
+one_rel = pipeline.relative_auto("WTZZ", "WTZR", day, systems="GE", frequencies=1, base_position=base_xyz, downloader=dl)
+one_rel.info["frequencies"], one_rel.info["final_fixed"], one_rel.info["cycle_slips"]
+
+cfg = RelativeConfig.single(mode="kinematic")          # the same with data already read
+maps = io.read_ionex(dl.ionex(day))
+kin_one = relative(rover, obs, brd, base_position=base_xyz, antex=atx, config=cfg, ionex=maps)
+```
+
+What is different:
+
+* **GPS and Galileo together** are the default. With GPS alone it takes much longer until the ambiguities are fixed.
+* **The ionosphere** cannot be measured. Its difference between the stations is taken from the CODE map of the day
+  (`--no-gim` or `ionosphere_map=False`: not; `--ionex FILE`: from this file), and what remains is estimated with a size of
+  1.5 ppm of the length. If the map cannot be downloaded, a message says so and the baseline is computed without it.
+* **Cycle slips** are found from the change of the phase differences between two epochs over all satellites. Slips of
+  a whole cycle are found nearly always; half cycles, which some receivers produce after a loss of lock, are found in part only. They
+  usually lead to a float solution, not to a wrong one.
+
+Accuracy with 15 pairs of permanent stations on two days that were not used to choose the settings, L1 and E1 only, 224 sessions of two
+hours, against the baselines of the whole day with two frequencies:
+
+| length | static: fixed after 5 / 10 / 20 / 60 min [%] | static, RMS after 2 h, east / north / up [mm] | as if moving: epochs fixed | RMS of the fixed epochs [mm] |
+|---|---:|---:|---:|---:|
+| up to 3 km | 94 / 96 / 99 / 100 | 2 / 7 / 8 | 98 % | 3 / 8 / 11 |
+| 3 to 10 km | 34 / 88 / 100 / 100 | 4 / 5 / 11 | 93 % | 6 / 7 / 17 |
+| 11 km | 0 / 25 / 100 / 100 | 5 / 4 / 15 | 86 % | 9 / 9 / 26 |
+| 19 to 24 km | 0 / 0 / 0 / 80 | 52 / 30 / 81 | 45 % | 13 / 24 / 48 |
+
+Low-cost receivers with patch antennas (u-blox ZED-F9P, 4 to 8 km from the base, five receivers on two days): 2 to 9 mm horizontally and 5 to 39 mm in
+height after two hours; as if moving, 54 to 85 % of the epochs are fixed. Two more receivers with an obstructed sky were fixed late or never.
+
+**Up to about 10 km the result is reliable. Beyond some 15 km a fixed solution can be wrong** by several
+centimetres (one in ten sessions), and near the magnetic equator much earlier: the ionosphere is in the position, and neither the
+ratio nor the formal standard deviation shows it. Without the map the errors are larger, because even a uniform ionosphere shortens
+the baseline. Details in the [study](../studies/single_frequency_baselines/README.md).
+
+The map can be used with two frequencies as well (`--gim`, `ionex=`); this was not examined. A rover with one frequency can also use the corrections of a reference
+network, `rover_config(frequencies=1)` in section 9; that was tried with one hour of data only.
 
 ### GLONASS
 

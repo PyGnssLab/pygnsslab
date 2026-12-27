@@ -92,6 +92,7 @@ How this list is kept:
 |  | one frequency: code and phase combined (GRAPHIC), ionosphere map with an estimated residual delay | Yunck (1993), Yunck (1996), Shi et al. (2012) |
 | `positioning.weighting` | code-minus-carrier combination; the weights are our own measurement (below) | Estey and Meertens (1999) |
 | `positioning.relative` | integer ambiguities, ionosphere weighted with the baseline length | Teunissen (1995), Schaffrin and Bock (1988), Odijk and Teunissen (2008) |
+|  | one frequency with two constellations | Odolinski and Teunissen (2017) |
 |  | smoother | Rauch et al. (1965) |
 | `positioning.glonass` | inter-frequency biases | Wanninger (2012), Sleewaegen et al. (2012), Banville et al. (2013) |
 | `positioning.glonass_bias` | satellite phase biases from a network | Ge et al. (2008), Geng and Bock (2016) |
@@ -160,6 +161,7 @@ the table says so, confirmed on others.
 | scale of the hydrostatic delay for water vapour with VMF3 | 1.0011 | 20 stations, [atmosphere](../studies/atmosphere/README.md); equal to the ratio of the constants of Rüeger (2002) and Thayer (1974) |
 | weight of the code of a moving antenna, `RelativeConfig` in kinematic mode | 1 m | one vehicle drive, README, "Moving receivers" |
 | ionosphere of baselines, `RelativeConfig.iono_sigma_ppm` | 3 ppm | baselines of two active days, README, "Baselines" |
+| the same with one frequency and ionosphere maps, `RelativeConfig.single` | 1.5 ppm | nine baselines on two days and eight low-cost receivers, `studies/single_frequency_baselines` |
 
 ## Bibliography
 
@@ -249,6 +251,7 @@ the table says so, confirmed on others.
 * Niell AE (1996) Global mapping functions for the atmosphere delay at radio wavelengths. J Geophys Res 101(B2):3227-3246. [doi:10.1029/95JB03048](https://doi.org/10.1029/95JB03048)
 * Odijk D, Teunissen PJG (2008) ADOP in closed form for a hierarchy of multi-frequency single-baseline GNSS models. J Geod 82:473-492. [doi:10.1007/s00190-007-0197-2](https://doi.org/10.1007/s00190-007-0197-2)
 * Odijk D, Zhang B, Khodabandeh A, Odolinski R, Teunissen PJG (2016) On the estimability of parameters in undifferenced, uncombined GNSS network and PPP-RTK user models by means of S-system theory. J Geod 90(1):15-44. [doi:10.1007/s00190-015-0854-9](https://doi.org/10.1007/s00190-015-0854-9)
+* Odolinski R, Teunissen PJG (2017) Low-cost, high-precision, single-frequency GPS-BDS RTK positioning. GPS Solutions 21(3):1315-1330. [doi:10.1007/s10291-017-0613-x](https://doi.org/10.1007/s10291-017-0613-x)
 * OGC KML 2.3 (OGC 12-007r2, 2015). Open Geospatial Consortium. <https://docs.ogc.org/is/12-007r2/12-007r2.html>
 * Øvstedal O (2002) Absolute positioning with single-frequency GPS receivers. GPS Solutions 5(4):33-44. [doi:10.1007/PL00012910](https://doi.org/10.1007/PL00012910)
 * Pacione R, Douša J (2020) SINEX_TRO - Solution (Software/Technique) INdependent EXchange Format for TROpospheric and meteorological parameters, Version 2.00. <https://files.igs.org/pub/data/format/sinex_tro_v2.00.pdf>
