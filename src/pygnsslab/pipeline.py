@@ -769,6 +769,17 @@ def _add_velocity(obs, ephemeris, solution, systems: str, nav=None) -> None:
     doppler_velocity(obs, ephemeris, solution, VelocityConfig(systems=systems), channels)
 
 
+def _missing_epochs(epochs: np.ndarray, start, end) -> np.ndarray:
+    """Epochs that are absent between two others, as in a tunnel, in the usual interval."""
+    e = epochs.astype("datetime64[ns]").astype(np.int64)
+    if e.size < 3:
+        return epochs[:0]
+    step = int(np.median(np.diff(e)))
+    out = [np.arange(a + step, b - step // 2, step) for a, b in zip(e[:-1], e[1:]) if b - a > 1.5 * step]
+    found = np.concatenate(out).astype("datetime64[ns]") if out else epochs[:0]
+    return found[(found >= start) & (found <= end)]
+
+
 def ins_files(
     rover: Union[PathLike, ObsData],
     imu,
@@ -807,8 +818,8 @@ def ins_files(
 
     Returns
     -------
-    solution of the antenna position; ``extra`` contains velocity and attitude as described in
-    :func:`~pygnsslab.inertial.coupled.gnss_ins`.  ``info["gnss"]`` is the solution without the IMU.
+    solution of the antenna position, also at epochs that are missing in the observation file; ``extra`` contains velocity and
+    attitude as described in :func:`~pygnsslab.inertial.coupled.gnss_ins`.  ``info["gnss"]`` is the solution without the IMU.
     """
     from .inertial import InertialMotion, InsConfig, gnss_ins
     from .positioning.attitude import track
@@ -821,6 +832,8 @@ def ins_files(
     ins = ins or InsConfig()
     data = _load("inertial", imu)
     rov = _load("observations", rover)
+    missing = _missing_epochs(rov.epochs, data.epochs[0], data.epochs[-1])
+    rov = rov.with_epochs(missing)                          # the IMU knows the way through a tunnel
     if config is None:
         # a vehicle rarely sees a satellite for ten minutes without interruption: the ambiguities of PPP must be found early
         config = RelativeConfig(systems="GRE") if base is not None else PPPConfig(systems="GRE", ar=ARConfig.fast())
@@ -842,7 +855,7 @@ def ins_files(
             return ppp(rov, eph, prod.antex, prod.bias, prod.erp, config=replace(cfg, smoothing=smoothing), gpt=gpt, attitude=prod.attitude,
                        motion=motion)
     else:
-        bas = _load("observations", base)
+        bas = _load("observations", base).with_epochs(missing)
         if _as_list(sp3):
             eph = load_products(sp3, clk).ephemeris
         elif broadcast is not None:

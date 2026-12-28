@@ -342,11 +342,17 @@ def test_files_with_a_base_station(data, zimm_ref, zim2_ref, coupling):
     end = "2024-04-09T00:30:00"
     rover = io.read_rinex_obs(data / "ZIM200CHE_R_20241000000_03H_30S_GO.rnx.gz").select(end=end)
     options = dict(noise="tactical", lever_arm=lever, heading=70.0, zero_velocity=False)
+    # the receiver writes nothing for two minutes
+    n = rover.n_epochs
+    first, second = (rover.select(start=a, end=b) for a, b in (("2024-04-09T00:00:00", "2024-04-09T00:20:00"), ("2024-04-09T00:22:00", end)))
+    rover = io.merge_obs([first, second])
+    assert rover.n_epochs == n - 3
     sol = pipeline.ins_files(
         rover, _resting_imu(zim2_ref, lever, 70.0, hours=0.5), data / "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz",
         sp3=data / "COD0OPSFIN_20241000000_ORB_sample.SP3.gz", clk=data / "COD0OPSFIN_20241000000_CLK_sample.CLK.gz",
         base_position=zimm_ref, ins=InsConfig(**options), coupling=coupling)
-    assert sol.kind == "gnss-ins" and sol.info["coupling"] == coupling and sol.valid.all()
+    assert sol.kind == "gnss-ins" and sol.info["coupling"] == coupling and sol.valid.all() and sol.epochs.size >= n - 1
+    assert (sol.n_sat[41:44] == 0).all()
     e = np.linalg.norm(sol.xyz - zim2_ref, axis=1)
     assert np.median(e) < 0.02 and np.nanmedian(sol.extra["heading_sigma"]) < 5.0
     assert "IMU simulated" in sol.summary(zim2_ref)

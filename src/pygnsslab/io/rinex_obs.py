@@ -287,6 +287,23 @@ class ObsData:
         out[s.epoch_idx[m]] = s.values[m, j]
         return out
 
+    def with_epochs(self, epochs) -> "ObsData":
+        """The same observations with additional epochs at which nothing was observed."""
+        extra = np.atleast_1d(gtime.to_datetime64(epochs)).astype("datetime64[ns]")
+        extra = extra[~np.isin(extra, self.epochs)]
+        if not extra.size:
+            return self
+        merged = np.concatenate([self.epochs, extra])
+        order = np.argsort(merged, kind="stable")
+        place = np.empty(merged.size, dtype=np.int64)
+        place[order] = np.arange(merged.size)
+        parts = {k: SystemObs(s.system, s.codes, s.sats, place[s.epoch_idx].astype(s.epoch_idx.dtype), s.sat_idx, s.values, s.lli, s.ssi)
+                 for k, s in self.systems.items()}
+        flags = np.concatenate([self.epoch_flags, np.zeros(extra.size, dtype=self.epoch_flags.dtype)])[order]
+        offsets = np.concatenate([self.clock_offsets, np.full(extra.size, np.nan)])[order]
+        events = [ObsEvent(int(place[e.epoch_index]) if e.epoch_index < self.n_epochs else merged.size, e.flag, e.lines) for e in self.events]
+        return ObsData(self.header, merged[order], flags, offsets, parts, events, self.path)
+
     def select(
         self,
         systems: Optional[Iterable[str]] = None,
