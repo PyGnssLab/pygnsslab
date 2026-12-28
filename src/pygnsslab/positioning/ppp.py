@@ -48,6 +48,7 @@ import numpy as np
 from .. import extensions, gtime
 from ..constants import C
 from ..coords import azimuth_elevation, ecef_to_geodetic, enu_to_ecef
+from ..gnss import SYSTEMS
 from ..io.antex import Antex
 from ..io.bias import MATCHING_MODES, BiasData
 from ..io.erp import ERP
@@ -611,6 +612,7 @@ def ppp(
 
     # ---- observables --------------------------------------------------------
     systems: List[_Sys] = []
+    left_out: Dict[str, str] = {}
     offset = 0
     if cfg.osb_matching not in MATCHING_MODES:
         raise ValueError(f"osb_matching must be one of {MATCHING_MODES}")
@@ -618,6 +620,9 @@ def ppp(
         sig = select_signals(obs, system, cfg.bands.get(system), require_phase=True,
                              priority=bias_priority(bias, system, cfg.osb_matching))
         if sig is None or len(sig.bands) < 2:
+            if obs.systems.get(system) is not None:
+                left_out[system] = ("no frequency channels in the observation file, a navigation file has them"
+                                    if system == "R" and not obs.header.glonass_slots else "no code and phase on two frequencies")
             continue
         bds = [beidou.classify(str(s_), antex, t_first) if system == "C" else None for s_ in sig.sats]
         keep = np.array([
@@ -626,6 +631,7 @@ def ppp(
             for s, b in zip(sig.sats, bds)
         ])
         if not keep.any():
+            left_out[system] = "no orbits or clocks of its satellites"
             continue
         if not keep.all():
             sig = SystemSignals(
@@ -662,6 +668,8 @@ def ppp(
     if not systems:
         warnings.warn("no constellation with usable observations and orbits: the solution is empty")
         return sol
+    if left_out:
+        warnings.warn("not used: " + "; ".join(f"{SYSTEMS.get(s, s)} ({why})" for s, why in left_out.items()), stacklevel=2)
     # ---- a priori position --------------------------------------------------
     if initial_position is not None and np.linalg.norm(initial_position) > 1e6:
         x0 = np.asarray(initial_position, dtype=float).copy()

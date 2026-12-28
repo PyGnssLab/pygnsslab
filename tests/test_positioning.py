@@ -442,3 +442,18 @@ def test_interpolation_with_receiver_clock():
     out = sol.interpolate(far)
     assert np.isnan(out[0]).all() and np.isnan(out[1]).all() and np.isfinite(out[2]).all()
     assert np.isfinite(sol.interpolate(far[1], max_gap=5.0)).all()
+
+
+def test_ppp_says_which_constellation_is_left_out(data):
+    """The sample of the products contains GPS only."""
+    from pygnsslab import io, pipeline
+    from pygnsslab.positioning.ppp import PPPConfig, ppp
+
+    obs = io.read_rinex_obs(data / "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz").select(end="2024-04-09T00:20:00")
+    p = pipeline.load_products(data / "COD0OPSFIN_20241000000_ORB_sample.SP3.gz", data / "COD0OPSFIN_20241000000_CLK_sample.CLK.gz")
+    gps = obs.systems["G"]
+    other = type(gps)("E", gps.codes, np.char.replace(np.asarray(gps.sats).astype(str), "G", "E"), gps.epoch_idx, gps.sat_idx, gps.values, gps.lli, gps.ssi)
+    obs.systems = {"G": gps, "E": other}
+    with pytest.warns(UserWarning, match="not used: Galileo"):
+        sol = ppp(obs, p.ephemeris, config=PPPConfig(systems="GE"))
+    assert sol.info["systems"] == "G"

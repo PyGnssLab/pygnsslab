@@ -105,6 +105,22 @@ How this list is kept:
 |  | tests for outliers | Baarda (1968), Pope (1976) |
 |  | approximations of the chi-square and Student distributions | Wilson and Hilferty (1931), Wallace (1959), Brophy (1987) |
 
+### Inertial navigation
+
+| module | method | sources |
+|---|---|---|
+| `inertial.strapdown` | attitude, velocity and position from the sums of the measurements, coning and sculling | Savage (1998a), Savage (1998b), Groves (2013) |
+| `inertial.sensors` | error models, Allan deviation | El-Sheimy et al. (2008), Groves (2013) |
+| `inertial.alignment` | attitude from two sets of vectors | Wahba (1965) |
+|  | velocity changes of GNSS and IMU as such vectors | Wu and Pan (2013) |
+| `inertial.navigator` | errors of the trajectory and their development | Farrell and Barth (1999), Groves (2013) |
+|  | motion constraints of a car | Dissanayake et al. (2001) |
+| `inertial.coupled` | loose coupling | Groves (2013) |
+|  | smoother | Rauch et al. (1965) |
+| `inertial.tight` | an IMU in the filter that resolves the ambiguities | Petovello (2003), Groves (2013) |
+|  | tests of the observations | Baarda (1968) |
+| `inertial.simulation` | the strapdown equations backwards | Groves (2013) |
+
 ### Atmosphere and time series
 
 | module | method | sources |
@@ -128,6 +144,7 @@ How this list is kept:
 | `io.rinex_met` | RINEX meteorological | Gurtner and Estey (2007), Romero (2020), Gini and Hauschild (2024) |
 | `io.rinex_clk` | RINEX clock | Ray et al. (2017) |
 | `io.hatanaka` | compact RINEX | Hatanaka (2008) |
+| `io.imu` | tables of IMU measurements: no standard exists | none needed |
 | `io.sp3` | SP3 | Hilla (2016) |
 | `io.antex` | ANTEX | Rothacher and Schmid (2010) |
 | `io.bias` | SINEX_BIAS | Schaer (2018) |
@@ -200,9 +217,12 @@ the table says so, confirmed on others.
 * Dach R, Lutz S, Walser P, Fridez P (eds) (2015) Bernese GNSS Software Version 5.2. User manual, Astronomical Institute, University of Bern, Bern Open Publishing. [doi:10.7892/boris.72297](https://doi.org/10.7892/boris.72297)
 * Dach R, Schaer S, Arnold D, Brockmann E, Kalarus M, Kobel C, Lasser M, Stebler P, Jäggi A (2026) CODE final product series for the IGS. Astronomical Institute, University of Bern. [doi:10.48620/97773](https://doi.org/10.48620/97773)
 * Davis JL, Herring TA, Shapiro II, Rogers AEE, Elgered G (1985) Geodesy by radio interferometry: Effects of atmospheric modeling errors on estimates of baseline length. Radio Science 20(6):1593-1607. [doi:10.1029/RS020i006p01593](https://doi.org/10.1029/RS020i006p01593)
+* Dissanayake G, Sukkarieh S, Nebot E, Durrant-Whyte H (2001) The aiding of a low-cost strapdown inertial measurement unit using vehicle model constraints for land vehicle applications. IEEE Trans Robot Autom 17(5):731-747. [doi:10.1109/70.964672](https://doi.org/10.1109/70.964672)
+* El-Sheimy N, Hou H, Niu X (2008) Analysis and Modeling of Inertial Sensors Using Allan Variance. IEEE Trans Instrum Meas 57(1):140-149. [doi:10.1109/TIM.2007.908635](https://doi.org/10.1109/TIM.2007.908635)
 * Estey LH, Meertens CM (1999) TEQC: The multi-purpose toolkit for GPS/GLONASS data. GPS Solutions 3(1):42-49. [doi:10.1007/PL00012778](https://doi.org/10.1007/PL00012778)
 * Euler HJ, Keenan CR, Zebhauser BE, Wübbena G (2001) Study of a simplified approach in utilizing information from permanent reference station arrays. Proc. ION GPS 2001, Salt Lake City, 379-391. <https://www.ion.org/publications/abstract.cfm?articleID=1727>
 * European Union, European GNSS (Galileo) Open Service Signal-In-Space Interface Control Document (OS SIS ICD). <https://www.gsc-europa.eu/sites/default/files/sites/all/files/Galileo_OS_SIS_ICD_in_force.pdf>
+* Farrell JA, Barth M (1999) The Global Positioning System and Inertial Navigation. McGraw-Hill, New York. ISBN 0-07-022045-X
 * Fritsche M, Dietrich R, Knöfel C, Rülke A, Vey S, Rothacher M, Steigenberger P (2005) Impact of higher-order ionospheric terms on GPS estimates. Geophys Res Lett 32(23):L23311. [doi:10.1029/2005GL024342](https://doi.org/10.1029/2005GL024342)
 * Ge M, Gendt G, Rothacher M, Shi C, Liu J (2008) Resolution of GPS carrier-phase ambiguities in Precise Point Positioning (PPP) with daily observations. J Geod 82:389-399. [doi:10.1007/s00190-007-0187-4](https://doi.org/10.1007/s00190-007-0187-4)
 * Geng J, Bock Y (2013) Triple-frequency GPS precise point positioning with rapid ambiguity resolution. J Geod 87(5):449-460. [doi:10.1007/s00190-013-0619-2](https://doi.org/10.1007/s00190-013-0619-2)
@@ -212,6 +232,7 @@ the table says so, confirmed on others.
 * Ghilani CD (2017) Adjustment Computations: Spatial Data Analysis, 6th edn. Wiley, chapter 17. [doi:10.1002/9781119390664](https://doi.org/10.1002/9781119390664)
 * Gini F, Hauschild A (eds) (2024) RINEX: The Receiver Independent Exchange Format, Version 4.02. IGS/RTCM RINEX Committee. <https://files.igs.org/pub/data/format/rinex_4.02.pdf>
 * Global Navigation Satellite System GLONASS, Interface Control Document, Navigational radiosignal in bands L1, L2, Edition 5.1. Russian Institute of Space Device Engineering, Moscow, 2008. <https://www.unavco.org/help/glossary/docs/ICD_GLONASS_5.1_(2008)_en.pdf>
+* Groves PD (2013) Principles of GNSS, Inertial, and Multisensor Integrated Navigation Systems, 2nd edn. Artech House, Boston. ISBN 978-1-60807-005-3
 * Guo F, Li X, Liu W (2016) Mitigating BeiDou satellite-induced code bias: taking into account the stochastic model of corrections. Sensors 16(6):909. [doi:10.3390/s16060909](https://doi.org/10.3390/s16060909)
 * Gurtner W, Estey L (2007) RINEX: The Receiver Independent Exchange Format Version 2.11. IGS/RTCM RINEX Working Group. <https://files.igs.org/pub/data/format/rinex211.txt>
 * Han S, Rizos C (1996) GPS network design and error mitigation for real-time continuous array monitoring systems. Proc. ION GPS-96, Kansas City, 1827-1836. <https://www.ion.org/publications/abstract.cfm?articleID=2720>
@@ -258,6 +279,9 @@ the table says so, confirmed on others.
 * Odijk D, Zhang B, Khodabandeh A, Odolinski R, Teunissen PJG (2016) On the estimability of parameters in undifferenced, uncombined GNSS network and PPP-RTK user models by means of S-system theory. J Geod 90(1):15-44. [doi:10.1007/s00190-015-0854-9](https://doi.org/10.1007/s00190-015-0854-9)
 * Odolinski R, Teunissen PJG (2017) Low-cost, high-precision, single-frequency GPS-BDS RTK positioning. GPS Solutions 21(3):1315-1330. [doi:10.1007/s10291-017-0613-x](https://doi.org/10.1007/s10291-017-0613-x)
 * OGC KML 2.3 (OGC 12-007r2, 2015). Open Geospatial Consortium. <https://docs.ogc.org/is/12-007r2/12-007r2.html>
+* Petovello MG (2003) Real-Time Integration of a Tactical-Grade IMU and GPS for High-Accuracy Positioning and Navigation. PhD thesis, University of Calgary, UCGE Report 20173. [doi:10.11575/PRISM/23031](https://doi.org/10.11575/PRISM/23031)
+* Savage PG (1998a) Strapdown Inertial Navigation Integration Algorithm Design Part 1: Attitude Algorithms. J Guid Control Dyn 21(1):19-28. [doi:10.2514/2.4228](https://doi.org/10.2514/2.4228)
+* Savage PG (1998b) Strapdown Inertial Navigation Integration Algorithm Design Part 2: Velocity and Position Algorithms. J Guid Control Dyn 21(2):208-221. [doi:10.2514/2.4242](https://doi.org/10.2514/2.4242)
 * Øvstedal O (2002) Absolute positioning with single-frequency GPS receivers. GPS Solutions 5(4):33-44. [doi:10.1007/PL00012910](https://doi.org/10.1007/PL00012910)
 * Pacione R, Douša J (2020) SINEX_TRO - Solution (Software/Technique) INdependent EXchange Format for TROpospheric and meteorological parameters, Version 2.00. <https://files.igs.org/pub/data/format/sinex_tro_v2.00.pdf>
 * Pavlis NK, Holmes SA, Kenyon SC, Factor JK (2012) The development and evaluation of the Earth Gravitational Model 2008 (EGM2008). J Geophys Res Solid Earth 117(B4):B04406. [doi:10.1029/2011JB008916](https://doi.org/10.1029/2011JB008916)
@@ -290,6 +314,7 @@ the table says so, confirmed on others.
 * Thayer GD (1974) An improved equation for the radio refractive index of air. Radio Science 9(10):803-807. [doi:10.1029/RS009i010p00803](https://doi.org/10.1029/RS009i010p00803)
 * TopoGrafix, GPX 1.1 Schema Documentation. <https://www.topografix.com/GPX/1/1/>
 * Verhagen S, Teunissen PJG (2013) The ratio test for future GNSS ambiguity resolution. GPS Solutions 17(4):535-548. [doi:10.1007/s10291-012-0299-z](https://doi.org/10.1007/s10291-012-0299-z)
+* Wahba G (1965) A Least Squares Estimate of Satellite Attitude (Problem 65-1). SIAM Rev 7(3):409. [doi:10.1137/1007077](https://doi.org/10.1137/1007077)
 * Wallace DL (1959) Bounds on normal approximations to Student's and the chi-square distributions. Ann Math Statist 30(4):1121-1130. [doi:10.1214/aoms/1177706095](https://doi.org/10.1214/aoms/1177706095)
 * Wanninger L (2012) Carrier-phase inter-frequency biases of GLONASS receivers. J Geod 86(2):139-148. [doi:10.1007/s00190-011-0502-y](https://doi.org/10.1007/s00190-011-0502-y)
 * Wanninger L, Beer S (2015) BeiDou satellite-induced code pseudorange variations: diagnosis and therapy. GPS Solutions 19(4):639-648. [doi:10.1007/s10291-014-0423-3](https://doi.org/10.1007/s10291-014-0423-3)
@@ -297,6 +322,7 @@ the table says so, confirmed on others.
 * Williams SDP (2003) The effect of coloured noise on the uncertainties of rates estimated from geodetic time series. J Geod 76(9-10):483-494. [doi:10.1007/s00190-002-0283-4](https://doi.org/10.1007/s00190-002-0283-4)
 * Wilson EB, Hilferty MM (1931) The distribution of chi-square. Proc Natl Acad Sci USA 17(12):684-688. [doi:10.1073/pnas.17.12.684](https://doi.org/10.1073/pnas.17.12.684)
 * Wu JT, Wu SC, Hajj GA, Bertiger WI, Lichten SM (1993) Effects of antenna orientation on GPS carrier phase. Manuscripta Geodaetica 18(2):91-98. [doi:10.1007/BF03655303](https://doi.org/10.1007/BF03655303)
+* Wu Y, Pan X (2013) Velocity/Position Integration Formula Part I: Application to In-Flight Coarse Alignment. IEEE Trans Aerosp Electron Syst 49(2):1006-1023. [doi:10.1109/TAES.2013.6494395](https://doi.org/10.1109/TAES.2013.6494395)
 * Wübbena G (1985) Software developments for geodetic positioning with GPS using TI-4100 code and carrier measurements. Proc. First International Symposium on Precise Positioning with the Global Positioning System, Rockville, MD, 403-412
 * Wübbena G, Bagge A, Schmitz M (2001) Network-based techniques for RTK applications. GPS JIN 2001, Japan Institute of Navigation, Tokyo. <https://www.geopp.de/pdf/gpsjin01_p.pdf>
 * Yunck TP (1993) Coping with the atmosphere and ionosphere in precise satellite and ground positioning. In: Vallance Jones A (ed) Environmental Effects on Spacecraft Positioning and Trajectories, Geophysical Monograph Series 73, American Geophysical Union, 1-16. [doi:10.1029/GM073p0001](https://doi.org/10.1029/GM073p0001)

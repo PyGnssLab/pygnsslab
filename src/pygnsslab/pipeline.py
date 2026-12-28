@@ -28,6 +28,7 @@ from .io.rinex_nav import NavData
 from .io.rinex_obs import ObsData
 from .orbits.broadcast import BroadcastEphemeris
 from .orbits.precise import PreciseEphemeris
+from .positioning.ambiguity import ARConfig
 from .positioning.ppp import PPPConfig, ppp
 from .positioning.relative import RelativeConfig, relative
 from .positioning.solution import PositionSolution
@@ -798,8 +799,8 @@ def ins_files(
     bias, erp, attitude, satellite_antex : as in :func:`ppp_files`, only without a base
     imu : :class:`~pygnsslab.io.imu.ImuData` in the axes forward, right, down (:func:`~pygnsslab.io.imu.read_imu`), or
         a file whose header names the columns and whose axes are forward, right, down
-    config : options of the engine, ``RelativeConfig`` or ``PPPConfig`` (default: GPS, GLONASS and Galileo); ``smoothing`` belongs
-        to ``ins``
+    config : options of the engine, ``RelativeConfig`` or ``PPPConfig`` (default: GPS, GLONASS and Galileo,
+        for PPP with ``ARConfig.fast()``); ``smoothing`` belongs to ``ins``
     ins : :class:`~pygnsslab.inertial.coupled.InsConfig` with the class of the IMU and the lever arm
     coupling : ``"tight"``: the IMU is a part of the filter that resolves the ambiguities;
         ``"loose"``: the positions are computed first and then combined with the IMU
@@ -820,7 +821,10 @@ def ins_files(
     ins = ins or InsConfig()
     data = _load("inertial", imu)
     rov = _load("observations", rover)
-    cfg = replace(config or wanted(systems="GRE"), mode="kinematic")
+    if config is None:
+        # a vehicle rarely sees a satellite for ten minutes without interruption: the ambiguities of PPP must be found early
+        config = RelativeConfig(systems="GRE") if base is not None else PPPConfig(systems="GRE", ar=ARConfig.fast())
+    cfg = replace(config, mode="kinematic")
     broadcast, messages = _broadcast(nav) if nav is not None else (None, None)
     if isinstance(gpt, (str, Path)):
         gpt = _load_gpt(gpt)

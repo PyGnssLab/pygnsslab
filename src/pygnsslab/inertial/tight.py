@@ -16,8 +16,9 @@ known about them at an epoch.
 
 References
 ----------
+* Baarda (1968), doi:10.54419/t8w4sg
 * Groves (2013)
-* Petovello (2003)
+* Petovello (2003), doi:10.11575/PRISM/23031
 
 Full entries: ``docs/references.md``.
 """
