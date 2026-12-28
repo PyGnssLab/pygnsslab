@@ -23,7 +23,7 @@ def test_the_book_is_complete():
     names = {p.name for p in FILES}
     listed = set(re.findall(r"\]\(([\w-]+\.md)\)", _text(BOOK / "README.md")))
     assert listed == names - {"README.md"}
-    assert {f"{n:02d}" for n in range(1, 25)} <= {n[:2] for n in names}
+    assert {f"{n:02d}" for n in range(1, 26)} <= {n[:2] for n in names}
     for p in FILES:
         if p.name[0].isdigit():
             for heading in ("## Summary", "## Exercises", "## Where this is used", "## Further reading"):
