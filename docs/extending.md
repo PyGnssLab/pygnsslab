@@ -78,6 +78,7 @@ A name that exists already is protected; `register(name, ..., replace=True)` tak
 | `frames` | reference frames, national datums | `frames.transform`, `transform --from --to` |
 | `velocity_fields` | motion of the ground | `frames.transform(plate=)`, `--plate` |
 | `formats` | input files | every function and command that reads files |
+| `formats` of the content `inertial` | tables of an IMU with a layout of their own | `ins_files`, `pygnsslab ins` |
 | `writers` | output files | `sol.write("track.xyz")`, `--out` |
 | `archives` | where data are downloaded | `Downloader(archive=)`, `--archive` |
 | `troposphere` | a priori troposphere | `troposphere=`, `gpt=`, `--troposphere` |

@@ -18,7 +18,8 @@ precise point positioning (PPP) with float or integer-fixed ambiguities
 ambiguity resolution, each static or kinematic, multi-GNSS. Network RTK
 corrections (VRS, FKP, MAC) of a reference station network and an
 uncombined multi-frequency PPP-AR engine with an optional ionosphere-map
-constraint complete it. The estimated delays also give the **water vapour**
+constraint complete it. An **inertial measurement unit** (IMU) can be combined with RTK and
+PPP: position, velocity and attitude of a vehicle, also under bridges. The estimated delays also give the **water vapour**
 above a station and the **electron content** of the ionosphere.
 
 ```python
@@ -49,7 +50,7 @@ formula and ends with everything this software computes, with examples and exerc
 The [references](docs/references.md) name the publication behind every method.
 The [user guide](docs/guide.md) goes through every part with runnable
 examples; [uncombined PPP](docs/guide.md#8-uncombined-ppp) and
-[network RTK](docs/guide.md#9-network-rtk) have their own sections, water
+[network RTK](docs/guide.md#9-network-rtk) and [GNSS with an IMU](docs/guide.md#10-gnss-with-an-imu) have their own sections, water
 vapour, TEC and ROTI [a page of their own](docs/atmosphere.md), as have
 [coordinate time series](docs/timeseries.md). Changes
 between versions are listed in the [changelog](CHANGELOG.md).
@@ -90,6 +91,7 @@ helpers).
 | IONEX | `read_ionex` | TEC maps, interpolation, slant delays |
 | IGS ERP, IERS finals / C04, leap seconds | `read_erp`, `read_leap_seconds` | |
 | BLQ ocean loading | `read_blq` | |
+| tables of IMU measurements | `read_imu`, `write_imu` | any columns, units and axes; the header is understood if it names them |
 
 Every reader accepts gzip, Unix-compress (`.Z`), bzip2, xz and zip files; the
 compression and — with `pygnsslab.io.read()` — the format itself are detected
@@ -252,6 +254,17 @@ known coordinates for a rover inside it:
   station coordinates are taken from the EPN daily solution, CODE or IGS20,
   the signals are matched across receivers of different makers
 
+### GNSS with an IMU (`pygnsslab.inertial`)
+
+`pygnsslab ins`, `pipeline.ins_files`: position, velocity and attitude (roll, pitch, heading) of a vehicle from a GNSS receiver and an
+inertial measurement unit, with a base station (RTK) or without (PPP):
+
+* **tight coupling** (default): the IMU is part of the filter that resolves the ambiguities. Single satellites help, wrong observations are recognised by the
+  prediction, and the integers are found again soon after an interruption
+* **loose coupling**: positions of any engine are combined with the IMU, at up to its full rate
+* the first attitude follows from the motion, without an assumption about the driving direction; standing is recognised by the IMU; motion constraint for cars; smoother
+* four classes of sensors, or own noise values, which `allan_deviation` finds from a record at rest; `simulate_imu` for experiments
+
 ### Atmosphere (`pygnsslab.atmosphere`)
 
 * **precipitable water vapour** from the zenith delays of static PPP
@@ -334,6 +347,8 @@ pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --o
 pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --smooth --velocity --out track.kml
 pygnsslab relative rover.rnx base.rnx --base-position X Y Z --frequencies 1   # receiver with L1 / E1 only
 pygnsslab relative front.rnx rear.rnx --moving-base --length 1.067 --out heading.csv   # two antennas on one vehicle
+pygnsslab ins car.obs imu.csv base.obs --imu-axes "y -x z" --lever-arm -0.13 -0.61 -0.12 --out track.csv   # with an IMU
+pygnsslab ins car.obs imu.csv --lever-arm 0.31 0 -0.55 --imu-class consumer --vehicle   # without a base station: PPP
 pygnsslab relative B.rnx A.rnx --save-baseline net.csv     # collect static baselines ...
 pygnsslab adjust net.csv --fix A X Y Z --remove-outliers    # ... and adjust the network
 pygnsslab relative WTZS WTZ2 --date 2026-10-12 --systems GER --mode kinematic   # GLONASS ambiguities fixed too
@@ -717,6 +732,21 @@ epochs of the GPS-only drive; with 1 m: 4 and 2), and the ionospheric
 constraint was computed once from the mean baseline length instead of the
 current one. Before these changes 11 % of the epochs were fixed.
 
+**GNSS with an IMU (open data of drives through cities).** Seven drives with a reference trajectory of a much better inertial system
+([studies/gnss_ins](studies/gnss_ins/README.md)): one through Austin (TEX-CUP), with which the method was developed, and six through Tokyo and Nagoya
+([PPC-Dataset](https://github.com/taroz/PPC-Dataset), MIT licence), processed afterwards with unchanged settings. One position per second, GPS, GLONASS and Galileo, smoothed; seconds without a
+position count as misses:
+
+| 3D error below 10 cm / 50 cm / 1 m | RTK without IMU | RTK + IMU, loose | RTK + IMU, tight | PPP without IMU | PPP + IMU, tight |
+|---|---:|---:|---:|---:|---:|
+| Austin, 83 min, base station at most 3 km away | 64 / 75 / 82 % | 76 / 90 / 92 % | **92 / 100 / 100 %** | 11 / 58 / 72 % | 41 / 94 / 100 % |
+| Tokyo, three drives, 2 h, at most 5.7 km | 45 / 63 / 72 % | 56 / 76 / 84 % | **74 / 92 / 97 %** | 0 / 30 / 65 % | 0 / 42 / 94 % |
+| Nagoya, three drives, 1.2 h, 7 to 10 km | 1 / 31 / 60 % | 1 / 19 / 37 % | 2 / 21 / 70 % | 0 / 0 / 22 % | 0 / 16 / 34 % |
+
+The IMU closes the gaps and removes the large errors, but where the ambiguities are not fixed, as in Nagoya, reflected signals still make the position wrong by decimetres and the height by metres.
+In the competition for which the Japanese data were made, the best three programs reached 78 to 86 % of the way within 50 cm in real time; pygnsslab reaches 50 % in this way (without smoothing) with its default settings,
+and 65 % with BeiDou, QZSS and `iono_sigma_ppm=1`, which was tried after the results were known.
+
 **A second day, worldwide.** 2025-07-15, 14 stations on all continents
 (ALIC, BAKO, DGAR, HRAO, ISTA, KIRU, KOUR, MAS1, MCM4, MKEA, REYK, SUTH, THTG,
 TSKB), GPS+Galileo where the file has both:
@@ -879,11 +909,14 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   receivers processed kinematically); network RTK leaves GLONASS out.
   Baselines of more than a few kilometres in
   a city, with frequent signal blockages, are fixed only now and then.
-* Moving receivers were tested with one public data set (the drive above, see
+* Without an IMU moving receivers were developed with one public data set (the car drive above, see
   Validation) that has no independent reference trajectory, only an RTKLIB
-  solution of the same data. In the car data the cycle slip detector
+  solution of the same data; seven others with a reference were used for the tests with an IMU. In the car data the cycle slip detector
   starts many more Galileo arcs than the receiver's loss-of-lock flags and
   the data gaps explain; whether these are real slips is open.
+* With an IMU: where the ambiguities are not fixed, the stated standard deviations of position and velocity are several times too small in a city; 4 % of the fixed epochs of the drives in Japan were more than
+  20 cm wrong. The uncombined engine and network RTK cannot use an IMU. Wheel sensors, cameras and several antennas are not supported, and the scale factors of the sensors are not estimated.
+  Base stations 7 to 10 km away gave few fixed epochs in a city with the default settings ([study](studies/gnss_ins/README.md)).
 * PPP ambiguity resolution needs long arcs (10 minutes by default); in the
   city drive, with 2-minute arcs, it fixed 34 % of the epochs with the Wuhan
   products (GPS+Galileo+BeiDou-3), 5 % with the CODE ones (GPS). With the
@@ -902,7 +935,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 452 tests, a few minutes, no network needed
+pytest                 # 476 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
@@ -924,6 +957,7 @@ src/pygnsslab/
                  network RTK corrections, ambiguity resolution (LAMBDA), GLONASS FDMA handling
                  and network GLONASS satellite biases for PPP, velocity from Doppler,
                  adjustment of baseline networks, solution container
+  inertial/      strapdown navigation, sensor models, alignment, loose and tight coupling with GNSS, simulation
   atmosphere/    water vapour, total electron content, rate of TEC index
   timeseries.py  velocity, seasonal motion and steps of a station over the years
   pipeline.py    high-level "download and process" functions

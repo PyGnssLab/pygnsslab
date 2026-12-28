@@ -240,7 +240,8 @@ class PositionSolution:
         if speed is None or not np.isfinite(speed).any():
             return []
         n = int(np.isfinite(speed).sum())
-        return [f"  horizontal speed from Doppler: median {np.nanmedian(speed):.3f}, largest {np.nanmax(speed):.3f} m/s ({n} epochs)"]
+        source = "" if "imu" in self.info else " from Doppler"
+        return [f"  horizontal speed{source}: median {np.nanmedian(speed):.3f}, largest {np.nanmax(speed):.3f} m/s ({n} epochs)"]
 
     def _heading_lines(self):
         if not self.info.get("moving_base"):
@@ -252,6 +253,18 @@ class PositionSolution:
         return [f"  vector between the moving antennas: length {np.median(size):.4f} m (median), "
                 f"scatter {1e3 * 1.4826 * np.median(np.abs(size - np.median(size))):.1f} mm",
                 f"            sigma of the heading {np.median(sh):.3f} deg, of the pitch {np.median(sp):.3f} deg (median of {int(use.sum())} fixed epochs)"]
+
+    def _inertial_lines(self):
+        if "imu" not in self.info:
+            return []
+        ok = np.isfinite(self.extra.get("heading", np.full(1, np.nan)))
+        if not ok.any():
+            return []
+        s = [float(np.median(self.extra[k + "_sigma"][ok])) for k in ("roll", "pitch", "heading")]
+        without = int((self.n_sat[self.valid] == 0).sum())
+        b, a = self.info["gyro_bias"], self.info["accel_bias"]
+        return [f"  IMU {self.info['imu']}: sigma of roll {s[0]:.3f}, pitch {s[1]:.3f}, heading {s[2]:.3f} deg (median); {without} epochs without satellites",
+                f"            biases: gyroscopes {b[0]:.0f} {b[1]:.0f} {b[2]:.0f} deg/h, accelerometers {a[0]:.2f} {a[1]:.2f} {a[2]:.2f} mg"]
 
     def summary(self, reference=None, projection=None, geoid=None) -> str:
         """Text about the solution; the arguments are those of :meth:`write_csv`."""
@@ -280,6 +293,7 @@ class PositionSolution:
             )
             lines.append(f"            east {e:.4f}  north {n:.4f}  up {u:.4f} m   length {np.linalg.norm(b):.4f} m")
         lines += self._heading_lines()
+        lines += self._inertial_lines()
         ar = self.info.get("ambiguity_resolution")
         if ar is not None:
             text = f"  ambiguity resolution: {ar['fixed_epochs']} epochs fixed ({100.0 * ar['fix_rate']:.1f} %)"

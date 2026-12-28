@@ -1133,3 +1133,35 @@ years the factor was 9. It is smaller here because there are fewer positions; it
 **24.8** With `rng = np.random.default_rng(7)`, without outliers, and steps of $+10$ mm at 21.9 and $-10$ mm at 22.9: least squares 13.26 (clean series 12.43), median of slopes 12.77 (clean 12.41). By (24.31) the two steps contribute to a straight line $\frac{60}{4}(0.475\cdot0.525-0.725\cdot0.275)=+0.75$ mm per year: they nearly cancel, because both are
 close to the middle and have opposite signs. For the median, one third of all slopes is 10 mm per year too large, one third 10 too small, and only one third is good. The median still lies among the good ones because the errors are symmetrical. But the spread of the slopes is large, and the stated uncertainty rises from 0.7 to 6.0 mm per year. It
 says honestly that something is wrong. The least-squares fit without noise model would not say so.
+
+## Chapter 25
+
+**25.1** From the example in section 25.2: roll $=\arctan(-0.51/9.79)=-3.0°$, so the left side is lower, and pitch $=\arcsin(0.17/9.80)=1.0°$, nose up. An error of 1 mg is a thousandth of gravity and tilts the result by 0.001 rad, that is 0.06°.
+
+**25.2** The horizontal part is $2\omega_Ev\sin\varphi=2\cdot7.292\cdot10^{-5}\cdot80\cdot\sin41°=7.7\cdot10^{-3}$ m/s², to the right of the motion, here to the east. In 60 s it gives $\frac12\cdot0.0077\cdot60^2=13.8$ m.
+
+**25.3** A change of the velocity $\delta v$ at the time $s$ shifts the position at the time $t$ by $(t-s)\delta v$. The changes at different times are independent, so the variances are added:
+
+```math
+\sigma_r^2=\int_0^tN_a^2(t-s)^2\,ds=N_a^2\frac{t^3}{3} .
+```
+
+A change of the tilt $\delta\theta$ at the time $s$ causes from then on the acceleration $g \delta\theta$, and at the time $t$ the shift $\frac12g \delta\theta(t-s)^2$. Hence
+
+```math
+\sigma_r^2=\int_0^tN_g^2\,\frac{g^2(t-s)^4}{4}\,ds=g^2N_g^2\frac{t^5}{20} .
+```
+
+**25.4** The gap lasts 50 s. The formulas give 63 m (consumer), 21 m (industrial), 1.95 m (tactical) and 0.4 m (navigation): the tactical class is just sufficient. With half of the gap, 25 s, they give 8.6, 2.9, 0.4 and 0.1 m. After smoothing the industrial class is enough for 3 m. In practice it is better still, because in the middle
+two results meet and are averaged. With the vehicle constraint of section 25.9 much cheaper sensors can do it.
+
+**25.5** (a) The heading only turns the measured specific force. Without horizontal acceleration there is nothing to turn, and the velocity comes from the satellites. (b) The velocity decreases by 6 m/s. The filter computes this change in a direction that is wrong by 1°, so $6\cdot\sin1°=0.10$ m/s across the direction of motion are wrong. This is more than three times the noise of the Doppler velocity and therefore visible.
+
+**25.6** The satellites give the right position of the antenna. The filter subtracts a lever arm that is 10 cm too short, so the computed IMU is 10 cm too far ahead: to the north when driving north, to the east when driving east. When the vehicle turns, the wrong position would have to jump from one direction to the other, but the measured forces show no such motion.
+The residuals change with the heading. As the error is constant in the body axes, the three components of the lever arm can be estimated as additional states, provided that the vehicle turns.
+
+**25.7** With `np.radians(0)` instead of `np.radians(80)` in the line of the heading: the standard deviation of the heading grows to 7° after five minutes, and the error reaches 7.7°. The gyroscope bias stays unknown (249° per hour are found instead of 150), whereas the accelerometer biases are found, because they act at once on the velocity. Without satellites
+the position gets *less* uncertain than with curves (0.85 instead of 1.10 m after 60 s): a wrong heading does no harm as long as there is no force to turn.
+
+**25.8** In every step keep $\mathbf G=\mathbf Q_k\boldsymbol\Phi^\top(\mathbf Q_{k+1}^-)^{-1}$, the correction (zero if there was no position), and the corrected trajectory. Then go backwards with (25.17). In 30 series of random numbers the largest error in the gap is 0.99 m for the filter and 0.18 m for the smoother (medians), and in the worst
+series 2.3 and 0.33 m. The largest error of the smoother lies near the middle, about 35 s after the beginning of the gap. The heading at the beginning, wrong by 5° in the filter, is good to 0.1° after smoothing.

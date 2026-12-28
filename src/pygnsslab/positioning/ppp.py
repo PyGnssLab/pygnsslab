@@ -48,6 +48,7 @@ import numpy as np
 from .. import extensions, gtime
 from ..constants import C
 from ..coords import azimuth_elevation, ecef_to_geodetic, enu_to_ecef
+from ..gnss import SYSTEMS
 from ..io.antex import Antex
 from ..io.bias import MATCHING_MODES, BiasData
 from ..io.erp import ERP
@@ -544,6 +545,7 @@ def ppp(
     gpt: Optional[GPT2w] = None,
     attitude=None,
     second_order=None,
+    motion=None,
 ) -> PositionSolution:
     """Precise Point Positioning of one receiver.
 
@@ -578,6 +580,8 @@ def ppp(
         correction of the second-order effect of the ionosphere
         (:class:`~pygnsslab.models.ionosphere.SecondOrderIonosphere`); without
         them it is not corrected
+    motion : :class:`~pygnsslab.inertial.tight.InertialMotion`: the position is predicted from epoch to epoch with an
+        inertial measurement unit (kinematic mode); :func:`pygnsslab.pipeline.ins_files` prepares it
 
     Returns
     -------
@@ -588,6 +592,8 @@ def ppp(
     cfg = config or PPPConfig()
     if cfg.mode not in ("static", "kinematic"):
         raise ValueError("mode must be 'static' or 'kinematic'")
+    if motion is not None and (cfg.mode != "kinematic" or cfg.kinematic_noise is not None):
+        raise ValueError("a motion model needs mode='kinematic' and no kinematic_noise")
     gradients = cfg.estimate_gradients if cfg.estimate_gradients is not None else cfg.mode == "static"
     every = obs
     if cfg.interval:
@@ -606,6 +612,7 @@ def ppp(
 
     # ---- observables --------------------------------------------------------
     systems: List[_Sys] = []
+    left_out: Dict[str, str] = {}
     offset = 0
     if cfg.osb_matching not in MATCHING_MODES:
         raise ValueError(f"osb_matching must be one of {MATCHING_MODES}")
@@ -613,6 +620,9 @@ def ppp(
         sig = select_signals(obs, system, cfg.bands.get(system), require_phase=True,
                              priority=bias_priority(bias, system, cfg.osb_matching))
         if sig is None or len(sig.bands) < 2:
+            if obs.systems.get(system) is not None:
+                left_out[system] = ("no frequency channels in the observation file, a navigation file has them"
+                                    if system == "R" and not obs.header.glonass_slots else "no code and phase on two frequencies")
             continue
         bds = [beidou.classify(str(s_), antex, t_first) if system == "C" else None for s_ in sig.sats]
         keep = np.array([
@@ -621,6 +631,7 @@ def ppp(
             for s, b in zip(sig.sats, bds)
         ])
         if not keep.any():
+            left_out[system] = "no orbits or clocks of its satellites"
             continue
         if not keep.all():
             sig = SystemSignals(
@@ -657,6 +668,8 @@ def ppp(
     if not systems:
         warnings.warn("no constellation with usable observations and orbits: the solution is empty")
         return sol
+    if left_out:
+        warnings.warn("not used: " + "; ".join(f"{SYSTEMS.get(s, s)} ({why})" for s, why in left_out.items()), stacklevel=2)
     # ---- a priori position --------------------------------------------------
     if initial_position is not None and np.linalg.norm(initial_position) > 1e6:
         x0 = np.asarray(initial_position, dtype=float).copy()
@@ -763,6 +776,10 @@ def ppp(
     i_grad = i_zwd + 1
     n_fixed = i_grad + (2 if gradients else 0)
     n_state = n_fixed + n_sat_total
+    # states of the motion model: the position and what the model adds
+    ride = np.concatenate([np.arange(3), np.arange(n_state, n_state + (motion.size if motion is not None else 0))])
+    extra = ride[3:]
+    n_state += extra.size
     x = np.zeros(n_state)
     p = np.zeros((n_state, n_state))
     x[:3] = x0
@@ -895,9 +912,51 @@ def ppp(
     second = SecondOrderIonosphere(second_order, obs.epochs) if second_order is not None else None
     sol.info["second_order_ionosphere"] = second is not None
 
-    white = cfg.mode == "kinematic" and cfg.kinematic_noise is None       # every epoch has a new position
+    def keep_epoch(k, x, p, x_pred, p_pred, arcs_of, total=None) -> None:
+        """Store the states of the epoch for the smoother."""
+        nonlocal store_bytes, smoothing
+        # states that matter from here on: the fixed ones and the
+        # ambiguities of the satellites tracked recently
+        act = np.concatenate([fixed_idx, n_fixed + arcs_of, extra if riding else extra[:0]]).astype(int)
+        carried = np.array([int(i) not in reset_now for i in act])
+        ix = np.ix_(act, act)
+        xs = x.copy()
+        if total is not None:
+            xs[extra] = total
+        entry = (k, act, xs[act], p[ix].copy(), x_pred[act].copy(), p_pred[ix].copy(), carried, wl_arcs.arc[arcs_of].copy())
+        store.append(entry + ((np.ones(act.size), (ride, link)) if link is not None else ()))
+        store_bytes += 16.0 * act.size * act.size
+        if store_bytes > cfg.smoothing_memory_limit:
+            smoothing = False
+            store.clear()
+            sol.info["smoothing_skipped"] = "memory limit exceeded"
+
+    def without_observations(k) -> None:
+        """An epoch without enough satellites: the position of the motion model."""
+        nonlocal x, p
+        if not riding:
+            return
+        x_pred, p_pred = x.copy(), p.copy()
+        x, p, total = motion.settle(obs.epochs[k], x, p, ride)
+        sol.xyz[k], sol.cov[k] = x[:3], p[:3, :3]
+        sol.sigma[k] = np.sqrt(np.maximum(np.diag(p[:3, :3]), 0.0))
+        motion.remember(k, p[np.ix_(ride, ride)], total)
+        if smoothing:
+            now = int(obs.epochs[k].astype("datetime64[ns]").astype(np.int64))
+            keep_epoch(k, x, p, x_pred, p_pred, np.where(last_used >= now - gap_ns)[0], total)
+        reset_now.clear()
+
+    riding, link = False, None
     for k in range(n_ep):
         t = obs.epochs[k]
+        # ---- motion of the receiver since the last epoch ---------------------
+        began, riding = riding, motion is not None and motion.running and motion.covers(t)
+        link = motion.advance(t, x, p, ride) if riding else None
+        if began and not riding:                           # the data of the model end here
+            for i in extra:
+                _reset(x, p, int(i), 0.0, 0.0)
+        white = cfg.mode == "kinematic" and cfg.kinematic_noise is None and not riding      # the epoch has a new position
+        min_sats = 2 if riding else cfg.min_sats
         # ---- collect the observations of the epoch -------------------------
         g_idx, p_if, l_if, isys_l, mwc_l = [], [], [], [], []
         for isys, sy in enumerate(systems):
@@ -922,6 +981,7 @@ def ppp(
             g_idx.append(sy.offset + ok)
             isys_l.append(np.full(ok.size, isys))
         if not g_idx:
+            without_observations(k)
             continue
         g_idx = np.concatenate(g_idx)
         p_if = np.concatenate(p_if)
@@ -936,7 +996,8 @@ def ppp(
         _, clk0 = ephemeris.state(sats, t, -p_if / C)
         spos, sclk, svel = ephemeris.state(sats, t, -p_if / C - np.nan_to_num(clk0), velocity=True)
         good = np.isfinite(spos[:, 0]) & np.isfinite(sclk)
-        if good.sum() < cfg.min_sats:
+        if good.sum() < min_sats:
+            without_observations(k)
             continue
 
         # ---- station position at the epoch ---------------------------------
@@ -978,7 +1039,8 @@ def ppp(
         use = good & (el >= el_mask)
         if cfg.exclude_eclipsed:
             use &= ~in_eclipse(prot, sun)
-        if use.sum() < cfg.min_sats:
+        if use.sum() < min_sats:
+            without_observations(k)
             continue
 
         if second is not None:
@@ -1152,18 +1214,12 @@ def ppp(
                 wl_arcs.restart(gi)
 
         # ---- measurement update with outlier rejection ----------------------
-        x_pred, p_pred = x.copy(), p.copy()
         use_code = np.ones(idx.size, dtype=bool)
         use_phase = np.ones(idx.size, dtype=bool)
-        updated = False
-        for attempt in range(cfg.max_rejections + 1):
-            x, p = x_pred.copy(), p_pred.copy()
-            n = idx.size
-            rows_c = np.where(use_code)[0]
-            rows_p = np.where(use_phase)[0]
+
+        def equations(x, rows_c, rows_p):
+            """Design matrix, misclosures and variances of the codes and phases that are used, and their satellites."""
             m_obs = rows_c.size + rows_p.size
-            if rows_p.size < cfg.min_sats:
-                break
             h = np.zeros((m_obs, x.size))
             z = np.empty(m_obs)
             r = np.empty(m_obs)
@@ -1185,6 +1241,38 @@ def ppp(
             z[nc:] = l_if[sel[nc:]] - pred[nc:] - lam_w[sel[nc:]] * phw[sel[nc:]] - x[n_fixed + g_idx[sel[nc:]]]
             r[:nc] = code_sig[sel[:nc]] ** 2
             r[nc:] = phase_sig[sel[nc:]] ** 2
+            return h, z, r, sel
+
+        if riding:
+            # the motion model knows the position: observations that disagree are found before they do harm
+            every_one = np.arange(idx.size)
+            h, z, r, sel = equations(x, every_one, every_one)
+            wrong = motion.screen(h, z, r, p, slice(i_clk, i_clk + 1), idx.size)
+            slipped = every_one
+            if wrong is None:
+                # most phases contradict the prediction: it is wrong, perhaps because of wrong integers that were held
+                motion.doubt(p)
+                resolver.reset()
+            else:
+                use_code[wrong[:idx.size]] = False
+                slipped = np.where(wrong[idx.size:])[0]
+                n_reject += int(wrong.sum())
+            for i in slipped:
+                gi = g_idx[idx[i]]
+                reset(n_fixed + gi, pre_phase[idx[i]], cfg.ambiguity_sigma ** 2)
+                wl_arcs.restart(gi)
+                n_reset += 1
+        x_pred, p_pred = x.copy(), p.copy()
+        updated = False
+        for attempt in range(cfg.max_rejections + 1):
+            x, p = x_pred.copy(), p_pred.copy()
+            rows_c = np.where(use_code)[0]
+            rows_p = np.where(use_phase)[0]
+            m_obs = rows_c.size + rows_p.size
+            if rows_p.size < min_sats:
+                break
+            h, z, r, sel = equations(x, rows_c, rows_p)
+            nc = rows_c.size
             ph = p @ h.T
             s = h @ ph
             s[np.diag_indices_from(s)] += r
@@ -1221,7 +1309,14 @@ def ppp(
                 n_reset += 1
         if not updated:
             x, p = x_pred, p_pred
+            without_observations(k)
             continue
+        total = None
+        if riding:
+            x, p, total = motion.settle(t, x, p, ride)
+        elif motion is not None and not motion.running and t >= motion.begin:
+            total, x_pred[extra], riding = motion.board(t, x, p, p_pred, ride), 0.0, True
+            reset_now.update(int(i) for i in extra)
 
         # ---- store -----------------------------------------------------------
         sol.xyz[k] = x[:3]
@@ -1236,23 +1331,16 @@ def ppp(
         last_used[used] = tk_ns
         if ar_on:
             wl_arcs.add(used, mwc[idx[rows_p]], tk_ns, el[idx[rows_p]])
+        if riding:
+            if ar_on:
+                gi = np.sort(used)
+                res = resolve(k, x, p, n_fixed + gi, gi, wl_arcs.arc[gi], wl_arcs.current(gi), zhd)
+                fix_last = (res.x[:3].copy(), res.cov_position.copy()) if res is not None else None
+                x, p, total = motion.keep_integers(t, x, p, ride, res, n_fixed + gi, total)
+            motion.remember(k, p[np.ix_(ride, ride)], total)
         if smoothing:
-            # states that matter from here on: the fixed ones and the
-            # ambiguities of the satellites tracked recently
-            recent = np.where(last_used >= tk_ns - gap_ns)[0]
-            act = np.concatenate([fixed_idx, n_fixed + recent])
-            carried = np.array([int(i) not in reset_now for i in act])
-            ix = np.ix_(act, act)
-            store.append((
-                k, act, x[act].copy(), p[ix].copy(), x_pred[act].copy(), p_pred[ix].copy(), carried,
-                wl_arcs.arc[recent].copy(),
-            ))
-            store_bytes += 16.0 * act.size * act.size
-            if store_bytes > cfg.smoothing_memory_limit:
-                smoothing = False
-                store.clear()
-                sol.info["smoothing_skipped"] = "memory limit exceeded"
-        elif ar_on:
+            keep_epoch(k, x, p, x_pred, p_pred, np.where(last_used >= tk_ns - gap_ns)[0], total)
+        elif ar_on and not riding:
             # fixed solution from the float state; in static mode the
             # ambiguities of satellites that have set still carry
             # information, an epoch-wise position only depends on those of
@@ -1270,8 +1358,8 @@ def ppp(
         azim[k, g_idx[idx]] = az[idx]
         try:
             hh = np.hstack([-e[idx], np.ones((idx.size, 1))])
-            qg = np.linalg.inv(hh.T @ hh)
-            sol.pdop[k] = float(np.sqrt(np.trace(qg[:3, :3])))
+            dop = float(np.trace(np.linalg.inv(hh.T @ hh)[:3, :3])) if idx.size > 3 else -1.0
+            sol.pdop[k] = np.sqrt(dop) if dop >= 0.0 else np.nan
         except np.linalg.LinAlgError:
             pass
 
@@ -1304,7 +1392,18 @@ def ppp(
         if cfg.ar.hold:
             resolver.reset()
         names = grp_names
+        ridden = {}
+        if motion is not None and ar_on:
+            sol.info["forward_fixed"] = np.isfinite(fix_xyz[:, 0])
+            for a in (fix_xyz, fix_cov, fix_ztd, fix_clk, ar_ratio, ar_misfit):
+                a[:] = np.nan
+            ar_n[:], ar_held[:] = 0, False
         for k, act, xs, ps, arcs in _rts_smooth(store):
+            own = act.size
+            if extra.size and act[-1] == extra[-1]:
+                m = np.concatenate([np.arange(3), np.arange(act.size - extra.size, act.size)])
+                ridden[k] = xs[m], ps[np.ix_(m, m)]
+                own -= extra.size
             sol.xyz[k] = xs[:3]
             sol.cov[k] = ps[:3, :3]
             sol.sigma[k] = np.sqrt(np.maximum(np.diag(ps[:3, :3]), 0.0))
@@ -1316,12 +1415,16 @@ def ppp(
             if ar_on:
                 # fixed solution from the smoothed state, with the wide lanes
                 # of the complete arcs
-                gi = act[n_fixed:] - n_fixed
-                ia = np.arange(n_fixed, act.size)
+                gi = act[n_fixed:own] - n_fixed
+                ia = np.arange(n_fixed, own)
                 if cfg.mode != "static":
                     m = np.isfinite(res_phase[k, gi])        # tracked at this epoch
                     gi, ia, arcs = gi[m], ia[m], arcs[m]
                 resolve(k, xs, ps, ia, gi, arcs, wl_arcs.lookup(gi, arcs), zhd_ep[k])
+    if motion is not None:
+        if smoothed:
+            motion.smoothed(ridden)
+        motion.fill(sol)
     sol.info["smoothed"] = smoothed
     if ar_on:
         fixed = np.isfinite(fix_xyz[:, 0]) & sol.valid
@@ -1385,13 +1488,15 @@ def _rts_smooth(store):
     position, new ambiguities) receive no information from their own past,
     only through their correlation with the carried ones.  A ninth element
     holds the factors by which the states decayed since the epoch before
-    (Gauss-Markov processes); without it they are 1.
+    (Gauss-Markov processes); without it they are 1.  A tenth element describes states that
+    depend on each other (motion of the rover): their indices and the transition matrix from the epoch before.
 
     Yields ``(epoch index, state indices, state, covariance, arc numbers)``
     from the last epoch to the first.
     """
     k_next, act_next, xs, ps, xp_next, pp_next, carried_next, arcs = store[-1][:8]
     decay_next = store[-1][8] if len(store[-1]) > 8 else None
+    link_next = store[-1][9] if len(store[-1]) > 9 else None
     yield k_next, act_next, xs, ps, arcs
     for n in range(len(store) - 2, -1, -1):
         k, act, xf, pf, xp, pp, carried, arcs = store[n][:8]
@@ -1411,10 +1516,21 @@ def _rts_smooth(store):
             bb = np.ix_(b, b)
             pb = pp_next[bb]
             cross = pf[:, a] if decay_next is None else pf[:, a] * decay_next[b]
+            if link_next is not None:
+                # states of the motion: a full transition matrix, and units of very different size
+                states, phi = link_next
+                here = {int(i): j for j, i in enumerate(act)}
+                m = [b.index(pos_next[int(i)]) for i in states]
+                cross = cross.copy()
+                cross[:, m] = pf[:, [here[int(i)] for i in states]] @ phi.T
+                s = 1.0 / np.sqrt(np.diag(pb))
+                pb_, cross_ = pb * s[:, None] * s, cross * s
+            else:
+                s, pb_, cross_ = 1.0, pb, cross
             try:
-                gain = np.linalg.solve(pb, cross.T).T
+                gain = np.linalg.solve(pb_, cross_.T).T * s
             except np.linalg.LinAlgError:
-                gain = cross @ np.linalg.pinv(pb)
+                gain = cross_ @ np.linalg.pinv(pb_) * s
             x_new = xf + gain @ (xs[b] - xp_next[b])
             p_new = pf + gain @ (ps[bb] - pb) @ gain.T
             p_new = 0.5 * (p_new + p_new.T)
@@ -1423,6 +1539,7 @@ def _rts_smooth(store):
         yield k, act, x_new, p_new, arcs
         k_next, act_next, xs, ps, xp_next, pp_next, carried_next = k, act, x_new, p_new, xp, pp, carried
         decay_next = store[n][8] if len(store[n]) > 8 else None
+        link_next = store[n][9] if len(store[n]) > 9 else None
 
 
 def _thin(obs: ObsData, keep: np.ndarray) -> ObsData:

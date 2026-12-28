@@ -11,13 +11,14 @@ Typical use::
 from __future__ import annotations
 
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Union
 
 import numpy as np
 
 from . import extensions, gtime
+from .constants import C
 from .download import Downloader, DownloadError
 from .io import read_as
 from .io.antex import Antex, CombinedAntex
@@ -27,6 +28,7 @@ from .io.rinex_nav import NavData
 from .io.rinex_obs import ObsData
 from .orbits.broadcast import BroadcastEphemeris
 from .orbits.precise import PreciseEphemeris
+from .positioning.ambiguity import ARConfig
 from .positioning.ppp import PPPConfig, ppp
 from .positioning.relative import RelativeConfig, relative
 from .positioning.solution import PositionSolution
@@ -765,6 +767,128 @@ def _add_velocity(obs, ephemeris, solution, systems: str, nav=None) -> None:
         for sat, number in nav.glonass_channels().items():
             channels.setdefault(sat, number)
     doppler_velocity(obs, ephemeris, solution, VelocityConfig(systems=systems), channels)
+
+
+def _missing_epochs(epochs: np.ndarray, start, end) -> np.ndarray:
+    """Epochs that are absent between two others, as in a tunnel, in the usual interval."""
+    e = epochs.astype("datetime64[ns]").astype(np.int64)
+    if e.size < 3:
+        return epochs[:0]
+    step = int(np.median(np.diff(e)))
+    out = [np.arange(a + step, b - step // 2, step) for a, b in zip(e[:-1], e[1:]) if b - a > 1.5 * step]
+    found = np.concatenate(out).astype("datetime64[ns]") if out else epochs[:0]
+    return found[(found >= start) & (found <= end)]
+
+
+def ins_files(
+    rover: Union[PathLike, ObsData],
+    imu,
+    base: Union[PathLike, ObsData, None] = None,
+    nav=None,
+    sp3=None,
+    clk=None,
+    base_position=None,
+    antex=None,
+    bias=None,
+    erp=None,
+    attitude=None,
+    satellite_antex=None,
+    config: Union[RelativeConfig, PPPConfig, None] = None,
+    ins=None,
+    coupling: str = "tight",
+    gpt=None,
+) -> PositionSolution:
+    """Trajectory of a vehicle from a GNSS receiver and an inertial measurement unit (IMU).
+
+    With the observations of a ``base`` station the vehicle is positioned relative to it; without one by precise
+    point positioning, which needs precise products (``sp3``, ``clk`` ... as in :func:`ppp_files`).
+
+    Parameters
+    ----------
+    rover, base, nav, sp3, clk, base_position, antex, gpt : as in :func:`relative_files`; without a base ``nav`` gives only the
+        frequency channels of GLONASS, if the header of the observations does not contain them
+    bias, erp, attitude, satellite_antex : as in :func:`ppp_files`, only without a base
+    imu : :class:`~pygnsslab.io.imu.ImuData` in the axes forward, right, down (:func:`~pygnsslab.io.imu.read_imu`), or
+        a file whose header names the columns and whose axes are forward, right, down
+    config : options of the engine, ``RelativeConfig`` or ``PPPConfig`` (default: GPS, GLONASS and Galileo,
+        for PPP with ambiguity resolution and ``ARConfig.fast()``); ``smoothing`` belongs to ``ins``
+    ins : :class:`~pygnsslab.inertial.coupled.InsConfig` with the class of the IMU and the lever arm
+    coupling : ``"tight"``: the IMU is a part of the filter that resolves the ambiguities;
+        ``"loose"``: the positions are computed first and then combined with the IMU
+
+    Returns
+    -------
+    solution of the antenna position, also at epochs that are missing in the observation file; ``extra`` contains velocity and
+    attitude as described in :func:`~pygnsslab.inertial.coupled.gnss_ins`.  ``info["gnss"]`` is the solution without the IMU.
+    """
+    from .inertial import InertialMotion, InsConfig, gnss_ins
+    from .positioning.attitude import track
+
+    if coupling not in ("tight", "loose"):
+        raise ValueError(f"unknown coupling {coupling!r}; available: tight, loose")
+    wanted = PPPConfig if base is None else RelativeConfig
+    if config is not None and not isinstance(config, wanted):
+        raise ValueError(f"{'without' if base is None else 'with'} a base station config must be a {wanted.__name__}")
+    ins = ins or InsConfig()
+    data = _load("inertial", imu)
+    rov = _load("observations", rover)
+    missing = _missing_epochs(rov.epochs, data.epochs[0], data.epochs[-1])
+    rov = rov.with_epochs(missing)                          # the IMU knows the way through a tunnel
+    if config is None:
+        # a vehicle rarely sees a satellite for ten minutes without interruption: the ambiguities of PPP must be found early
+        config = RelativeConfig(systems="GRE") if base is not None else PPPConfig(
+            systems="GRE", ambiguity_resolution=True, ar=ARConfig.fast())
+    cfg = replace(config, mode="kinematic")
+    broadcast, messages = _broadcast(nav) if nav is not None else (None, None)
+    if isinstance(gpt, (str, Path)):
+        gpt = _load_gpt(gpt)
+    if base is None:
+        if not _as_list(sp3):
+            raise ValueError("without a base station precise orbits and clocks are needed (sp3, clk)")
+        prod = load_products(sp3, clk, antex, bias, erp, attitude, satellite_antex)
+        eph = prod.ephemeris
+        if messages is not None:
+            from .positioning.glonass import channel_table
+
+            rov.header.glonass_slots = channel_table(rov.header, messages)
+
+        def engine(smoothing, motion=None):
+            return ppp(rov, eph, prod.antex, prod.bias, prod.erp, config=replace(cfg, smoothing=smoothing), gpt=gpt, attitude=prod.attitude,
+                       motion=motion)
+    else:
+        bas = _load("observations", base).with_epochs(missing)
+        if _as_list(sp3):
+            eph = load_products(sp3, clk).ephemeris
+        elif broadcast is not None:
+            eph = broadcast
+        else:
+            raise ValueError("give broadcast ephemerides (nav) or precise orbits (sp3)")
+        atx = _load("antennas", antex)
+
+        def engine(smoothing, motion=None):
+            return relative(rov, bas, eph, base_position, atx, replace(cfg, smoothing=smoothing), gpt, motion=motion)
+    first = engine(False)
+    if not first.valid.any():
+        raise ValueError("no positions from the observations")
+    systems = first.info.get("systems") or "G"
+    if any(code[0] == "D" for s in systems for code in rov.systems[s].codes):
+        _add_velocity(rov, eph, first, systems, messages)      # without Doppler the velocity comes from the positions
+    if base is not None:
+        # the time tags are those of the receiver; its clock error comes from the code observations
+        _, clock = track(rov, eph, systems)
+        _, i, j = np.intersect1d(first.epochs, rov.epochs, return_indices=True)
+        offset = np.full(first.epochs.size, np.nan)
+        offset[i] = clock[j] * C
+        first.clock[systems[0]] = offset
+    if coupling == "loose":
+        sol = gnss_ins(data, first, ins)
+        sol.info.update({k: first.info[k] for k in ("station", "base_station", "systems", "base_position") if k in first.info})
+    else:
+        sol = engine(ins.smoothing, InertialMotion(data, first, ins))
+        sol.kind = "gnss-ins"
+    sol.info["coupling"] = coupling
+    sol.info["gnss"] = first
+    return sol
 
 
 def spp_auto(

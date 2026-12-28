@@ -11,6 +11,7 @@ Commands
 ``ppp``       precise point positioning (ionosphere-free combination)
 ``ppp-uc``    uncombined multi-frequency PPP(-AR), optionally with a global ionosphere map
 ``relative``  baseline between two receivers (RTK in post-processing)
+``ins``       GNSS combined with an inertial measurement unit (position, velocity, attitude)
 ``nrtk``      network RTK (VRS, FKP or MAC) from a reference station network
 ``extensions``  what can be extended with own models, formats and methods
 """
@@ -587,6 +588,61 @@ def cmd_relative(args) -> int:
     return _finish(sol, args, station, date)
 
 
+def cmd_ins(args) -> int:
+    from .download import DownloadError
+    from .inertial import InsConfig
+    from .io import read_imu
+    from .pipeline import ins_files, reference_position, resolve_products
+    from .positioning.ambiguity import ARConfig
+    from .positioning.ppp import PPPConfig
+    from .positioning.relative import RelativeConfig
+
+    if args.output_rate and not args.loose:
+        print("error: --output-rate needs --loose", file=sys.stderr)
+        return 2
+    rov = _observations(args.rover)
+    date = rov.epochs[0] if rov.n_epochs else None
+    imu = read_imu(args.imu, columns=args.imu_columns, axes=args.imu_axes, accel_unit=args.accel_unit, gyro_unit=args.gyro_unit,
+                   time_system=args.imu_time, week=args.imu_week)
+    print(imu.summary())
+    ins = InsConfig(noise=args.imu_class, lever_arm=args.lever_arm, vehicle=args.vehicle, rear_axle=args.rear_axle or (0.0, 0.0, 0.0),
+                    smoothing=not args.forward, heading=args.heading, output_rate=args.output_rate)
+    # --set reaches the options of the IMU and those of the engine
+    mine = [s for s in args.set or [] if hasattr(ins, str(s).partition("=")[0].strip().split(".")[0])]
+    extensions.apply_settings(ins, mine)
+    files = dict(nav=args.nav, sp3=args.sp3, clk=args.clk, antex=args.antex)
+    dl = _downloader(args)
+    if args.base is None:
+        cfg = PPPConfig(mode="kinematic", systems=args.systems, elevation_mask=args.elevation, ambiguity_resolution=not args.float,
+                        ar=ARConfig.fast())
+        files.update(bias=args.bias, erp=args.erp)
+        if not args.sp3:
+            found, line = resolve_products(date, args.systems, not args.float, downloader=dl)
+            print("products:", " ".join(line))
+            files.update({k: found.get(k) for k in ("sp3", "clk", "antex", "bias", "erp", "attitude", "satellite_antex")})
+        if not args.nav and "R" in args.systems:
+            files["nav"] = [dl.nav(date)]                   # frequency channels of GLONASS
+        base, base_pos = None, None
+    else:
+        cfg = RelativeConfig(mode="kinematic", systems=args.systems, elevation_mask=args.elevation, align_epochs=args.align_epochs,
+                             ambiguity_resolution=not args.float)
+        base = _observations(args.base)
+        if not args.nav and not args.sp3:
+            files["nav"] = [dl.nav(date)]
+        if args.antex is None:
+            try:
+                files["antex"] = dl.antex(date)
+            except DownloadError:
+                pass
+        base_pos = np.array(args.base_position, dtype=float) if args.base_position else None
+        if base_pos is None and args.compare and base.header.station:
+            base_pos = reference_position(base.header.station, date, dl)
+    extensions.apply_settings(cfg, [s for s in args.set or [] if s not in mine])
+    sol = ins_files(rov, imu, base, base_position=base_pos, config=cfg, ins=ins, coupling="loose" if args.loose else "tight",
+                    gpt=_troposphere(args, date), **files)
+    return _finish(sol, args, None, date)
+
+
 def cmd_adjust(args) -> int:
     from .positioning.adjustment import adjust_network, loop_misclosures, read_baselines
 
@@ -1147,6 +1203,42 @@ def build_parser() -> argparse.ArgumentParser:
     output_opts(r)
     common(r)
     r.set_defaults(func=cmd_relative)
+
+    im = sub.add_parser("ins", help="GNSS combined with an inertial measurement unit: position, velocity and attitude")
+    im.add_argument("rover", help="RINEX observation file of the vehicle")
+    im.add_argument("imu", help="table of the IMU measurements")
+    im.add_argument("base", nargs="?", help="RINEX observation file of the base station; without it precise point positioning is used")
+    im.add_argument("--imu-columns", metavar="NAMES", help="meaning of the columns, e.g. 'week tow ax ay az gx gy gz' (default: from the header); see pygnsslab.io.read_imu")
+    im.add_argument("--imu-axes", default="x y z", metavar="AXES",
+                    help="axes of the IMU that point forward, right and down, e.g. 'y x -z' (default 'x y z'); write --imu-axes='-x y -z' if the first is negative")
+    im.add_argument("--accel-unit", choices=("m/s2", "g", "mg"), help="unit of the specific force (default: from the header, m/s2)")
+    im.add_argument("--gyro-unit", choices=("rad/s", "deg/s", "deg/h"), help="unit of the angular rate (default: from the header, rad/s)")
+    im.add_argument("--imu-time", default="GPS", choices=("GPS", "UTC"), help="time system of the IMU table")
+    im.add_argument("--imu-week", type=int, help="GPS week, if the table has only seconds of the week")
+    im.add_argument("--imu-class", default="industrial", choices=("consumer", "industrial", "tactical", "navigation"), help="quality of the IMU")
+    im.add_argument("--lever-arm", nargs=3, type=float, required=True, metavar=("F", "R", "D"),
+                    help="GNSS antenna seen from the IMU: forward, right, down [m]")
+    im.add_argument("--vehicle", action="store_true", help="the IMU is fixed to a car, which moves neither sideways nor upwards")
+    im.add_argument("--rear-axle", nargs=3, type=float, metavar=("F", "R", "D"), help="middle of the rear axle seen from the IMU [m] (with --vehicle)")
+    im.add_argument("--heading", type=float, metavar="DEG", help="heading at the beginning, if the vehicle does not move enough to show it")
+    im.add_argument("--loose", action="store_true", help="combine the positions with the IMU instead of the observations")
+    im.add_argument("--forward", action="store_true", help="filter forward only, as in real time (default: smoothed)")
+    im.add_argument("--output-rate", type=float, metavar="HZ", help="positions per second (with --loose; default: the GNSS epochs)")
+    im.add_argument("--systems", default="GRE", help="constellations (default GRE)")
+    im.add_argument("--elevation", type=float, default=10.0, help="elevation mask [deg]")
+    align_opt(im)
+    im.add_argument("--float", action="store_true", help="do not resolve the integer ambiguities")
+    im.add_argument("--base-position", nargs=3, type=float, metavar=("X", "Y", "Z"), help="ECEF coordinates of the base marker [m]")
+    im.add_argument("--nav", nargs="+", help="broadcast navigation file(s); downloaded if omitted")
+    im.add_argument("--sp3", nargs="+", help="precise orbit file(s); needed without a base station, downloaded if omitted")
+    im.add_argument("--clk", nargs="+", help="clock file(s) for --sp3")
+    im.add_argument("--bias", nargs="+", help="bias file(s) for --sp3 (without a base station)")
+    im.add_argument("--erp", nargs="+", help="Earth rotation file(s) for --sp3 (without a base station)")
+    im.add_argument("--antex", help="ANTEX file (downloaded if omitted)")
+    tropo_opts(im)
+    output_opts(im)
+    common(im)
+    im.set_defaults(func=cmd_ins)
 
     ad = sub.add_parser("adjust", help="least-squares adjustment of a network of baselines")
     ad.add_argument("baselines", help="file of baselines, see relative --save-baseline")

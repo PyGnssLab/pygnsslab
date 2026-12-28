@@ -254,6 +254,7 @@ CONTENTS: Dict[str, str] = {
     "meteorology": "MetData",
     "ocean loading": "dictionary station -> amplitude and phase",
     "coordinates": "SinexSolution",
+    "inertial": "ImuData",
 }
 
 

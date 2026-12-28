@@ -1107,3 +1107,31 @@ Random walk için bütün $h_i=1$'dir. $\mathbf U$'nun $i$. satırı $i$ tane bi
 **24.7** Olası bir sonuç (rastgele sayılar `default_rng(24)`, seriden 600 hafta önce başlayan gürültü): saçılma 3.9 mm, beyaz gürültüyle bildirilen yılda 0.085 mm, hızların gerçek saçılması yılda 0.54 mm, yani 6 kat. Flicker noise ile 0.51 bildirilir ve 0.52 bulunur. Dört yıl boyunca günlük konumlarla çarpan 9 idi. Burada daha küçüktür, çünkü konum sayısı daha azdır; serinin uzunluğuyla büyürdü, çünkü beyaz gürültü $T^{-3/2}$ vaat eder, flicker noise ise yalnızca yaklaşık $T^{-1}$.
 
 **24.8** `rng = np.random.default_rng(7)` ile, outlier olmadan, 21.9'da $+10$ mm ve 22.9'da $-10$ mm atlamalarla: en küçük kareler 13.26 (temiz seri 12.43), eğimlerin medyanı 12.77 (temiz seri 12.41). (24.31)'e göre iki atlamanın bir doğruya katkısı yılda $\frac{60}{4}(0.475\cdot0.525-0.725\cdot0.275)=+0.75$ mm'dir: birbirlerini neredeyse götürürler, çünkü ikisi de ortaya yakın ve zıt işaretlidir. Medyan için bütün eğimlerin üçte biri yılda 10 mm fazla büyük, üçte biri 10 mm fazla küçüktür ve yalnızca üçte biri iyidir. Medyan yine de iyilerin arasında kalır, çünkü hatalar simetriktir. Ama eğimlerin yayılımı büyüktür ve bildirilen belirsizlik yılda 0.7 mm'den 6.0 mm'ye çıkar. Böylece bir şeylerin yanlış olduğunu dürüstçe söyler. Gürültü modeli olmayan en küçük kareler uydurması bunu söylemezdi.
+
+## 25. bölüm
+
+**25.1** 25.2 kısmındaki örnekten: roll $=\arctan(-0.51/9.79)=-3.0°$, yani sol yan daha aşağıda; pitch $=\arcsin(0.17/9.80)=1.0°$, burun yukarıda. 1 mg'lik hata yerçekiminin binde biridir ve sonucu 0.001 rad, yani 0.06° eğer.
+
+**25.2** Yatay kısım $2\omega_Ev\sin\varphi=2\cdot7.292\cdot10^{-5}\cdot80\cdot\sin41°=7.7\cdot10^{-3}$ m/s² olur ve hareketin sağına, burada doğuya doğrudur. 60 s'de $\frac12\cdot0.0077\cdot60^2=13.8$ m eder.
+
+**25.3** Hızın $s$ anındaki $\delta v$ değişimi, $t$ anındaki konumu $(t-s)\delta v$ kadar kaydırır. Farklı anlardaki değişimler bağımsızdır, bu yüzden varyanslar toplanır:
+
+```math
+\sigma_r^2=\int_0^tN_a^2(t-s)^2\,ds=N_a^2\frac{t^3}{3} .
+```
+
+Eğimin $s$ anındaki $\delta\theta$ değişimi o andan sonra $g \delta\theta$ ivmesine, $t$ anında da $\frac12g \delta\theta(t-s)^2$ kaymasına yol açar. Buradan
+
+```math
+\sigma_r^2=\int_0^tN_g^2\,\frac{g^2(t-s)^4}{4}\,ds=g^2N_g^2\frac{t^5}{20} .
+```
+
+**25.4** Kesinti 50 s sürer. Formüller 63 m (consumer), 21 m (industrial), 1.95 m (tactical) ve 0.4 m (navigation) verir: tactical sınıfı ancak yeter. Kesintinin yarısıyla, 25 s ile, 8.6, 2.9, 0.4 ve 0.1 m bulunur. Yumuşatmadan sonra 3 m için industrial sınıfı yeter. Uygulamada sonuç daha da iyidir, çünkü ortada iki sonuç buluşur ve ortalamaları alınır. 25.9 kısmındaki araç kısıtıyla bunu çok daha ucuz sensörler de başarır.
+
+**25.5** (a) Heading yalnız ölçülen özgül kuvveti döndürür. Yatay ivme yoksa döndürülecek bir şey de yoktur; hız uydulardan gelir. (b) Hız 6 m/s azalır. Filtre bu değişimi 1° yanlış yönde hesaplar, böylece hareket yönüne dik $6\cdot\sin1°=0.10$ m/s'lik bir hata oluşur. Bu, Doppler hızının gürültüsünün üç katından fazladır, dolayısıyla görülür.
+
+**25.6** Uydular antenin konumunu doğru verir. Filtre 10 cm kısa bir lever arm çıkardığı için hesaplanan IMU 10 cm fazla ileridedir: kuzeye giderken kuzeye, doğuya giderken doğuya doğru. Araç dönünce yanlış konumun bir yönden ötekine sıçraması gerekirdi, ama ölçülen kuvvetler böyle bir hareket göstermez. Residual'lar heading ile birlikte değişir. Hata gövde eksenlerinde sabit olduğu için, araç döndüğü sürece lever arm'ın üç bileşeni ek durumlar olarak kestirilebilir.
+
+**25.7** Heading satırında `np.radians(80)` yerine `np.radians(0)` yazılınca heading'in standart sapması beş dakika sonunda 7°'ye çıkar, hatası da 7.7°'ye ulaşır. Jiroskop bias'ı bilinmez kalır (saatte 150° yerine 249° bulunur). İvmeölçer bias'ları ise bulunur, çünkü hızı hemen etkilerler. Uydular yokken konum virajlı durumdakinden *daha az* belirsizleşir (60 s sonra 1.10 yerine 0.85 m): döndürülecek bir kuvvet olmadıkça yanlış heading zarar vermez.
+
+**25.8** Her adımda $\mathbf G=\mathbf Q_k\boldsymbol\Phi^\top(\mathbf Q_{k+1}^-)^{-1}$ matrisini, düzeltmeyi (konum yoksa sıfır) ve düzeltilmiş yörüngeyi saklayın. Sonra (25.17) ile geriye doğru gidin. 30 rastgele sayı dizisinde kesintideki en büyük hata filtrede 0.99 m, smoother'da 0.18 m'dir (medyanlar); en kötü dizide 2.3 ve 0.33 m. Smoother'ın en büyük hatası ortaya yakındır, kesintinin başından yaklaşık 35 s sonra. Filtrede 5° yanlış olan baştaki heading, yumuşatmadan sonra 0.1° doğruluktadır.

@@ -19,6 +19,8 @@ SINEX-BIAS, CODE DCB   :func:`read_bias`                           :class:`BiasD
 IONEX                  :func:`read_ionex`                          :class:`Ionex`
 ERP / IERS EOP         :func:`read_erp`                            :class:`ERP`
 BLQ ocean loading      :func:`read_blq`                            dict
+IMU measurements       :func:`read_imu` (tables, see there),       :class:`ImuData`
+                       :func:`write_imu`
 =====================  ==========================================  =====================
 
 All readers accept gzip, Unix-compress (``.Z``), bzip2, xz and zip
@@ -35,6 +37,7 @@ from .blq import read_blq
 from .common import FormatError, decompress_file, read_lines, read_text
 from .erp import ERP, read_erp, read_leap_seconds
 from .hatanaka import crx_to_rnx, crx_to_rnx_lines
+from .imu import ImuData, names_imu_columns, read_imu, write_imu
 from .ionex import Ionex, read_ionex
 from .orbex import Orbex, read_orbex
 from .rinex_clk import ClockData, read_rinex_clk
@@ -47,7 +50,7 @@ from .sp3 import SP3, read_sp3
 
 __all__ = [
     "Antenna", "Antex", "BiasData", "ClockData", "CombinedAntex", "ERP", "EphemerisTable", "FormatError",
-    "Ionex", "Orbex", "read_orbex",
+    "ImuData", "read_imu", "write_imu", "Ionex", "Orbex", "read_orbex",
     "MetData", "NavData", "ObsData", "ObsHeader", "SP3", "SinexSolution", "TropoSolution",
     "crx_to_rnx", "crx_to_rnx_lines", "decompress_file", "detect_format", "read", "read_antex", "read_as",
     "merge_obs", "read_bias", "read_blq", "read_erp", "read_ionex", "read_leap_seconds", "read_lines",
@@ -94,7 +97,7 @@ def detect_format(path) -> str:
 
     Returns one of ``"rinex_obs"``, ``"rinex_nav"``, ``"rinex_met"``,
     ``"rinex_clk"``, ``"sp3"``, ``"antex"``, ``"sinex"``, ``"sinex_tro"``,
-    ``"bias"``, ``"ionex"``, ``"erp"``, ``"blq"``, ``"orbex"``, the name of a
+    ``"bias"``, ``"ionex"``, ``"erp"``, ``"blq"``, ``"orbex"``, ``"imu"``, the name of a
     registered format or ``"unknown"``.
     """
     head = file_head(path)
@@ -130,6 +133,8 @@ def detect_format(path) -> str:
         return "sp3"
     if first.startswith("$$"):
         return "blq"
+    if names_imu_columns(lines):
+        return "imu"
     text = "\n".join(lines[:12]).lower()
     if first.lower().startswith("version 2") or ("mjd" in text and ("xpole" in text or "x-pole" in text)):
         return "erp"
@@ -152,6 +157,7 @@ _READERS = {
     "ionex": read_ionex,
     "erp": read_erp,
     "blq": read_blq,
+    "imu": read_imu,
 }
 
 
@@ -170,6 +176,7 @@ _CONTENT_READERS = {
     "meteorology": read_rinex_met,
     "ocean loading": read_blq,
     "coordinates": read_sinex,
+    "inertial": read_imu,
 }
 
 

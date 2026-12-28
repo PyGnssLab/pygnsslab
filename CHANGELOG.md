@@ -8,6 +8,13 @@ change between minor versions).
 
 ### Added
 
+- **GNSS with an inertial measurement unit (IMU)**: position, velocity and attitude of a vehicle, also while no satellite is visible. `pygnsslab ins ROVER IMU [BASE]`, `pipeline.ins_files`, module
+  `pygnsslab.inertial`. In the tight coupling (default) the IMU is part of the filter that resolves the ambiguities, with a base station (RTK) or without (PPP); the loose coupling combines the
+  positions of any engine with the IMU. `io.read_imu` reads tables with any columns, units and axes. First attitude from the motion, zero velocity updates, motion constraint for cars, smoother, four classes of
+  sensors, `allan_deviation`, `simulate_imu`. `relative()` and `ppp()` have the new argument `motion=`; without it their results do not change.
+  Study: `studies/gnss_ins`; theory: chapter 25; guide: section 10 (the later sections have new numbers).
+- `ObsData.with_epochs` adds epochs without observations.
+- PPP says which constellation was asked for but not used, and why (no orbits or clocks, no frequency channels of GLONASS).
 - **Accuracy table**: every engine with every constellation and signal, at rest and as if moving, on the same 24 station-days and 7 baselines
   (`studies/accuracy_matrix`). It is made again before every release and compared with the one before.
 
