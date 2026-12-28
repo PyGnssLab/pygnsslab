@@ -1,0 +1,18 @@
+# How should the troposphere be estimated while the receiver moves?
+
+On twelve files the online service CSRS-PPP was more accurate than pygnsslab when a new position was computed for every epoch, above all in height ([comparison](../other_software/README.md)). Its
+summary files name two settings that differ from the defaults of pygnsslab: it estimates the horizontal gradients of the troposphere also in kinematic mode (here only in static mode), and the zenith
+delay may change half as fast (`5e-5` instead of `1e-4`; the files give no unit, m/√s is assumed). Is one of them the reason?
+
+## Rules
+
+Written on 2026-12-28 before the first solution was computed.
+
+* The twelve files of the comparison and the data of the [accuracy table](../accuracy_matrix/README.md) are not used, neither here nor for a decision.
+* **Development**: the 24 station-days of `../cycle_slips/positions.py` (KOUR, NKLG, PTVL, COCO, POTS, KIRU; 2023-10-15, 2024-04-15, 2025-03-15, 2026-07-15), which were used for other settings before. All combinations of
+  `zwd_noise` = 1e-4 (default), 5e-5, 2.5e-5 m/√s and gradients not estimated (default), estimated with `gradient_noise` = 1e-5 (default) and 1.7e-6 m/√s (the value of CSRS-PPP).
+* **Choice**: the combination with the smallest median, over the station-days, of the RMS error (3D) of the smoothed solution, if it is better than the default on at least two thirds of the station-days. Otherwise nothing is recommended.
+* **Validation**, once, only the default and the chosen combination: Wednesdays 2024-01-17, 2024-07-17, 2025-01-15 and 2025-07-16; from the alphabetical list of the stations that are in the daily solutions of CODE on all four days, without all
+  stations named in this file or in the accuracy table and without BRUX, WTZR, HARB, MGUE and REYK, every 24th, or the next one that recorded GPS and Galileo on all four days. Smoothed, only filtered forward, and static.
+* PPP with GPS and Galileo, integers, 30 s, products of Wuhan University, ocean loading, everything else as by default. Reference: the combined daily solution of the IGS, or that of CODE if the station is not in it.
+* A better setting does not become the default by itself: a station at rest does not show what a receiver does that changes its height quickly.
