@@ -504,13 +504,13 @@ Ayarlar burada gösterilen sürüşle seçildiği için bu sayılar iyimserdir. 
 
 | | 10 cm içinde (3B) | 1 m içinde | fixed ambiguity |
 |---|---:|---:|---:|
-| Tokyo, base istasyonu en fazla 2.5 km uzakta, IMU yok | %45 | %72 | %50 |
+| Tokyo, base istasyonu en fazla 5.7 km uzakta, IMU yok | %45 | %72 | %50 |
 | aynısı, IMU ile, sıkı bağlı | %74 | %97 | %79 |
-| Nagoya, base istasyonu 8 ila 9 km uzakta, IMU yok | %1 | %60 | %5 |
+| Nagoya, base istasyonu 7 ila 10 km uzakta, IMU yok | %1 | %60 | %5 |
 | aynısı, IMU ile, sıkı bağlı | %2 | %70 | %11 |
 
 * Tokyo'daki kazanç Austin'deki gibidir.
-* Nagoya'da ambiguity'ler nadiren bulunur. 8 km üzerinde iyonosfer daha az bilinir (18.9 kısmı) ve binaların arasında yeterince uzun süre görünür kalan uydu azdır. Tam sayılar olmayınca konum kod ölçülerine dayanır. IMU yörüngeyi pürüzsüz yapar ve boşlukları kapatır, ama kalan birkaç uydunun birlikte yanlış olduğunu anlayamaz: bir sürüşte yükseklik beş dakika boyunca 3 ila 4 m yanlıştı, filtre ise 0.2 m standart sapma bildiriyordu. En olası neden yansıyan sinyallerdir.
+* Nagoya'da ambiguity'ler nadiren bulunur. 7 ila 10 km üzerinde iyonosfer daha az bilinir (18.9 kısmı) ve binaların arasında yeterince uzun süre görünür kalan uydu azdır. Tam sayılar olmayınca konum kod ölçülerine dayanır. IMU yörüngeyi pürüzsüz yapar ve boşlukları kapatır, ama kalan birkaç uydunun birlikte yanlış olduğunu anlayamaz: bir sürüşte yükseklik beş dakika boyunca 3 ila 4 m yanlıştı, filtre ise 0.2 m standart sapma bildiriyordu. En olası neden yansıyan sinyallerdir.
 
 > IMU aracın nasıl hareket ettiğini bilir. Nerede olduğunu yalnız uydular söyleyebilir.
 

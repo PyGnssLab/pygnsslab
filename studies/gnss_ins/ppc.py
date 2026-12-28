@@ -38,7 +38,7 @@ def differences(ref: Reference) -> np.ndarray:
 
 
 def at_antenna(ref: Reference, city: str) -> Reference:
-    """The positions of the reference belong to the antenna, but in Nagoya the velocities belong to a point 1.30 m behind and 0.47 m to the
+    """The positions of the reference belong to the antenna, but in Nagoya the velocities belong to a point 1.25 m behind and 0.45 m to the
     left of it: they are replaced by the differences of the positions."""
     if city == "nagoya":
         ref = Reference(ref.epochs, ref.xyz, ref.roll, ref.pitch, ref.heading, np.einsum("nij,nj->ni", ref.to_ned, differences(ref)))

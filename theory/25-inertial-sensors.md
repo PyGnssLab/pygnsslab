@@ -514,13 +514,13 @@ The settings had been chosen with the drive that is shown here, so these numbers
 
 | | within 10 cm (3D) | within 1 m | ambiguities fixed |
 |---|---:|---:|---:|
-| Tokyo, base station at most 2.5 km away, no IMU | 45 % | 72 % | 50 % |
+| Tokyo, base station at most 5.7 km away, no IMU | 45 % | 72 % | 50 % |
 | the same, with IMU, tight | 74 % | 97 % | 79 % |
-| Nagoya, base station 8 to 9 km away, no IMU | 1 % | 60 % | 5 % |
+| Nagoya, base station 7 to 10 km away, no IMU | 1 % | 60 % | 5 % |
 | the same, with IMU, tight | 2 % | 70 % | 11 % |
 
 * In Tokyo the gain is as in Austin.
-* In Nagoya the ambiguities are rarely found. Over 8 km the ionosphere is less well known (section 18.9), and between the buildings few satellites stay visible long enough. Without integers the position depends on the code observations. The IMU makes the trajectory smooth and closes the gaps, but it cannot tell when the few remaining satellites are wrong together: on one drive the
+* In Nagoya the ambiguities are rarely found. Over 7 to 10 km the ionosphere is less well known (section 18.9), and between the buildings few satellites stay visible long enough. Without integers the position depends on the code observations. The IMU makes the trajectory smooth and closes the gaps, but it cannot tell when the few remaining satellites are wrong together: on one drive the
   height was wrong by 3 to 4 m for five minutes, while the filter stated a standard deviation of 0.2 m. Reflected signals are the most likely reason.
 
 > An IMU knows how the vehicle has moved. Where it is, only the satellites can tell.

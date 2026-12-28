@@ -1650,7 +1650,36 @@ positions of any program, but is clearly worse where the view of the sky is bad.
 
 ### What to expect
 
-@@GUIDE@@
+Two studies with real drives ([gnss_ins](../studies/gnss_ins/README.md)), one position per second, default settings, smoothed. The first drive was also used to develop the
+method, the six others were not.
+
+| share of all seconds with a 3D error below | 10 cm | 50 cm | 1 m |
+|---|---:|---:|---:|
+| Austin, base station at most 3 km away, 83 min: RTK without IMU | 64 % | 75 % | 82 % |
+| with an industrial IMU, loose | 76 % | 90 % | 92 % |
+| with an industrial IMU, tight | 92 % | 100 % | 100 % |
+| with a consumer IMU, tight | 82 % | 94 % | 99 % |
+| without base station: PPP without IMU | 11 % | 58 % | 72 % |
+| PPP with an industrial IMU, tight | 41 % | 94 % | 100 % |
+| **Tokyo**, base station at most 5.7 km away, three drives, 2 h: RTK without IMU | 45 % | 63 % | 72 % |
+| with an industrial IMU, tight | 74 % | 92 % | 97 % |
+| PPP with an industrial IMU, tight | 0 % | 42 % | 94 % |
+| **Nagoya**, base station 7 to 10 km away, three drives, 1.2 h: RTK without IMU | 1 % | 31 % | 60 % |
+| with an industrial IMU, tight | 2 % | 21 % | 70 % |
+
+* **The IMU removes the gaps and the large errors.** The largest horizontal error of the six drives in Japan falls from 41 to 2.1 m.
+* **It does not replace the integers.** Where the ambiguities are not fixed, the errors stay at some decimetres, and reflected signals make the height wrong by metres, as in Nagoya. The stated
+  standard deviations are then too small. Look at `extra["fixed"]`.
+* The attitude is good to 0.03° in roll and pitch and to 0.1 to 0.4° in heading (one standard deviation, about the constant angle between the sensor and the vehicle), 0.07° and 0.3° with the consumer IMU.
+* Of the positions called fixed, 4 % were more than 20 cm wrong in Japan.
+* 60 seconds without any satellite, 340 m of way: after smoothing the error is largest in the middle, 0.35 m (industrial) or 1.1 m (consumer) in the median, with `vehicle=True`. In real time it is 2 and 5 m at the end.
+* The computation takes two to three minutes for one hour of data at one position per second.
+
+**What to try in a city** (found after the test above, so these gains are not confirmed with other data):
+
+* Use all constellations that both receivers observe: `--systems GRECJ` adds BeiDou and QZSS. In Tokyo 80 instead of 74 % of the positions were within 10 cm, in Nagoya 44 instead of 21 % within 50 cm.
+* With a base station 5 to 15 km away and a quiet ionosphere: `--set iono_sigma_ppm=1`. Both together gave 87 % within 10 cm in Tokyo and 63 % within 50 cm in Nagoya.
+* A base station nearby helps more than any setting.
 
 ## 11. Quality check, editing, plots
 
