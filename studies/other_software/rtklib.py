@@ -73,7 +73,7 @@ class Inputs:
         """Files are written once; several processes may want the same one."""
         out = self.folder / name
         if not out.exists():
-            with tempfile.NamedTemporaryFile("w", dir=self.folder, delete=False, encoding="latin1", newline="\n") as part:
+            with tempfile.NamedTemporaryFile("w", dir=self.folder, delete=False, encoding="latin1", errors="replace", newline="\n") as part:
                 part.write(make())
             Path(part.name).replace(out)
         return out

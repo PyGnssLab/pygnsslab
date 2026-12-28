@@ -47,7 +47,8 @@ LATER = {
     "pygnsslab G, integers, CODE products": ("G", True, "COD", {}),
 }
 OWN.update(LATER)
-RTKLIB = {"RTKLIB 2.4.3 GE, float, CODE products": "2.4.3", "RTKLIB-EX GE, float, CODE products": "EX"}
+RTKLIB = {"RTKLIB 2.4.3 GE, float, CODE products": ("2.4.3", "float"), "RTKLIB-EX GE, float, CODE products": ("EX", "float"),
+          "RTKLIB-EX GE, float, CODE products, BIA file": ("EX", "float" + compare.BIA)}
 MAIN = "pygnsslab GRE, integers"
 MODES = {"static": "static 24 h", "kinematic": "smoothed"}
 
@@ -108,8 +109,9 @@ def solution(row: str, kind: str, station: str, date: str, files: Path) -> tuple
     """Epochs, positions, standard deviations north, east, up of the other programs."""
     if row in RTKLIB:
         inputs, options = compare.rtklib_files(files, station, date, matrix._once("dl", Downloader))
-        inputs, o = compare.rtklib_row("ppp", "GE", MODES[kind], "float", RTKLIB[row], inputs, options, None)
-        s = rtklib.solve(inputs, o, program=compare.PROGRAMS[RTKLIB[row]])
+        version, variant = RTKLIB[row]
+        inputs, o = compare.rtklib_row("ppp", "GE", MODES[kind], variant, version, inputs, options, None)
+        s = rtklib.solve(inputs, o, program=compare.PROGRAMS[version])
         good = s.quality != 5
         return (s.epochs[good][-1:], s.xyz[good][-1:], None) if kind == "static" else (s.epochs[good], s.xyz[good], None)
     systems, integers, centre, settings = OWN[row]

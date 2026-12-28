@@ -32,6 +32,8 @@ from pygnsslab.io import read_as  # noqa: E402
 PROGRAMS = {"2.4.3": "rnx2rtkp", "EX": "rnx2rtkp-ex"}
 #: name of the mode: (static?, smoothed?, sessions of an hour?)
 MODES = {"static 24 h": (True, False, False), "static 1 h": (True, False, True), "forward": (False, False, False), "smoothed": (False, True, False)}
+#: RTKLIB-EX reads the code biases from the file of CODE itself (.BIA); it does not use the older format (.DCB) in the way of 2.4.3.  Both are computed.
+BIA = "; BIA file"
 PPP_ROWS = {"G": "G", "GE": "GE"}
 BASELINE_ROWS = ("G", "GE", "GREC")
 SPP_ROWS = {f"{s} {n}": (s, n) for s in ("G", "GE") for n in ("one frequency", "two frequencies")}
@@ -77,7 +79,7 @@ def rtklib_files(folder: Path, place: str, date: str, dl: Downloader) -> tuple:
             names[matrix._observations(s, date, dl).header.marker_name.strip() or s] = s
     found, line = pipeline.resolve_products(date, "GE", True, ac="COD", downloader=dl)
     assert line[0] == "COD"
-    files = dict(obs=[here.plain(dl.obs(s, date), f"{s}.rnx") for s in (rover, base) if s], nav=day.plain(dl.nav(date), "brdc.nav"),
+    files = dict(bias=day.plain(found["bias"], "code.BIA"), obs=[here.plain(dl.obs(s, date), f"{s}.rnx") for s in (rover, base) if s], nav=day.plain(dl.nav(date), "brdc.nav"),
                  products=[day.plain(f, f"orbit{i}.sp3") for i, f in enumerate(found["sp3"])] + [day.plain(found["clk"], "clock.clk")])
     options = {"file-satantfile": day.plain(found["satellite_antex"], "satellites.atx"), "file-rcvantfile": day.plain(found["antex"], "receivers.atx"),
                "file-dcbfile": day.differential_biases(found["bias"], date), "file-eopfile": day.plain(found["erp"], "erp.erp"),
@@ -87,6 +89,8 @@ def rtklib_files(folder: Path, place: str, date: str, dl: Downloader) -> tuple:
 
 def rtklib_row(kind: str, systems: str, mode: str, variant: str, version: str, files: dict, options: dict, base) -> tuple:
     static, smoothed, _ = MODES[mode]
+    if BIA in variant:
+        variant, options = variant.replace(BIA, ""), {**options, "file-dcbfile": files["bias"]}
     o = {**options, "pos1-navsys": rtklib.navsys(systems), "pos1-soltype": "combined" if smoothed else "forward"}
     if kind == "ppp":
         o = {**rtklib.PPP, **o, "pos1-posmode": "ppp-static" if static else "ppp-kine", "pos1-elmask": 7}
@@ -125,8 +129,9 @@ def rows(kind: str) -> list:
     """(systems, variant, program) of all lines."""
     if kind == "ppp":
         out = [(s, "float", p) for s in PPP_ROWS for p in ("pygnsslab", *PROGRAMS)] + [("GE", "integers", "pygnsslab")]
+        out += [(s, "float" + BIA, "EX") for s in PPP_ROWS]
     elif kind == "spp":
-        out = [(s, n, p) for s, n in SPP_ROWS.values() for p in ("pygnsslab", *PROGRAMS)]
+        out = [(s, n, p) for s, n in SPP_ROWS.values() for p in ("pygnsslab", *PROGRAMS)] + [(s, n + BIA, "EX") for s, n in SPP_ROWS.values()]
     else:
         out = [(s, "", "pygnsslab") for s in BASELINE_ROWS] + [(s, v, p) for s in BASELINE_ROWS for v in rtklib.BASELINE for p in PROGRAMS]
     return out
@@ -247,13 +252,13 @@ def table(raw: Path) -> str:
             lines += ["| " + " | ".join(head) + " |", "|---" + "|---:" * (len(head) - 1) + "|"]
             groups: dict = {}
             for s, v, p in some:
-                groups.setdefault((s, v if kind == "spp" or v == "integers" else ""), {}).setdefault(p, []).append(v)
+                groups.setdefault((s, v.replace(BIA, "") if kind == "spp" or v == "integers" else ""), {}).setdefault(p, []).append(v)
             for (s, v), programs in groups.items():
                 for p, variants in programs.items():
                     q = {x: statistics(data[kind][(s, x, p)][mode], static) for x in variants}
                     best = min(q, key=lambda x: (q[x]["failed"], q[x]["size"]))
                     b = q[best]
-                    name = f"{s}{' ' + v if v else ''}: " + ("pygnsslab" if p == "pygnsslab" else f"RTKLIB {p}" + (f" ({best})" if kind == "relative" else ""))
+                    name = f"{s}{' ' + v if v else ''}: " + ("pygnsslab" if p == "pygnsslab" else f"RTKLIB {p}" + (f" ({best})" if kind == "relative" else " (BIA file)" if BIA in best else ""))
                     if not b["n"]:
                         lines.append(f"| {name} |" + " |" * (len(head) - 2) + f" {b['failed']} |")
                         continue
