@@ -78,6 +78,7 @@ class InertialMotion:
         self._still, self._limits = (fine, still), limits
         self._velocity = {int(e): (vel[i], vsig[i]) for i, e in enumerate(first.epochs.astype("datetime64[ns]").astype(np.int64))
                           if own and cfg.use_velocity and np.isfinite(vel[i]).all()}
+        self.hold_time, self.hold_sigma = config.hold_time, config.hold_sigma
         self.now: Optional[float] = None
         self._transform = None
         self.track: List[tuple] = []
@@ -138,6 +139,51 @@ class InertialMotion:
         self.now = end
         o = np.ix_(self.order, self.order)
         return self.nav.antenna, f[o], q[o]
+
+    def screen(self, h, z, r, p, clocks: slice, n_code: int) -> Optional[np.ndarray]:
+        """Observations that contradict the prediction and the other observations.
+
+        ``h``, ``z``, ``r``: design matrix, misclosures and variances (first ``n_code`` codes, then phases), ``p``:
+        predicted covariance, ``clocks``: columns of the receiver clocks, about which nothing is known.
+        Returns a mask, or ``None`` if most phases contradict the prediction.  Each value is compared with what the prediction and all others say about it, in units of the
+        standard deviation of this difference (w-test); the worst one is taken away until all are within the limit."""
+        limit = self.config.screen_sigma
+        out = np.zeros(z.size, dtype=bool)
+        if not limit:
+            return out
+        hc = h[:, clocks]
+        hc = hc[:, np.abs(hc).any(axis=0)]
+        others = h.copy()
+        others[:, clocks] = 0.0
+        s = others @ p @ others.T
+        s[np.diag_indices_from(s)] += r
+        try:
+            w = np.linalg.inv(s)
+            wc = w @ hc
+            q = w - wc @ np.linalg.solve(hc.T @ wc, wc.T)
+        except np.linalg.LinAlgError:
+            return out
+        t = q @ z
+        left = np.maximum(np.diag(q).copy(), 1e-12)
+        redundant = left * np.diag(s) > 1e-3                # values that nothing else controls cannot be judged
+        for _ in range(z.size):
+            size = np.where(out | ~redundant, 0.0, np.abs(t) / np.sqrt(left))
+            i = int(np.argmax(size))
+            if size[i] <= limit:
+                break
+            out[i] = True
+            c = q[:, i] / q[i, i]
+            t = t - c * t[i]
+            q = q - np.outer(c, q[i])
+            left = np.maximum(np.diag(q).copy(), 1e-12)
+            redundant &= left * np.diag(s) > 1e-3
+        phases = out[n_code:]
+        if phases.mean() > 0.5:                             # not all of them can be wrong: it is the prediction
+            self.count["distrusted"] = self.count.get("distrusted", 0) + 1
+            return None
+        self.count["screened_code"] = self.count.get("screened_code", 0) + int(out[:n_code].sum())
+        self.count["screened_phase"] = self.count.get("screened_phase", 0) + int(phases.sum())
+        return out
 
     def equations(self, epoch) -> Iterator[tuple]:
         """What is known at the epoch besides the observations: misclosure, design matrix, covariance, limit.

@@ -64,6 +64,12 @@ class InsConfig:
     use_velocity: bool = True
     #: differences to GNSS beyond this many standard deviations get a smaller weight
     outlier_sigma: float = 3.0
+    #: tight coupling: observations that differ from the prediction by more than this many standard deviations are left out (0: none)
+    screen_sigma: float = 4.5
+    #: tight coupling: the filter goes on with the integers once the ambiguities have been fixed for this time [s] (0: never), and
+    #: standard deviation of the noise that is added to them at every epoch [m]
+    hold_time: float = 10.0
+    hold_sigma: float = 0.001
     #: length of the integration steps [s]
     step: float = 0.1
     #: heading at the beginning [deg], if the data do not show it

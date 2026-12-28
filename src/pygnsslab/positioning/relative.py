@@ -790,7 +790,8 @@ def relative(
     def resolve_epoch(k, x, p, used, arc, n0, resolver, resolver_all, learn: bool):
         """Fixed solution of one epoch from the ambiguities of the satellites
         tracked at it (in static mode all arcs are fixed together at the end)."""
-        nonlocal n_glo_rejected
+        nonlocal n_glo_rejected, last_result
+        last_result = None
         slots = np.sort(ambiguity_slots(used))
         slots = slots[amb_group[slots] >= 0]
         res = None
@@ -830,6 +831,7 @@ def relative(
         ar_ratio[k] = res.ratio
         if cfg.record_ambiguities:
             _record(k, x, res.x, slots)
+        last_result = res
         return res.x[:3].copy(), res.cov_position.copy()
 
     def ride_on(k) -> np.ndarray:
@@ -903,7 +905,8 @@ def relative(
                 if good_:
                     rec_amb[k, sl // nb, sl % nb] = x_fix[n_fixed + sl]
 
-    riding, link = False, None
+    riding, link, last_result = False, None, None
+    fixed_since = None                             # with a motion model: epoch since which the ambiguities are fixed
     for k in range(n_ep):
         t = common[k]
         # ---- motion of the rover since the last epoch ------------------------
@@ -1153,12 +1156,12 @@ def relative(
                 first_of_arc[gi] = k
 
         # ---- measurement update with outlier rejection ----------------------
-        x_pred, p_pred = x.copy(), p.copy()
         m_sat = idx.size
         use_code = np.ones((m_sat, nb), dtype=bool)
-        updated = False
-        for attempt in range(cfg.max_rejections + 1):
-            x, p = x_pred.copy(), p_pred.copy()
+
+        def equations(x, use_code):
+            """Design matrix, misclosures and variances of the codes that are used and of all phases, with their
+            satellites and bands."""
             ns = x.size
             rc_i, rc_b = np.where(use_code)
             rp_i, rp_b = np.where(np.ones((m_sat, nb), dtype=bool))
@@ -1182,6 +1185,37 @@ def relative(
             z[nc:] = pl[idx[rp_i], rp_b] - ck[nc:] - x[amb_cols]
             r[:nc] = code_sig[idx[rc_i]] ** 2
             r[nc:] = phase_sig[idx[rp_i]] ** 2
+            return h, z, r, rc_i, rc_b, rp_i, rp_b
+
+        if riding:
+            # the motion model knows the position: observations that disagree are found before they do harm
+            h, z, r, rc_i, rc_b, rp_i, rp_b = equations(x, use_code)
+            nc = rc_i.size
+            wrong = motion.screen(h, z, r, p, slice(i_clk, i_clk + nb * nsys), nc)
+            if wrong is None:
+                # most phases contradict the prediction: it is wrong, perhaps because of wrong integers that were held
+                wrong = np.zeros(z.size, dtype=bool)
+                for i in np.unique(rp_i):
+                    x, p = start_arc(x, p, g_idx[idx[i]], pre_phase[idx[i]], False)
+                    first_of_arc[g_idx[idx[i]]] = k
+                p[np.arange(3), np.arange(3)] += 1.0
+                fixed_since = None
+                resolver.reset()
+                resolver_all.reset()
+                n_reset += 1
+            use_code[rc_i[wrong[:nc]], rc_b[wrong[:nc]]] = False
+            for i in np.unique(rp_i[wrong[nc:]]):
+                gi = g_idx[idx[i]]
+                x, p = start_arc(x, p, gi, pre_phase[idx[i]], False)
+                first_of_arc[gi] = k
+                n_reset += 1
+            n_reject += int(wrong.sum())
+        x_pred, p_pred = x.copy(), p.copy()
+        updated = False
+        for attempt in range(cfg.max_rejections + 1):
+            x, p = x_pred.copy(), p_pred.copy()
+            h, z, r, rc_i, rc_b, rp_i, rp_b = equations(x, use_code)
+            nc, npb = rc_i.size, rp_i.size
             ph = p @ h.T
             s = h @ ph
             s[np.diag_indices_from(s)] += r
@@ -1223,6 +1257,18 @@ def relative(
             x[extra], x_pred[extra], total, riding = 0.0, 0.0, np.zeros(extra.size), True
             reset_now.update(int(i) for i in extra)
         if riding:
+            if ar_on:
+                fix_last = resolve_epoch(k, x, p, g_idx[idx], arc, amb_n0, resolver, resolver_all, True)
+                fixed_since = None if fix_last is None else k if fixed_since is None else fixed_since
+                if motion.hold_time and fix_last is not None and (common_ns[k] - common_ns[fixed_since]) / 1e9 >= motion.hold_time:
+                    # the filter goes on with the integers; a little noise lets it leave them again
+                    x, p = last_result.x.copy(), last_result.cov(np.arange(x.size))
+                    p = 0.5 * (p + p.T)
+                    held = n_fixed + ambiguity_slots(g_idx[idx])
+                    p[held, held] += motion.hold_sigma ** 2
+                    total += x[extra]
+                    motion.correct(x[:3], x[extra])
+                    x[extra] = 0.0
             motion.remember(k, p[np.ix_(ride, ride)], total)
 
         # ---- store -----------------------------------------------------------
@@ -1248,12 +1294,13 @@ def relative(
                 rec_arc[k, used, b] = arc[nb * used + b]
         try:
             hh = np.hstack([-e[idx], np.ones((idx.size, 1))])
-            sol.pdop[k] = float(np.sqrt(np.trace(np.linalg.inv(hh.T @ hh)[:3, :3])))
+            dop = float(np.trace(np.linalg.inv(hh.T @ hh)[:3, :3])) if idx.size > 3 else -1.0
+            sol.pdop[k] = np.sqrt(dop) if dop >= 0.0 else np.nan
         except np.linalg.LinAlgError:
             pass
         if smoothing:
             keep_epoch(k, x, p, x_pred, p_pred, total)
-        if ar_on:
+        if ar_on and not riding:
             fix_last = resolve_epoch(k, x, p, used, arc, amb_n0, resolver, resolver_all, True)
         reset_now.clear()
 
