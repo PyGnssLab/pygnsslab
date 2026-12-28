@@ -105,7 +105,7 @@ def align(
         if k >= 5:
             try:
                 # neighbouring values share the errors of the biases and of the first velocity
-                cov = np.linalg.inv(normal) * min(k, 20)
+                cov = np.linalg.inv(normal) * 5.0
             except np.linalg.LinAlgError:
                 continue
             if up @ cov @ up < heading_sigma ** 2:
