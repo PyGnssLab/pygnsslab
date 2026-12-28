@@ -9,18 +9,12 @@ trajectory goes on with the IMU alone, and its standard deviations grow accordin
 What is known about the motion helps while GNSS is missing: a standing vehicle has no
 velocity and does not turn, and a car moves neither sideways nor upwards (``vehicle=True``).
 
-Error state (Earth-fixed axes, truth minus estimate): attitude 3, velocity 3, position 3,
-biases of the gyroscopes 3 and accelerometers 3, and for vehicles two angles between
-the IMU and the direction of motion.
-
 A smoother (Rauch, Tung and Striebel) uses the later epochs as well.
 
 References
 ----------
-* Farrell and Barth (1999)
 * Groves (2013)
 * Rauch et al. (1965), doi:10.2514/3.3166
-* Dissanayake et al. (2001), doi:10.1109/70.964672
 
 Full entries: ``docs/references.md``.
 """
@@ -33,14 +27,13 @@ from typing import Optional, Sequence, Union
 
 import numpy as np
 
-from ..constants import GM_EARTH, OMEGA_EARTH
+from ..constants import OMEGA_EARTH
 from ..io.imu import ImuData
 from ..positioning.solution import PositionSolution
-from .alignment import W_EARTH, AlignmentError, align, level, standing
+from .alignment import AlignmentError, align, level, standing
+from .navigator import ACC, GYR, MNT, POS, PSI, VEL, W_EARTH, Navigator, kalman_update
 from .sensors import ImuNoise, imu_noise
-from .strapdown import advance, increments, matrix_to_euler, ned_rotation, orthonormal, rotation, skew
-
-PSI, VEL, POS, GYR, ACC, MNT = slice(0, 3), slice(3, 6), slice(6, 9), slice(9, 12), slice(12, 15), slice(15, 17)
+from .strapdown import increments, matrix_to_euler, ned_rotation, orthonormal, rotation, skew
 
 
 @dataclass
@@ -188,6 +181,16 @@ def _first_attitude(imu_t, imu, t, xyz, ok, vel, vsig, noise, cfg, still, lever)
     return first, c, cov + np.radians(0.3) ** 2 * np.eye(3), bias, bias_sigma
 
 
+def start_covariance(n: int, attitude, velocity: float, position, gyro_sigma: float, accel_sigma: float) -> np.ndarray:
+    """Covariance of the errors at the beginning (variance of the velocity, standard deviations of the biases)."""
+    p = np.zeros((n, n))
+    p[PSI, PSI], p[VEL, VEL], p[POS, POS] = attitude, np.eye(3) * velocity, position
+    p[GYR, GYR], p[ACC, ACC] = np.eye(3) * gyro_sigma ** 2, np.eye(3) * accel_sigma ** 2
+    if n > 15:
+        p[MNT, MNT] = np.eye(2) * np.radians(5.0) ** 2
+    return p
+
+
 def gnss_ins(imu: ImuData, gnss: PositionSolution, config: Optional[InsConfig] = None) -> PositionSolution:
     """Trajectory from an IMU and the GNSS solution of the same vehicle.
 
@@ -208,7 +211,7 @@ def gnss_ins(imu: ImuData, gnss: PositionSolution, config: Optional[InsConfig] =
     """
     cfg = config or InsConfig()
     noise = imu_noise(cfg.noise)
-    ng, na, gb, ab, _, as_ = noise.si()
+    as_ = noise.si()[5]
     lever = np.asarray(cfg.lever_arm, dtype=float)
     if imu.n_epochs < 10:
         raise ValueError("the IMU data are empty")
@@ -248,136 +251,54 @@ def gnss_ins(imu: ImuData, gnss: PositionSolution, config: Optional[InsConfig] =
     rest_at = np.interp(edges, fine, is_still.astype(float)) > 0.99
     rate = np.column_stack([np.interp(edges, imu_t, imu.gyro[:, k]) for k in range(3)])
 
-    n = 17 if cfg.vehicle else 15
-    eye = np.eye(n)
+    v = vel[first] if np.isfinite(vel[first]).all() else np.zeros(3)
+    nav = Navigator(noise, xyz[first] - c @ lever, v, c, bias_g, lever, cfg.vehicle, cfg.rear_axle)
+    n = nav.n
     tr = _Track(*(np.zeros((m, 3)) for _ in range(2)), np.zeros((m, 3, 3)), np.zeros((m, 6)), np.zeros((m, 2)), np.zeros((m, n, n)),
                 np.zeros((m, n, n)), np.zeros((m, n, n)), np.zeros((m, n)), np.zeros(m))
-    bias_a, mount = np.zeros(3), np.zeros(2)
-    v = vel[first] if np.isfinite(vel[first]).all() else np.zeros(3)
-    r = xyz[first] - c @ lever
-    p = np.zeros((n, n))
-    p[PSI, PSI], p[VEL, VEL] = p_att, np.eye(3) * (4.0 * vsig[first] ** 2 if np.isfinite(vsig[first]) else 100.0)
-    p[POS, POS] = 4.0 * cov[first]
-    p[GYR, GYR], p[ACC, ACC] = np.eye(3) * bias_sigma ** 2, np.eye(3) * as_ ** 2
-    if cfg.vehicle:
-        p[MNT, MNT] = np.eye(2) * np.radians(5.0) ** 2
-    axle = np.asarray(cfg.rear_axle, dtype=float)
+    p = start_covariance(n, p_att, 4.0 * vsig[first] ** 2 if np.isfinite(vsig[first]) else 100.0, 4.0 * cov[first], bias_sigma, as_)
     last_still, last_vehicle = -10.0, -10.0
     count = dict(position=0, weakened=0, velocity=0, standing=0, vehicle=0)
-
-    def update(z, h, rr, limit):
-        """Kalman update; returns the change of the state and the weight that was used."""
-        nonlocal p
-        ph = p @ h.T
-        s = h @ ph + rr
-        d2 = float(z @ np.linalg.solve(s, z)) / z.size
-        weight = 1.0
-        if d2 > limit ** 2:                                 # smaller weight, but never none
-            weight = limit ** 2 / d2
-            s = h @ ph + rr / weight ** 2
-        k = np.linalg.solve(s, ph.T).T
-        a = eye - k @ h
-        p = a @ p @ a.T + k @ (rr / weight ** 2) @ k.T
-        return k @ z, weight
-
-    def apply(dx):
-        nonlocal r, v, c, bias_g, bias_a, mount
-        c = rotation(dx[PSI]) @ c
-        v, r = v + dx[VEL], r + dx[POS]
-        bias_g, bias_a = bias_g + dx[GYR], bias_a + dx[ACC]
-        if cfg.vehicle:
-            mount = mount + dx[MNT]
-
-    decay_time = noise.correlation_time
     for i in range(m):
         if i:
-            dt = float(dts[i - 1])
-            turn, push = phi[i - 1], dv[i - 1]
-            push = push - bias_a * dt - 0.5 * np.cross(turn, bias_a) * dt - 0.5 * np.cross(bias_g, push) * dt
-            turn = turn - bias_g * dt
-            c_old = c
-            r, v, c, force = advance(r, v, c, turn, push, dt)
-            if i % 100 == 0:
-                c = orthonormal(c)
-            f = np.eye(n)
-            fx = skew(force)
-            w = OMEGA_EARTH * dt
-            f[0, 1], f[1, 0] = w, -w
-            f[3, 4], f[4, 3] = 2.0 * w, -2.0 * w
-            f[VEL, PSI] = -fx
-            f[POS, PSI] = -0.5 * dt * fx
-            f[POS, VEL] = dt * np.eye(3)
-            rn = float(np.sqrt(r @ r))
-            e = r / rn
-            f[VEL, POS] = -GM_EARTH / rn ** 3 * dt * (np.eye(3) - 3.0 * np.outer(e, e))
-            cd = c_old * dt
-            f[PSI, GYR] = -cd
-            f[VEL, GYR] = 0.5 * fx @ cd
-            f[VEL, ACC] = -cd
-            f[POS, ACC] = -0.5 * dt * cd
-            keep = np.exp(-dt / decay_time)
-            q = np.zeros(n)
-            q[PSI], q[VEL] = ng ** 2 * dt, na ** 2 * dt
-            q[GYR], q[ACC] = gb ** 2 * (1.0 - keep ** 2), ab ** 2 * (1.0 - keep ** 2)
-            if cfg.vehicle:
-                q[MNT] = np.radians(0.1) ** 2 * dt / 3600.0
+            f, q = nav.step(phi[i - 1], dv[i - 1], float(dts[i - 1]))
             p = f @ p @ f.T
             p[np.arange(n), np.arange(n)] += q
             tr.phi[i] = f
         tr.p_before[i] = p
         total = np.zeros(n)
         k = int(obs_at[i])
-        now = float(edges[i])
-        rest = bool(rest_at[i])
+        now, rest = float(edges[i]), bool(rest_at[i])
         if k >= 0 and i:
-            w_body = rate[i] - bias_g
             if ok[k]:
-                arm = c @ lever
-                h = np.zeros((3, n))
-                h[:, PSI], h[:, POS] = -skew(arm), np.eye(3)
-                dx, weight = update(xyz[k] - r - arm, h, cov[k], cfg.outlier_sigma)
-                apply(dx)
+                dx, p, weight = kalman_update(p, *nav.position_equation(xyz[k], cov[k]), cfg.outlier_sigma)
+                nav.correct(dx)
                 total += dx
                 tr.used[i] = weight
                 count["position"] += 1
                 count["weakened"] += weight < 1.0
             if own_velocity and cfg.use_velocity and np.isfinite(vel[k]).all():
-                swing = c @ np.cross(w_body, lever)
-                h = np.zeros((3, n))
-                h[:, PSI], h[:, VEL], h[:, GYR] = -skew(swing), np.eye(3), c @ skew(lever)
-                dx, _ = update(vel[k] - v - swing + np.cross(W_EARTH, c @ lever), h, np.eye(3) * vsig[k] ** 2, cfg.outlier_sigma)
-                apply(dx)
+                dx, p, _ = kalman_update(p, *nav.velocity_equation(vel[k], vsig[k], rate[i]), cfg.outlier_sigma)
+                nav.correct(dx)
                 total += dx
                 count["velocity"] += 1
         if rest and now - last_still >= 0.5:
-            h = np.zeros((6, n))
-            h[:3, VEL], h[3:, GYR] = np.eye(3), np.eye(3)
             around = slice(np.searchsorted(imu_t, now - 0.5), np.searchsorted(imu_t, now + 0.5))
-            z = np.concatenate([-v, imu.gyro[around].mean(axis=0) - bias_g - c.T @ W_EARTH])
-            rr = np.diag([cfg.zero_velocity_sigma ** 2] * 3 + [ng ** 2 + (0.1 * gb) ** 2 + (0.2 * OMEGA_EARTH) ** 2] * 3)
-            dx, _ = update(z, h, rr, 5.0)
-            apply(dx)
+            dx, p, _ = kalman_update(p, *nav.standing_equation(imu.gyro[around].mean(axis=0), cfg.zero_velocity_sigma), 5.0)
+            nav.correct(dx)
             total += dx
             last_still = now
             count["standing"] += 1
         elif cfg.vehicle and not rest and now - last_vehicle >= cfg.vehicle_interval:
-            vb = c.T @ v + np.cross(rate[i] - bias_g, axle)
-            if vb[0] > 1.0:
-                # velocity in the axes of the car: turned by the small angles about down and right
-                h = np.zeros((2, n))
-                a = np.array([[-mount[0], 1.0, 0.0], [mount[1], 0.0, 1.0]])
-                h[:, VEL] = a @ c.T
-                h[:, PSI] = a @ c.T @ skew(v)
-                h[:, GYR] = a @ skew(axle)
-                h[0, 15], h[1, 16] = -vb[0], vb[0]
-                dx, _ = update(-(a @ vb), h, np.eye(2) * cfg.vehicle_sigma ** 2, cfg.outlier_sigma)
-                apply(dx)
+            equation = nav.vehicle_equation(rate[i], cfg.vehicle_sigma)
+            if equation is not None:
+                dx, p, _ = kalman_update(p, *equation, cfg.outlier_sigma)
+                nav.correct(dx)
                 total += dx
                 last_vehicle = now
                 count["vehicle"] += 1
-        p = 0.5 * (p + p.T)
-        tr.r[i], tr.v[i], tr.c[i], tr.p[i], tr.dx[i] = r, v, c, p, total
-        tr.bias[i], tr.mount[i] = np.concatenate([bias_g, bias_a]), mount
+        tr.r[i], tr.v[i], tr.c[i], tr.p[i], tr.dx[i] = nav.r, nav.v, nav.c, p, total
+        tr.bias[i], tr.mount[i] = np.concatenate([nav.bias_gyro, nav.bias_accel]), nav.mount
 
     if cfg.smoothing:
         _smooth(tr, n)

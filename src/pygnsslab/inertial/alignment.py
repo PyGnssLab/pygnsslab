@@ -21,9 +21,8 @@ from typing import Optional, Tuple
 import numpy as np
 
 from ..constants import OMEGA_EARTH
+from .navigator import W_EARTH
 from .strapdown import gravitation, increments, orthonormal, rotation, skew
-
-W_EARTH = np.array([0.0, 0.0, OMEGA_EARTH])
 
 
 class AlignmentError(ValueError):

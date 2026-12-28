@@ -1385,13 +1385,15 @@ def _rts_smooth(store):
     position, new ambiguities) receive no information from their own past,
     only through their correlation with the carried ones.  A ninth element
     holds the factors by which the states decayed since the epoch before
-    (Gauss-Markov processes); without it they are 1.
+    (Gauss-Markov processes); without it they are 1.  A tenth element describes states that
+    depend on each other (motion of the rover): their indices and the transition matrix from the epoch before.
 
     Yields ``(epoch index, state indices, state, covariance, arc numbers)``
     from the last epoch to the first.
     """
     k_next, act_next, xs, ps, xp_next, pp_next, carried_next, arcs = store[-1][:8]
     decay_next = store[-1][8] if len(store[-1]) > 8 else None
+    link_next = store[-1][9] if len(store[-1]) > 9 else None
     yield k_next, act_next, xs, ps, arcs
     for n in range(len(store) - 2, -1, -1):
         k, act, xf, pf, xp, pp, carried, arcs = store[n][:8]
@@ -1411,10 +1413,21 @@ def _rts_smooth(store):
             bb = np.ix_(b, b)
             pb = pp_next[bb]
             cross = pf[:, a] if decay_next is None else pf[:, a] * decay_next[b]
+            if link_next is not None:
+                # states of the motion: a full transition matrix, and units of very different size
+                states, phi = link_next
+                here = {int(i): j for j, i in enumerate(act)}
+                m = [b.index(pos_next[int(i)]) for i in states]
+                cross = cross.copy()
+                cross[:, m] = pf[:, [here[int(i)] for i in states]] @ phi.T
+                s = 1.0 / np.sqrt(np.diag(pb))
+                pb_, cross_ = pb * s[:, None] * s, cross * s
+            else:
+                s, pb_, cross_ = 1.0, pb, cross
             try:
-                gain = np.linalg.solve(pb, cross.T).T
+                gain = np.linalg.solve(pb_, cross_.T).T * s
             except np.linalg.LinAlgError:
-                gain = cross @ np.linalg.pinv(pb)
+                gain = cross_ @ np.linalg.pinv(pb_) * s
             x_new = xf + gain @ (xs[b] - xp_next[b])
             p_new = pf + gain @ (ps[bb] - pb) @ gain.T
             p_new = 0.5 * (p_new + p_new.T)
@@ -1423,6 +1436,7 @@ def _rts_smooth(store):
         yield k, act, x_new, p_new, arcs
         k_next, act_next, xs, ps, xp_next, pp_next, carried_next = k, act, x_new, p_new, xp, pp, carried
         decay_next = store[n][8] if len(store[n]) > 8 else None
+        link_next = store[n][9] if len(store[n]) > 9 else None
 
 
 def _thin(obs: ObsData, keep: np.ndarray) -> ObsData:

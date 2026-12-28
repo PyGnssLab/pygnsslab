@@ -365,6 +365,7 @@ def relative(
     gpt: Optional[GPT2w] = None,
     initial_position: Optional[np.ndarray] = None,
     ionex=None,
+    motion=None,
 ) -> PositionSolution:
     """Position of a rover relative to a base station.
 
@@ -411,6 +412,8 @@ def relative(
     if cfg.mode not in ("static", "kinematic"):
         raise ValueError("mode must be 'static' or 'kinematic'")
     moving = bool(cfg.moving_base)
+    if motion is not None and (cfg.mode != "kinematic" or moving or cfg.kinematic_noise is not None):
+        raise ValueError("a motion model needs mode='kinematic', a fixed base and no kinematic_noise")
     if moving and cfg.mode != "kinematic":
         raise ValueError("a moving base needs mode='kinematic'")
     if cfg.frequencies not in (1, 2):
@@ -589,6 +592,10 @@ def relative(
     i_ion = i_zwd + (1 if est_zwd else 0)         # ionospheric delay of satellite g: i_ion + g
     n_fixed = i_ion + (n_sat_total if est_ion else 0)
     n_state = n_fixed + nb * n_sat_total          # ambiguity of satellite g, band b: n_fixed + nb g + b
+    # states of the motion model: the position and what the model adds
+    ride = np.concatenate([np.arange(3), np.arange(n_state, n_state + (motion.size if motion is not None else 0))])
+    extra = ride[3:]
+    n_state += extra.size
     ion_init = np.zeros(n_sat_total, dtype=bool)
     # effect of the delay on the frequencies (code +, phase -)
     mu = np.concatenate([np.stack([(pr.freq[:, 0] / pr.freq[:, b]) ** 2 if b else np.ones(pr.n_sats) for b in all_bands], axis=1)
@@ -825,6 +832,60 @@ def relative(
             _record(k, x, res.x, slots)
         return res.x[:3].copy(), res.cov_position.copy()
 
+    def ride_on(k) -> np.ndarray:
+        """Use what the motion model knows besides the observations.  Its estimated errors are handed over to it;
+        returns their sum."""
+        nonlocal x, p
+        total = x[extra].copy()
+        motion.correct(x[:3], x[extra])
+        x[extra] = 0.0
+        for z, hm, rm, limit in motion.equations(common[k]):
+            hx = np.zeros((z.size, x.size))
+            hx[:, ride] = hm
+            dx, p, _ = motion.update(p, z, hx, rm, limit)
+            x = x + dx
+            total += x[extra]
+            motion.correct(x[:3], x[extra])
+            x[extra] = 0.0
+        return total
+
+    def keep_epoch(k, x, p, x_pred, p_pred, total=None) -> None:
+        """Store the states of the epoch for the smoother."""
+        nonlocal ion_phi, store_bytes, smoothing
+        # the ambiguities of the satellites tracked recently and the common states
+        recent = np.where((last_epoch >= 0) & (common_ns[k] - common_ns[np.maximum(last_epoch, 0)] <= 600e9))[0]
+        act = np.concatenate([np.arange(i_ion) if est_ion else np.arange(n_fixed),
+                              i_ion + recent if est_ion else np.zeros(0, dtype=int),
+                              n_fixed + ambiguity_slots(recent), extra if riding else extra[:0]]).astype(int)
+        act = np.unique(act)
+        carried = np.array([int(i) not in reset_now for i in act])
+        decay = np.where((act >= i_ion) & (act < n_fixed), ion_phi, 1.0)     # transition since the epoch before
+        ix = np.ix_(act, act)
+        xs = x.copy()
+        if total is not None:
+            xs[extra] = total
+        store.append((k, act, xs[act], p[ix].copy(), x_pred[act].copy(), p_pred[ix].copy(), carried,
+                      (arc.copy(), amb_n0.copy()), decay) + (((ride, link),) if link is not None else ()))
+        ion_phi = 1.0
+        store_bytes += 16.0 * act.size * act.size
+        if store_bytes > cfg.smoothing_memory_limit:
+            smoothing = False
+            store.clear()
+            sol.info["smoothing_skipped"] = "memory limit exceeded"
+
+    def without_observations(k) -> None:
+        """An epoch without enough satellites: the position of the motion model."""
+        if not riding:
+            return
+        x_pred, p_pred = x.copy(), p.copy()
+        total = ride_on(k)
+        sol.xyz[k], sol.cov[k] = x[:3], p[:3, :3]
+        sol.sigma[k] = np.sqrt(np.maximum(np.diag(p[:3, :3]), 0.0))
+        motion.remember(k, p[np.ix_(ride, ride)], total)
+        if smoothing:
+            keep_epoch(k, x, p, x_pred, p_pred, total)
+        reset_now.clear()
+
     def _record(k, x, x_fix, slots):
         """Store the observed minus computed phases of the epoch and the
         ambiguities that the fixed solution made integer (relative to the
@@ -842,8 +903,20 @@ def relative(
                 if good_:
                     rec_amb[k, sl // nb, sl % nb] = x_fix[n_fixed + sl]
 
+    riding, link = False, None
     for k in range(n_ep):
         t = common[k]
+        # ---- motion of the rover since the last epoch ------------------------
+        began, riding = riding, motion is not None and motion.running and motion.covers(t)
+        link = None
+        if riding:
+            x[:3], link, qm = motion.predict(t)
+            p[ride, :] = link @ p[ride, :]
+            p[:, ride] = p[:, ride] @ link.T
+            p[np.ix_(ride, ride)] += qm
+        elif began:                                       # the data of the model end here
+            for i in extra:
+                _reset(x, p, int(i), 0.0, 0.0)
         # ---- observations of the epoch --------------------------------------
         g_l, sys_l = [], []
         for isys, pr in enumerate(pairs):
@@ -855,6 +928,7 @@ def relative(
                 g_l.append(pr.offset + ok)
                 sys_l.append(np.full(ok.size, isys))
         if not g_l:
+            without_observations(k)
             continue
         g_idx = np.concatenate(g_l)
         isys_a = np.concatenate(sys_l)
@@ -882,7 +956,8 @@ def relative(
         spos_r, sclk_r = satellites(code_r[:, 0])
         spos_b, sclk_b = satellites(code_b[:, 0])
         good = np.isfinite(spos_r[:, 0]) & np.isfinite(spos_b[:, 0]) & np.isfinite(sclk_r) & np.isfinite(sclk_b)
-        if good.sum() < cfg.min_sats:
+        if good.sum() < (2 if riding else cfg.min_sats):
+            without_observations(k)
             continue
 
         if moving:
@@ -954,7 +1029,8 @@ def relative(
         if cfg.record_ambiguities:
             omc_now = phase_r - phase_b - model
         use = good & (el >= el_mask) & (el_b >= el_mask)
-        if use.sum() < cfg.min_sats:
+        if use.sum() < (2 if riding else cfg.min_sats):
+            without_observations(k)
             continue
         idx = np.where(use)[0]
         if el_scale is None:
@@ -965,7 +1041,7 @@ def relative(
         fac_p = np.array([cfg.phase_factor.get(pairs[i].system, 1.0) for i in isys_a])
         code_sig = code_sigma * fac_c * sig_scale
         phase_sig = cfg.phase_sigma * fac_p * sig_scale
-        if cfg.mode == "kinematic" and cfg.kinematic_noise is None \
+        if cfg.mode == "kinematic" and cfg.kinematic_noise is None and not riding \
                 and not _code_position_sigma(e, idx, isys_a, code_sig / np.sqrt(nb)) <= cfg.position_sigma:
             continue
         dcode = code_r - code_b
@@ -999,7 +1075,7 @@ def relative(
             return out
 
         clk = clocks(pc)
-        if cfg.mode == "kinematic" and cfg.kinematic_noise is None:
+        if cfg.mode == "kinematic" and cfg.kinematic_noise is None and not riding:
             # rover position from the code differences; the start is the last epoch, which
             # can be far away: repeated until the position is known to some metres
             xr = x[:3].copy()
@@ -1137,7 +1213,17 @@ def relative(
                 n_reset += 1
         if not updated:
             x, p = x_pred, p_pred
+            without_observations(k)
             continue
+        total = ride_on(k) if riding else None
+        if motion is not None and not riding and not motion.running and t >= motion.begin:
+            for pm in (p, p_pred):
+                pm[extra, :], pm[:, extra] = 0.0, 0.0
+                pm[np.ix_(extra, extra)] = motion.start(t, x[:3])
+            x[extra], x_pred[extra], total, riding = 0.0, 0.0, np.zeros(extra.size), True
+            reset_now.update(int(i) for i in extra)
+        if riding:
+            motion.remember(k, p[np.ix_(ride, ride)], total)
 
         # ---- store -----------------------------------------------------------
         sol.xyz[k] = x[:3]
@@ -1166,23 +1252,7 @@ def relative(
         except np.linalg.LinAlgError:
             pass
         if smoothing:
-            # the ambiguities of the satellites tracked recently and the common states
-            recent = np.where((last_epoch >= 0) & (common_ns[k] - common_ns[np.maximum(last_epoch, 0)] <= 600e9))[0]
-            act = np.concatenate([np.arange(i_ion) if est_ion else np.arange(n_fixed),
-                                  i_ion + recent if est_ion else np.zeros(0, dtype=int),
-                                  n_fixed + ambiguity_slots(recent)])
-            act = np.unique(act)
-            carried = np.array([int(i) not in reset_now for i in act])
-            decay = np.where((act >= i_ion) & (act < n_fixed), ion_phi, 1.0)     # transition since the epoch before
-            ix = np.ix_(act, act)
-            store.append((k, act, x[act].copy(), p[ix].copy(), x_pred[act].copy(), p_pred[ix].copy(), carried,
-                          (arc.copy(), amb_n0.copy()), decay))
-            ion_phi = 1.0
-            store_bytes += 16.0 * act.size * act.size
-            if store_bytes > cfg.smoothing_memory_limit:
-                smoothing = False
-                store.clear()
-                sol.info["smoothing_skipped"] = "memory limit exceeded"
+            keep_epoch(k, x, p, x_pred, p_pred, total)
         if ar_on:
             fix_last = resolve_epoch(k, x, p, used, arc, amb_n0, resolver, resolver_all, True)
         reset_now.clear()
@@ -1195,7 +1265,11 @@ def relative(
             fix_xyz[:], fix_cov[:], ar_n[:], ar_ratio[:], n_glo_fixed[:] = np.nan, np.nan, 0, np.nan, False
         n_glo_rejected = 0
         back, back_all = Resolver(cfg.ar, static=False), Resolver(cfg.ar, static=False)
+        ridden = {}
         for k, act, xs, ps, (arc_k, n0_k) in _rts_smooth(store):
+            if extra.size and act[-1] == extra[-1]:
+                m = np.searchsorted(act, ride)
+                ridden[k] = xs[m], ps[np.ix_(m, m)]
             sol.xyz[k] = xs[:3]
             sol.cov[k] = ps[:3, :3]
             sol.sigma[k] = np.sqrt(np.maximum(np.diag(ps[:3, :3]), 0.0))
@@ -1207,6 +1281,10 @@ def relative(
                 if not np.trace(fix_cov[k]) <= cfg.smoothing_fix_sigma ** 2:
                     fix_xyz[k], fix_cov[k], ar_n[k], ar_ratio[k], n_glo_fixed[k] = np.nan, np.nan, 0, np.nan, False
         sol.info["smoothed"] = True
+        if motion is not None:
+            motion.smoothed(ridden)
+    if motion is not None:
+        motion.fill(sol)
     float_final = (x[:3].copy(), p[:3, :3].copy()) if valid.any() else None
     if keep_arcs and done_slot and valid.any():
         # final position: the ambiguities of all arcs of the session together
