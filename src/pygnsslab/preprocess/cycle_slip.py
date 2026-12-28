@@ -65,9 +65,12 @@ class SlipConfig:
     mw_sigma: float = 4.0
     #: Melbourne-Wübbena: minimum jump considered a slip [wide-lane cycles]
     mw_min: float = 1.8
-    #: detector "ionosphere-free": smallest jump of the ionosphere-free phase that is a slip [m],
-    #: and multiple of its usual change from epoch to epoch (scintillation)
+    #: detector "ionosphere-free": jump of the ionosphere-free phase that is a slip [m]: a
+    #: multiple of its usual change from epoch to epoch, but not less than the first and not
+    #: more than the second value (one cycle on one frequency changes it by 30 to 50 cm; a
+    #: satellite that slips again and again must not pass for a noisy one)
     level_min: float = 0.07
+    level_max: float = 0.15
     level_sigma: float = 5.0
     #: detector "ionosphere-free": smallest step of the mean wide lane [cycles], multiple of
     #: its standard deviation, and time before and after the step for the means [s]

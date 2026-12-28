@@ -159,8 +159,26 @@ def code_noise():
     save(fig, "ch14-code-noise")
 
 
+def seconds():
+    """Two real events with one observation per second, ``ch14_seconds.csv``."""
+    v = np.loadtxt(Path(__file__).parent / "ch14_seconds.csv", delimiter=",")
+    fig, axes = plt.subplots(2, 2, figsize=(7.2, 4.6), sharex=True)
+    for i, title in enumerate(("Yellowknife, E13: the ionosphere", "Scoresbysund, G04: a slip")):
+        for ax, column, color in ((axes[0, i], 1 + 3 * i, BLUE), (axes[1, i], 2 + 3 * i, ORANGE)):
+            for x in (-60, -30, 0, 30, 60):
+                ax.axvline(x, color=GREY, lw=0.6, alpha=0.6)
+            ax.plot(v[:, 0], 1e-3 * v[:, column], color=color, lw=1.4)
+        axes[0, i].set_title(title, fontsize=11)
+        axes[1, i].set_ylim(-0.65, 0.25)
+        axes[1, i].set_xlabel("time [s]")
+    axes[0, 0].set_ylabel("geometry-free\nphase [m]")
+    axes[1, 0].set_ylabel("ionosphere-free\nlevel [m]")
+    save(fig, "ch14-seconds")
+
+
 if __name__ == "__main__":
     pairs()
     combinations()
     masking()
     code_noise()
+    seconds()

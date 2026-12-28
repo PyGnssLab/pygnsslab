@@ -350,7 +350,7 @@ def _arc_starts(t, level, piece, mw, gf, freq, other, lost, max_gap, cfg) -> Tup
             near = np.r_[max(start + 1, i - 20):i, i + 1:min(end, i + 21)]
             noise = _typical(dl[near])
             noise = max(0.004, noise) if np.isfinite(noise) else 0.02
-            limit = max(cfg.level_min, cfg.level_sigma * noise)
+            limit = min(max(cfg.level_min, cfg.level_sigma * noise), cfg.level_max)
             jump = dl[i]
             if abs(jump) > limit:
                 a, b = max(start, i - 6), min(end, i + 4)
