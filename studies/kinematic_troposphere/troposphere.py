@@ -36,7 +36,7 @@ DEFAULT = "zwd 1e-4, no gradients"
 VARIANTS = {f"zwd {z}, " + (f"gradients {g}" if g else "no gradients"): dict(zwd_noise=float(z), estimate_gradients=bool(g), **({"gradient_noise": float(g)} if g else {}))
             for z in ("1e-4", "5e-5", "2.5e-5") for g in ("", "1e-5", "1.7e-6")}
 #: no products of Wuhan in the archive; the library then takes those of CODE by itself
-CODE_DAYS = {"2023-10-15"}
+CODE_DAYS = {"2023-10-15", "2026-07-15"}
 MODES = {"smoothed": dict(mode="kinematic"), "forward": dict(mode="kinematic", smoothing=False), "static": dict(mode="static")}
 
 
