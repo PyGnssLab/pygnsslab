@@ -4,8 +4,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from pygnsslab.coords import ecef_to_geodetic, geodetic_to_ecef
-from pygnsslab.inertial.strapdown import euler_to_matrix, ned_rotation
+from pygnsslab.coords import geodetic_to_ecef
+from pygnsslab.inertial.strapdown import advance, euler_to_matrix, increments, ned_rotation, skew
 
 
 @dataclass
@@ -54,20 +54,99 @@ def offsets(ref: Reference, sol) -> tuple:
     return x[:3], x[3:]
 
 
-def line(name: str, ref: Reference, epochs, xyz, fixed=None, total=None) -> str:
-    """One line of the tables; percentages of all epochs of the reference (``total``), also of those without a position."""
-    e, i, j = ref.errors(epochs, xyz)
-    ok = np.isfinite(e[:, 0])
-    e, i = e[ok], i[ok]
-    n = total or ref.epochs.size
+def _pairs(ref: Reference, data) -> tuple:
+    """Specific force and angular rate of the IMU between the epochs of the reference, and those that follow from the reference."""
+    dt = float(np.median(np.diff(ref.epochs)).astype(np.int64)) / 1e9
+    step = np.einsum("nji,njk->nik", ref.body[:-1], ref.body[1:])
+    rate = np.stack([step[:, 2, 1] - step[:, 1, 2], step[:, 0, 2] - step[:, 2, 0], step[:, 1, 0] - step[:, 0, 1]], axis=1) / (2.0 * dt)
+    force = np.einsum("nji,nj->ni", ref.body[:-1], np.diff(ref.velocity, axis=0) / dt - [0.0, 0.0, 9.798])
+    first = np.searchsorted(data.epochs, ref.epochs)
+    mean = [np.add.reduceat(x, first[:-1], axis=0)[:, :] / np.diff(first)[:, None] for x in (data.accel, data.gyro)]
+    return mean[0], force, mean[1], rate
+
+
+def axes(ref: Reference, data) -> tuple:
+    """Matrices that turn specific force and angular rate of an IMU into those that follow from the reference (forward, right, down)."""
+    f, force, w, rate = _pairs(ref, data)
+    fit = lambda x, y: np.linalg.lstsq(np.column_stack([x, np.ones(len(x))]), y, rcond=None)[0][:3].T  # noqa: E731
+    return fit(f, force), fit(w, rate)
+
+
+def mounting(ref: Reference, data) -> np.ndarray:
+    """Rotation from the axes of the IMU to those of the reference, which are never quite parallel: from the directions of gravity at rest
+    and of the angular rates."""
+    f, force, w, rate = _pairs(ref, data)
+    still = np.linalg.norm(ref.velocity, axis=1)[:-1] < 0.02
+    bias = np.median(w[still], axis=0) if still.any() else np.zeros(3)
+    h = rate.T @ (w - bias)
+    if still.any():
+        down = lambda x: x.mean(axis=0) / np.linalg.norm(x.mean(axis=0))  # noqa: E731
+        h += 100.0 * np.trace(h) * np.outer(down(force[still]), down(f[still]))
+    u, _, vt = np.linalg.svd(h)
+    return u @ np.diag([1.0, 1.0, np.linalg.det(u) * np.linalg.det(vt)]) @ vt
+
+
+def lever_arm(ref: Reference, data, window: int = 20) -> tuple:
+    """Point of the reference seen from the IMU (forward, right, down), from the swinging of this point when the vehicle turns, and its
+    standard deviation.  The IMU is integrated over windows of 20 s; what is left of its errors is a polynomial of the time."""
+    t = (data.epochs - data.epochs[0]).astype(np.int64) / 1e9
+    tr = (ref.epochs - data.epochs[0]).astype(np.int64) / 1e9
+    dt = float(np.median(np.diff(tr)))
+    each, n = int(round(1.0 / dt)), int(round(window / dt))
+    v = np.einsum("nji,nj->ni", ref.to_ned, ref.velocity)                        # Earth-fixed
+    still = np.linalg.norm(v, axis=1) < 0.02
+    bias = np.median([data.gyro[np.searchsorted(t, x):np.searchsorted(t, x) + 50].mean(axis=0) for x in tr[still][:: 5 * each]], axis=0) if still.any() else 0.0
+    rate = lambda x: np.array([np.interp(x, t, data.gyro[:, k]) for k in range(3)]) - bias  # noqa: E731
+    mount = mounting(ref, data)
+    left, right = [], []
+    for a in range(0, tr.size - n, n):
+        if np.linalg.norm(v[a:a + n], axis=1).mean() < 1.0 or tr[a] < t[0] or tr[a + n] > t[-1]:
+            continue
+        edges = np.linspace(tr[a], tr[a + n], 20 * window + 1)
+        phi, dv = increments(t, data.accel, data.gyro - bias, edges)
+        c0 = ref.to_ned[a].T @ ref.body[a] @ mount
+        r, u, c, w0, rows = ref.xyz[a], v[a], c0, rate(tr[a]), []
+        for i in range(len(phi)):
+            r, u, c, _ = advance(r, u, c, phi[i], dv[i], 0.05)
+            if (i + 1) % 20 == 0:
+                k = a + (i + 1) // 20 * each
+                rows.append((c @ skew(rate(tr[k])) - c0 @ skew(w0), v[k] - u, (i + 1) / 20))
+        s = np.array([x[2] for x in rows])
+        shape = np.kron(np.column_stack([s, s ** 2]), np.eye(3))
+        free = np.eye(3 * s.size) - shape @ np.linalg.pinv(shape)
+        left.append(free @ np.vstack([x[0] for x in rows]))
+        right.append(free @ np.concatenate([x[1] for x in rows]))
+    a, y = np.vstack(left), np.concatenate(right)
+    w = np.ones(y.size)
+    for _ in range(15):
+        x, *_ = np.linalg.lstsq(a * w[:, None], y * w, rcond=None)
+        w = 1.0 / np.sqrt(np.maximum(np.abs(y - a @ x), 0.01))
+    e = (y - a @ x) * w
+    return x, np.sqrt(np.diag(np.linalg.inv((a * w[:, None]).T @ (a * w[:, None]))) * (e @ e) / (y.size - 3))
+
+
+def pooled_line(name: str, e: np.ndarray, fixed=None) -> str:
+    """One line of the tables from errors north, east, down (NaN: no position); percentages of all epochs, also of those without a position."""
+    n, ok = len(e), np.isfinite(e[:, 0])
+    f = np.asarray(fixed, dtype=bool)[ok] if fixed is not None else None
+    e = e[ok]
     h, d = np.hypot(e[:, 0], e[:, 1]), np.linalg.norm(e, axis=1)
     share = lambda x: f"{100.0 * np.count_nonzero(d < x) / n:5.1f}"  # noqa: E731
-    out = f"{name:44s} {n - e.shape[0]:5d}   {share(0.05)} {share(0.10)} {share(0.50)} {share(1.0)}   " + " ".join(
+    out = f"{name:44s} {n - len(e):5d}   {share(0.05)} {share(0.10)} {share(0.50)} {share(1.0)}   " + " ".join(
         f"{v:7.3f}" for v in np.percentile(h, [50, 68, 95, 100])) + "   " + " ".join(f"{v:7.3f}" for v in np.percentile(np.abs(e[:, 2]), [50, 95]))
-    if fixed is not None:
-        f = np.asarray(fixed, dtype=bool)[i]
+    if f is not None:
         out += f"   {100.0 * f.sum() / n:5.1f} {np.count_nonzero(f & (d > 0.2)):5d}"
     return out
+
+
+def line(name: str, ref: Reference, epochs, xyz, fixed=None) -> str:
+    """The same from a trajectory."""
+    e, i, j = ref.errors(epochs, xyz)
+    every, flag = np.full((ref.epochs.size, 3), np.nan), np.zeros(ref.epochs.size, dtype=bool)
+    every[j] = e
+    if fixed is not None:
+        flag[j] = np.asarray(fixed, dtype=bool)[i]
+    return pooled_line(name, every, flag if fixed is not None else None)
 
 
 HEADER = (f"{'':44s} {'none':>5s}   {'<5cm':>5s} {'<10cm':>5s} {'<50cm':>5s} {'<1m':>5s}   {'horizontal error 50, 68, 95 %, max':>31s}   "
@@ -117,4 +196,4 @@ def interruptions(ref: Reference, epochs, xyz, starts, length: int):
     return rows, f"{len(q):3d} interruptions, {np.median(way):4.0f} m   median {show(50)}   90 % {show(90)}"
 
 
-__all__ = ["HEADER", "Reference", "attitude_line", "ecef_to_geodetic", "interruptions", "line", "offsets", "usable"]
+__all__ = ["HEADER", "Reference", "attitude_line", "axes", "interruptions", "lever_arm", "line", "mounting", "offsets", "pooled_line", "usable"]
