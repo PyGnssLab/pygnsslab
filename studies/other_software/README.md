@@ -35,3 +35,42 @@ The rules for the evaluation of CSRS-PPP were completed on 2026-12-28 after its 
   with CODE products; the numbers against it are given as well.
 * Also computed: the difference between the programs, which needs no reference, and the size of the errors compared with the standard deviations that each program states (95 % values of CSRS-PPP divided by 1.96).
 * Twelve station-days are few. A difference between two programs is only called a difference if it also shows in the comparison station by station.
+
+## Result: CSRS-PPP
+
+Twelve station-days, 24 hours each, processed by the service on 2026-12-28 (version 5.15.5). All 24 results are complete, with 2880 epochs each. Errors in millimetres against the combined daily solution of the IGS; medians over the
+stations, horizontal / up. All rows, the second reference and the single stations are in `results/csrs.md`.
+
+| | static | as if moving, RMS of the day | as if moving, half of the epochs below | closer than CSRS-PPP: static | as if moving |
+|---|---:|---:|---:|---:|---:|
+| **CSRS-PPP** | 1.3 / 2.0 | 4.9 / 9.7 | 3.7 / 6.7 | | |
+| **pygnsslab, GRE, integers** | 2.2 / 2.0 | 7.2 / 13.0 | 5.6 / 8.5 | 1 / 4 of 12 | 0 / 1 of 12 |
+| pygnsslab, GREC, integers | 2.0 / 2.4 | 6.8 / 11.9 | 5.3 / 8.0 | 2 / 6 | 0 / 1 |
+| pygnsslab, GE, float, CODE products | 2.4 / 2.9 | 9.1 / 14.3 | 6.5 / 9.3 | 2 / 5 | 1 / 1 |
+| RTKLIB 2.4.3, GE, float, CODE products | 7.5 / 6.1 | 26.0 / 34.8 | 21.3 / 20.9 | 2 / 1 | 0 / 0 |
+| RTKLIB-EX, GE, float, CODE products | 3.8 / 10.1 | not useful, see below | 14.8 / 16.7 | 1 / 1 | 0 / 0 |
+
+* **CSRS-PPP is the more accurate one.** With a new position for every epoch it is better at practically every station. For a station at rest the difference is about 1 mm, as large as the uncertainty of the reference: against the
+  coordinates of CODE, pygnsslab is closer at 5 (horizontal) and 6 (up) of the 12 stations. The two references differ by 1.4 / 0.9 / 3.1 mm (RMS east / north / up).
+* The static positions of the two programs agree to 1.3 / 1.3 / 3.0 mm (RMS east / north / up).
+* At BBYS both are 8 to 9 mm away from the reference, in the same direction. This is a matter of the station or of its reference, not of the programs.
+* **The standard deviations of pygnsslab for static positions are far too small**: the errors are 9 times as large, those of CSRS-PPP twice. The filter treats the errors of the epochs as independent, which they are not. As if moving, both
+  state realistic values (0.8 and 0.7).
+* RTKLIB-EX: single epochs of the smoothed solution are wrong by metres and more. At the station that was looked at (ALIC), the forward and the backward solution of these epochs are both right, and some of their standard deviations are zero; the
+  error arises when the two are combined. Both kinds of combination do this (tried at two stations). The program was built with its own makefile.
+
+### Why is it better when the receiver is treated as moving?
+
+Computed after the comparison, with the same twelve files; no setting was chosen with them.
+
+* **The troposphere is a part of it.** CSRS-PPP estimates gradients in kinematic mode too and lets the zenith delay change more slowly. The same in pygnsslab gave 6.0 / 11.6 instead of 7.2 / 13.0 mm and was better at all twelve stations. This
+  closes about half of the gap. With independent stations the gain was 8 %, and only for smoothed solutions; see [the study](../kinematic_troposphere/README.md). The defaults are unchanged.
+* **The orbits and clocks are not the reason, as far as this can be tested.** The products that the service used (`EMR0MGBFIN`) were not in the archive of NASA; the public final products of NRCan contain only GPS. With GPS alone, pygnsslab gave 10.2 / 18.7 mm
+  with the products of NRCan, 9.6 / 18.6 with those of Wuhan and 10.7 / 18.1 with those of CODE.
+* The rest is not explained. CSRS-PPP processes every signal by itself, up to four phases per GPS satellite, instead of one ionosphere-free combination. Whether that is the reason was not tested.
+
+```bash
+python csrs.py prepare files                          # upload them by hand, once static and once kinematic; unpack the results into service/static and service/kinematic
+python csrs.py run service --raw raw_csrs --jobs 4 --ex PATH/rnx2rtkp-ex
+python csrs.py table service --raw raw_csrs
+```

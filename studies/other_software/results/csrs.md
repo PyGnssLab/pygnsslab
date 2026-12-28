@@ -7,6 +7,10 @@
 | pygnsslab GREC, integers | 2.0 / 2.4 | 2.8 / 2.0 / 2.7 | 9.8 / 5.0 | 2 / 6 of 12 |
 | pygnsslab GE, integers, CODE products | 2.4 / 2.6 | 2.3 / 2.4 / 3.3 | 7.7 / 7.3 | 4 / 4 of 12 |
 | pygnsslab GE, float, CODE products | 2.4 / 2.9 | 1.8 / 2.4 / 3.5 | 5.8 / 5.8 | 2 / 5 of 12 |
+| pygnsslab GRE, integers, troposphere as chosen in ../kinematic_troposphere | 2.2 / 2.1 | 2.8 / 1.9 / 2.9 | 9.2 / 6.0 | 1 / 4 of 12 |
+| pygnsslab G, integers, NRCan products | 1.9 / 1.7 | 2.2 / 2.2 / 2.7 | 7.9 / 4.8 | 3 / 5 of 12 |
+| pygnsslab G, integers, Wuhan products | 2.0 / 2.7 | 2.8 / 2.1 / 3.7 | 9.4 / 7.3 | 0 / 6 of 12 |
+| pygnsslab G, integers, CODE products | 2.6 / 3.0 | 2.3 / 2.6 / 3.0 | 8.1 / 5.1 | 3 / 6 of 12 |
 | RTKLIB 2.4.3 GE, float, CODE products | 7.5 / 6.1 | 18.8 / 11.3 / 15.8 | 53.0 / 42.2 | 2 / 1 of 12 |
 | RTKLIB-EX GE, float, CODE products | 3.8 / 10.1 | 3.0 / 3.1 / 10.7 | 7.0 / 19.2 | 1 / 1 of 12 |
 
@@ -19,6 +23,10 @@
 | pygnsslab GREC, integers | 6.8 / 11.9 | 6.1 / 7.2 / 15.7 | 21.7 / 29.5 | 5.3 / 8.0 | 12.8 / 23.9 | 100.0 % | 0 / 1 of 12 |
 | pygnsslab GE, integers, CODE products | 8.4 / 13.6 | 6.4 / 8.2 / 17.9 | 23.2 / 35.0 | 5.7 / 8.7 | 14.7 / 27.6 | 100.0 % | 1 / 1 of 12 |
 | pygnsslab GE, float, CODE products | 9.1 / 14.3 | 7.0 / 8.5 / 18.9 | 24.8 / 37.6 | 6.5 / 9.3 | 14.8 / 27.3 | 100.0 % | 1 / 1 of 12 |
+| pygnsslab GRE, integers, troposphere as chosen in ../kinematic_troposphere | 6.0 / 11.6 | 5.7 / 6.0 / 15.5 | 16.1 / 28.8 | 5.0 / 7.3 | 10.6 / 23.8 | 100.0 % | 2 / 1 of 12 |
+| pygnsslab G, integers, NRCan products | 10.2 / 18.7 | 7.3 / 8.3 / 21.8 | 22.1 / 38.6 | 6.3 / 11.1 | 18.8 / 36.8 | 100.0 % | 0 / 0 of 12 |
+| pygnsslab G, integers, Wuhan products | 9.6 / 18.6 | 7.4 / 8.3 / 22.2 | 22.3 / 39.6 | 6.1 / 12.0 | 17.7 / 37.1 | 100.0 % | 0 / 0 of 12 |
+| pygnsslab G, integers, CODE products | 10.7 / 18.1 | 7.7 / 9.1 / 21.5 | 24.1 / 38.7 | 6.8 / 10.6 | 18.2 / 37.1 | 100.0 % | 0 / 0 of 12 |
 | RTKLIB 2.4.3 GE, float, CODE products | 26.0 / 34.8 | 67.8 / 48.1 / 73.2 | 194.3 / 187.4 | 21.3 / 20.9 | 47.1 / 69.8 | 99.9 % | 0 / 0 of 12 |
 | RTKLIB-EX GE, float, CODE products | 795.8 / 191.5 | 1698.2 / 3391.3 / 3621.7 | 12042.9 / 12501.3 | 14.8 / 16.7 | 134.2 / 54.4 | 100.0 % | 0 / 0 of 12 |
 
@@ -31,6 +39,10 @@
 | pygnsslab GREC, integers | 2.1 / 2.0 | 2.7 / 2.3 / 3.9 | 9.1 / 9.4 | 4 / 5 of 12 |
 | pygnsslab GE, integers, CODE products | 2.6 / 2.6 | 2.1 / 2.8 / 3.8 | 6.9 / 7.5 | 4 / 6 of 12 |
 | pygnsslab GE, float, CODE products | 2.4 / 2.3 | 1.8 / 2.8 / 4.3 | 6.2 / 11.2 | 3 / 5 of 12 |
+| pygnsslab GRE, integers, troposphere as chosen in ../kinematic_troposphere | 1.8 / 2.0 | 2.6 / 2.1 / 3.9 | 8.5 / 9.9 | 5 / 5 of 12 |
+| pygnsslab G, integers, NRCan products | 2.4 / 1.4 | 2.3 / 2.6 / 4.0 | 7.3 / 11.4 | 2 / 6 of 12 |
+| pygnsslab G, integers, Wuhan products | 2.3 / 2.4 | 2.7 / 2.2 / 5.1 | 8.7 / 11.6 | 3 / 4 of 12 |
+| pygnsslab G, integers, CODE products | 2.5 / 2.6 | 2.0 / 2.9 / 4.1 | 7.5 / 7.7 | 2 / 4 of 12 |
 | RTKLIB 2.4.3 GE, float, CODE products | 8.2 / 6.5 | 18.2 / 11.4 / 16.8 | 51.4 / 44.1 | 0 / 3 of 12 |
 | RTKLIB-EX GE, float, CODE products | 4.6 / 9.4 | 2.9 / 3.2 / 11.7 | 6.5 / 21.1 | 2 / 1 of 12 |
 
@@ -43,6 +55,10 @@
 | pygnsslab GREC, integers | 6.9 / 11.7 | 6.2 / 7.2 / 15.5 | 22.1 / 30.0 | 5.3 / 7.6 | 13.0 / 23.4 | 100.0 % | 0 / 3 of 12 |
 | pygnsslab GE, integers, CODE products | 8.4 / 13.2 | 6.4 / 8.2 / 17.7 | 23.4 / 35.6 | 5.7 / 8.5 | 14.4 / 26.6 | 100.0 % | 1 / 0 of 12 |
 | pygnsslab GE, float, CODE products | 9.6 / 13.9 | 7.0 / 8.6 / 18.7 | 24.7 / 38.0 | 6.6 / 9.6 | 15.3 / 26.2 | 100.0 % | 1 / 0 of 12 |
+| pygnsslab GRE, integers, troposphere as chosen in ../kinematic_troposphere | 6.3 / 11.5 | 5.6 / 6.1 / 15.9 | 16.5 / 29.2 | 5.3 / 7.2 | 10.8 / 23.4 | 100.0 % | 3 / 1 of 12 |
+| pygnsslab G, integers, NRCan products | 10.1 / 18.8 | 7.4 / 8.3 / 21.5 | 22.1 / 38.2 | 6.5 / 11.0 | 18.6 / 36.6 | 100.0 % | 0 / 0 of 12 |
+| pygnsslab G, integers, Wuhan products | 9.4 / 18.5 | 7.5 / 8.2 / 21.9 | 22.6 / 39.4 | 6.0 / 11.7 | 17.4 / 36.3 | 100.0 % | 0 / 0 of 12 |
+| pygnsslab G, integers, CODE products | 10.4 / 17.7 | 7.6 / 9.2 / 21.2 | 24.0 / 38.4 | 6.5 / 10.8 | 18.3 / 36.3 | 100.0 % | 0 / 0 of 12 |
 | RTKLIB 2.4.3 GE, float, CODE products | 26.1 / 33.9 | 67.2 / 48.0 / 73.5 | 193.0 / 187.9 | 21.7 / 21.3 | 46.5 / 67.1 | 99.9 % | 0 / 0 of 12 |
 | RTKLIB-EX GE, float, CODE products | 795.8 / 191.6 | 1698.2 / 3391.3 / 3621.7 | 12043.0 / 12501.3 | 14.7 / 16.9 | 133.1 / 55.0 | 100.0 % | 0 / 0 of 12 |
 
@@ -71,6 +87,10 @@
 | pygnsslab GREC, integers | 1.3 / 1.3 / 2.9 | 3.5 / 3.6 / 10.9 | 2.8 / 3.0 / 9.7 |
 | pygnsslab GE, integers, CODE products | 0.6 / 2.2 / 3.1 | 3.4 / 5.1 / 11.9 | 3.1 / 3.8 / 10.8 |
 | pygnsslab GE, float, CODE products | 1.6 / 2.2 / 4.0 | 5.0 / 5.5 / 13.9 | 4.7 / 4.3 / 12.7 |
+| pygnsslab GRE, integers, troposphere as chosen in ../kinematic_troposphere | 1.3 / 1.3 / 3.0 | 3.3 / 3.4 / 8.3 | 3.0 / 3.2 / 8.1 |
+| pygnsslab G, integers, NRCan products | 0.8 / 1.9 / 2.3 | 5.1 / 6.0 / 17.9 | 4.8 / 5.4 / 17.1 |
+| pygnsslab G, integers, Wuhan products | 1.3 / 1.2 / 3.1 | 5.0 / 5.5 / 18.3 | 4.6 / 5.2 / 17.3 |
+| pygnsslab G, integers, CODE products | 0.5 / 2.3 / 2.1 | 5.1 / 6.7 / 17.4 | 5.0 / 5.9 / 16.3 |
 | RTKLIB 2.4.3 GE, float, CODE products | 18.4 / 11.1 / 16.3 | 67.4 / 47.8 / 72.6 | 44.6 / 34.0 / 65.0 |
 | RTKLIB-EX GE, float, CODE products | 2.2 / 2.7 / 11.1 | 1698.2 / 3391.3 / 3621.6 | 1697.8 / 3390.7 / 3620.9 |
 
@@ -83,3 +103,7 @@
 | pygnsslab GREC, integers | 9.8 | 0.9 | 1.1 % |
 | pygnsslab GE, integers, CODE products | 8.7 | 0.8 | 1.0 % |
 | pygnsslab GE, float, CODE products | 5.9 | 0.9 | 1.0 % |
+| pygnsslab GRE, integers, troposphere as chosen in ../kinematic_troposphere | 9.0 | 0.7 | 0.5 % |
+| pygnsslab G, integers, NRCan products | 5.2 | 0.6 | 0.2 % |
+| pygnsslab G, integers, Wuhan products | 6.0 | 0.6 | 0.3 % |
+| pygnsslab G, integers, CODE products | 6.0 | 0.7 | 0.4 % |
