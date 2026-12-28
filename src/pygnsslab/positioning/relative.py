@@ -385,6 +385,8 @@ def relative(
         sufficient for the vector between the antennas
     antex : antenna calibrations; needed if the two antennas differ
     config : processing options
+    motion : :class:`~pygnsslab.inertial.tight.InertialMotion`: the position is predicted from epoch to epoch with an
+        inertial measurement unit (kinematic mode); :func:`pygnsslab.pipeline.ins_files` prepares it
     gpt : troposphere model (GPT2w, GPT3, VMF3Grid, VMF3Sites, see
         :mod:`pygnsslab.models.troposphere`); default: standard atmosphere
         and Niell mapping
@@ -834,23 +836,6 @@ def relative(
         last_result = res
         return res.x[:3].copy(), res.cov_position.copy()
 
-    def ride_on(k) -> np.ndarray:
-        """Use what the motion model knows besides the observations.  Its estimated errors are handed over to it;
-        returns their sum."""
-        nonlocal x, p
-        total = x[extra].copy()
-        motion.correct(x[:3], x[extra])
-        x[extra] = 0.0
-        for z, hm, rm, limit in motion.equations(common[k]):
-            hx = np.zeros((z.size, x.size))
-            hx[:, ride] = hm
-            dx, p, _ = motion.update(p, z, hx, rm, limit)
-            x = x + dx
-            total += x[extra]
-            motion.correct(x[:3], x[extra])
-            x[extra] = 0.0
-        return total
-
     def keep_epoch(k, x, p, x_pred, p_pred, total=None) -> None:
         """Store the states of the epoch for the smoother."""
         nonlocal ion_phi, store_bytes, smoothing
@@ -877,10 +862,11 @@ def relative(
 
     def without_observations(k) -> None:
         """An epoch without enough satellites: the position of the motion model."""
+        nonlocal x, p
         if not riding:
             return
         x_pred, p_pred = x.copy(), p.copy()
-        total = ride_on(k)
+        x, p, total = motion.settle(common[k], x, p, ride)
         sol.xyz[k], sol.cov[k] = x[:3], p[:3, :3]
         sol.sigma[k] = np.sqrt(np.maximum(np.diag(p[:3, :3]), 0.0))
         motion.remember(k, p[np.ix_(ride, ride)], total)
@@ -906,17 +892,13 @@ def relative(
                     rec_amb[k, sl // nb, sl % nb] = x_fix[n_fixed + sl]
 
     riding, link, last_result = False, None, None
-    fixed_since = None                             # with a motion model: epoch since which the ambiguities are fixed
     for k in range(n_ep):
         t = common[k]
         # ---- motion of the rover since the last epoch ------------------------
         began, riding = riding, motion is not None and motion.running and motion.covers(t)
         link = None
         if riding:
-            x[:3], link, qm = motion.predict(t)
-            p[ride, :] = link @ p[ride, :]
-            p[:, ride] = p[:, ride] @ link.T
-            p[np.ix_(ride, ride)] += qm
+            link = motion.advance(t, x, p, ride)
         elif began:                                       # the data of the model end here
             for i in extra:
                 _reset(x, p, int(i), 0.0, 0.0)
@@ -1198,8 +1180,7 @@ def relative(
                 for i in np.unique(rp_i):
                     x, p = start_arc(x, p, g_idx[idx[i]], pre_phase[idx[i]], False)
                     first_of_arc[g_idx[idx[i]]] = k
-                p[np.arange(3), np.arange(3)] += 1.0
-                fixed_since = None
+                motion.doubt(p)
                 resolver.reset()
                 resolver_all.reset()
                 n_reset += 1
@@ -1249,26 +1230,16 @@ def relative(
             x, p = x_pred, p_pred
             without_observations(k)
             continue
-        total = ride_on(k) if riding else None
-        if motion is not None and not riding and not motion.running and t >= motion.begin:
-            for pm in (p, p_pred):
-                pm[extra, :], pm[:, extra] = 0.0, 0.0
-                pm[np.ix_(extra, extra)] = motion.start(t, x[:3])
-            x[extra], x_pred[extra], total, riding = 0.0, 0.0, np.zeros(extra.size), True
+        total = None
+        if riding:
+            x, p, total = motion.settle(t, x, p, ride)
+        elif motion is not None and not motion.running and t >= motion.begin:
+            total, x_pred[extra], riding = motion.board(t, x, p, p_pred, ride), 0.0, True
             reset_now.update(int(i) for i in extra)
         if riding:
             if ar_on:
                 fix_last = resolve_epoch(k, x, p, g_idx[idx], arc, amb_n0, resolver, resolver_all, True)
-                fixed_since = None if fix_last is None else k if fixed_since is None else fixed_since
-                if motion.hold_time and fix_last is not None and (common_ns[k] - common_ns[fixed_since]) / 1e9 >= motion.hold_time:
-                    # the filter goes on with the integers; a little noise lets it leave them again
-                    x, p = last_result.x.copy(), last_result.cov(np.arange(x.size))
-                    p = 0.5 * (p + p.T)
-                    held = n_fixed + ambiguity_slots(g_idx[idx])
-                    p[held, held] += motion.hold_sigma ** 2
-                    total += x[extra]
-                    motion.correct(x[:3], x[extra])
-                    x[extra] = 0.0
+                x, p, total = motion.keep_integers(t, x, p, ride, last_result, n_fixed + ambiguity_slots(g_idx[idx]), total)
             motion.remember(k, p[np.ix_(ride, ride)], total)
 
         # ---- store -----------------------------------------------------------

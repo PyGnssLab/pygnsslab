@@ -78,9 +78,8 @@ class InertialMotion:
         self._still, self._limits = (fine, still), limits
         self._velocity = {int(e): (vel[i], vsig[i]) for i, e in enumerate(first.epochs.astype("datetime64[ns]").astype(np.int64))
                           if own and cfg.use_velocity and np.isfinite(vel[i]).all()}
-        self.hold_time, self.hold_sigma = config.hold_time, config.hold_sigma
         self.now: Optional[float] = None
-        self._transform = None
+        self._fixed_since: Optional[float] = None
         self.track: List[tuple] = []
         self.count = dict(velocity=0, standing=0, vehicle=0)
 
@@ -100,7 +99,65 @@ class InertialMotion:
         return self._seconds(epoch) <= self.imu_t[-1]
 
     # ---- called by the engine -------------------------------------------------
-    update = staticmethod(kalman_update)
+    # ``x``, ``p``: state and covariance of the engine; ``ride``: indices of the position and of the other states
+    # of the motion in them.  The other states are errors: they are zero whenever the engine goes on.
+
+    def advance(self, epoch, x, p, ride) -> np.ndarray:
+        """Time update of the motion states, in place; returns their transition matrix."""
+        x[:3], link, q = self.predict(epoch)
+        p[ride, :] = link @ p[ride, :]
+        p[:, ride] = p[:, ride] @ link.T
+        p[np.ix_(ride, ride)] += q
+        return link
+
+    def _hand_over(self, x, ride) -> np.ndarray:
+        found = x[ride[3:]].copy()
+        self.correct(x[:3], found)
+        x[ride[3:]] = 0.0
+        return found
+
+    def settle(self, epoch, x, p, ride):
+        """After the observations: take over the estimated errors and use what else is known at the epoch.
+        Returns state, covariance and the sum of the errors."""
+        total = self._hand_over(x, ride)
+        for z, hm, r, limit in self.equations(epoch):
+            h = np.zeros((z.size, x.size))
+            h[:, ride] = hm
+            dx, p, _ = kalman_update(p, z, h, r, limit)
+            x = x + dx
+            total += self._hand_over(x, ride)
+        return x, p, total
+
+    def board(self, epoch, x, p, p_pred, ride) -> np.ndarray:
+        """First epoch of the motion: covariances of its states, in place; returns the sum of the errors (zero)."""
+        extra = ride[3:]
+        start = self.start(epoch, x[:3])
+        for m in (p, p_pred):
+            m[extra, :], m[:, extra] = 0.0, 0.0
+            m[np.ix_(extra, extra)] = start
+        x[extra] = 0.0
+        self._fixed_since = None
+        return np.zeros(extra.size)
+
+    def keep_integers(self, epoch, x, p, ride, result, ambiguities, total):
+        """Go on with the integers of ``result`` once the ambiguities have been fixed for some time; a little noise lets the
+        filter leave them again."""
+        if result is None:
+            self._fixed_since = None
+            return x, p, total
+        if self._fixed_since is None:
+            self._fixed_since = self.now
+        if not self.config.hold_time or self.now - self._fixed_since < self.config.hold_time:
+            return x, p, total
+        x, p = result.x.copy(), result.cov(np.arange(x.size))
+        p = 0.5 * (p + p.T)
+        p[ambiguities, ambiguities] += self.config.hold_sigma ** 2
+        return x, p, total + self._hand_over(x, ride)
+
+    def doubt(self, p) -> None:
+        """The prediction was wrong: the position is no longer known well (in place)."""
+        p[np.arange(3), np.arange(3)] += 1.0
+        self._fixed_since = None
 
     @property
     def size(self) -> int:
