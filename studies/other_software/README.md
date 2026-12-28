@@ -23,3 +23,5 @@ Written on 2026-12-28, before the first result with the data of the comparison w
 * RTKLIB writes positions from the code alone where the baseline solution fails (quality 5). They count as epochs without a solution, not as errors.
 * A run that fails is counted and not left out silently.
 * RTKLIB cannot resolve the ambiguities in PPP. The rows with integers therefore have no counterpart; they stand below the others.
+* **CSRS-PPP** (the online service of Natural Resources Canada) uses its own products and settings, so it is compared as a whole. Files: the first of the two days of every station of the accuracy table, 12 files, once
+  static and once kinematic. Every result that comes back is used.

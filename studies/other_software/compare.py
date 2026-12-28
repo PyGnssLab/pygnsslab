@@ -196,6 +196,77 @@ def run(out: Path, jobs: int, kinds, programs: dict) -> None:
             print(f"{i}/{len(tasks)} {name}  {(time.time() - t0) / 60:.0f} min", flush=True)
 
 
+# ---------------------------------------------------------------------------
+# table
+# ---------------------------------------------------------------------------
+
+def collect(raw: Path) -> dict:
+    """kind -> (systems, variant, program) -> mode -> place, day and session -> result."""
+    out: dict = {}
+    for path in sorted(raw.glob("*_*_*.jsonl")):
+        kind = path.name.partition("_")[0]
+        for text in path.open():
+            r = json.loads(text)
+            systems, variant, program, mode, session = r["key"]
+            out.setdefault(kind, {}).setdefault((systems, variant, program), {}).setdefault(mode, {})[" ".join(x for x in (r["place"], r["date"], session) if x)] = r
+    return out
+
+
+def statistics(runs: dict, static: bool) -> dict:
+    """Median and RMS over all solutions; a solution counts with its own RMS if the receiver is treated as moving."""
+    good = [r for r in runs.values() if "error" not in r]
+    if not good:
+        return dict(n=0, failed=len(runs), size=np.inf)
+    e = np.array([r["enu" if static else "rms"] for r in good], dtype=float)
+    h, u = np.hypot(e[:, 0], e[:, 1]), np.abs(e[:, 2])
+    out = dict(n=len(good), failed=len(runs) - len(good), median=(np.median(h), np.median(u)), rms=np.sqrt(np.mean(e ** 2, axis=0)),
+               fixed=float(np.mean([r["fixed"] for r in good])), size=float(np.median(np.linalg.norm(e, axis=1))))
+    if not static:
+        out.update(typical=tuple(np.median([r["median"] for r in good], axis=0)), p95=tuple(np.median([r["p95"] for r in good], axis=0)), epochs=float(np.mean([r["epochs"] for r in good])))
+    return out
+
+
+def number(x: float) -> str:
+    return f"{x:.0f}" if x >= 99.5 else f"{x:.1f}"
+
+
+TITLES = {"ppp": "PPP, CODE final products", "relative": "Baselines from 15 m to 92 km", "spp": "Position from the code alone"}
+
+
+def table(raw: Path) -> str:
+    data, lines = collect(raw), []
+    for kind in ("ppp", "relative", "spp"):
+        if kind not in data:
+            continue
+        lines += [f"### {TITLES[kind]}", ""]
+        for mode, (static, _, _) in MODES.items():
+            some = [k for k in data[kind] if mode in data[kind][k]]
+            if not some:
+                continue
+            head = [mode if kind != "spp" else "every 30 s", "median H / U [mm]", "RMS E / N / U [mm]"] + (["fixed"] if kind != "spp" else []) + ([] if static else ["epochs with a position"]) + ["without result"]
+            lines += ["| " + " | ".join(head) + " |", "|---" + "|---:" * (len(head) - 1) + "|"]
+            groups: dict = {}
+            for s, v, p in some:
+                groups.setdefault((s, v if kind == "spp" or v == "integers" else ""), {}).setdefault(p, []).append(v)
+            for (s, v), programs in groups.items():
+                for p, variants in programs.items():
+                    q = {x: statistics(data[kind][(s, x, p)][mode], static) for x in variants}
+                    best = min(q, key=lambda x: (q[x]["failed"], q[x]["size"]))
+                    b = q[best]
+                    name = f"{s}{' ' + v if v else ''}: " + ("pygnsslab" if p == "pygnsslab" else f"RTKLIB {p}" + (f" ({best})" if kind == "relative" else ""))
+                    if not b["n"]:
+                        lines.append(f"| {name} |" + " |" * (len(head) - 2) + f" {b['failed']} |")
+                        continue
+                    cells = [name, " / ".join(map(number, b["median"] if static else b["typical"])), " / ".join(map(number, b["rms"]))]
+                    if kind != "spp":
+                        cells.append(f"{100 * b['fixed']:.0f} %" if kind == "relative" or v == "integers" else "")
+                    if not static:
+                        cells.append(f"{100 * b['epochs']:.1f} %")
+                    lines.append("| " + " | ".join(cells + [str(b["failed"] or "")]) + " |")
+            lines.append("")
+    return "\n".join(lines)
+
+
 if __name__ == "__main__":
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("step", choices=("run", "table"))
@@ -206,3 +277,11 @@ if __name__ == "__main__":
     args = a.parse_args()
     if args.step == "run":
         run(args.raw, args.jobs, args.only, {**PROGRAMS, "EX": args.ex})
+    else:
+        text = table(args.raw)
+        (HERE / "results").mkdir(exist_ok=True)
+        (HERE / "results" / "table.md").write_text(text)
+        flat = [dict(kind=k, systems=s, variant=v, program=p, mode=m, where=w, **{x: y for x, y in r.items() if x not in ("key", "place", "date")})
+                for k, a1 in collect(args.raw).items() for (s, v, p), a2 in a1.items() for m, a3 in a2.items() for w, r in a3.items()]
+        (HERE / "results" / "solutions.json").write_text("[" + ",\n".join(json.dumps(x, separators=(",", ":")) for x in flat) + "]\n")
+        print(text)
