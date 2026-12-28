@@ -130,6 +130,15 @@ def test_blank_phase_shifts_stay_blank(tmp_path):
     assert [k[:60].rstrip() for k in lines] == ["G L1C", "G L2X  0.00000"]
 
 
+def test_flags_without_a_phase_are_written(tmp_path):
+    obs = _obs([0.0, 1.0, 2.0])
+    s = obs.systems["G"]
+    s.lli[1, 1], s.values[1, 1] = 1, np.nan
+    io.write_rinex_obs(obs, tmp_path / "a.rnx")
+    copy = io.read_rinex_obs(tmp_path / "a.rnx").systems["G"]
+    assert copy.lli[:, 1].tolist() == [0, 1, 0] and np.isnan(copy.values[1, 1]) and np.isfinite(np.delete(copy.values, 1, axis=0)).all()
+
+
 def test_align_epochs_glonass():
     obs = _obs([0.996, 1.996], "R", "R03", {"R03": 5})
     f = 1602.0e6 + 5 * 0.5625e6
