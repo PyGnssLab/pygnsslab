@@ -1163,4 +1163,5 @@ The residuals change with the heading. As the error is constant in the body axes
 **25.7** With `np.radians(0)` instead of `np.radians(80)` in the line of the heading: the standard deviation of the heading grows to 7° after five minutes, and the error reaches 7.7°. The gyroscope bias stays unknown (249° per hour are found instead of 150), whereas the accelerometer biases are found, because they act at once on the velocity. Without satellites
 the position gets *less* uncertain than with curves (0.85 instead of 1.10 m after 60 s): a wrong heading does no harm as long as there is no force to turn.
 
-@@S258@@
+**25.8** In every step keep $\mathbf G=\mathbf Q_k\boldsymbol\Phi^\top(\mathbf Q_{k+1}^-)^{-1}$, the correction (zero if there was no position), and the corrected trajectory. Then go backwards with (25.17). In 30 series of random numbers the largest error in the gap is 0.99 m for the filter and 0.18 m for the smoother (medians), and in the worst
+series 2.3 and 0.33 m. The largest error of the smoother lies near the middle, about 35 s after the beginning of the gap. The heading at the beginning, wrong by 5° in the filter, is good to 0.1° after smoothing.

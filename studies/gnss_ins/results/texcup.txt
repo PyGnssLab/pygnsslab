@@ -5,8 +5,8 @@ constant difference of the fixed RTK epochs to the reference: north, east, down 
                                               none    <5cm <10cm <50cm   <1m   horizontal error 50, 68, 95 %, max   height 50, 95 %   fixed >20cm
 RTK alone                                      138    52.6  59.3  66.9  76.9     0.021   0.179   3.043 1631.504     0.027   3.546    61.8    34
 RTK alone, smoothed                            138    56.9  64.3  75.0  82.4     0.017   0.083   0.969 1488.316     0.024   1.518    66.6    30
-PPP alone                                      122     0.1   3.5  39.6  60.0     0.307   0.705   6.956  49.697     0.442   5.427
-PPP alone, smoothed                            122     2.1   6.8  59.2  72.7     0.123   0.304   1.716  23.268     0.313   1.338
+PPP alone                                      122     0.0   3.5  40.2  59.4     0.304   0.702   6.959  49.714     0.433   5.461     0.8     3
+PPP alone, smoothed                            122     2.7  10.9  57.9  72.2     0.125   0.297   1.712  23.266     0.318   1.380     4.6   123
 RTK + LORD, loose                                0    56.7  68.4  86.3  90.6     0.021   0.065   2.298   8.350     0.023   1.619
 RTK + LORD, loose, smoothed                      0    63.5  75.8  90.0  92.3     0.016   0.042   1.963   3.430     0.018   0.753
 RTK + LORD, tight                                0    65.1  75.2  84.6  89.1     0.015   0.035   0.491   0.785     0.018   1.329    78.3    41
@@ -15,27 +15,27 @@ RTK + Bosch, loose                               0    53.2  64.4  83.3  88.7    
 RTK + Bosch, loose, smoothed                     0    58.1  70.9  88.6  90.7     0.020   0.054   2.360  15.400     0.021   0.794
 RTK + Bosch, tight                               0    55.4  63.6  77.3  84.0     0.018   0.131   0.892   4.153     0.028   2.691    67.0    78
 RTK + Bosch, tight, smoothed                     0    71.7  82.4  94.4  99.0     0.013   0.023   0.193   0.680     0.018   0.576    85.4    49
-PPP + LORD, loose                                0     0.3   3.3  41.2  64.0     0.307   0.672   3.619  12.660     0.423   2.699
-PPP + LORD, loose, smoothed                      0     0.5   3.7  41.5  62.9     0.311   0.688   4.791  12.457     0.411   3.157
-PPP + LORD, tight                                0     0.0   2.3  59.5  87.0     0.176   0.255   0.606   0.992     0.330   1.130
-PPP + LORD, tight, smoothed                      0     0.0   0.0  85.4 100.0     0.179   0.221   0.433   0.557     0.296   0.499
-PPP + Bosch, loose                               0     0.3   3.8  40.3  63.0     0.316   0.696   5.172  20.003     0.457   2.762
-PPP + Bosch, loose, smoothed                     0     0.2   3.4  40.8  61.9     0.317   0.720   5.032  15.229     0.438   3.206
-PPP + Bosch, tight                               0     0.1   1.1  56.1  88.2     0.222   0.335   0.639   1.040     0.304   1.164
-PPP + Bosch, tight, smoothed                     0     0.0   2.2  80.3 100.0     0.181   0.233   0.488   0.594     0.217   0.538
+PPP + LORD, loose                                0     0.0   3.3  42.6  62.6     0.326   0.677   3.773  12.906     0.392   2.933
+PPP + LORD, loose, smoothed                      0     0.0   3.8  44.2  62.8     0.306   0.648   4.894  12.002     0.347   2.972
+PPP + LORD, tight                                0     5.9  12.1  59.6  85.5     0.156   0.247   0.602   0.989     0.271   1.157     4.5     0
+PPP + LORD, tight, smoothed                      0    17.5  41.2  93.5 100.0     0.076   0.160   0.398   0.522     0.132   0.447    19.9     0
+PPP + Bosch, loose                               0     0.2   3.6  40.0  61.5     0.337   0.725   5.388  20.013     0.468   2.640
+PPP + Bosch, loose, smoothed                     0     0.1   3.9  42.3  62.3     0.316   0.656   5.022  15.342     0.378   2.939
+PPP + Bosch, tight                               0     3.5   5.4  56.7  87.1     0.211   0.332   0.634   1.038     0.298   1.190     4.4     0
+PPP + Bosch, tight, smoothed                     0    26.3  40.1  84.4 100.0     0.090   0.179   0.459   0.594     0.101   0.477    30.0     0
 
 only the 3702 epochs at which the reference is better than 3 cm (3D standard deviation)
                                               none    <5cm <10cm <50cm   <1m   horizontal error 50, 68, 95 %, max   height 50, 95 %   fixed >20cm
 RTK alone, smoothed                              7    72.9  78.2  88.4  93.9     0.011   0.021   0.309   2.648     0.015   1.014    79.5    16
-PPP alone, smoothed                              9     2.7   8.8  71.3  85.0     0.094   0.145   1.698   3.145     0.270   1.044
+PPP alone, smoothed                              9     3.5  14.2  70.3  84.4     0.095   0.142   1.693   3.148     0.227   1.061     6.1   123
 RTK + LORD, loose, smoothed                      0    76.4  84.4  94.2  96.0     0.011   0.019   0.334   3.225     0.014   0.459
 RTK + LORD, tight, smoothed                      0    92.6  99.2 100.0 100.0     0.009   0.014   0.035   0.112     0.012   0.049    99.6     2
 RTK + Bosch, loose, smoothed                     0    71.2  80.8  93.5  95.1     0.013   0.024   0.467   9.018     0.015   0.357
 RTK + Bosch, tight, smoothed                     0    89.1  95.5  99.9  99.9     0.010   0.015   0.056   0.281     0.012   0.063    95.4     2
-PPP + LORD, loose, smoothed                      0     0.7   4.9  47.5  66.8     0.259   0.459   6.376  12.457     0.380   3.333
-PPP + LORD, tight, smoothed                      0     0.0   0.0  91.0 100.0     0.171   0.193   0.352   0.520     0.285   0.478
-PPP + Bosch, loose, smoothed                     0     0.2   4.6  47.1  65.9     0.263   0.452   6.398  10.952     0.389   3.423
-PPP + Bosch, tight, smoothed                     0     0.0   2.9  87.5 100.0     0.154   0.197   0.414   0.558     0.199   0.514
+PPP + LORD, loose, smoothed                      0     0.0   5.0  50.9  66.9     0.257   0.421   6.494  12.002     0.315   3.223
+PPP + LORD, tight, smoothed                      0    23.3  54.0  97.6 100.0     0.048   0.093   0.339   0.472     0.067   0.425    26.7     0
+PPP + Bosch, loose, smoothed                     0     0.1   5.2  49.2  65.7     0.261   0.428   6.463  10.792     0.346   3.089
+PPP + Bosch, tight, smoothed                     0    35.2  52.9  89.1 100.0     0.046   0.106   0.402   0.530     0.065   0.458    40.2     0
 
 RTK + LORD, loose                            attitude, RMS [deg]: roll 0.035 (mean -0.31), pitch 0.038 (mean +0.61), heading 0.153 (mean -0.67); velocity, RMS north, east, down [m/s]: 0.021 0.032 0.015
 RTK + LORD, loose, smoothed                  attitude, RMS [deg]: roll 0.024 (mean -0.31), pitch 0.027 (mean +0.61), heading 0.095 (mean -0.68); velocity, RMS north, east, down [m/s]: 0.012 0.012 0.010
@@ -45,29 +45,29 @@ RTK + Bosch, loose                           attitude, RMS [deg]: roll 0.100 (me
 RTK + Bosch, loose, smoothed                 attitude, RMS [deg]: roll 0.069 (mean -0.40), pitch 0.082 (mean +0.50), heading 0.339 (mean -0.40); velocity, RMS north, east, down [m/s]: 0.024 0.056 0.018
 RTK + Bosch, tight                           attitude, RMS [deg]: roll 0.148 (mean -0.43), pitch 0.177 (mean +0.49), heading 1.451 (mean -0.40); velocity, RMS north, east, down [m/s]: 0.024 0.023 0.032
 RTK + Bosch, tight, smoothed                 attitude, RMS [deg]: roll 0.073 (mean -0.41), pitch 0.071 (mean +0.47), heading 0.331 (mean -0.37); velocity, RMS north, east, down [m/s]: 0.009 0.009 0.012
-PPP + LORD, loose                            attitude, RMS [deg]: roll 0.038 (mean -0.31), pitch 0.040 (mean +0.62), heading 0.154 (mean -0.65); velocity, RMS north, east, down [m/s]: 0.020 0.028 0.020
-PPP + LORD, loose, smoothed                  attitude, RMS [deg]: roll 0.026 (mean -0.31), pitch 0.028 (mean +0.62), heading 0.131 (mean -0.67); velocity, RMS north, east, down [m/s]: 0.026 0.020 0.019
+PPP + LORD, loose                            attitude, RMS [deg]: roll 0.040 (mean -0.32), pitch 0.040 (mean +0.62), heading 0.184 (mean -0.65); velocity, RMS north, east, down [m/s]: 0.023 0.031 0.016
+PPP + LORD, loose, smoothed                  attitude, RMS [deg]: roll 0.026 (mean -0.32), pitch 0.028 (mean +0.62), heading 0.143 (mean -0.67); velocity, RMS north, east, down [m/s]: 0.025 0.019 0.015
 PPP + LORD, tight                            attitude, RMS [deg]: roll 0.034 (mean -0.32), pitch 0.033 (mean +0.61), heading 0.147 (mean -0.67); velocity, RMS north, east, down [m/s]: 0.011 0.011 0.008
-PPP + LORD, tight, smoothed                  attitude, RMS [deg]: roll 0.023 (mean -0.32), pitch 0.028 (mean +0.61), heading 0.084 (mean -0.67); velocity, RMS north, east, down [m/s]: 0.006 0.006 0.006
-PPP + Bosch, loose                           attitude, RMS [deg]: roll 0.116 (mean -0.33), pitch 0.146 (mean +0.49), heading 0.505 (mean -0.43); velocity, RMS north, east, down [m/s]: 0.035 0.065 0.040
-PPP + Bosch, loose, smoothed                 attitude, RMS [deg]: roll 0.051 (mean -0.32), pitch 0.081 (mean +0.50), heading 0.333 (mean -0.32); velocity, RMS north, east, down [m/s]: 0.032 0.057 0.029
+PPP + LORD, tight, smoothed                  attitude, RMS [deg]: roll 0.023 (mean -0.32), pitch 0.028 (mean +0.61), heading 0.085 (mean -0.67); velocity, RMS north, east, down [m/s]: 0.006 0.006 0.006
+PPP + Bosch, loose                           attitude, RMS [deg]: roll 0.098 (mean -0.32), pitch 0.140 (mean +0.50), heading 0.508 (mean -0.48); velocity, RMS north, east, down [m/s]: 0.039 0.064 0.043
+PPP + Bosch, loose, smoothed                 attitude, RMS [deg]: roll 0.049 (mean -0.32), pitch 0.079 (mean +0.50), heading 0.310 (mean -0.34); velocity, RMS north, east, down [m/s]: 0.030 0.056 0.028
 PPP + Bosch, tight                           attitude, RMS [deg]: roll 0.186 (mean -0.37), pitch 0.118 (mean +0.48), heading 0.973 (mean -0.44); velocity, RMS north, east, down [m/s]: 0.018 0.018 0.027
-PPP + Bosch, tight, smoothed                 attitude, RMS [deg]: roll 0.060 (mean -0.37), pitch 0.073 (mean +0.48), heading 0.367 (mean -0.40); velocity, RMS north, east, down [m/s]: 0.008 0.009 0.013
+PPP + Bosch, tight, smoothed                 attitude, RMS [deg]: roll 0.060 (mean -0.37), pitch 0.074 (mean +0.48), heading 0.366 (mean -0.40); velocity, RMS north, east, down [m/s]: 0.008 0.009 0.013
 
 Every two minutes 60 seconds without any satellite.  Horizontal error [m] after 10, 20, 30, 60 s, largest one, and 3D error at the first epoch with satellites
-LORD, loose                         27 interruptions,  300 m   median   0.23   1.21   2.40   3.94   7.38   0.07   90 %   0.86   2.71   5.98  25.98  30.29   1.41
-LORD, loose, car                    27 interruptions,  300 m   median   0.26   0.57   0.68   1.44   1.79   0.07   90 %   0.66   2.55   4.41   9.84  12.71   1.44
-LORD, loose, smoothed               27 interruptions,  300 m   median   0.18   0.25   0.30   0.03   0.35   0.03   90 %   0.65   1.70   2.01   0.18   2.20   0.42
-LORD, loose, smoothed, car          27 interruptions,  300 m   median   0.15   0.24   0.25   0.03   0.35   0.03   90 %   0.57   1.51   1.92   0.14   2.08   0.41
-LORD, tight                         28 interruptions,  325 m   median   0.19   1.27   2.02   5.63   8.73   0.04   90 %   0.63   2.56   6.53  31.22  33.35   3.04
-LORD, tight, car                    28 interruptions,  325 m   median   0.19   0.71   0.88   2.20   2.92   0.04   90 %   0.58   2.35   4.45  14.14  18.33   1.91
-LORD, tight, smoothed               28 interruptions,  325 m   median   0.13   0.31   0.28   0.02   0.43   0.02   90 %   0.45   1.39   1.51   0.17   1.64   0.07
-LORD, tight, smoothed, car          29 interruptions,  324 m   median   0.12   0.24   0.27   0.02   0.35   0.03   90 %   0.45   1.30   1.44   0.22   1.57   0.11
-Bosch, loose                        26 interruptions,  313 m   median   0.52   2.35   4.48  10.18  15.93   0.18   90 %   2.46  11.06  23.31  85.54  85.61   3.32
-Bosch, loose, car                   26 interruptions,  313 m   median   0.44   1.77   2.26   3.62   7.70   0.18   90 %   1.63   5.93   9.31  23.84  31.26   1.34
-Bosch, loose, smoothed              26 interruptions,  313 m   median   0.50   0.90   0.92   0.04   1.50   0.03   90 %   1.71   3.43   3.35   0.26   3.79   0.50
-Bosch, loose, smoothed, car         26 interruptions,  313 m   median   0.25   0.61   0.71   0.04   1.04   0.03   90 %   1.31   2.65   3.30   0.24   3.32   0.54
-Bosch, tight                        23 interruptions,  300 m   median   0.87   3.00   2.68   9.63  16.06   0.89   90 %   2.41  11.49  25.80 102.71 105.30   7.83
-Bosch, tight, car                   25 interruptions,  326 m   median   0.65   1.92   1.41   3.10   8.11   0.88   90 %   1.59   4.86  10.15  22.35  31.31   2.67
-Bosch, tight, smoothed              23 interruptions,  300 m   median   0.45   1.02   0.90   0.04   1.16   0.04   90 %   1.24   3.07   2.88   0.63   3.29   0.78
-Bosch, tight, smoothed, car         25 interruptions,  326 m   median   0.41   0.87   0.73   0.03   1.05   0.03   90 %   0.82   1.93   2.15   0.43   2.80   0.59
+LORD, loose                         17 interruptions,  339 m   median   0.25   1.34   3.58  11.26  13.13   0.02   90 %   0.86   2.71   7.13  31.11  33.02   0.61
+LORD, loose, car                    17 interruptions,  339 m   median   0.36   0.66   1.73   1.11   4.28   0.02   90 %   0.71   3.01   6.31   9.84  12.71   0.69
+LORD, loose, smoothed               17 interruptions,  339 m   median   0.18   0.32   0.35   0.02   0.48   0.03   90 %   0.64   1.19   1.53   0.18   1.69   0.25
+LORD, loose, smoothed, car          17 interruptions,  339 m   median   0.13   0.24   0.34   0.03   0.38   0.03   90 %   0.63   1.19   1.59   0.14   1.76   0.22
+LORD, tight                         17 interruptions,  339 m   median   0.29   1.34   4.21   6.18  13.10   0.04   90 %   0.64   2.77   6.71  33.52  33.52   1.04
+LORD, tight, car                    17 interruptions,  339 m   median   0.21   0.93   1.70   2.23   3.64   0.04   90 %   0.63   2.64   5.58   8.00  14.60   0.96
+LORD, tight, smoothed               17 interruptions,  339 m   median   0.17   0.35   0.51   0.01   0.51   0.02   90 %   0.42   0.95   1.21   0.06   1.35   0.05
+LORD, tight, smoothed, car          17 interruptions,  339 m   median   0.14   0.24   0.35   0.01   0.35   0.02   90 %   0.42   0.97   1.22   0.06   1.36   0.05
+Bosch, loose                        17 interruptions,  339 m   median   0.57   2.42   6.41  17.19  22.86   0.02   90 %   2.10  10.65  27.40 108.25 108.25   1.13
+Bosch, loose, car                   17 interruptions,  339 m   median   0.43   1.30   2.57   4.84  10.22   0.02   90 %   1.39   6.01  10.28  23.43  30.70   1.02
+Bosch, loose, smoothed              17 interruptions,  339 m   median   0.55   1.33   1.57   0.03   1.97   0.03   90 %   1.76   3.88   4.85   0.25   4.92   0.30
+Bosch, loose, smoothed, car         17 interruptions,  339 m   median   0.30   0.89   1.23   0.03   1.23   0.03   90 %   1.29   2.61   3.27   0.23   3.45   0.26
+Bosch, tight                        17 interruptions,  339 m   median   0.87   3.60   7.53  16.06  24.32   0.05   90 %   2.37  10.65  26.88 111.59 111.59   4.94
+Bosch, tight, car                   17 interruptions,  339 m   median   0.65   1.01   2.02   4.95   8.47   0.03   90 %   1.30   4.45   9.50  21.03  29.21   2.20
+Bosch, tight, smoothed              17 interruptions,  339 m   median   0.76   1.58   1.97   0.03   2.14   0.03   90 %   1.40   2.92   3.35   0.75   3.58   0.71
+Bosch, tight, smoothed, car         17 interruptions,  339 m   median   0.41   0.93   1.01   0.02   1.13   0.02   90 %   0.79   1.87   2.14   0.13   2.75   0.21

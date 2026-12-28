@@ -18,7 +18,8 @@ precise point positioning (PPP) with float or integer-fixed ambiguities
 ambiguity resolution, each static or kinematic, multi-GNSS. Network RTK
 corrections (VRS, FKP, MAC) of a reference station network and an
 uncombined multi-frequency PPP-AR engine with an optional ionosphere-map
-constraint complete it. The estimated delays also give the **water vapour**
+constraint complete it. An **inertial measurement unit** (IMU) can be combined with RTK and
+PPP: position, velocity and attitude of a vehicle, also under bridges. The estimated delays also give the **water vapour**
 above a station and the **electron content** of the ionosphere.
 
 ```python
@@ -49,7 +50,7 @@ formula and ends with everything this software computes, with examples and exerc
 The [references](docs/references.md) name the publication behind every method.
 The [user guide](docs/guide.md) goes through every part with runnable
 examples; [uncombined PPP](docs/guide.md#8-uncombined-ppp) and
-[network RTK](docs/guide.md#9-network-rtk) have their own sections, water
+[network RTK](docs/guide.md#9-network-rtk) and [GNSS with an IMU](docs/guide.md#10-gnss-with-an-imu) have their own sections, water
 vapour, TEC and ROTI [a page of their own](docs/atmosphere.md), as have
 [coordinate time series](docs/timeseries.md). Changes
 between versions are listed in the [changelog](CHANGELOG.md).
@@ -90,6 +91,7 @@ helpers).
 | IONEX | `read_ionex` | TEC maps, interpolation, slant delays |
 | IGS ERP, IERS finals / C04, leap seconds | `read_erp`, `read_leap_seconds` | |
 | BLQ ocean loading | `read_blq` | |
+| tables of IMU measurements | `read_imu`, `write_imu` | any columns, units and axes; the header is understood if it names them |
 
 Every reader accepts gzip, Unix-compress (`.Z`), bzip2, xz and zip files; the
 compression and — with `pygnsslab.io.read()` — the format itself are detected
@@ -252,6 +254,17 @@ known coordinates for a rover inside it:
   station coordinates are taken from the EPN daily solution, CODE or IGS20,
   the signals are matched across receivers of different makers
 
+### GNSS with an IMU (`pygnsslab.inertial`)
+
+`pygnsslab ins`, `pipeline.ins_files`: position, velocity and attitude (roll, pitch, heading) of a vehicle from a GNSS receiver and an
+inertial measurement unit, with a base station (RTK) or without (PPP):
+
+* **tight coupling** (default): the IMU is part of the filter that resolves the ambiguities. Single satellites help, wrong observations are recognised by the
+  prediction, and the integers are found again soon after an interruption
+* **loose coupling**: positions of any engine are combined with the IMU, at up to its full rate
+* the first attitude follows from the motion, without an assumption about the driving direction; standing is recognised by the IMU; motion constraint for cars; smoother
+* four classes of sensors, or own noise values, which `allan_deviation` finds from a record at rest; `simulate_imu` for experiments
+
 ### Atmosphere (`pygnsslab.atmosphere`)
 
 * **precipitable water vapour** from the zenith delays of static PPP
@@ -334,6 +347,8 @@ pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --o
 pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --smooth --velocity --out track.kml
 pygnsslab relative rover.rnx base.rnx --base-position X Y Z --frequencies 1   # receiver with L1 / E1 only
 pygnsslab relative front.rnx rear.rnx --moving-base --length 1.067 --out heading.csv   # two antennas on one vehicle
+pygnsslab ins car.obs imu.csv base.obs --imu-axes "y -x z" --lever-arm -0.13 -0.61 -0.12 --out track.csv   # with an IMU
+pygnsslab ins car.obs imu.csv --lever-arm 0.31 0 -0.55 --imu-class consumer --vehicle   # without a base station: PPP
 pygnsslab relative B.rnx A.rnx --save-baseline net.csv     # collect static baselines ...
 pygnsslab adjust net.csv --fix A X Y Z --remove-outliers    # ... and adjust the network
 pygnsslab relative WTZS WTZ2 --date 2026-10-12 --systems GER --mode kinematic   # GLONASS ambiguities fixed too
@@ -924,6 +939,7 @@ src/pygnsslab/
                  network RTK corrections, ambiguity resolution (LAMBDA), GLONASS FDMA handling
                  and network GLONASS satellite biases for PPP, velocity from Doppler,
                  adjustment of baseline networks, solution container
+  inertial/      strapdown navigation, sensor models, alignment, loose and tight coupling with GNSS, simulation
   atmosphere/    water vapour, total electron content, rate of TEC index
   timeseries.py  velocity, seasonal motion and steps of a station over the years
   pipeline.py    high-level "download and process" functions

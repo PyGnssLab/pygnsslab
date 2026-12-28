@@ -109,7 +109,27 @@ def coupling():
     save(fig, "ch25-coupling")
 
 
+def gaps():
+    """Measured: medians of 17 interruptions of 60 s (studies/gnss_ins)."""
+    with open(RESULTS / "texcup_interruptions.csv") as file:
+        rows = list(csv.DictReader(file))
+    t = np.array([float(r["second"]) for r in rows])
+    fig, axes = plt.subplots(1, 2, sharey=True, figsize=(7.0, 3.4))
+    for ax, imu, title in zip(axes, ("LORD", "Bosch"), ("industrial IMU", "consumer IMU")):
+        for name, color, label in ((f"{imu} tight", GREY, "filter"), (f"{imu} tight car", BLUE, "with vehicle constraint"),
+                                   (f"{imu} tight smoothed car", ORANGE, "and smoothed")):
+            ax.semilogy(t, [float(r[name]) for r in rows], color=color, label=label)
+        ax.set(xlabel="seconds without satellites", xlim=(0, 61), title=title)
+        ax.yaxis.set_major_formatter("{x:g}")
+    axes[0].set_ylabel("horizontal error [m]")
+    axes[0].legend(loc="upper left", fontsize=8.5)
+    axes[0].set_ylim(0.008, 60)
+    fig.tight_layout()
+    save(fig, "ch25-gaps")
+
+
 if __name__ == "__main__":
+    gaps()
     allan()
     plane()
     coupling()

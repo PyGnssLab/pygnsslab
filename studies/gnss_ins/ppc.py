@@ -88,8 +88,9 @@ def check(folder: Path, jobs: int) -> None:
 #: Tokyo: as described in the README of the data set, the motion agrees.  Nagoya: the motion (Doppler velocities of the antenna, and
 #: the reference) contradicts the description (0.593, -0.670); horizontal components from the motion, the vertical one as described.
 LEVER = {"tokyo": (0.31, 0.0, -0.55), "nagoya": (1.46, 0.31, -1.216)}
-#: antenna minus the point of the reference: north, east, down [m], constant for a city (``check``)
-SHIFT = {"tokyo": (0.0, 0.0, 0.0), "nagoya": (0.0, 0.0, 0.0)}
+#: fixed epochs of RTK without IMU minus reference: north, east, down [m], the same in the three drives of Tokyo (``check``); in Nagoya
+#: there are too few fixed epochs
+SHIFT = {"tokyo": (0.002, 0.002, 0.063), "nagoya": (0.0, 0.0, 0.0)}
 METHODS = [("RTK", c, s) for c in ("", "loose", "tight") for s in (False, True)] + [("PPP", c, True) for c in ("", "tight")]
 #: not the default, tried after the results were known: a tighter ionosphere, as the guide recommends for baselines of 5 to 15 km
 LATER = [("RTK, 1 ppm", c, True) for c in ("", "tight")]
