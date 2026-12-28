@@ -71,8 +71,8 @@ def _header_lines(obs: ObsData, version: float, program: str, run_by: str, codes
             y, mo, dd, hh, mi, ss = gtime.calendar(t)
             out.append(_h(f"{int(y):6d}{int(mo):6d}{int(dd):6d}{int(hh):6d}{int(mi):6d}{float(ss):13.7f}     GPS", label))
     for (s, c), shift in sorted(h.phase_shifts.items()):
-        if s in codes and c in codes[s]:
-            out.append(_h(f"{s} {c:3s} {shift:8.5f}", "SYS / PHASE SHIFT"))
+        if s in codes and (not c or c in codes[s]):
+            out.append(_h(f"{s} {c:3s}" + ("" if shift is None else f" {shift:8.5f}"), "SYS / PHASE SHIFT"))
     if "R" in codes:
         slots = sorted(h.glonass_slots.items())
         for k in range(0, max(len(slots), 1), 8):

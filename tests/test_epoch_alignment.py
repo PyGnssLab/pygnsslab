@@ -112,6 +112,24 @@ def test_align_epochs():
         obs.align_epochs(step=0)
 
 
+def test_blank_phase_shifts_stay_blank(tmp_path):
+    """RINEX 3.04, section 9.1: zero means "already aligned", blank "reference signal"; the header of a file written by convbin."""
+    obs = _obs([0.002, 1.002])
+    io.write_rinex_obs(obs, tmp_path / "a.rnx")
+    text = (tmp_path / "a.rnx").read_text()
+    records = ["G L1C", "G L2X  0.00000", "G L5X -0.25000", "C L2I"]
+    end = [k for k in text.splitlines() if k.endswith("END OF HEADER")][0]
+    text = text.replace(end, "".join(f"{r:60s}SYS / PHASE SHIFT\n" for r in records) + end)
+    (tmp_path / "b.rnx").write_text(text)
+    read = io.read_rinex_obs(tmp_path / "b.rnx")
+    assert read.header.phase_shifts == {("G", "L1C"): None, ("G", "L2X"): 0.0, ("G", "L5X"): -0.25, ("C", "L2I"): None}
+    aligned = read.align_epochs()
+    aligned.systems["G"].codes[2] = "L2X"
+    io.write_rinex_obs(aligned, tmp_path / "c.rnx")
+    lines = [k for k in (tmp_path / "c.rnx").read_text().splitlines() if "PHASE SHIFT" in k]
+    assert [k[:60].rstrip() for k in lines] == ["G L1C", "G L2X  0.00000"]
+
+
 def test_align_epochs_glonass():
     obs = _obs([0.996, 1.996], "R", "R03", {"R03": 5})
     f = 1602.0e6 + 5 * 0.5625e6

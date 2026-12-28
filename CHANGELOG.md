@@ -37,6 +37,8 @@ change between minor versions).
 - PPP with one frequency stopped with an `IndexError` if the orbit of an observed satellite was missing at an epoch. `Ionex.vtec` returns NaN for such a satellite now.
 - The uncombined engine left out GLONASS without a word, and both PPP engines returned an empty solution if no constellation could be used. They warn now.
 
+- `write_rinex_obs` wrote 0.00000 into the header records `SYS / PHASE SHIFT` that were blank in the original file. By the RINEX standard this is not the same (reported by szymon2024, #13).
+
 ### Documentation
 
 - **Theory book in Turkish** (`theory/tr`, [on the website](https://pygnsslab.github.io/tr/theory/)): all chapters, appendices and figures. Programs, formulas and numbers come from the English chapters, and a test

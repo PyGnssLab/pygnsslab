@@ -784,7 +784,8 @@ pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --a
 
 The option moves the epochs of both files to full seconds (or multiples of the sampling
 interval) and corrects code and phase for the same time, as `-TADJ` does in RTKLIB; nothing
-is interpolated. `ObsData.align_epochs()` does this for one file. Epochs more than 50 ms off
+is interpolated. `ObsData.align_epochs()` does this for one file. The results of the two programs can differ by up to 9 mm (0.05 cycles on L1), by the same amount for all
+satellites of an epoch: RTKLIB calculates with the seconds of the week, which the computer stores in steps of 0.06 ns. This is a small change of the receiver clock and does not affect positions. Epochs more than 50 ms off
 are not moved: such a receiver measured at other times than the base. The position of a moving rover still belongs to
 the moment of the measurement, not to the new time tag: at 20 m/s, 4 ms are 8 cm along the track.
 
