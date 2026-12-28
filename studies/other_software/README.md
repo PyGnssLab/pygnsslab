@@ -25,3 +25,13 @@ Written on 2026-12-28, before the first result with the data of the comparison w
 * RTKLIB cannot resolve the ambiguities in PPP. The rows with integers therefore have no counterpart; they stand below the others.
 * **CSRS-PPP** (the online service of Natural Resources Canada) uses its own products and settings, so it is compared as a whole. Files: the first of the two days of every station of the accuracy table, 12 files, once
   static and once kinematic. Every result that comes back is used.
+
+The rules for the evaluation of CSRS-PPP were completed on 2026-12-28 after its files had come back, but before any error was computed:
+
+* CSRS-PPP uses GPS and Galileo with integer ambiguities, GLONASS without, a mask of 7.5° and its own final products (`EMR0MGBFIN`). **Its counterpart is pygnsslab with the same constellations (`GRE`), integers, and otherwise the
+  defaults**, that is with the products of Wuhan University. The other rows (`GREC`; `GE` with the CODE products; RTKLIB) are shown next to it, whatever they give.
+* Static: the final position (`FIX`, the same as `SCA`). Kinematic: all epochs (`FIN`), against the smoothed solutions of the other programs.
+* **Reference: the combined daily solution of the IGS** (`IGS0OPSSNX … CRD`), to which many analysis centres contribute, CODE and NRCan among them. The daily solution of CODE, the reference of the other tables, would favour everything that is computed
+  with CODE products; the numbers against it are given as well.
+* Also computed: the difference between the programs, which needs no reference, and the size of the errors compared with the standard deviations that each program states (95 % values of CSRS-PPP divided by 1.96).
+* Twelve station-days are few. A difference between two programs is only called a difference if it also shows in the comparison station by station.
