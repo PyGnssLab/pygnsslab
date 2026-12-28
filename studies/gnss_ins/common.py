@@ -125,6 +125,26 @@ def lever_arm(ref: Reference, data, window: int = 20) -> tuple:
     return x, np.sqrt(np.diag(np.linalg.inv((a * w[:, None]).T @ (a * w[:, None]))) * (e @ e) / (y.size - 3))
 
 
+def between(ref: Reference, data, epochs, velocity) -> tuple:
+    """Point whose Earth-fixed velocities are given minus the point to which the velocities of the reference belong (forward, right, down),
+    from their difference when the vehicle turns, and its standard deviation."""
+    _, i, j = np.intersect1d(np.asarray(epochs).astype("datetime64[ns]"), ref.epochs, return_indices=True)
+    ok = np.isfinite(velocity[i, 0])
+    i, j = i[ok], j[ok]
+    t = (data.epochs - data.epochs[0]).astype(np.int64) / 1e9
+    s = (ref.epochs[j] - data.epochs[0]).astype(np.int64) / 1e9
+    rate = np.column_stack([np.interp(s, t, data.gyro[:, k]) for k in range(3)])
+    d = np.einsum("nij,nj->ni", ref.to_ned[j], velocity[i]) - ref.velocity[j]
+    y = np.einsum("nji,nj->ni", ref.body[j], d).ravel()
+    a = np.array([skew(w) for w in rate]).reshape(-1, 3)
+    w = np.ones(y.size)
+    for _ in range(30):
+        x, *_ = np.linalg.lstsq(a * w[:, None], y * w, rcond=None)
+        w = 1.0 / np.sqrt(np.maximum(np.abs(y - a @ x), 0.01))
+    e = (y - a @ x) * w
+    return x, np.sqrt(np.diag(np.linalg.inv((a * w[:, None]).T @ (a * w[:, None]))) * (e @ e) / (y.size - 3))
+
+
 def pooled_line(name: str, e: np.ndarray, fixed=None) -> str:
     """One line of the tables from errors north, east, down (NaN: no position); percentages of all epochs, also of those without a position."""
     n, ok = len(e), np.isfinite(e[:, 0])
@@ -196,4 +216,4 @@ def interruptions(ref: Reference, epochs, xyz, starts, length: int):
     return rows, f"{len(q):3d} interruptions, {np.median(way):4.0f} m   median {show(50)}   90 % {show(90)}"
 
 
-__all__ = ["HEADER", "Reference", "attitude_line", "axes", "interruptions", "lever_arm", "line", "mounting", "offsets", "pooled_line", "usable"]
+__all__ = ["HEADER", "Reference", "attitude_line", "axes", "between", "interruptions", "lever_arm", "line", "mounting", "offsets", "pooled_line", "usable"]

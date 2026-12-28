@@ -1146,7 +1146,7 @@ says honestly that something is wrong. The least-squares fit without noise model
 \sigma_r^2=\int_0^tN_a^2(t-s)^2\,ds=N_a^2\frac{t^3}{3} .
 ```
 
-A change of the tilt $\delta\theta$ at the time $s$ causes from then on the acceleration $g\,\delta\theta$, and at the time $t$ the shift $\frac12g\,\delta\theta(t-s)^2$. Hence
+A change of the tilt $\delta\theta$ at the time $s$ causes from then on the acceleration $g \delta\theta$, and at the time $t$ the shift $\frac12g \delta\theta(t-s)^2$. Hence
 
 ```math
 \sigma_r^2=\int_0^tN_g^2\,\frac{g^2(t-s)^4}{4}\,ds=g^2N_g^2\frac{t^5}{20} .

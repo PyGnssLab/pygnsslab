@@ -52,6 +52,10 @@ ya örneklerinde hesaplanmış ya da pygnsslab ile ölçülmüştür; son durumd
 23. [Su buharı ve elektron içeriği](23-atmosphere-sounding.md)
 24. [Yıllar içinde koordinatlar](24-time-series.md)
 
+**VI. Kısım. Başka sensörlerle birlikte**
+
+25. [Uydular ve ataletsel sensörler](25-inertial-sensors.md)
+
 **Ekler**
 
 * A. [Matematik araçları](appendix-a-mathematics.md)

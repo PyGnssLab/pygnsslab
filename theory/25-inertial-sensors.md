@@ -172,7 +172,7 @@ Suppose that a vehicle stands still or drives slowly, and that one accelerometer
 \delta r=\tfrac12\,b_a\,t^2 . \tag{25.7}
 ```
 
-A gyroscope with the bias $b_g$ tilts the computed axes by $b_gt$. Because of the tilt, a part $g\,b_gt$ of gravity is taken for a horizontal acceleration. Two more integrations:
+A gyroscope with the bias $b_g$ tilts the computed axes by $b_gt$. Because of the tilt, a part $g b_gt$ of gravity is taken for a horizontal acceleration. Two more integrations:
 
 ```math
 \delta r=\tfrac16\,g\,b_g\,t^3 . \tag{25.8}
@@ -208,7 +208,7 @@ navigation                 0.00     0.02     0.14     0.54    14.34
 
 A sensor for a few euros loses the position by 100 m in a minute, one for the price of a car by some decimetres. For the first seconds, the difference is much smaller. This is why even a cheap IMU helps under a bridge.
 
-**Not for ever.** The formulas hold for some minutes. If the position is wrong by $\delta r$, then the computed direction of gravity is wrong too, by $\delta r/R$ with the radius $R$ of the Earth. The acceleration of the error is $-g\,\delta r/R$: a force that pulls back, as in a pendulum. The horizontal error oscillates
+**Not for ever.** The formulas hold for some minutes. If the position is wrong by $\delta r$, then the computed direction of gravity is wrong too, by $\delta r/R$ with the radius $R$ of the Earth. The acceleration of the error is $-g \delta r/R$: a force that pulls back, as in a pendulum. The horizontal error oscillates
 with the period $2\pi\sqrt{R/g}=84.4$ minutes, the *Schuler period*. In the height the sign is opposite. Higher up the gravity is weaker, so a vehicle that believes itself too high computes too little gravity, believes that it accelerates upwards, and the error grows exponentially. No INS can keep the height for hours without help.
 
 ### Reading the noise from a record at rest
@@ -251,7 +251,7 @@ Every epoch gives one pair of vectors. We look for the rotation that turns all $
 \sum_kw_k\left|\boldsymbol\alpha_k-\mathbf C_0\boldsymbol\beta_k\right|^2\to\min . \tag{25.11}
 ```
 
-[Wahba (1965)][wahba-1965] posed this problem for the attitude of satellites, and [Wu and Pan (2013)][wu-pan-2013] applied it to a moving vehicle. The solution is one singular value decomposition: with $\sum w_k\boldsymbol\alpha_k\boldsymbol\beta_k^\top=\mathbf U\mathbf D\mathbf V^\top$ we have $\mathbf C_0=\mathbf U\,\mathrm{diag}(1,1,\det\mathbf U\det\mathbf V)\,\mathbf V^\top$.
+[Wahba (1965)][wahba-1965] posed this problem for the attitude of satellites, and [Wu and Pan (2013)][wu-pan-2013] applied it to a moving vehicle. The solution is one singular value decomposition: with $\sum w_k\boldsymbol\alpha_k\boldsymbol\beta_k^\top=\mathbf U\mathbf D\mathbf V^\top$ we have $\mathbf C_0=\mathbf U \mathrm{diag}(1,1,\det\mathbf U\det\mathbf V) \mathbf V^\top$.
 
 If the vehicle stands or drives straight ahead at a constant speed, all vectors $\boldsymbol\alpha_k$ point up, and the rotation about the vertical remains unknown. **Without acceleration there is no heading.** A start at a traffic light is enough for about a degree.
 
@@ -263,7 +263,7 @@ Now both are combined. The trajectory of (25.6) is nonlinear, but its *errors* a
 \mathbf x=\begin{pmatrix}\boldsymbol\psi&\delta\mathbf v&\delta\mathbf r&\delta\mathbf b_g&\delta\mathbf b_a\end{pmatrix}^\top , \tag{25.12}
 ```
 
-15 numbers: the attitude error as a small rotation, $\mathbf C_{\text{true}}=(\mathbf I+[\boldsymbol\psi\times])\,\mathbf C$, the errors of velocity and position, and those of the biases. They develop as
+15 numbers: the attitude error as a small rotation, $\mathbf C_{\text{true}}=(\mathbf I+[\boldsymbol\psi\times]) \mathbf C$, the errors of velocity and position, and those of the biases. They develop as
 
 ```math
 \begin{aligned}
@@ -482,7 +482,48 @@ In the error state filter the states are set to zero after each measurement, so 
 
 is what has to be added to the trajectory at the epoch $k$. This is (5.30) for a predicted state of zero.
 
-@@MEASURED@@
+## 25.11 What it gives in practice
+
+The study `gnss_ins` of the repository contains two tests with real data. The first is a drive of 83 minutes through Austin (TEX-CUP, [Narula et al., 2020][narula-2020]) with a base station at most 3 km away and two inertial sensors: one of the class *industrial* and a cheap one of the class *consumer*. The settings of the software were chosen with this drive. Measured with pygnsslab, 4957 positions,
+one per second, all smoothed:
+
+| | within 10 cm (3D) | within 1 m | largest horizontal error |
+|---|---:|---:|---:|
+| satellites and base station, no IMU | 64 % | 82 % | 1488 m |
+| the same, industrial IMU, loose | 76 % | 92 % | 3.4 m |
+| the same, industrial IMU, tight | 92 % | 100 % | 0.5 m |
+| the same, consumer IMU, tight | 82 % | 99 % | 0.7 m |
+| satellites without base station (PPP), no IMU | 11 % | 72 % | 23 m |
+| the same, industrial IMU, tight | 41 % | 100 % | 0.5 m |
+
+* The IMU removes the large errors. In this it does not matter much how good the sensor is.
+* The tight coupling is worth the effort. Between tall buildings a few satellites are nearly always visible, and only the tight coupling can use them.
+* The reference has errors too. At three quarters of the epochs it is known to better than 3 cm, and there 99 % of the positions of the third line are within 10 cm.
+
+For a second experiment, all observations were removed for 60 seconds every two minutes.
+
+![Error in interruptions of 60 seconds](figures/ch25-gaps.svg)
+
+*Figure 25.4. Measured with pygnsslab: horizontal error in 17 artificial interruptions of 60 s (median), tight coupling. The car drove 340 m in this time. The steps in the curves arise when the car stops at a light: standing still corrects velocity and position.*
+
+The curves show the theory of this chapter. The error of the filter grows faster than the time. The vehicle constraint helps after some ten seconds. The smoother has its largest error near the middle.
+
+The settings had been chosen with the drive that is shown here, so these numbers are optimistic. The second test is therefore more important: six drives through Tokyo and Nagoya from an open data set ([Suzuki, PPC-Dataset](https://github.com/taroz/PPC-Dataset)), processed with the settings as they were. 46 km, 11 746 positions, an IMU of the class *industrial*, all smoothed:
+
+| | within 10 cm (3D) | within 1 m | ambiguities fixed |
+|---|---:|---:|---:|
+| Tokyo, base station at most 2.5 km away, no IMU | 45 % | 72 % | 50 % |
+| the same, with IMU, tight | 74 % | 97 % | 79 % |
+| Nagoya, base station 8 to 9 km away, no IMU | 1 % | 60 % | 5 % |
+| the same, with IMU, tight | 2 % | 70 % | 11 % |
+
+* In Tokyo the gain is as in Austin.
+* In Nagoya the ambiguities are rarely found. Over 8 km the ionosphere is less well known (section 18.9), and between the buildings few satellites stay visible long enough. Without integers the position depends on the code observations. The IMU makes the trajectory smooth and closes the gaps, but it cannot tell when the few remaining satellites are wrong together: on one drive the
+  height was wrong by 3 to 4 m for five minutes, while the filter stated a standard deviation of 0.2 m. Reflected signals are the most likely reason.
+
+> An IMU knows how the vehicle has moved. Where it is, only the satellites can tell.
+
+The data also taught a lesson about descriptions. The axes of the IMU, the lever arm of three drives and the point to which the velocities of the reference belong were described wrongly. All three errors were found with the tools of this chapter: the specific force at rest, the angular rates in curves, and the swinging of the antenna (exercise 25.6).
 
 ## 25.12 Common mistakes
 
@@ -547,6 +588,7 @@ is what has to be added to the trajectory at the epoch $k$. This is (5.30) for a
 [el-sheimy-2008]: appendix-e-bibliography.md#el-sheimy-2008
 [farrell-barth-1999]: appendix-e-bibliography.md#farrell-barth-1999
 [groves-2013]: appendix-e-bibliography.md#groves-2013
+[narula-2020]: appendix-e-bibliography.md#narula-2020
 [petovello-2003]: appendix-e-bibliography.md#petovello-2003
 [savage-1998a]: appendix-e-bibliography.md#savage-1998a
 [savage-1998b]: appendix-e-bibliography.md#savage-1998b
