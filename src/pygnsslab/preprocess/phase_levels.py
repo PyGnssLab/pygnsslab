@@ -419,4 +419,4 @@ def _wide_lane_step(i, start, end, t, mw, dg, jump, limit, near, freq, cfg) -> b
     n2 = n1 - int(np.rint(step))
     fits = (np.abs(a * wave[0] * n1 + (1.0 - a) * wave[1] * n2 - jump) <= limit) & (
         np.abs(wave[0] * n1 - wave[1] * n2 - (dg[i] - usual)) <= max(cfg.gf_threshold, 5.0 * scatter))
-    return bool(fits[n1 != n2].any()) if n2[0] != n1[0] else False
+    return bool((fits & (n1 != n2)).any())
