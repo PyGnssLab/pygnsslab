@@ -691,7 +691,7 @@ A satellite in the azimuth $\alpha$ at the elevation $E$ is seen along the ray $
 ```
 
 $G_n$ and $G_e$ are the **gradients** of the delay. They have the unit of a length and are typically some tenths of a millimetre up to 1 mm, in extreme weather some millimetres. The factor in front is $1/(\sin E\tan E)$. It grows much faster than the mapping function: a
-gradient of 1 mm causes 3.5 mm at 30°, but 5 cm at 7°.
+gradient of 1 mm causes 3.5 mm at 30°, but 5.5 cm at 7° (with the constant $C$ of (9.36), which begins to matter there).
 
 Near the horizon the curvature matters again. We repeat the integration with (9.24). The horizontal distance of the ray at the height $h$ is, for $\cos E\approx1$, $x=R (w-s)$ with $w=\sqrt{s^2+2h/R}$, and $ds=dh/w$. For a gradient profile $g(h)$
 
@@ -788,9 +788,9 @@ mask  corr(h,Zw)  sigma_h ratio  dh fixed  dh estimated | mapping error at mask 
 
 The table contains the main facts about troposphere and height:
 
-* The third column of numbers: **an error of 10 mm in the zenith delay that is not estimated moves the height by 22 to 32 mm.** The factor is about 3 for the usual masks. The height becomes too large if the modelled delay is too small.
-* The fourth one: if $Z_w$ is estimated, less than 2 mm remain. They come from the difference between hydrostatic and wet mapping function.
-* The second one: the price. With a mask of 7° the standard deviation of the height doubles because of the additional unknown, with 20° it is multiplied by 3.7.
+* The column `dh fixed`: **an error of 10 mm in the zenith delay that is not estimated moves the height by 22 to 32 mm.** The factor is about 3 for the usual masks. The height becomes too large if the modelled delay is too small.
+* The column `dh estimated`: if $Z_w$ is estimated, less than 2 mm remain. They come from the difference between hydrostatic and wet mapping function.
+* The column `sigma_h ratio`: the price. With a mask of 7° the standard deviation of the height doubles because of the additional unknown, with 20° it is multiplied by 3.7.
 * The last two: an error of the mapping function goes into the height in any case. The estimation does not help, because the parameter has the wrong form. In this example about a seventh of the slant error at 5° arrives in the height. The lower the mask, the
   worse. This is why good mapping functions matter ([Davis et al., 1985][davis-1985]).
 

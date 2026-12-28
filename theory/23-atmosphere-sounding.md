@@ -455,7 +455,7 @@ of the disturbed ones after 26.5 minutes (ionosphere-free engine, 184 quiet and 
 
 ## Summary
 
-* Water vapour: $\text{PWV}=Q (\text{ZTD}-\text{ZHD})$, $Q=10^6/[\rho_wR_v(k_3/T_m+k_2')]\approx0.155$. The hydrostatic delay follows from the pressure at the antenna, 2.28 mm per hPa.
+* Water vapour: $\text{PWV}=Q (\text{ZTD}-\text{ZHD})$, $Q=10^6/[\rho_wR_v(k_3/T_m+k_2')]\approx0.156$. The hydrostatic delay follows from the pressure at the antenna, 2.28 mm per hPa.
 * 1 hPa of pressure error gives 0.36 mm of water, 5 K of $T_m$ 1.8 %, 6 mm of zenith delay 0.9 mm. The accuracy is about 1 to 2 mm.
 * All constants of a chain must belong together: 0.11 % in $k_1$ are 0.4 mm of water.
 * Electron content: 0.105 m between L1 and L2 per TECU. Phases give the shape, codes or integers the level.

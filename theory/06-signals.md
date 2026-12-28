@@ -336,7 +336,7 @@ autocorrelation x 1023:  1023 at shift 0, other values [-65  -1  63]
 cross-correlation with PRN 7 x 1023: [-65  -1  63]
 ```
 
-The first ten chips are those which [IS-GPS-200][is-gps-200] lists for PRN 5 (1133 in octal notation). The autocorrelation is 1023 for the shift 0 and at most 65 for all others. The correlation with another satellite is never larger
+The first ten chips are those which [IS-GPS-200][is-gps-200] lists for PRN 5 (1133 in octal notation). The autocorrelation is 1023 for the shift 0, and its absolute value is at most 65 for all others. The correlation with another satellite is never larger
 than 65, that is 6 percent.
 
 Now we simulate the antenna: three satellites with different delays and noise whose standard deviation is 5 times the amplitude of a signal, that is 25

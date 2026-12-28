@@ -3,7 +3,7 @@
 "The position of the antenna is X = 4 075 580.242 m, Y = 931 854.128 m, Z = 4 801 568.326 m." What does this mean, how do we make latitude, longitude and height
 out of it, and how do we compare it with another position in the direction north? And why do two correct positions of the same antenna differ by 90 cm? The first question
 is one of geometry (sections 3.1 to 3.7), the second one of reference frames (sections 3.8 to 3.12). You need vectors, rotation matrices and the propagation of
-covariances from [appendix A](appendix-a-mathematics.md), and from [chapter 2](02-time.md) only the decimal year.
+covariances from [appendix A](appendix-a-mathematics.md), and from [chapter 2](02-time.md) only the decimal year and the sidereal time.
 
 Our example throughout the chapter is the antenna WTZR at the geodetic observatory in Wettzell, in the Bavarian Forest in Germany.
 
@@ -791,7 +791,7 @@ The function $G(\varphi(q))$ is not elementary. [Krüger (1912)][kruger-1912] fo
 \mu=\chi+\sum_{j=1}^{\infty}\alpha_j\sin2j\chi\qquad\Rightarrow\qquad \xi+\mathrm i\eta=\zeta'+\sum_{j}\alpha_j\sin2j\zeta' . \tag{3.38}
 ```
 
-On the right the complex number $\zeta'$ has taken the place of $\chi$; that is all. The coefficients fall by a factor of 600 to 1000 from one to the next, $\alpha_1=8.4\times10^{-4}$, $\alpha_2=7.6\times10^{-7}$, $\alpha_3=1.2\times10^{-9}$. Krüger gave formulas for them; the program below simply computes them from the definition, as the sums that belong to a Fourier series. Finally
+On the right the complex number $\zeta'$ has taken the place of $\chi$; that is all. The coefficients fall by a factor of 600 to 1100 from one to the next, $\alpha_1=8.4\times10^{-4}$, $\alpha_2=7.6\times10^{-7}$, $\alpha_3=1.2\times10^{-9}$. Krüger gave formulas for them; the program below simply computes them from the definition, as the sums that belong to a Fourier series. Finally
 
 ```math
 E=E_0+k_0R_m\eta,\qquad N=N_0+k_0R_m\xi . \tag{3.39}

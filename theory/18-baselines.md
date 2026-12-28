@@ -397,7 +397,7 @@ own**, with broadcast orbits, without any correction of the atmosphere or the an
 
 Compared with the simulation there is one new step: the distances must be calculated from the positions of the satellites at the times of
 *emission*. The time of emission is the time of reception minus the travel time, and the pseudorange contains both, including the error of
-the receiver clock ([chapter 13](13-single-point-positioning.md)). It is done separately for the two receivers. Section 18.9 explains why
+the receiver clock ([chapter 13](13-single-point-positioning.md)). It is done separately for the two receivers. Section 18.10 explains why
 this is important.
 
 ```python

@@ -930,7 +930,7 @@ rotation changes the distance by 12.5565 m, formula (7.39): 12.5565 m
 ### Where they come from
 
 The International GNSS Service (IGS) collects the observations of a worldwide network of stations. Its analysis centres reverse the task of positioning: the stations are (nearly) known, and the unknowns are the orbits, the clocks of the satellites and stations, the rotation of the Earth and much more ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 34). The orbits
-obey the equations of motion with all the forces of section 7.6 ([Yunck, 1996][yunck-1996]); some parameters describe the pressure of the sunlight. The results are published as files ([Kouba, 2015][kouba-2015]). For GPS, ([Johnston et al., 2017][johnston-2017]) list these accuracies:
+obey the equations of motion with all the forces of section 7.6 ([Yunck, 1996][yunck-1996]); some parameters describe the pressure of the sunlight. The results are published as files ([Kouba, 2015][kouba-2015]). For GPS, [Johnston et al. (2017)][johnston-2017] list these accuracies:
 
 | product | available after | orbit | satellite clock, RMS | satellite clock, standard deviation |
 |---|---|---|---|---|

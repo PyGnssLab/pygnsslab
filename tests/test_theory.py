@@ -75,6 +75,32 @@ def test_citations():
     assert module.PLAIN.findall("Nobody and Noone (1999) and (Nobody, 2001)") == ["Nobody and Noone (1999)", "Nobody, 2001"]
 
 
+def _translation():
+    spec = importlib.util.spec_from_file_location("translation", BOOK / "translation.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_turkish_edition_is_complete_and_up_to_date():
+    """Same programs, formulas, numbers, links and citations as the English chapters, and no English paragraph changed since the translation."""
+    assert _translation().check() == []                   # otherwise: see the top of theory/translation.py
+    figures = [{p.name for p in folder.glob("*.svg")} for folder in (BOOK / "figures", BOOK / "tr" / "figures")]
+    assert figures[0] == figures[1]
+
+
+def test_comparison_of_the_two_editions():
+    t = _translation()
+    english = "The height is wrong by 1.7 mm, see [chapter 9](09-troposphere.md#91-x) and $\\sigma$ ([Marini, 1972][marini-1972])."
+    turkish = "Yükseklik 1.7 mm yanlıştır, bkz. [9. bölüm](09-troposphere.md#91-x) ve $\\sigma$ ([Marini, 1972][marini-1972])."
+    assert t.differences(english, turkish) == []
+    for wrong in (turkish.replace("1.7", "1,7"), turkish.replace("1.7", "1.8"), turkish.replace("\\sigma", "\\tau"), turkish.replace("[marini-1972]", "[niell-1996]"),
+                  turkish.replace("09-", "10-"), english, "## " + turkish):
+        assert t.differences(english, wrong) != [], wrong
+    assert t.formula(r"x\ \text{if}\ y", {"if": "koşul:"}) == r"x\ \text{koşul:}\ y"
+    assert t.slug("9.3 İyonosfer, `x` ve $\\mu$") == "93-i\u0307yonosfer-x-ve"
+
+
 def _checker():
     spec = importlib.util.spec_from_file_location("check_examples", BOOK / "check_examples.py")
     module = importlib.util.module_from_spec(spec)

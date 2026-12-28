@@ -43,7 +43,8 @@ see [Validation](#validation).
 
 New to GNSS? [**GNSS from the ground up**](theory/README.md) is a textbook that starts from zero, derives every
 formula and ends with everything this software computes, with examples and exercises
-([on the website](https://pygnsslab.github.io/theory/) as well).
+([on the website](https://pygnsslab.github.io/theory/) as well). In Turkish: [Temelden GNSS](theory/tr/README.md)
+([web sitesinde](https://pygnsslab.github.io/tr/theory/)).
 
 The [references](docs/references.md) name the publication behind every method.
 The [user guide](docs/guide.md) goes through every part with runnable
@@ -896,7 +897,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 437 tests, a few minutes, no network needed
+pytest                 # 439 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
@@ -928,7 +929,8 @@ studies/         comparison studies with their scripts, results and reports
 docs/            user guide (its code blocks are run by docs/check_guide.py), atmosphere,
                  coordinate time series, troposphere models, BeiDou-2 and GLONASS ambiguity resolution notes,
                  references (publications behind every module)
-theory/          GNSS from the ground up, a textbook of the theory (its examples are run by theory/check_examples.py)
+theory/          GNSS from the ground up, a textbook of the theory (its examples are run by theory/check_examples.py);
+                 theory/tr is the Turkish edition
 tests/           pytest suite and sample data
 ```
 

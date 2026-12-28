@@ -44,8 +44,10 @@ of them are up to date:
 - [ ] **User guide** (`docs/`), **README** (features, command line, limitations) and **changelog**.
 - [ ] **Theory book** (`theory/`): the derivation, an example, an exercise, and the entry under "Where this is used". Statements that are not
       derived or measured need a citation in the text, `(Marini, 1972)`; `python theory/citations.py --write` links it with the bibliography.
-- [ ] **Website** ([pygnsslab.github.io](https://github.com/PyGnssLab/pygnsslab.github.io)): the overview, the limits, and the
-      pages of the theory book (`tools/build_book.mjs`).
+- [ ] **Turkish edition of the book** (`theory/tr`): `python theory/translation.py` names the paragraphs whose English text changed; the top of that file says
+      how they are translated. The figures of both languages are drawn by the same programs; new labels go to `theory/tr/figures/texts.json`.
+- [ ] **Website** ([pygnsslab.github.io](https://github.com/PyGnssLab/pygnsslab.github.io)): the overview, the limits, their Turkish texts
+      (`tools/start_tr.json`), and the pages of the theory book (`tools/build_book.mjs`).
 
 ## Before a release
 

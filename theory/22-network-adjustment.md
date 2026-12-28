@@ -74,7 +74,7 @@ How many independent loops are there? A network with $n$ stations is just connec
 
 ## 22.4 The datum
 
-**The defect.** Baselines determine the shape of the network but not its place. If all stations are shifted by the same vector, no difference changes. The normal matrix of *all* stations therefore has a rank defect of 3 (section 4.10). In contrast to levelling or to networks of distances there is no more freedom, because the vectors contain orientation and scale.
+**The defect.** Baselines determine the shape of the network but not its place. If all stations are shifted by the same vector, no difference changes. The normal matrix of *all* stations therefore has a rank defect of 3 (section 4.10). In contrast to networks of distances there is no more freedom, because the vectors contain orientation and scale.
 
 **Fixed stations.** One station with known coordinates removes the defect. The residuals, the shape and the test of the baselines do not depend on which station is chosen. An error of the fixed coordinates shifts the whole network by the same amount and is *invisible*. (It also makes the baselines themselves slightly wrong, chapter 18.)
 

@@ -32,6 +32,8 @@ change between minor versions).
 
 ### Documentation
 
+- **Theory book in Turkish** (`theory/tr`, [on the website](https://pygnsslab.github.io/tr/theory/)): all chapters, appendices and figures. Programs, formulas and numbers come from the English chapters, and a test
+  fails if an English paragraph changes and its translation does not (`theory/translation.py`).
 - **Theory book: citations in the text.** Methods, formulas and numbers that the book does not derive or measure name their source where they are used,
   and every citation leads to the bibliography, which lists the sections that use each work. 46 sources were added. `theory/citations.py`
   makes the links, a test checks them.
