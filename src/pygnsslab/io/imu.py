@@ -133,6 +133,15 @@ def _unit(title: str, units: dict) -> Optional[str]:
     return text if text in units else None
 
 
+def names_imu_columns(lines: Sequence[str]) -> bool:
+    """Whether the header of a table names the six columns of an IMU."""
+    for line in lines:
+        cols = [_column(c) for c in re.split(r"[,;\t]|\s{2,}", line.lstrip("#% "))]
+        if all(cols.count(c) == 1 for c in _VALUES):
+            return True
+    return False
+
+
 def read_imu(
     path,
     columns: Union[None, str, Sequence[str]] = None,

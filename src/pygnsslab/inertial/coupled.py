@@ -58,6 +58,8 @@ class InsConfig:
     zero_velocity_sigma: float = 0.02
     #: standard deviations of GNSS are multiplied by the factor and not taken smaller than the floor
     position_scale: float = 1.0
+    #: further factor for positions whose ambiguities are not fixed (reflected signals; loose coupling)
+    float_scale: float = 3.0
     position_floor: float = 0.01
     velocity_scale: float = 1.0
     velocity_floor: float = 0.03
@@ -69,7 +71,7 @@ class InsConfig:
     #: tight coupling: the filter goes on with the integers once the ambiguities have been fixed for this time [s] (0: never), and
     #: standard deviation of the noise that is added to them at every epoch [m]
     hold_time: float = 10.0
-    hold_sigma: float = 0.001
+    hold_sigma: float = 0.003
     #: length of the integration steps [s]
     step: float = 0.1
     #: heading at the beginning [deg], if the data do not show it
@@ -104,6 +106,9 @@ def _gnss(gnss: PositionSolution, cfg: InsConfig, t0):
     if weak.any():
         s = np.where(np.isfinite(gnss.sigma), gnss.sigma, 10.0)
         cov[weak] = np.einsum("ni,ij->nij", s[weak] ** 2, np.eye(3))
+    fixed = gnss.extra.get("fixed")
+    if fixed is not None:
+        cov = cov * np.where(np.asarray(fixed, dtype=bool), 1.0, cfg.float_scale ** 2)[:, None, None]
     cov = cfg.position_scale ** 2 * cov + cfg.position_floor ** 2 * np.eye(3)
     vel, sig = gnss.extra.get("velocity"), gnss.extra.get("velocity_sigma")
     own = vel is not None and np.isfinite(vel).any()

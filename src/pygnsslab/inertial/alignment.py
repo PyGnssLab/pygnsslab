@@ -9,7 +9,7 @@ direction in which the vehicle moves.
 References
 ----------
 * Wahba (1965), doi:10.1137/1007077
-* Wu and Pan (2013), doi:10.1109/TAES.2013.6494388
+* Wu and Pan (2013), doi:10.1109/TAES.2013.6494395
 
 Full entries: ``docs/references.md``.
 """

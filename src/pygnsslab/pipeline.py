@@ -11,13 +11,14 @@ Typical use::
 from __future__ import annotations
 
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Union
 
 import numpy as np
 
 from . import extensions, gtime
+from .constants import C
 from .download import Downloader, DownloadError
 from .io import read_as
 from .io.antex import Antex, CombinedAntex
@@ -765,6 +766,76 @@ def _add_velocity(obs, ephemeris, solution, systems: str, nav=None) -> None:
         for sat, number in nav.glonass_channels().items():
             channels.setdefault(sat, number)
     doppler_velocity(obs, ephemeris, solution, VelocityConfig(systems=systems), channels)
+
+
+def ins_files(
+    rover: Union[PathLike, ObsData],
+    imu,
+    base: Union[PathLike, ObsData],
+    nav=None,
+    sp3=None,
+    clk=None,
+    base_position=None,
+    antex=None,
+    config: Optional[RelativeConfig] = None,
+    ins=None,
+    coupling: str = "tight",
+    gpt=None,
+) -> PositionSolution:
+    """Trajectory of a vehicle from a GNSS receiver, a base station and an inertial measurement unit (IMU).
+
+    Parameters
+    ----------
+    rover, base, nav, sp3, clk, base_position, antex, gpt : as in :func:`relative_files`
+    imu : :class:`~pygnsslab.io.imu.ImuData` in the axes forward, right, down (:func:`~pygnsslab.io.imu.read_imu`), or
+        a file whose header names the columns and whose axes are forward, right, down
+    config : options of the baseline (default: GPS, GLONASS and Galileo); ``smoothing`` belongs to ``ins``
+    ins : :class:`~pygnsslab.inertial.coupled.InsConfig` with the class of the IMU and the lever arm
+    coupling : ``"tight"``: the IMU is a part of the filter that resolves the ambiguities;
+        ``"loose"``: the baseline is computed first, and its positions are combined with the IMU
+
+    Returns
+    -------
+    solution of the antenna position; ``extra`` contains velocity and attitude as described in
+    :func:`~pygnsslab.inertial.coupled.gnss_ins`.  ``info["gnss"]`` is the solution without the IMU.
+    """
+    from .inertial import InertialMotion, InsConfig, gnss_ins
+    from .positioning.attitude import track
+
+    if coupling not in ("tight", "loose"):
+        raise ValueError(f"unknown coupling {coupling!r}; available: tight, loose")
+    ins = ins or InsConfig()
+    data = _load("inertial", imu)
+    rov, bas = _load("observations", rover), _load("observations", base)
+    cfg = replace(config or RelativeConfig(systems="GRE"), mode="kinematic")
+    if _as_list(sp3):
+        eph = load_products(sp3, clk).ephemeris
+    elif nav is not None:
+        eph = _broadcast(nav)[0]
+    else:
+        raise ValueError("give broadcast ephemerides (nav) or precise orbits (sp3)")
+    atx = _load("antennas", antex)
+    if isinstance(gpt, (str, Path)):
+        gpt = _load_gpt(gpt)
+    first = relative(rov, bas, eph, base_position, atx, replace(cfg, smoothing=False), gpt)
+    if not first.valid.any():
+        raise ValueError("no positions from the observations of rover and base")
+    _add_velocity(rov, eph, first, first.info.get("systems") or "G", getattr(eph, "nav", None))
+    # the time tags are those of the receiver; its clock error comes from the code observations
+    _, clock = track(rov, eph, first.info["systems"])
+    _, i, j = np.intersect1d(first.epochs, rov.epochs, return_indices=True)
+    offset = np.full(first.epochs.size, np.nan)
+    offset[i] = clock[j] * C
+    first.clock[first.info["systems"][0]] = offset
+    if coupling == "loose":
+        sol = gnss_ins(data, first, ins)
+        sol.info.update({k: first.info[k] for k in ("station", "base_station", "systems", "base_position") if k in first.info})
+    else:
+        sol = relative(rov, bas, eph, base_position, atx, replace(cfg, smoothing=ins.smoothing), gpt, motion=InertialMotion(data, first, ins))
+        sol.kind = "gnss-ins"
+    sol.info["coupling"] = coupling
+    sol.info["gnss"] = first
+    return sol
 
 
 def spp_auto(
