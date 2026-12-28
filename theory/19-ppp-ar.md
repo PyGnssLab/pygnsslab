@@ -455,7 +455,7 @@ An evenly spread number has a mean square distance from the nearest integer of $
 deviation. Without the biases we find about this value, that is pure chance. With them the narrow lanes lie within 0.1 cycles, one
 centimetre, of an integer. Remember what these numbers are made of: a receiver in Switzerland, orbits and clocks from Bern computed with
 stations all over the world, antenna calibrations, tides, troposphere. All of it fits together to a centimetre, otherwise the integers would
-not appear. The final position from these three hours of GPS alone improves in the east component from 6 to 3 mm. The height hardly changes,
+not appear. The final position from these three hours of GPS alone improves in the east component from 6 to 2 mm. The height hardly changes,
 a point to which section 19.15 returns.
 
 ## 19.10 Products must be consistent

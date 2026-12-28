@@ -232,6 +232,11 @@ changes. The wet delay takes up everything that behaves like $1/\sin E$, also er
 **The kinematic position.** Before the update the position is computed from the code of the same epoch alone. This is only the point around which we linearise. With $\sigma=100$ m it has no influence on the result. The previous epochs enter the new position
 only through the ambiguities, the wet delay and the inter-system biases.
 
+All this is true as long as the code really gives the position to 100 m. Four satellites can stand so that it does not. Their lines of sight then lie nearly on a cone, the matrix becomes
+singular, and the PDOP grows to hundreds or thousands for some minutes. We found such a case with BeiDou alone at the station BREW: PDOP 7038, position of the epoch wrong by 5 km. The filter believed in the 100 m and stated a standard deviation of
+70 m. The equations, linearised far away, also falsified the troposphere and the ambiguities for the next quarter of an hour. So the software computes the standard deviation of the code position first,
+$\sigma_0\sqrt{G_{EE}+G_{NN}+G_{UU}}$, and leaves the epoch out if it exceeds the 100 m. With a code noise of 1 m this is a PDOP of 100. The ambiguities survive the gap, and the next good epoch is as accurate as before.
+
 **The ambiguities.** The first value is what makes the first phase observation fit: $A_0=L_{IF}-(\text{model with the present values})$. Its uncertainty is set to 60 m, so the first phase observation of a new arc has no influence on the position. It only sets the ambiguity. From the second epoch
 on, the phase carries information.
 
@@ -556,7 +561,7 @@ the right choice. In a static solution the smoother does not change the position
 **Inter-system biases.** Each additional constellation has one bias relative to the clock of the first ([chapter 13](13-single-point-positioning.md)). It contains the difference of the time scales in the products and the different delays in the receiver, and is constant to centimetres over hours. If the first
 constellation has no satellite at some epoch, the clock is computed from another one with its known bias.
 
-**GLONASS code.** Every GLONASS satellite transmits on its own frequency ([chapter 20](20-glonass.md)), and the receiver delays each frequency differently, up to several metres ([Kouba, 2015][kouba-2015], section 3). These biases differ between receiver types ([Shi et al., 2013][shi-2013]) and are not in the products. Instead of estimating one bias per satellite the software gives the GLONASS code five times the standard deviation, 25 times less weight.
+**GLONASS code.** The satellites of GLONASS transmit on different frequencies ([chapter 20](20-glonass.md)), and the receiver delays each frequency differently, up to several metres ([Kouba, 2015][kouba-2015], section 3). These biases differ between receiver types ([Shi et al., 2013][shi-2013]) and are not in the products. Instead of estimating one bias per satellite the software gives the GLONASS code five times the standard deviation, 25 times less weight.
 The phase is not affected: a constant bias per satellite disappears in the float ambiguity.
 
 **BeiDou-2.** The older BeiDou satellites need two exceptions. First, some products give their clocks with another code datum than those of BeiDou-3. In the rapid products of Wuhan University we found a difference of about 15 m. A clock unknown shared by both generations then forces this
@@ -603,7 +608,21 @@ What the table teaches:
 * Integers help the horizontal components most, east first. The height of a long session gains nothing. Its errors come from the troposphere and the antennas.
 
 **Kinematic.** With a new position at every epoch, the satellites of one epoch must determine three coordinates, clock and troposphere with the phase alone. Measured with pygnsslab for stations at rest over a whole day, smoothed, GPS and Galileo: 5 to 9 mm in east, 4 to 9 mm in north and 13 to 23 mm in height for six stations with
-continuous data, but 45, 23 and 39 mm for one that lost lock on all satellites 17 times. With the forward filter alone the same GPS runs give 66, 45 and 89 mm, dominated by the convergence after the start and after each loss of lock.
+continuous data, but 45, 23 and 39 mm for one that lost lock on all satellites 17 times. With the forward filter alone and GPS only, the same stations give 66, 45 and 89 mm, dominated by the convergence after the start and after each loss of lock.
+
+**Constellations and signals.** All variants on the same data: twelve stations all over the world on four days of 2026, median error in millimetres, horizontal / up, with integers, Wuhan products
+([study](https://github.com/PyGnssLab/pygnsslab/tree/main/studies/accuracy_matrix)):
+
+| | 24 h | 1 h | sessions of 1 h with integers | kinematic, smoothed |
+|---|---:|---:|---:|---:|
+| GPS L1/L2 | 2.2 / 3.1 | 5.2 / 12.4 | 100 % | 10.4 / 20.4 |
+| GPS L1/L5 | 3.0 / 5.3 | 12.8 / 26.8 | 55 % | 20.2 / 36.4 |
+| Galileo E1/E5a | 2.8 / 2.1 | 7.0 / 14.1 | 85 % | 11.8 / 24.4 |
+| BeiDou-3 B1I/B3I | 4.2 / 5.7 | 9.7 / 15.7 | 82 % | 15.0 / 27.2 |
+| GPS+Galileo | 2.0 / 2.4 | 4.7 / 8.5 | 100 % | 8.0 / 15.3 |
+| GPS+GLONASS+Galileo+BeiDou-3 | 2.3 / 2.4 | 4.4 / 6.5 | 100 % | 7.2 / 13.6 |
+
+A whole day needs no second constellation. An hour does, and the kinematic solution does. L5 suffers from the number of satellites that send it, not from the signal.
 
 | | static | kinematic |
 |---|---|---|

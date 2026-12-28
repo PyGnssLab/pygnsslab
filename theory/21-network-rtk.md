@@ -265,7 +265,7 @@ one is better in reality depends on what dominates, the noise of the stations or
 
 ### Inside
 
-Interpolation is exact for errors that are linear in the position. The real ionosphere is not. How large is the mistake? Take one direction first, a line with two stations at the distance $D$. Let the error have the curvature $q$, so that it is $\frac12qx^2$ plus a linear part. The straight line through its values at $x=0$ and
+Interpolation is exact for errors that are linear in the position. The real ionosphere is not. How large is the mistake? Take one direction first, a line with two stations at the distance $D$. Let the error have the curvature $q$, so that it is $\frac12qx^2$ plus a linear part. The linear part is interpolated exactly. For the quadratic one the straight line through the values at $x=0$ and
 $x=D$ is $\frac12qDx$. The difference between line and curve is
 
 ```math
@@ -490,7 +490,7 @@ The network reduces the typical error by a third to a half. The large errors it 
 | network, triangle (MAC) | 5.5 min | 9.0 min | 3 % | 2.3 % |
 | PPP with integers | 8.8 min | 8.8 min | 0 % | 0 % |
 
-"Converged for good" means that the errors stay below 5 cm horizontally and 10 cm in height until the end of the session. The averages hide two different worlds. In the evening, and in most hours of the night and the morning, the network solution with the plane was ready after one to five minutes, faster than anything else.
+"Converged for good" means that the errors stay below 5 cm horizontally and 10 cm in height until the end of the session. The medians hide two different worlds. In the evening, and in most hours of the night and the morning, the network solution with the plane was ready after one to five minutes, faster than anything else.
 Between 10 and 16 hours UTC, when the ionosphere is active, the corrections were wrong by 5 to 10 cm, and the same solution needed more than an hour and a half (median). The single baseline, which *estimates* the ionosphere, needed its 9 to 15 minutes at any time of the day. Once the integers were right, all methods had the same accuracy, about
 1 cm horizontally and 2 cm in height.
 

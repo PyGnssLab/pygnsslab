@@ -82,9 +82,13 @@ class Ionex:
         Before the first and after the last map that map is used, rotated in the same
         way, for at most the interval between two maps; an epoch farther
         away is an error (``ValueError``): the maps belong to another day.
+        Positions that are not finite (a satellite without orbit) give NaN.
         """
         if self.epochs.size == 0:
             raise ValueError("no maps")
+        unknown = ~(np.isfinite(lat) & np.isfinite(lon))
+        if np.any(unknown):
+            return np.where(unknown, np.nan, self.vtec(t, np.where(unknown, 0.0, lat), np.where(unknown, 0.0, lon)))
         x = float(gtime.seconds_between(t, self.epochs[0]))
         lat_d = np.degrees(np.asarray(lat, dtype=float))
         lon_d = np.degrees(np.asarray(lon, dtype=float))

@@ -107,7 +107,7 @@ The positions decide. Six stations on four other days, processed as if they move
 | 9, 7 | 87 % | 79 % | 74 % |
 | 4, 3 | 2 % | 2 % | 7 % |
 
-The last row is the blind spot of section 14.5: with 4 and 3 cycles the geometry-free combination changes by 28 mm (GPS) or 3 mm (Galileo), and the wide lane by one cycle. No interval helps there. A slip that was found between two remaining epochs is noted at the next one. For the positions this matters where slips are missed otherwise: processed as if they moved, with one epoch every five minutes, the same stations came to 29, 100 and 110 mm (east, north, up) with slips searched in the thinned data and to 10, 10 and 26 mm with slips searched before. With one epoch every two minutes there was no difference.
+The last row is the blind spot of section 14.5: with 4 and 3 cycles the geometry-free combination changes by 28.5 mm (GPS) or 3 mm (Galileo), and the wide lane by one cycle. No interval helps there. A slip that was found between two remaining epochs is noted at the next one. For the positions this matters where slips are missed otherwise: processed as if they moved, with one epoch every five minutes, the same stations came to 29, 100 and 110 mm (east, north, up) with slips searched in the thinned data and to 10, 10 and 26 mm with slips searched before. With one epoch every two minutes there was no difference.
 
 ## 14.4 The Melbourne-Wübbena combination
 

@@ -242,7 +242,7 @@ The integral is solved step by step in $k$. The identity $\sin^2ku-\sin^2(k-1)u=
 D_k=\frac{4\sigma_w^2}{\pi}\left(1+\frac13+\frac15+\dots+\frac1{2k-1}\right) . \tag{24.21}
 ```
 
-This is the whole secret of flicker noise in one line. For white noise $D_k=2\sigma^2$, no matter how long one waits. For a random walk $D_k=k \sigma_{rw}^2$, in proportion to the time (what happened before the first position is then only a constant). For flicker noise the sum grows like $\frac12\ln k$: from a day to a month by a factor of 2.7, from a month to four years by another 1.7.
+This is the whole secret of flicker noise in one line. For white noise $D_k=2\sigma^2$, no matter how long one waits. For a random walk $D_k=k \sigma_w^2$, in proportion to the time (what happened before the first position is then only a constant). For flicker noise the sum grows like $\frac12\ln k$: from a day to a month by a factor of 2.7, from a month to four years by another 1.7.
 
 Now back to a covariance matrix. Let $\mathbf D$ contain $D_{\lvert i-j\rvert}$ and let $\mathbf H=\mathbf I-\frac1n\mathbf1\mathbf1^\top$ subtract the mean from a vector ($\mathbf1$ is a column of ones). If the values had an ordinary covariance matrix $\mathbf C$, then $D_{ij}=C_{ii}+C_{jj}-2C_{ij}$. Multiplied by $\mathbf H$ from both sides the first two terms vanish, because each of them is constant along a row or a column. What is left is
 
@@ -551,13 +551,13 @@ A velocity needs a reference, like a position. Daily positions from PPP are in t
 
 | station | plate | measured east, north, up | plate model east, north |
 |---|---|---|---|
-| Potsdam, Germany | Eurasia | 19.6, 15.0, 0.5 | 19.1, 15.0 |
-| Kiruna, Sweden | Eurasia | 16.2, 14.5, 6.8 | 16.4, 14.0 |
-| Matera, Italy | near the southern edge of Eurasia | 23.8, 18.9, 1.2 | 22.3, 14.6 |
+| Potsdam, Germany | Eurasia | 19.6, 14.9, 0.7 | 19.1, 15.0 |
+| Kiruna, Sweden | Eurasia | 16.2, 14.5, 7.0 | 16.4, 14.0 |
+| Matera, Italy | near the southern edge of Eurasia | 23.8, 18.8, 1.3 | 22.3, 14.6 |
 | Kourou, French Guiana | South America | $-5.3$, 11.7, $-1.2$ | $-5.0$, 11.7 |
-| Libreville, Gabon | Africa (Nubia) | 22.2, 18.9, 0.0 | 22.2, 18.3 |
-| Cocos Islands | Australia | 43.4, 51.2, $-1.6$ | 43.4, 50.0 |
-| Port Vila, Vanuatu | at the edge of the Pacific plate | $-59.2$, 6.8, $-3.0$ | $-57.8$, 28.4 |
+| Libreville, Gabon | Africa (Nubia) | 22.2, 18.8, 0.0 | 22.2, 18.3 |
+| Cocos Islands | Australia | 43.4, 51.2, $-1.9$ | 43.4, 50.0 |
+| Port Vila, Vanuatu | at the edge of the Pacific plate | $-59.1$, 6.7, $-2.7$ | $-57.8$, 28.4 |
 
 In the interior of the plates measurement and model agree within about a millimetre per year. At the edges they do not: there the plates are deformed, and this difference is what geophysicists look for. For a map or a construction site one would rather have coordinates that stay the same. Regional frames such as ETRS89 move with their plate for this purpose ([Altamimi and Collilieux, 2024][altamimi-collilieux-2024]).
 

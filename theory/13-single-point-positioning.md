@@ -461,8 +461,7 @@ residuals. The test of the software is simple:
 One satellite at a time, because one bad range makes several residuals large. Two limits, because a satellite at the zenith has a small
 $\sigma$ and should not be lost for a deviation of 3 m, which does little harm.
 
-The test needs redundancy. With four satellites and four unknowns all residuals are zero, whatever the errors are. With five, one can see that something is wrong but
-not always which satellite it is: the residual vector has only one degree of freedom, and its direction is given by the geometry. From six satellites on, one bad satellite can be
+The test needs redundancy. With four satellites and four unknowns all residuals are zero, whatever the errors are. With five, one can see that something is wrong but not which satellite it is: the residual vector has only one degree of freedom, and its direction is given by the geometry. From six satellites on, one bad satellite can be
 identified. This idea is known as *receiver autonomous integrity monitoring* (RAIM; [Kaplan and Hegarty, 2017][kaplan-hegarty-2017], chapter 11). [Chapter 14](14-data-quality.md) treats
 tests in general, with the redundancy of each observation taken into account.
 
@@ -752,7 +751,7 @@ which is the time derivative of the phase equation. The ambiguity is a constant 
 nominal one; near the highest point the range rate passes through zero.*
 
 The size of the terms: $\dot\rho$ is up to 800 m/s for a receiver at rest. The clock drift of a receiver with a quartz oscillator is some metres to some hundreds of metres per second ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 5). The satellite clock drifts by
-$10^{-12}$ to $10^{-11}$ s/s, that is 0.3 to 3 mm/s. The troposphere changes by $T_z\cos E \dot E/\sin^2E$: with $\dot E=10^{-4}$ rad/s this is 0.4 mm/s at 45° and 8 mm/s at 10°.
+$10^{-12}$ to $10^{-11}$ s/s, that is 0.3 to 3 mm/s. The troposphere changes by $T_z\cos E \dot E/\sin^2E$: with $\dot E=10^{-4}$ rad/s this is 0.3 mm/s at 45° and 8 mm/s at 10°.
 
 ### The change of the distance
 

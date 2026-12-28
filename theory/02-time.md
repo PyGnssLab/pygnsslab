@@ -160,7 +160,7 @@ Since 2017 this is $37 - 19 = 18$ s. A GPS receiver that shows GPS time is 18 s 
 \text{BDT} = \text{TAI} - 33\ \text{s} = \text{GPST} - 14\ \text{s} . \tag{2.7}
 ```
 
-**GLONASS time** is the exception. It follows the UTC of Russia, with leap seconds, plus three hours (the time of Moscow; [GLONASS ICD][glonass-icd]). In files in the RINEX format, the usual format of observation files ([chapter 6](06-signals.md)), GLONASS epochs are given in UTC ([Gini and Hauschild, 2024][gini-hauschild-2024], section 4.1), without the
+**GLONASS time** is the exception. It follows the UTC of Russia, with leap seconds, plus three hours (the time of Moscow; [GLONASS ICD][glonass-icd]). In files in the RINEX format, the usual format of observation files ([chapter 6](06-signals.md)), the epochs of GLONASS messages, and of observations if the file contains GLONASS alone, are given in UTC ([Gini and Hauschild, 2024][gini-hauschild-2024], section 4.1), without the
 three hours. QZSS and NavIC use the seconds of GPS time ([IS-QZSS-PNT][is-qzss-pnt]; [NavIC ICD][navic-icd]).
 
 Here is one and the same moment in all scales:

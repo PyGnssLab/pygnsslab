@@ -39,6 +39,7 @@ Full entries: ``docs/references.md``.
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Union
 
@@ -660,6 +661,7 @@ def ppp(
         s.system: sorted({(str(a), str(b)) for a, b in s.sig.code_names}) for s in systems
     }
     if not systems:
+        warnings.warn("no constellation with usable observations and orbits: the solution is empty")
         return sol
     all_sats = np.concatenate([s.sig.sats for s in systems])
     sol.info["satellites"] = all_sats
@@ -883,6 +885,7 @@ def ppp(
     second = SecondOrderIonosphere(second_order, obs.epochs) if second_order is not None else None
     sol.info["second_order_ionosphere"] = second is not None
 
+    white = cfg.mode == "kinematic" and cfg.kinematic_noise is None       # every epoch has a new position
     for k in range(n_ep):
         t = obs.epochs[k]
         # ---- collect the observations of the epoch -------------------------
@@ -1068,6 +1071,10 @@ def ppp(
         corr = corr + trop.a_priori
         mg = tropo.gradient_mapping(el) if gradients else None
 
+        idx = np.where(use)[0]
+        if white and not _code_position_sigma(e, idx, grp_a, code_sig) <= cfg.position_sigma:
+            continue
+
         # ---- time update ----------------------------------------------------
         if t_prev is not None:
             dtk = float((t - t_prev).astype(np.int64)) / 1e9
@@ -1079,7 +1086,6 @@ def ppp(
                 p[i_grad + 1, i_grad + 1] += cfg.gradient_noise ** 2 * dtk
         t_prev = t
 
-        idx = np.where(use)[0]
         base = rho + corr + mw * x[i_zwd]
         if mg is not None:
             base = base + mg * (x[i_grad] * np.cos(az) + x[i_grad + 1] * np.sin(az))
@@ -1092,7 +1098,7 @@ def ppp(
         def code_median(i):
             return float(np.median(pre_code[idx][grp_a[idx] == i]))
 
-        if cfg.mode == "kinematic" and cfg.kinematic_noise is None:
+        if white:
             # position from a code-only least squares around the previous value
             xr = _code_position(xr, code_median(ref_sys), pre_code, e, idx, grp_a, code_sig)
             reset(0, xr[0], cfg.position_sigma ** 2)
@@ -1425,6 +1431,22 @@ def _thin(obs: ObsData, keep: np.ndarray) -> ObsData:
             s.values[m], s.lli[m], s.ssi[m],
         )
     return ObsData(obs.header, obs.epochs[keep], obs.epoch_flags[keep], obs.clock_offsets[keep], out, [], obs.path)
+
+
+def _code_position_sigma(e, idx, group, code_sig) -> float:
+    """Standard deviation [m] of a position from the code of one epoch, with one clock per group.
+
+    In kinematic mode every epoch starts at that position and the filter takes it as known to
+    ``position_sigma``.  If the satellites do not determine it that well (four of them with a PDOP
+    of hundreds), the start can be wrong by kilometres; the phases, linearised there, would
+    then falsify the troposphere and the ambiguities.  Such epochs are left out.
+    """
+    clocks = (np.asarray(group)[idx][:, None] == np.unique(np.asarray(group)[idx])).astype(float)
+    h = np.hstack([-e[idx], clocks]) / np.asarray(code_sig)[idx][:, None]
+    try:
+        return float(np.sqrt(np.trace(np.linalg.inv(h.T @ h)[:3, :3])))
+    except (np.linalg.LinAlgError, FloatingPointError):
+        return float("inf")
 
 
 def _code_position(xr, clk, pre_code, e, idx, isys_a, code_sig):

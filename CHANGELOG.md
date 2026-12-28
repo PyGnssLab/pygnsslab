@@ -6,6 +6,11 @@ change between minor versions).
 
 ## Unreleased
 
+### Added
+
+- **Accuracy table**: every engine with every constellation and signal, at rest and as if moving, on the same 24 station-days and 7 baselines
+  (`studies/accuracy_matrix`). It is made again before every release and compared with the one before.
+
 ### Changed
 
 - **Solid Earth tide after the complete model of the IERS Conventions (2010).** So far only the largest frequency-dependent correction was applied (K1, with an older
@@ -15,14 +20,28 @@ change between minor versions).
   the positions computed with the old model contain 0.88 ± 0.09 (east), 0.92 ± 0.10 (north) and 0.77 ± 0.17 (up) of the difference between the two models. **Results of PPP change by up to a few millimetres at single epochs and in short sessions, daily positions by less than 0.5 mm.** `solid_earth_tide` needs the epoch
   for this (`t=`); without it only the K1 term is applied, now with 12.00 instead of 12.65 mm.
 
+### Fixed
+
+- **Kinematic positions could be wrong by up to kilometres for some epochs if the satellites were in a singular geometry**, for example four satellites with a PDOP of several
+  hundred, which happens with one constellation. Every epoch starts from a position computed with the code; the filter took it as known to 100 m
+  (`position_sigma`) although it was not, and the error also spoiled the troposphere and the ambiguities for the following quarter of an hour. Epochs whose
+  geometry does not give this position are left out now, like epochs with too few satellites. This concerns PPP, uncombined PPP and baselines. Results of all other
+  epochs do not change. Found with the new accuracy table.
+- PPP with one frequency stopped with an `IndexError` if the orbit of an observed satellite was missing at an epoch. `Ionex.vtec` returns NaN for such a satellite now.
+- The uncombined engine left out GLONASS without a word, and both PPP engines returned an empty solution if no constellation could be used. They warn now.
+
 ### Documentation
 
+- **Theory book in Turkish** (`theory/tr`, [on the website](https://pygnsslab.github.io/tr/theory/)): all chapters, appendices and figures. Programs, formulas and numbers come from the English chapters, and a test
+  fails if an English paragraph changes and its translation does not (`theory/translation.py`).
 - **Theory book: citations in the text.** Methods, formulas and numbers that the book does not derive or measure name their source where they are used,
   and every citation leads to the bibliography, which lists the sections that use each work. 46 sources were added. `theory/citations.py`
   makes the links, a test checks them.
 - Corrections in the theory book: the accuracy of a heading improves with the distance of the antennas (summary of chapter 18), the periodic relativistic clock
   term reaches 15 m (table in chapter 15), the cause of the frequency-dependent phase errors of GLONASS (chapter 6), the rule of the RINEX format for the record
   `GLONASS COD/PHS/BIS` (chapter 20), the coefficient of the K1 tide and the size of the other corrections (chapter 12), and some smaller ones.
+  Found while translating: the factor b/ρ in solution 18.1 (2.4e-4, not 2.4e-7), the number of observations before (8.36) (2n), the variance of a random walk after k steps (section 24.6),
+  the size of the delay that a tropospheric gradient causes at 7° (5.5 cm, section 9.10), and measured values of chapters 10, 19 and 24 that were older than the result files.
 
 ## 0.8.0 (2026-12-27)
 

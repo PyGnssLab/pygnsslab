@@ -172,7 +172,7 @@ The same thing can be said in another way. Replace all integers according to
 N_i \rightarrow N_i + M + n\,k_i, \qquad M, n\ \text{integer} \tag{20.12}
 ```
 
-By (20.3), the change of $x_i$ is $\lambda_0M+(n\lambda_0-M\lambda_0\delta)k_i$, plus a term with $n\lambda_0\delta k_i^2$ that is a few millimetres. It consists of a
+By (20.3), the change of $x_i$ is $\lambda_0M+(n\lambda_0-M\lambda_0\delta)k_i$, minus the term $n\lambda_0\delta k_i^2$, which is a few millimetres. It consists of a
 constant, which hides in $d$, and a part linear in $k_i$. As soon as the model contains an unknown linear in $k$ ([Banville et al., 2013][banville-2013]), the data cannot tell the two
 sets of integers apart. We shall meet such an unknown now.
 

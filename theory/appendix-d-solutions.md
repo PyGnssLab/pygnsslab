@@ -863,7 +863,7 @@ The second frequency helps far more than three additional satellites.
 
 ## Chapter 18
 
-**18.1** By (18.5) only the part of $\mathbf e$ counts that points along the baseline, as seen from the satellite: the error must be parallel to the part of $\mathbf b$ that is perpendicular to the line of sight. An error along the line of sight, or perpendicular to both, cancels. With $\rho$ = 21 000 km the factor $b/\rho$ is $2.4\times10^{-7}$ for 5 km. The errors are at most 0.36 mm, 3.6 mm and 36 mm. For 1 mm over 500 km the orbit must be good to 1 mm times 21 000/500, that is 42 mm. Precise orbits fulfil this.
+**18.1** By (18.5) only the part of $\mathbf e$ counts that points along the baseline, as seen from the satellite: the error must be parallel to the part of $\mathbf b$ that is perpendicular to the line of sight. An error along the line of sight, or perpendicular to both, cancels. With $\rho$ = 21 000 km the factor $b/\rho$ is $2.4\times10^{-4}$ for 5 km. The errors are at most 0.36 mm, 3.6 mm and 36 mm. For 1 mm over 500 km the orbit must be good to 1 mm times 21 000/500, that is 42 mm. Precise orbits fulfil this.
 
 **18.2** To satellite 1:
 

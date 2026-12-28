@@ -397,7 +397,7 @@ own**, with broadcast orbits, without any correction of the atmosphere or the an
 
 Compared with the simulation there is one new step: the distances must be calculated from the positions of the satellites at the times of
 *emission*. The time of emission is the time of reception minus the travel time, and the pseudorange contains both, including the error of
-the receiver clock ([chapter 13](13-single-point-positioning.md)). It is done separately for the two receivers. Section 18.9 explains why
+the receiver clock ([chapter 13](13-single-point-positioning.md)). It is done separately for the two receivers. Section 18.10 explains why
 this is important.
 
 ```python
@@ -841,7 +841,7 @@ Known integers give $L_1=g-I$, and the constraint is all we know of $I$:
 \sigma_g^2=\sigma_L^2+\sigma_I^2=\sigma_L^2+(k\,b)^2 . \tag{18.21}
 ```
 
-Compare this with (18.13). There the precision has a limit, here it does not.
+Compare this with (18.13). There the loss of precision has a limit, here it has none.
 
 ```python
 print("sigma_I [mm]   one frequency: success, E N U [mm]       two frequencies: E N U [mm]")

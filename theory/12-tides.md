@@ -249,7 +249,7 @@ P_2(\cos\zeta) = \underbrace{P_2(\sin\varphi)\,P_2(\sin\delta)}_{\text{long peri
 
 This decomposition explains the behaviour in all places.
 
-* **Twice a day** the largest part, strongest at the equator, zero at the poles.
+* **Twice a day:** the largest part, strongest at the equator, zero at the poles.
 * **Once a day**: strongest at 45° latitude, and only if the body is not above the equator. It makes the two high tides of a day unequal.
 * **Long periods**: no dependence on the rotation of the Earth. It changes with the declination of the body, for the Moon with a period of two weeks and for the Sun of half a year. It is strongest at the poles.
 

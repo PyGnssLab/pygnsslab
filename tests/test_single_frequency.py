@@ -189,3 +189,34 @@ def test_pipeline_uses_the_map_with_one_frequency_only(data, monkeypatch):
     assert asked == ["2024-04-09"] and one.info["frequencies"] == {"G": ("1",)}
     two = pipeline.ppp_uc_auto("ZIMM", "2024-04-09", systems="G", frequencies=2, obs=obs)
     assert len(asked) == 1 and not two.info["ionosphere_map"]
+
+
+def test_satellite_without_orbit(session):
+    """A satellite whose orbit is missing at some epochs (gap in the product) is left out there and does not stop the solution."""
+    p, single, maps = session[0], session[1], session[2]
+    sat = str(single.systems["G"].sats[0])
+    gap = single.epochs[0] + np.timedelta64(20, "m")
+
+    class Gap:
+        def __getattr__(self, name):
+            return getattr(p.ephemeris, name)
+
+        def state(self, sats, t, *args, **kwargs):
+            out = p.ephemeris.state(sats, t, *args, **kwargs)
+            if np.min(np.asarray(t, dtype="datetime64[ns]")) < gap:
+                for v in out[:1]:
+                    v[np.array([str(s) == sat for s in sats])] = np.nan
+            return out
+
+    cfg = UCPPPConfig.single(systems="G", mode="static")
+    whole, part = (ppp_uc(single, e, p.antex, p.bias, p.erp, config=cfg, attitude=p.attitude, ionex=maps) for e in (p.ephemeris, Gap()))
+    assert part.valid.all()
+    assert 0.0 < np.linalg.norm(part.final_xyz - whole.final_xyz) < 2.0
+
+
+def test_constellation_that_cannot_be_used(session):
+    p, single = session[0], session[1]
+    with pytest.warns(UserWarning, match="GLONASS is not processed by the uncombined engine"):
+        ppp_uc(single, p.ephemeris, p.antex, p.bias, p.erp, config=UCPPPConfig(systems="GR", mode="static"))
+    with pytest.warns(UserWarning, match="solution is empty"):
+        assert not pipeline.ppp(single, p.ephemeris, p.antex, p.bias, p.erp, None, pipeline.PPPConfig(systems="E")).valid.any()

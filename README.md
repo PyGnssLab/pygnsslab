@@ -43,7 +43,8 @@ see [Validation](#validation).
 
 New to GNSS? [**GNSS from the ground up**](theory/README.md) is a textbook that starts from zero, derives every
 formula and ends with everything this software computes, with examples and exercises
-([on the website](https://pygnsslab.github.io/theory/) as well).
+([on the website](https://pygnsslab.github.io/theory/) as well). In Turkish: [Temelden GNSS](theory/tr/README.md)
+([web sitesinde](https://pygnsslab.github.io/tr/theory/)).
 
 The [references](docs/references.md) name the publication behind every method.
 The [user guide](docs/guide.md) goes through every part with runnable
@@ -402,6 +403,21 @@ fix.extra["fixed"], fix.info["float_xyz"]  # which epochs are fixed; the float s
 ```
 
 ## Validation
+
+**All engines on the same data.** Twelve stations all over the world on four days of 2026, seven baselines; median error, horizontal / up, in millimetres
+([the complete table](studies/accuracy_matrix/README.md) has every constellation and signal, the RMS and the weak spots; it is computed again before every release):
+
+| | 24 h at rest | 1 h at rest | as if moving, every 30 s |
+|---|---:|---:|---:|
+| PPP, GPS | 2.2 / 3.1 | 5.2 / 12.4 | 10.4 / 20.4 |
+| PPP, GPS + Galileo | 2.0 / 2.4 | 4.7 / 8.5 | 8.0 / 15.3 |
+| PPP, four constellations | 2.3 / 2.4 | 4.4 / 6.5 | 7.2 / 13.6 |
+| uncombined PPP, GPS + Galileo + BeiDou, three frequencies (not smoothed) | 2.9 / 2.3 | 4.3 / 7.9 | 27.8 / 37.9 |
+| PPP with one frequency, GPS + Galileo (not smoothed) | 26 / 19 | 86 / 55 | 123 / 157 |
+| baselines of 15 m to 92 km, four constellations | 2.4 / 3.7 | 4.6 / 8.6 | 9.2 / 17.3 |
+| code alone, two frequencies, GPS + Galileo | | | 541 / 1153 |
+
+The following results come from separate studies with other stations and days.
 
 Results of `examples/validate_ppp.py` for 2024-04-09 (30 s data, 24 h, CODE
 final products, default settings), compared with the station coordinates of
@@ -833,6 +849,12 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   about one day after the observations (GPT3 is used meanwhile); VMF1
   grids and ray-traced slant delays are not used. VMF3 is the default since
   0.4.0 (GPT2w + VMF1 before; `--troposphere gpt2w` reproduces it).
+* The standard deviations of positions from the code with one frequency are
+  too optimistic: the broadcast model leaves half of the ionospheric delay,
+  an error that all satellites share.
+* In baselines GLONASS is fixed only together with another constellation.
+* A slip of one cycle can stay unseen if the ionosphere changes by
+  decimetres from epoch to epoch ([example](studies/accuracy_matrix/README.md#weak-spots)).
 * Ocean loading uses the 11 main constituents without nodal corrections, and
   only stations in the BLQ file of CODE can be looked up automatically.
 * Of the higher-order effects of the ionosphere only the second order is
@@ -875,7 +897,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 429 tests, a few minutes, no network needed
+pytest                 # 439 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
@@ -907,7 +929,8 @@ studies/         comparison studies with their scripts, results and reports
 docs/            user guide (its code blocks are run by docs/check_guide.py), atmosphere,
                  coordinate time series, troposphere models, BeiDou-2 and GLONASS ambiguity resolution notes,
                  references (publications behind every module)
-theory/          GNSS from the ground up, a textbook of the theory (its examples are run by theory/check_examples.py)
+theory/          GNSS from the ground up, a textbook of the theory (its examples are run by theory/check_examples.py);
+                 theory/tr is the Turkish edition
 tests/           pytest suite and sample data
 ```
 

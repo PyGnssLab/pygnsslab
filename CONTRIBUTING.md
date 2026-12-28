@@ -44,7 +44,16 @@ of them are up to date:
 - [ ] **User guide** (`docs/`), **README** (features, command line, limitations) and **changelog**.
 - [ ] **Theory book** (`theory/`): the derivation, an example, an exercise, and the entry under "Where this is used". Statements that are not
       derived or measured need a citation in the text, `(Marini, 1972)`; `python theory/citations.py --write` links it with the bibliography.
-- [ ] **Website** ([pygnsslab.github.io](https://github.com/PyGnssLab/pygnsslab.github.io)): the overview, the limits, and the
-      pages of the theory book (`tools/build_book.mjs`).
+- [ ] **Turkish edition of the book** (`theory/tr`): `python theory/translation.py` names the paragraphs whose English text changed; the top of that file says
+      how they are translated. The figures of both languages are drawn by the same programs; new labels go to `theory/tr/figures/texts.json`.
+- [ ] **Website** ([pygnsslab.github.io](https://github.com/PyGnssLab/pygnsslab.github.io)): the overview, the limits, their Turkish texts
+      (`tools/start_tr.json`), and the pages of the theory book (`tools/build_book.mjs`).
+
+## Before a release
+
+- [ ] The complete test suite, the examples of the guide (`python docs/check_guide.py`) and of the book (`python theory/check_examples.py`) run.
+- [ ] The accuracy table is computed again (`studies/accuracy_matrix`, some hours) and compared with the one of the release before
+      (`python matrix.py compare`). Every row that changed is explained in the changelog, or the change is a mistake.
+- [ ] The numbers in the README, the book and the website are those of the new table.
 
 Code, comments and documents are written in English. Numbers have a decimal point.
