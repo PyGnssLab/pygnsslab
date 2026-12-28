@@ -430,11 +430,11 @@ Bu simülasyonda %99'a GPS ile 24 dakika, GPS ve Galileo ile 11.5 dakika sonra u
 
 | | GPS | GPS ve Galileo |
 |---|---:|---:|
-| ilk fixed epok, medyan / oturumların %90'ı | 23 / 40 min | 10 / 22 min |
+| ilk fixed epok, medyan / oturumların %90'ı | 23 / 40 min | 10 / 23 min |
 | ilk 30 dakikadan sonraki fixed epoklar | %88 | %98 |
-| fixed epokların yatay RMS'i | 9.0 mm | 7.4 mm |
-| aynı epoklarda float çözümün yatay RMS'i | 80 mm | 57 mm |
-| 5 cm'den fazla sapan fixed epoklar | 7 / 12 743 | 0 / 17 504 |
+| fixed epokların yatay RMS'i | 8.9 mm | 7.5 mm |
+| aynı epoklarda float çözümün yatay RMS'i | 80 mm | 56 mm |
+| 5 cm'den fazla sapan fixed epoklar | 7 / 12 739 | 10 / 17 540 |
 
 Başka kurallarla (ambiguity sayısına bağlı bir ratio eşiği, tam sayıların tutulması, wide-lane'lerin doğruluklarına göre çözülmesi) ve üçüncü sistem olarak BeiDou-3 ile medyan, bir kinematik denemede 6 dakikaya indi. Ama çalışma bunun bedelini de gösterir: yalnız GPS ve Galileo ile aynı kurallar, temkinli kuralların dört katı kadar yanlış epok verdi: 9 yerine 37. Erken fix ile güvenli fix birbirine zıt amaçlardır.
 
@@ -462,7 +462,7 @@ pygnsslab ile ölçülen değerler: sekiz istasyonun bir günlük verisinden sta
 * **En çok doğu bileşeni kazanır.** Uydular başlıca kuzey-güney yönünde hareket eder; bu yüzden float ambiguity'lerin en çok bulanıklaştırdığı bileşen doğudur ([15. bölüm](15-precise-point-positioning.md)). Tam sayılarla bu zayıflık ortadan kalkar ([Ge vd., 2008][ge-2008]).
 * **Uzun oturumların yüksekliği hiçbir şey kazanmaz.** Onu sınırlayan ambiguity'ler değil, troposfer ve antenlerdir. Hatta biraz kötüleşebilir: float ambiguity'ler, fixed olanların soğuramayacağı bazı model hatalarını soğurur.
 
-Bütün bir gün boyunca hareket halindeki bir alıcıda fixed epokların RMS'i doğuda ve kuzeyde 4 ila 6 mm (tropik bölgedeki bir istasyonda 8 ile 9 mm), yükseklikte 12 ile 26 mm arasındadır. Şehirde durum farklıdır. Bir araç sürüşünde iki kesinti arasındaki süre çoğu kez bir dakikayı pek geçmedi ve yumuşatılmış çözüm bile epokların ancak üçte birini çözebildi.
+Bütün bir gün boyunca hareket halindeki bir alıcıda fixed epokların RMS'i doğuda ve kuzeyde 4 ila 8 mm (tropik bölgedeki bir istasyonda 9 mm), yükseklikte 12 ile 26 mm arasındadır. Şehirde durum farklıdır. Bir araç sürüşünde iki kesinti arasındaki süre çoğu kez bir dakikayı pek geçmedi ve yumuşatılmış çözüm bile epokların ancak üçte birini çözebildi.
 
 ## 19.16 PPP-RTK
 

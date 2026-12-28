@@ -395,10 +395,52 @@ The fields of `PPPConfig` with their defaults:
 | `solid_tides`, `pole_tide`, `ocean_loading`, `windup`, `satellite_antenna`, `receiver_antenna` | True | model switches |
 | `exclude_eclipsed` | False | drop satellites in the Earth's shadow |
 | `repair_clock_jumps` | True | millisecond jumps on code or phase only |
-| `slip` | `SlipConfig()` | cycle slip thresholds. If a file has a short interval and you process only some of its epochs, slips are searched in these epochs only; `SlipConfig(full_rate=True)` (`--set slip.full_rate=true`) searches all epochs before the data are thinned ([study](../studies/cycle_slips/README.md#searching-before-thinning)). With more than 45 s between them the detection looks one step ahead (`gf_look_ahead`), so that an active ionosphere is not taken for slips ([study](../studies/cycle_slips/README.md)) |
+| `slip` | `SlipConfig()` | cycle slip thresholds. If a file has a short interval and you process only some of its epochs, slips are searched in these epochs only; `SlipConfig(full_rate=True)` (`--set slip.full_rate=true`) searches all epochs before the data are thinned ([study](../studies/cycle_slips/README.md#searching-before-thinning)). How slips are found: [below](#cycle-slips-in-a-disturbed-ionosphere) |
 | `outlier_sigma`, `phase_floor`, `code_floor` | 4.0, 0.03, 3.0 | post-fit residual test |
 | `ambiguity_resolution` | False | resolve the integer ambiguities (next section) |
 | `ar` | `ARConfig()` | thresholds of the ambiguity resolution |
+
+### Cycle slips in a disturbed ionosphere
+
+The difference of the two phases of a satellite shows a slip as long as the ionosphere is calmer than a cycle. During geomagnetic storms and in
+the evenings near the equator it changes by decimetres in 30 seconds. Then small slips stay unseen, and the ionosphere itself is taken for slips.
+
+PPP does better because it knows the orbits and the satellite clocks: it removes distance and clocks from the ionosphere-free phase, on which the
+ionosphere has no effect (to the first order), and looks for jumps of what remains. This detector, `ionosphere-free`, needs no known position, works for moving receivers as well,
+and is the default of both PPP engines (`SlipConfig(detector="auto")`). `sol.info["slip_detector"]` tells which one was used. The former one can still be chosen:
+
+```python
+from pygnsslab import pipeline
+from pygnsslab.positioning.ppp import PPPConfig
+from pygnsslab.preprocess.cycle_slip import SlipConfig
+
+config = PPPConfig(systems="E", mode="kinematic", ambiguity_resolution=True)
+sol = pipeline.ppp_auto("KIRU", "2024-10-11", config=config, ac="COD")
+config.slip = SlipConfig(detector="geometry-free")
+former = pipeline.ppp_auto("KIRU", "2024-10-11", config=config, ac="COD")
+```
+
+```bash
+pygnsslab ppp KIRU --date 2024-10-11 --systems E --mode kinematic --ar --ac COD --set slip.detector=geometry-free
+```
+
+On 26 station-days with geomagnetic storms or near the equator it found 597 of 602 slips with one false alarm. The detector `geometry-free` found 472 and took the ionosphere for a slip 11315 times
+([study](../studies/cycle_slips/README.md#geomagnetic-storms)). What this means for the position depends on the number of satellites, because the filter notices many slips itself:
+
+| as if moving, RMS up [mm] | geometry-free | ionosphere-free |
+|---|---:|---:|
+| GPS + Galileo | 23.5 | 20.7 |
+| Galileo | 29.4 | 24.2 |
+| GPS | 53.5 | 28.6 |
+| uncombined, GPS + Galileo | 54.5 | 39.0 |
+| uncombined, Galileo | 96.7 | 64.9 |
+
+Daily static positions do not change, and in middle latitudes the kinematic ones differ by some tenths of a millimetre.
+
+* It needs precise orbits and clocks. Baselines, the ROTI, the quality check and PPP with broadcast ephemerides use the detector `geometry-free`. Data with one frequency have a test of their own.
+* The computation of a day with 30-second data takes about ten seconds longer than with the former detector.
+* If you thin the data to some minutes, set `full_rate=True`, so that all epochs of the file are searched. With one epoch every five minutes the kinematic
+  positions were then as good as with all epochs (24 mm RMS in the height).
 
 ### Ambiguity resolution
 
@@ -742,7 +784,8 @@ pygnsslab relative rover.rnx base.rnx --base-position X Y Z --mode kinematic --a
 
 The option moves the epochs of both files to full seconds (or multiples of the sampling
 interval) and corrects code and phase for the same time, as `-TADJ` does in RTKLIB; nothing
-is interpolated. `ObsData.align_epochs()` does this for one file. Epochs more than 50 ms off
+is interpolated. `ObsData.align_epochs()` does this for one file. The results of the two programs can differ by up to 9 mm (0.05 cycles on L1), by the same amount for all
+satellites of an epoch: RTKLIB calculates with the seconds of the week, which the computer stores in steps of 0.06 ns. This is a small change of the receiver clock and does not affect positions. Epochs more than 50 ms off
 are not moved: such a receiver measured at other times than the base. The position of a moving rover still belongs to
 the moment of the measurement, not to the new time tag: at 20 m/s, 4 ms are 8 cm along the track.
 
@@ -1253,7 +1296,7 @@ ambiguity groups: G:L1C G:L2W G:L5Q E:L1C E:L5Q E:L7Q
 PPP-UC-STATIC solution: 2880 of 2880 epochs solved
   ...
   ambiguity resolution: 2843 epochs fixed (98.7 %)
-  difference to reference: E      2.4  N     -1.8  U      1.8 mm  (3D 3.5 mm)
+  difference to reference: E      2.4  N     -1.6  U      1.8 mm  (3D 3.4 mm)
 ```
 
 Things to keep in mind:

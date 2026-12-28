@@ -173,7 +173,9 @@ elevation_weights = Registry(
 )
 slip_detectors = Registry(
     "cycle slip detector", "function (epochs, code, phase, lli, freq, config) -> (slip, usable), see preprocess.cycle_slip.detect_cycle_slips", (),
-    {"geometry-free": ("preprocess.cycle_slip:geometry_free_detector", "geometry-free and Melbourne-Wuebbena combination")},
+    {"geometry-free": ("preprocess.cycle_slip:geometry_free_detector", "geometry-free and Melbourne-Wuebbena combination"),
+     "ionosphere-free": ("preprocess.phase_levels:ionosphere_free_detector",
+                         "ionosphere-free phase with known orbits and clocks, PPP only; for a disturbed ionosphere")},
 )
 integer_search = Registry(
     "integer search", "function (float values, covariance, n_candidates) -> (integer vectors, squared norms), best first", (),

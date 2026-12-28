@@ -240,7 +240,7 @@ The change of the phase itself is 5 to 10 kilometres per step; nobody finds 19 c
 
 *Figure 14.2. The simulated satellite of the example with slips of (1, 0), (9, 7) and (4, 3) cycles. Top: nothing can be seen in the phase itself. Middle: test quantity (14.5) with its limit. Bottom: Melbourne-Wübbena combination; the dashed lines are the true values.*
 
-In the figure the eye finds the third slip in the lower panel: the points after it lie one cycle higher on average. A test that looked at the mean of several epochs *after* a possible slip could find it too. The test of single new values cannot, because one cycle is only a few times the noise.
+In the figure the eye finds the third slip in the lower panel: the points after it lie one cycle higher on average. A test that looked at the mean of several epochs *after* a possible slip could find it too (section 14.12 does it). The test of single new values cannot, because one cycle is only a few times the noise.
 
 **The rest of the rules.** A gap in the data of more than some minutes starts a new arc, even if the tests would pass, because the prediction (14.5) is worthless then. Arcs of only one or two epochs are not used: their ambiguity costs as much as they contribute.
 
@@ -623,7 +623,89 @@ The time of emission, $t_r'-P'/c=t_r-P/c$, has not changed, as it must be. Nothi
 What cannot be repaired in this way is a receiver that really measured at another moment. After (14.22) the *true* time of reception still differs by the clock error between the two receivers. For an error of some milliseconds this has no effect on a static receiver. A moving antenna was in another place: at 20 m/s and 50 ms this is one metre. Therefore the shift is limited to 50 ms, and for fast vehicles
 the position has to be assigned to the true time of reception, $t_r-dt_r$.
 
-## 14.12 Common mistakes
+## 14.12 When the ionosphere is disturbed
+
+The geometry-free test assumes that the ionosphere changes steadily. In a geomagnetic storm, and near the equator in the evening, it does not. At Kiruna in the north of Sweden, on 11 May 2024, the test quantity (14.5) exceeded 10 cm in 15 % of all steps of 30 seconds, without any slip. The test then makes both errors at once. It takes the ionosphere for slips, and while the running scatter in (14.6) grows, it no longer sees real slips of one cycle.
+
+![Geometry-free phase and level of the ionosphere-free phase during two events, one value per second](figures/ch14-seconds.svg)
+
+*Figure 14.5. Two events measured with one observation per second. The vertical lines are the epochs of a file with 30 seconds. Top: geometry-free phase. Bottom: ionosphere-free phase without distance and clocks. Left: the geometry-free phase rises by 95 cm in nine seconds, but the ionosphere-free phase stays the same: this is the ionosphere and no slip. Right: the geometry-free phase shows nothing unusual, but the ionosphere-free phase falls by 40 cm: a slip of one cycle on L2, for which the receiver needs about 20 seconds.*
+
+**The other combination.** The ionosphere-free phase knows nothing of the ionosphere (to the first order), but it contains the distance and the clocks. In PPP this is no obstacle, because precise orbits and satellite clocks are at hand. We subtract everything that can be computed:
+
+```math
+\ell^s=L_{IF}^s-\left(\rho^s-c\,dt^s+T^s+\lambda_{IF}\,w^s\right)-c\,dt_r+(\mathbf u^s)^\top\mathbf d . \tag{14.23}
+```
+
+$T$ is the delay of the troposphere from a model and $w$ the wind-up ([chapter 11](11-antennas.md)). The last two terms are the clock of the receiver and, if it moves, the displacement $\mathbf d$ against the assumed position. They are the same unknowns for all satellites, and their changes from epoch to epoch follow from the phases as in section 14.6. What is left is the ambiguity: a **level** that stays constant within one or two centimetres and jumps with every slip by
+
+```math
+\Delta\ell=\frac{c\,(f_1n_1-f_2n_2)}{f_1^2-f_2^2} , \tag{14.24}
+```
+
+the last column of the table in section 14.5: 48 cm for a cycle on L1, 38 cm for one on L2, 11 cm for one on both. For Galileo E1/E5a these are 43, 32 and 11 cm.
+
+**How well must the position be known?** Between two epochs the direction to the satellite turns by $\Delta\mathbf u$, for GPS by about $4\times10^{-3}$ rad in 30 seconds. An error $\mathbf b$ of the assumed position changes the level by $\Delta\mathbf u^\top\mathbf b$, that is by 4 mm for one metre. So the position from the code is good enough, in particular its mean over many epochs. Between two epochs of a moving receiver the displacement comes from the phases.
+
+**What the level does not show.** The pair (4, 5) changes the level by 5 cm only. But it changes the wide lane by one cycle, and with the *mean* of several epochs before and after the possible slip one cycle is easy to see. [Cai et al. (2013)][cai-2013] average forwards and backwards in this way to find small slips in an active ionosphere. With $n$ epochs before and $m$ after, the difference of the means has the standard deviation
+
+```math
+\sigma_\Delta=\sigma_{MW}\sqrt{\frac kn+\frac km} , \tag{14.25}
+```
+
+where $k=1$ for independent errors. Reflections change slowly, so neighbouring values are similar; the software counts only a third of them, $k=3$. A step of the mean alone is not enough, because slow errors of the code make steps as well. There must be two integers that explain the wide lane *and* the level *and*, as far as the ionosphere allows, the geometry-free phase.
+
+```python
+from pygnsslab.preprocess.cycle_slip import SlipConfig, detect_cycle_slips
+from pygnsslab.preprocess.phase_levels import ionosphere_free
+
+f1, f2 = systems["GPS L1/L2"]
+lam1, lam2, mu2 = C / f1, C / f2, (f1 / f2)**2
+rng = np.random.default_rng(11)
+rate = np.convolve(rng.normal(0, 0.45, 162), np.ones(3) / 3, "valid")    # change of the delay on L1 in 30 s [m]
+iono = 8.0 + np.cumsum(rate)
+L = np.column_stack([-iono, -mu2 * iono]) + 0.003 * rng.normal(size=(160, 2))     # phases without distance and clocks
+P = np.column_stack([iono, mu2 * iono]) + 0.3 * rng.normal(size=(160, 2))
+for epoch, n1, n2 in ((60, 0, 1), (110, 4, 5)):
+    L[epoch:] += (lam1 * n1, lam2 * n2)
+
+freq = np.array([[f1, f2]])
+gf = L[:, 0] - L[:, 1]
+level = ionosphere_free(L[:, None, :], freq)                              # (14.23), distance and clocks are known
+mw = ((f1 * L[:, 0] - f2 * L[:, 1]) / (f1 - f2) - (f1 * P[:, 0] + f2 * P[:, 1]) / (f1 + f2)) / (C / (f1 - f2))
+print("epoch   geometry-free, (14.5) [m]   change of the level [m]   MW: mean of 15 epochs after minus before")
+for k in (59, 60, 61, 109, 110, 111):
+    print(f"{k:5d}   {gf[k] - 2 * gf[k - 1] + gf[k - 2]:25.3f}   {level[k, 0] - level[k - 1, 0]:23.3f}   {mw[k:k + 15].mean() - mw[k - 15:k].mean():39.2f}")
+
+epochs = np.datetime64("2024-05-11T00:00", "ns") + np.arange(160) * np.timedelta64(30, "s")
+data = epochs, P[:, None, :], L[:, None, :], np.zeros((160, 1, 2), int), freq
+usual, _ = detect_cycle_slips(*data)
+new, _ = detect_cycle_slips(*data, SlipConfig(detector="ionosphere-free"), level=level, piece=np.zeros(160, int))
+print("arcs start, geometry-free test:  ", np.where(usual[:, 0])[0])
+print("arcs start, ionosphere-free test:", np.where(new[:, 0])[0])
+```
+
+```text
+epoch   geometry-free, (14.5) [m]   change of the level [m]   MW: mean of 15 epochs after minus before
+   59                       0.247                     0.004                                     -1.01
+   60                      -0.325                    -0.386                                     -1.06
+   61                       0.270                    -0.005                                     -0.98
+  109                       0.061                    -0.008                                     -0.95
+  110                      -0.113                     0.044                                     -1.02
+  111                       0.337                     0.001                                     -0.89
+arcs start, geometry-free test:   [ 0  1  3  6  8 10 14]
+arcs start, ionosphere-free test: [  0  60 110]
+```
+
+In the simulated storm the delay on L1 changes by about 25 cm in 30 seconds. The usual test starts seven arcs in the first seven minutes. After that its limit has grown, and it misses both real slips. The new test finds exactly these two: the first one in the level, the second one, (4, 5), in the wide lane. The second is near the limit of what is possible: with other random numbers of the same size it is sometimes missed.
+
+**A satellite can be too bad.** During strong scintillation near the equator the receiver loses the phase of some satellites at almost every epoch. If the limit simply grew with the scatter, such a satellite would pass for a noisy one, and all its slips would be accepted. Therefore the limit must never exceed about 15 cm, less than half of the smallest jump by a cycle on one frequency. The arcs become so short that they are not used, which is right.
+
+**Which satellite was it?** With seven or more satellites the search of section 14.7 finds the one that jumped. A moving receiver with six satellites has a redundancy of two. This shows that something is wrong, but not which satellite it is. Here the wide lane helps again: the satellite whose wide lane has a step is left out, and if the five others agree, it was the right one.
+
+**What it brings.** On 26 station-days with geomagnetic storms or near the equator, none of which was used to choose the limits, there were 602 slips. The test of sections 14.3 and 14.4 found 472 of them and gave 11315 false alarms. The test with the level found 597 and gave one false alarm. For the position the difference is smaller, because the filter finds many slips by itself (section 14.8), and it depends on the number of satellites. The RMS error of the height of a receiver treated as moving fell from 23.5 to 20.7 mm with GPS and Galileo together, from 29.4 to 24.2 mm with Galileo alone, and from 53.5 to 28.6 mm with GPS alone.
+
+## 14.13 Common mistakes
 
 * **To thin out the data and search slips afterwards.** At 30 s a slip is visible that at 5 min disappears in the ionosphere. Moreover, a flag of the receiver at an epoch that was removed is lost.
 * **To interpret a slip as an outlier.** Leaving out one epoch does not help; the step remains.
@@ -639,6 +721,7 @@ the position has to be assigned to the true time of reception, $t_r-dt_r$.
 * The geometry-free combination $L_1-L_2$ contains only ionosphere and ambiguities. After the prediction of the ionospheric trend it shows slips of one cycle, if the interval is short. Threshold about 4 cm.
 * The Melbourne-Wübbena combination jumps by $n_1-n_2$ and is independent of geometry and ionosphere, but contains the noise of the code. Threshold about 2 cycles.
 * Pairs such as (4, 3) and (5, 4) on GPS L1/L2 escape both. They change the ionosphere-free phase by 0.8 to 0.9 m and are found in the residuals of the filter.
+* In a disturbed ionosphere the geometry-free test fails in both directions. With known orbits and satellite clocks the ionosphere-free phase becomes a level that jumps by 30 to 50 cm at a cycle on one frequency. The few pairs that hardly change it are found in the mean wide lane before and after.
 * With one frequency the changes of all phases between two epochs are compared. Residuals after leaving out a group: $\mathbf r'=\mathbf r-\mathbf M_{:,S}\mathbf M_{SS}^{-1}\mathbf r_S$; size of the slips $\hat{\mathbf s}=\mathbf M_{SS}^{-1}\mathbf r_S$.
 * Removing the worst observation again and again can remove the good ones. Look for the smallest group that explains the contradiction, demand a redundancy of at least two, and otherwise start anew.
 * A phase that does not fit gets a new ambiguity; a code that does not fit is left out.
@@ -669,6 +752,8 @@ the position has to be assigned to the true time of reception, $t_r-dt_r$.
 * `preprocess/cycle_slip.py`: `detect_cycle_slips` implements sections 14.3 and 14.4 with the limits of `SlipConfig` (4 cm + 0.1 mm per second, 4 times the running scatter, Melbourne-Wübbena 4 sigma and at least 1.8 cycles). The running scatter starts with 1.5 cm, so in the first epochs of a satellite the limit is 6 cm and a slip of (1, 1) can pass. A gap of more than 180 s (at least 2.5 sampling intervals) starts a new arc, arcs of fewer than three epochs are not used. For the first step of an arc 10 cm are added to the limit of the
   geometry-free test. In data with more than 45 s between the epochs it looks ahead as in (14.7). Slips are not repaired. The engines search the epochs that they process; with `SlipConfig(full_rate=True)` they search all epochs of the file before it is thinned out (`FullRate`, `carry_slips`).
 * `detect_arcs_single` and `time_difference_slips`: sections 14.6 and 14.7. The limit is 7 cm plus 0.5 mm per second of the interval, or four times the running scatter of the satellite. The misfits use equal weights for all satellites. `ppp_uc.py` calls it when it processes one frequency, with at least five common satellites (three for a static receiver), and refers both epochs to the same position (14.15). Code minus phase is used for jumps above 15 m only.
+* `preprocess/phase_levels.py`: section 14.12, `PhaseLevels` for (14.23) and `ionosphere_free_detector` for the tests. The two PPP engines use it by default with two or more frequencies; `SlipConfig(detector="geometry-free")` or `--set slip.detector=geometry-free` chooses the tests of sections 14.3 and 14.4, which baselines use. A slip is a jump of the level by more than five times its usual change, but at least 7 and at most 15 cm, or a step of the mean wide lane
+  (up to 450 seconds before and after) by more than 0.6 cycles and five times (14.25). One to three epochs that jump out and back again are left out. Where no level is known, for example without an orbit, or below 5° elevation, the test of sections 14.3 and 14.4 counts.
 * `detect_clock_jumps`, `repair_clock_jumps`: section 14.9, in all engines and on by default.
 * `positioning/ppp.py`, `ppp_uc.py`, `relative.py`: test after the update with $k=4$ and floors of 3 m (code) and 3 cm (phase, 2 cm for baselines), at most eight rejections per epoch. The residual is divided by the standard deviation of the observation. The uncombined engine sets up only the ambiguity of the affected frequency anew, the baseline engine those of both.
 * `preprocess/quality.py`: the numbers of section 14.10 (`pygnsslab qc`); `positioning/weighting.py`: (14.21).
@@ -678,12 +763,14 @@ the position has to be assigned to the true time of reception, $t_r-dt_r$.
 
 * [Blewitt (1990)][blewitt-1990], an automatic editing algorithm with the two combinations.
 * [Melbourne (1985)][melbourne-1985] and [Wübbena (1985)][wubbena-1985], the origin of the wide-lane combination of code and phase.
+* [Cai et al. (2013)][cai-2013], slips of one cycle in an active ionosphere, with averages of the wide lane before and after.
 * [Estey and Meertens (1999)][estey-meertens-1999], quality numbers of GPS data and the multipath combinations.
 * [Baarda (1968)][baarda-1968], limits of the detection of errors.
 * [Romero (2020)][romero-2020], the RINEX format with the loss-of-lock indicator.
 
 [baarda-1968]: appendix-e-bibliography.md#baarda-1968
 [blewitt-1990]: appendix-e-bibliography.md#blewitt-1990
+[cai-2013]: appendix-e-bibliography.md#cai-2013
 [estey-meertens-1999]: appendix-e-bibliography.md#estey-meertens-1999
 [guo-zhang-2014]: appendix-e-bibliography.md#guo-zhang-2014
 [melbourne-1985]: appendix-e-bibliography.md#melbourne-1985

@@ -56,3 +56,7 @@ def test_sigma_of_the_code_position():
     assert _code_position_sigma(e, idx, group, np.full(6, 0.9)) == pytest.approx(expected)
     # three satellites and two clocks do not give a position
     assert not _code_position_sigma(e, idx[1:5], group, np.full(6, 0.9)) < 1e6
+    with np.errstate(all="raise"):                           # four satellites on a cone: singular but for rounding
+        a = np.arange(4) * 1.1
+        cone = np.column_stack([0.6 * np.cos(a), 0.6 * np.sin(a), np.full(4, 0.8)])
+        assert not _code_position_sigma(cone, np.arange(4), np.zeros(4), np.full(4, 0.9)) < 1e6

@@ -56,7 +56,7 @@ def one(task):
         dl = Downloader()
         ref = pipeline.reference_position(station, day, dl)
         lat, lon, _ = (float(v) for v in ecef_to_geodetic(ref))
-        slip = SlipConfig() if look_ahead else SlipConfig(gf_look_ahead=np.inf)
+        slip = SlipConfig(detector="geometry-free", **({} if look_ahead else {"gf_look_ahead": np.inf}))
         cfg = PPPConfig(systems="GE", mode=mode, ambiguity_resolution=True, interval=float(interval), slip=slip)
         obs = read_rinex_obs(dl.obs(station, day)).select(systems="GE", interval=float(interval))
         if slips:

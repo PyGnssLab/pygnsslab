@@ -94,8 +94,8 @@ def geometry():
 def accuracy_time():
     """README.md, Validation, "Ambiguity resolution": GPS+Galileo."""
     hours = np.array([0.5, 1.0, 2.0, 24.0])
-    flt = np.array([[30.8, 13.8, 31.4], [17.8, 7.4, 19.1], [8.6, 4.3, 12.4], [1.9, 0.9, 4.3]])
-    fix = np.array([[4.0, 4.0, 15.3], [3.4, 3.2, 13.0], [3.0, 2.6, 10.6], [0.6, 1.0, 5.1]])
+    flt = np.array([[29.4, 13.6, 31.7], [17.3, 7.1, 19.3], [8.3, 4.5, 13.2], [1.9, 1.6, 4.2]])
+    fix = np.array([[3.5, 4.0, 14.8], [3.1, 3.4, 13.0], [2.7, 2.9, 11.1], [0.7, 1.8, 4.8]])
     fig, axes = plt.subplots(1, 2, figsize=(8.0, 3.5), sharey=True)
     for ax, name in zip(axes, ("horizontal", "height")):
         f, i = ((np.hypot(v[:, 0], v[:, 1]) if name == "horizontal" else v[:, 2]) for v in (flt, fix))

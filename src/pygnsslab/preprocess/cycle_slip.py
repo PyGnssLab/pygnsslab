@@ -20,7 +20,7 @@ Full entries: ``docs/references.md``.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable, Optional, Union
 
 import numpy as np
@@ -34,8 +34,10 @@ class SlipConfig:
     """Thresholds of the cycle slip detector."""
 
     #: name of the detector, or an own function
-    #: (:data:`pygnsslab.extensions.slip_detectors`); it gets this object
-    detector: Union[str, Callable] = "geometry-free"
+    #: (:data:`pygnsslab.extensions.slip_detectors`); it gets this object.  ``"auto"``: in PPP
+    #: with two or more frequencies and precise orbits and clocks ``"ionosphere-free"``, which also works in a
+    #: disturbed ionosphere (``studies/cycle_slips``), everywhere else ``"geometry-free"``
+    detector: Union[str, Callable] = "auto"
 
     #: look for slips in all epochs of the file before the engine thins the data to
     #: its ``interval`` (or to the epochs that rover and base have in common).  In data
@@ -65,6 +67,18 @@ class SlipConfig:
     mw_sigma: float = 4.0
     #: Melbourne-Wübbena: minimum jump considered a slip [wide-lane cycles]
     mw_min: float = 1.8
+    #: detector "ionosphere-free": jump of the ionosphere-free phase that is a slip [m]: a
+    #: multiple of its usual change from epoch to epoch, but not less than the first and not
+    #: more than the second value (one cycle on one frequency changes it by 30 to 50 cm; a
+    #: satellite that slips again and again must not pass for a noisy one)
+    level_min: float = 0.07
+    level_max: float = 0.15
+    level_sigma: float = 5.0
+    #: detector "ionosphere-free": smallest step of the mean wide lane [cycles], multiple of
+    #: its standard deviation, and time before and after the step for the means [s]
+    wide_lane_min: float = 0.6
+    wide_lane_sigma: float = 5.0
+    wide_lane_window: float = 450.0
     #: single-frequency data: largest misfit of the change of a phase between
     #: two epochs [m], additional allowance per second between them [m/s], and
     #: multiple of the running scatter of the satellite (active ionosphere)
@@ -114,9 +128,12 @@ def detect_cycle_slips(
     lli: np.ndarray,
     freq: np.ndarray,
     config: Optional[SlipConfig] = None,
+    level: Optional[np.ndarray] = None,
+    piece: Optional[np.ndarray] = None,
 ):
     """Flag the epochs at which a new ambiguity arc starts, with the detector
-    named in ``config`` (default: :func:`geometry_free_detector`).
+    named in ``config`` (default: :func:`geometry_free_detector`, with ``level``
+    :func:`~pygnsslab.preprocess.phase_levels.ionosphere_free_detector`).
 
     Parameters
     ----------
@@ -124,6 +141,8 @@ def detect_cycle_slips(
     code, phase : (n_epochs, n_sats, 2) observations [m]
     lli : (n_epochs, n_sats, 2) loss-of-lock indicators
     freq : (n_sats, 2) carrier frequencies [Hz]
+    level, piece : phases without distance and clocks
+        (:class:`~pygnsslab.preprocess.phase_levels.PhaseLevels`), only for detectors with the attribute ``needs_levels``
 
     Returns
     -------
@@ -133,7 +152,23 @@ def detect_cycle_slips(
         and the arc is long enough
     """
     cfg = config or SlipConfig()
-    return extensions.slip_detectors.resolve(cfg.detector)(epochs, code, phase, lli, freq, cfg)
+    name = cfg.detector
+    if is_auto(cfg):
+        name = "geometry-free" if level is None else "ionosphere-free"
+    detector = extensions.slip_detectors.resolve(name)
+    if getattr(detector, "needs_levels", False):
+        return detector(epochs, code, phase, lli, freq, cfg, level=level, piece=piece)
+    return detector(epochs, code, phase, lli, freq, cfg)
+
+
+def is_auto(config: SlipConfig) -> bool:
+    """The software chooses the detector."""
+    return isinstance(config.detector, str) and config.detector.strip().lower() == "auto"
+
+
+def needs_levels(config: SlipConfig) -> bool:
+    """The detector works with the phase levels that the PPP engines compute from orbits and clocks."""
+    return is_auto(config) or bool(getattr(extensions.slip_detectors.resolve(config.detector), "needs_levels", False))
 
 
 def geometry_free_detector(epochs, code, phase, lli, freq, cfg: SlipConfig):
@@ -246,6 +281,7 @@ class FullRate:
         from ..positioning.observables import same_signals
 
         self.epochs, self.kept = obs.epochs, kept
+        self._signals = list(signals)
         self.freq = [s.freq for s in signals]
         self.data = [same_signals(obs, s) for s in signals]
         if repair and self.data:
@@ -253,13 +289,20 @@ class FullRate:
             if np.count_nonzero(jumps):
                 self.data = [(code, repair_clock_jumps(phase, jumps), lli) for code, phase, lli in self.data]
 
-    def detect(self, i: int, bands, cfg: SlipConfig):
-        """``slip`` and ``usable`` at the remaining epochs for entry ``i`` and two bands (or one)."""
+    def signals(self, i: int):
+        """Entry ``i`` with the data of all epochs, clock jumps repaired."""
+        return replace(self._signals[i], code=self.data[i][0], phase=self.data[i][1], lli=self.data[i][2], snr=None)
+
+    def detect(self, i: int, bands, cfg: SlipConfig, levels=None):
+        """``slip`` and ``usable`` at the remaining epochs for entry ``i`` and two bands (or one).
+
+        ``levels``: :class:`~pygnsslab.preprocess.phase_levels.PhaseLevels` of all epochs, for detectors that need them."""
         code, phase, lli = (v[:, :, list(bands)] for v in self.data[i])
         if len(bands) == 1:
             slip, usable = detect_arcs_single(self.epochs, code[:, :, 0], phase[:, :, 0], lli[:, :, 0], cfg)
         else:
-            slip, usable = detect_cycle_slips(self.epochs, code, phase, lli, self.freq[i][:, list(bands)], cfg)
+            known = {} if levels is None else {"level": levels.level(i, bands), "piece": levels.piece}
+            slip, usable = detect_cycle_slips(self.epochs, code, phase, lli, self.freq[i][:, list(bands)], cfg, **known)
         return carry_slips(self.epochs, slip, usable, self.kept)
 
 

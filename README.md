@@ -30,13 +30,13 @@ print(sol.summary())
 
 ```
 PPP-STATIC solution: 2880 of 2880 epochs solved
-  position  X   4075580.2420  Y    931854.1279  Z   4801568.3264 m
-            lat 49.144201141 deg  lon 12.878915128 deg  h 666.0219 m
+  position  X   4075580.2389  Y    931854.1273  Z   4801568.3231 m
+            lat 49.144201143 deg  lon 12.878915130 deg  h 666.0173 m
   formal sigma  0.0007 0.0006 0.0008 m
   satellites per epoch: mean 17.0, min 13
 ```
 
-That position is 3.8 mm (3D) from the CODE daily SINEX coordinates of the
+That position is 2.5 mm (3D) from the CODE daily SINEX coordinates of the
 station. With `ambiguity_resolution=True` the integer ambiguities are
 resolved, which brings a 30-minute session to the 5 mm level horizontally;
 see [Validation](#validation).
@@ -140,8 +140,10 @@ phase observations:
 * zenith wet delay as random walk, horizontal gradients (default in static mode)
 * Rauch-Tung-Striebel smoother after the forward filter (default in kinematic
   mode), so every epoch benefits from the whole data set
-* float ambiguities, re-initialised at cycle slips (geometry-free,
-  Melbourne-Wübbena, loss-of-lock flags, gaps, and a post-fit residual test);
+* float ambiguities, re-initialised at cycle slips, which are found in the
+  ionosphere-free phase with the known orbits and clocks, also in
+  geomagnetic storms ([study](studies/cycle_slips/README.md#geomagnetic-storms)), in the Melbourne-Wübbena
+  combination, by loss-of-lock flags, gaps, and a post-fit residual test;
   millisecond receiver clock jumps are repaired beforehand
 * **integer ambiguity resolution** (optional, GPS, Galileo and BeiDou-3) with
   products that provide satellite phase biases: by default the all-frequency
@@ -362,12 +364,12 @@ available. `pygnsslab <command> --help` lists all options. With `--ar`:
 products: COD OPS FIN   constellations: GE   troposphere: VMF3 grid 1x1 + GRAD gradients
 satellite attitude: product quaternions
 PPP-STATIC solution: 2880 of 2880 epochs solved
-  position  X   4075580.2399  Y    931854.1260  Z   4801568.3237 m
-            lat 49.144201141 deg  lon 12.878915110 deg  h 666.0182 m
+  position  X   4075580.2399  Y    931854.1260  Z   4801568.3240 m
+            lat 49.144201143 deg  lon 12.878915110 deg  h 666.0184 m
   formal sigma  0.0006 0.0002 0.0007 m
   satellites per epoch: mean 17.0, min 13
   ambiguity resolution: 2852 epochs fixed (99.0 %), final position fixed
-  difference to reference: E      0.3  N      1.2  U     -0.4 mm  (3D 1.3 mm)
+  difference to reference: E      0.3  N      1.4  U     -0.2 mm  (3D 1.4 mm)
   epoch-wise RMS vs reference: E 0.007  N 0.011  U 0.023 m
 ```
 
@@ -409,10 +411,10 @@ fix.extra["fixed"], fix.info["float_xyz"]  # which epochs are fixed; the float s
 
 | | 24 h at rest | 1 h at rest | as if moving, every 30 s |
 |---|---:|---:|---:|
-| PPP, GPS | 2.2 / 3.1 | 5.2 / 12.4 | 10.4 / 20.4 |
-| PPP, GPS + Galileo | 2.0 / 2.4 | 4.7 / 8.5 | 8.0 / 15.3 |
-| PPP, four constellations | 2.3 / 2.4 | 4.4 / 6.5 | 7.2 / 13.6 |
-| uncombined PPP, GPS + Galileo + BeiDou, three frequencies (not smoothed) | 2.9 / 2.3 | 4.3 / 7.9 | 27.8 / 37.9 |
+| PPP, GPS | 2.1 / 3.0 | 5.2 / 12.7 | 9.2 / 19.4 |
+| PPP, GPS + Galileo | 1.8 / 2.5 | 4.6 / 8.0 | 8.1 / 15.3 |
+| PPP, four constellations | 2.3 / 2.6 | 4.3 / 6.6 | 7.2 / 13.3 |
+| uncombined PPP, GPS + Galileo + BeiDou, three frequencies (not smoothed) | 3.1 / 2.5 | 4.2 / 6.9 | 27.3 / 38.4 |
 | PPP with one frequency, GPS + Galileo (not smoothed) | 26 / 19 | 86 / 55 | 123 / 157 |
 | baselines of 15 m to 92 km, four constellations | 2.4 / 3.7 | 4.6 / 8.6 | 9.2 / 17.3 |
 | code alone, two frequencies, GPS + Galileo | | | 541 / 1153 |
@@ -427,15 +429,15 @@ the CODE daily SINEX solution of the same day.
 
 | station | GPS: E | N | U | 3D | GPS+Galileo: E | N | U | 3D |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| WTZR | 0.5 | 1.3 | 4.3 | 4.6 | 1.6 | 1.1 | 3.3 | 3.8 |
-| ZIMM | 0.7 | 1.4 | -1.0 | 1.9 | – | – | – | – |
-| MATE | -0.2 | 0.8 | 4.1 | 4.2 | 1.8 | 0.5 | 2.7 | 3.3 |
-| POTS | 0.2 | 0.7 | 7.9 | 7.9 | 0.2 | 0.5 | 6.0 | 6.0 |
-| GOPE | -0.3 | 1.7 | 8.8 | 8.9 | 0.4 | 1.1 | 8.5 | 8.6 |
-| BRUX | -2.0 | 1.8 | 1.2 | 2.9 | -1.6 | 1.2 | -0.3 | 2.0 |
-| ISTA | 2.0 | 0.1 | -0.7 | 2.1 | 1.0 | 0.4 | -3.5 | 3.7 |
-| ABMF | -10.7 | 1.4 | -7.0 | 12.9 | -3.9 | 3.0 | -1.6 | 5.2 |
-| **RMS** | **3.9** | **1.3** | **5.3** | | **1.9** | **1.4** | **4.5** | |
+| WTZR | 0.6 | 1.4 | 4.9 | 5.1 | 1.7 | 1.3 | 3.5 | 4.1 |
+| ZIMM | 0.6 | 1.7 | -0.7 | 1.9 | – | – | – | – |
+| MATE | 0.0 | 1.0 | 4.0 | 4.2 | 1.8 | 0.7 | 2.7 | 3.3 |
+| POTS | 0.3 | 0.9 | 7.8 | 7.9 | 0.1 | 0.7 | 6.1 | 6.1 |
+| GOPE | -0.1 | 1.8 | 9.1 | 9.3 | 0.5 | 1.3 | 8.7 | 8.8 |
+| BRUX | -2.2 | 2.0 | 1.4 | 3.3 | -1.6 | 1.4 | -0.2 | 2.1 |
+| ISTA | 2.3 | 0.0 | -0.4 | 2.3 | 1.4 | 0.2 | -3.0 | 3.3 |
+| ABMF | -10.7 | 1.5 | -7.5 | 13.2 | -4.0 | 3.2 | -1.8 | 5.4 |
+| **RMS** | **4.0** | **1.4** | **5.5** | | **2.0** | **1.5** | **4.5** | |
 
 The ZIMM file of that day contains GPS only. ABMF (Guadeloupe) is the
 outlier: its GPS-only east component is off by 11 mm while a Galileo-only
@@ -448,21 +450,21 @@ epoch), epoch-wise RMS over the whole day [mm]**
 
 | station | GPS: E | N | U | GPS+Galileo: E | N | U |
 |---|---:|---:|---:|---:|---:|---:|
-| WTZR | 6.6 | 7.9 | 17.8 | 4.5 | 6.0 | 14.4 |
-| ZIMM | 7.8 | 5.8 | 14.1 | – | – | – |
-| MATE | 6.9 | 6.5 | 19.2 | 5.4 | 4.4 | 12.8 |
-| POTS | 6.3 | 7.6 | 16.5 | 4.7 | 5.2 | 15.6 |
-| GOPE | 7.0 | 6.6 | 18.0 | 6.1 | 5.9 | 15.8 |
-| BRUX | 8.4 | 6.6 | 9.8 | 8.2 | 6.0 | 13.2 |
-| ABMF | 11.3 | 11.3 | 26.1 | 9.3 | 9.2 | 23.2 |
-| ISTA | 40.3 | 13.0 | 29.9 | 44.9 | 23.1 | 38.8 |
+| WTZR | 6.4 | 8.0 | 17.5 | 4.1 | 5.9 | 14.3 |
+| ZIMM | 7.4 | 5.9 | 14.3 | – | – | – |
+| MATE | 6.9 | 6.4 | 18.3 | 5.4 | 4.3 | 13.0 |
+| POTS | 6.5 | 7.6 | 16.9 | 4.5 | 5.1 | 15.8 |
+| GOPE | 6.4 | 6.7 | 18.2 | 5.7 | 5.8 | 15.9 |
+| BRUX | 8.0 | 6.7 | 10.0 | 8.1 | 5.9 | 13.5 |
+| ABMF | 12.7 | 11.3 | 26.2 | 7.9 | 8.8 | 23.3 |
+| ISTA | 39.8 | 13.1 | 29.9 | 44.8 | 23.1 | 38.7 |
 
 These are smoothed solutions (the default in kinematic mode). With the
-forward filter alone the same GPS runs give 66 / 45 / 89 mm, dominated by
+forward filter alone the same GPS runs give 65 / 43 / 88 mm, dominated by
 the convergence at the start of the day and after losses of lock. ISTA lost
 lock on all satellites 17 times that day, which still shows after smoothing.
 
-A full day at 30 s takes 10–20 s per station on one core.
+A full day at 30 s takes 15–30 s per station on one core.
 
 **Ambiguity resolution.** Same day and stations (ZIMM tracks GPS only),
 CODE final products with their phase biases and attitude files, ANTEX
@@ -472,40 +474,42 @@ the CODE coordinates [mm]:
 
 | session | systems | sessions | fixed | float: E | N | U | fixed: E | N | U |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 min | GPS | 384 | 89 % | 58.5 | 20.9 | 44.5 | 5.1 | 5.3 | 18.0 |
-| 30 min | GPS+Galileo | 384 | 96 % | 30.8 | 13.8 | 31.4 | 4.0 | 4.0 | 15.3 |
-| 1 h | GPS | 192 | 100 % | 27.7 | 10.0 | 25.4 | 3.9 | 4.1 | 14.1 |
-| 1 h | GPS+Galileo | 192 | 100 % | 17.8 | 7.4 | 19.1 | 3.4 | 3.2 | 13.0 |
-| 2 h | GPS | 96 | 100 % | 14.1 | 5.2 | 14.5 | 3.4 | 3.2 | 11.6 |
-| 2 h | GPS+Galileo | 96 | 100 % | 8.6 | 4.3 | 12.4 | 3.0 | 2.6 | 10.6 |
-| 24 h | GPS | 8 | 100 % | 4.0 | 1.3 | 5.3 | 0.6 | 1.3 | 6.5 |
-| 24 h | GPS+Galileo | 8 | 100 % | 1.9 | 0.9 | 4.3 | 0.6 | 1.0 | 5.1 |
+| 30 min | GPS | 384 | 88 % | 58.6 | 21.1 | 44.7 | 4.9 | 5.3 | 17.9 |
+| 30 min | GPS+Galileo | 384 | 96 % | 29.4 | 13.6 | 31.7 | 3.5 | 4.0 | 14.8 |
+| 1 h | GPS | 192 | 100 % | 27.2 | 10.0 | 25.5 | 3.6 | 4.2 | 14.2 |
+| 1 h | GPS+Galileo | 192 | 100 % | 17.3 | 7.1 | 19.3 | 3.1 | 3.4 | 13.0 |
+| 2 h | GPS | 96 | 100 % | 14.0 | 5.3 | 15.0 | 3.1 | 3.3 | 11.8 |
+| 2 h | GPS+Galileo | 96 | 100 % | 8.3 | 4.5 | 13.2 | 2.7 | 2.9 | 11.1 |
+| 24 h | GPS | 8 | 100 % | 4.0 | 1.5 | 5.5 | 0.6 | 1.5 | 6.6 |
+| 24 h | GPS+Galileo | 8 | 100 % | 1.9 | 1.6 | 4.2 | 0.7 | 1.8 | 4.8 |
 
 The float and fixed columns refer to the same (fixed) sessions; such a table
 is produced by `python examples/validate_ppp.py 2024-04-09 WTZR POTS ...
 --systems GE --ar --session 1`. Among the
 30-minute sessions one fixed GPS-only solution is off by more than 3 cm
 horizontally (4.5 cm); none of the others. The 11 mm east offset of the
-GPS-only float solution at ABMF becomes 1.8 mm.
+GPS-only float solution at ABMF becomes 0.7 mm.
 
 Kinematic, forward filter restarted every hour (192 one-hour sessions), which
 shows how fast a fixed solution is available:
 
 | | GPS | GPS+Galileo |
 |---|---:|---:|
-| time to the first fixed epoch, median / 90 % | 23 / 40 min | 10 / 22 min |
-| fixed epochs, all / after the first 30 minutes | 56 % / 88 % | 76 % / 98 % |
-| horizontal RMS of the fixed epochs | 9.0 mm | 7.4 mm |
-| horizontal RMS of the float solution at these epochs | 80 mm | 57 mm |
-| fixed epochs off by more than 5 cm horizontally | 7 of 12 743 | 0 of 17 504 |
+| time to the first fixed epoch, median / 90 % | 23 / 40 min | 10 / 23 min |
+| fixed epochs, all / after the first 30 minutes | 55 % / 88 % | 76 % / 98 % |
+| horizontal RMS of the fixed epochs | 8.9 mm | 7.5 mm |
+| horizontal RMS of the float solution at these epochs | 80 mm | 56 mm |
+| fixed epochs off by more than 5 cm horizontally | 7 of 12 739 | 10 of 17 540 |
+
+The largest of these errors is 15.8 cm with GPS and 5.8 cm with GPS+Galileo.
 
 Kinematic over the whole day: the smoothed solutions are fixed at 100 % of
 the epochs (96–99 % at ISTA with its 17 losses of lock), the forward filter
-at 98–99 % after the first hour (76–87 % at ISTA). The fixed epochs have an
-RMS of 4–6 mm in east and north (8–9 mm at ABMF) and 12–26 mm in height;
+at 100 % after the first hour (77–87 % at ISTA). The fixed epochs have an
+RMS of 4–8 mm in east and north (9 mm at ABMF) and 12–26 mm in height;
 no fixed epoch is off by more than 5 cm horizontally. Compared with the
-smoothed float solution the gain is modest (e.g. ZIMM east 7.7 → 5.0 mm),
-compared with the forward float solution it is large (POTS east 24 → 5 mm).
+smoothed float solution the gain is modest (e.g. ZIMM east 7.4 → 4.7 mm),
+compared with the forward float solution it is large (POTS after the first hour, east 25 → 5 mm).
 
 ![Kinematic PPP of POTS with and without ambiguity resolution](docs/images/pots_kinematic_ar.png)
 
@@ -517,8 +521,8 @@ one is at the centimetre level 20 minutes after the start.*
 The same one-hour static sessions with the Wuhan all-frequency rapid
 products (now the default for ambiguity resolution) give practically the
 same result as CODE on these open-sky stations: all 192 sessions fixed,
-RMS 3.6 / 3.3 / 13.5 mm (east / north / up) for GPS+Galileo against
-3.5 / 3.4 / 12.8 mm with CODE, and 3.6 / 3.4 / 13.5 mm with BeiDou-3 added.
+RMS 3.2 / 3.2 / 13.8 mm (east / north / up) for GPS+Galileo against
+3.1 / 3.4 / 13.0 mm with CODE, and 3.2 / 3.3 / 13.9 mm with BeiDou-3 added.
 The benefit of the Wuhan products shows where the CODE Galileo biases fail
 or BeiDou helps, as in the car drive below.
 
@@ -853,8 +857,9 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   too optimistic: the broadcast model leaves half of the ionospheric delay,
   an error that all satellites share.
 * In baselines GLONASS is fixed only together with another constellation.
-* A slip of one cycle can stay unseen if the ionosphere changes by
-  decimetres from epoch to epoch ([example](studies/accuracy_matrix/README.md#weak-spots)).
+* In baselines, the ROTI and the quality check a slip of one cycle can stay unseen if the
+  ionosphere changes by decimetres from epoch to epoch; PPP has a detector without this
+  problem ([study](studies/cycle_slips/README.md#geomagnetic-storms)).
 * Ocean loading uses the 11 main constituents without nodal corrections, and
   only stations in the BLQ file of CODE can be looked up automatically.
 * Of the higher-order effects of the ionosphere only the second order is
@@ -897,7 +902,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 439 tests, a few minutes, no network needed
+pytest                 # 452 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 

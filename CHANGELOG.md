@@ -13,6 +13,14 @@ change between minor versions).
 
 ### Changed
 
+- **PPP finds cycle slips with a new method, which also works in a disturbed ionosphere. Results of PPP change.** So far the difference of the two phases was tested, as in the other engines. It contains the ionosphere:
+  in geomagnetic storms small slips stayed unseen, and the ionosphere was taken for slips. The new detector `ionosphere-free` looks for jumps of the ionosphere-free phase after the orbits and clocks of PPP
+  have removed the distance. On 26 station-days with storms or near the equator it found 597 of 602 slips with one false alarm; the former one found 472 with 11315 false alarms.
+  Kinematic positions improve most with one constellation (GPS: height from 53.5 to 28.6 mm RMS) and with the uncombined engine (GPS and Galileo: from 54.5 to 39.0 mm), little with PPP and two constellations.
+  Daily static positions change by 0.2 mm (median of the accuracy table), 95 % of them by less than 2 mm, and at most by 5.6 mm. The uncombined engine, which has no smoother, can need longer to converge at the beginning of a disturbed day:
+  on two of 24 station-days the errors of the first hour grew clearly (`studies/accuracy_matrix`). A day takes about ten seconds longer. The former behaviour: `SlipConfig(detector="geometry-free")`, `--set slip.detector=geometry-free`.
+  Baselines, network RTK, the ROTI, the quality check and PPP with broadcast ephemerides are not affected (`studies/cycle_slips`, chapter 14 of the theory book). `sol.info["slip_detector"]` tells which
+  detector was used. Own detectors with the attribute `needs_levels` get the same phases.
 - **Solid Earth tide after the complete model of the IERS Conventions (2010).** So far only the largest frequency-dependent correction was applied (K1, with an older
   coefficient), and three small parts were missing. The height of a station changes by 0.5 to 1.3 mm (RMS) and at most 3.4 mm in 2026; over the 18.6 years of the
   lunar node it is 1.8 mm (RMS) and at most 5 mm at the latitude 45°. The horizontal components change less. The new model agrees with
@@ -29,6 +37,9 @@ change between minor versions).
   epochs do not change. Found with the new accuracy table.
 - PPP with one frequency stopped with an `IndexError` if the orbit of an observed satellite was missing at an epoch. `Ionex.vtec` returns NaN for such a satellite now.
 - The uncombined engine left out GLONASS without a word, and both PPP engines returned an empty solution if no constellation could be used. They warn now.
+
+- `write_rinex_obs` wrote 0.00000 into the header records `SYS / PHASE SHIFT` that were blank in the original file. By the RINEX standard this is not the same. Loss-of-lock flags of phases
+  without a value were left out; they are written now (both found with a file of szymon2024, #13).
 
 ### Documentation
 

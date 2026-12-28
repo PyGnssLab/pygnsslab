@@ -479,7 +479,7 @@ yükselir ve içlerinde yoğunluk, metrelere varıncaya dek her ölçekte deği�
 pygnsslab ile, manyetik ekvatora yakın Libreville'de Ekim 2026'nın bir gününde ölçülen: ROTI, saat 19 ile 21 arasında dakikada 0.03 TECU'dan 1 TECU'nun üzerine çıktı. Bozulmaların görüldüğü ikinci bölge, manyetik fırtınalar
 sırasında kutup ışığı (aurora) kuşağıdır ([Pi vd., 1997][pi-1997]).
 
-**Bunun konum belirleme için anlamı.** Ionosphere-free kombinasyon gecikmeyi yine giderir, ama cycle slip'lerin yakalanması güvenilmez olur, arklar kısalır ve iyonosferi fazla katı tutan bir filtre başarısız olur
+**Bunun konum belirleme için anlamı.** Ionosphere-free kombinasyon gecikmeyi yine giderir, ama iki fazın farkıyla cycle slip yakalamak güvenilmez olur (14.12 kısmı daha iyi bir yol gösterir), arklar kısalır ve iyonosferi fazla katı tutan bir filtre başarısız olur
 ([16. bölüm](16-uncombined-ppp.md)). pygnsslab ile yapılan, sıfırdan başlayan bir saatlik oturumlar o saatin ROTI değerine göre ayrıldığında, sakin oturumların %90'ında ambiguity'ler 16.5 dakika sonra, bozulmuş olanların
 %90'ında 26.5 dakika sonra çözülmüştü (ionosphere-free hesap motoru, 184 sakin ve 8 bozulmuş oturum; yani bu yalnızca bir eğilim gösterir). Bu yüzden ROTI her konum belirleme kampanyasının yararlı bir yoldaşıdır: Suçun
 iyonosferde mi alıcıda mı olduğunu söyler.

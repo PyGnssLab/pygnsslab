@@ -73,6 +73,7 @@ How this list is kept:
 | module | method | sources |
 |---|---|---|
 | `preprocess.cycle_slip` | geometry-free and Melbourne-Wübbena combination | Blewitt (1990), Melbourne (1985), Wübbena (1985) |
+| `preprocess.phase_levels` | slips with known orbits and clocks: means of the wide lane before and after | Blewitt (1990), Cai et al. (2013) |
 | `preprocess.quality` | code multipath, completeness | Estey and Meertens (1999) |
 
 ### Positioning
@@ -159,6 +160,7 @@ the table says so, confirmed on others.
 | rejection of integers far from the float solution, `ARConfig.max_misfit` | 200 in PPP | the same study |
 | noise of the slant ionospheric delay, `UCPPPConfig.iono_noise` | 0.02 m/√s | height and north component of static solutions, [changelog](../CHANGELOG.md) of version 0.4.0 |
 | ionosphere of single-frequency PPP, `map_correlation_time`, `map_offset_sigma`, `map_offset_noise`; slip threshold `SlipConfig.single_threshold` | 3600 s, 3 TECU, 0.5 TECU/√h; 0.07 m | six stations on two days, confirmed on eight others, [single_frequency](../studies/single_frequency/README.md) |
+| slip detector "ionosphere-free": `SlipConfig.level_min`, `level_max`, `level_sigma`, `wide_lane_min`, `wide_lane_sigma`, `wide_lane_window` | 0.07 m, 0.15 m, 5; 0.6 cycles, 5, 450 s | 25 station-days with a disturbed ionosphere, confirmed on 26 others, [cycle_slips](../studies/cycle_slips/README.md#geomagnetic-storms) |
 | scale of the hydrostatic delay for water vapour with VMF3 | 1.0011 | 20 stations, [atmosphere](../studies/atmosphere/README.md); equal to the ratio of the constants of Rüeger (2002) and Thayer (1974) |
 | weight of the code of a moving antenna, `RelativeConfig` in kinematic mode | 1 m | one vehicle drive, README, "Moving receivers" |
 | ionosphere of baselines, `RelativeConfig.iono_sigma_ppm` | 3 ppm | baselines of two active days, README, "Baselines" |
@@ -189,6 +191,7 @@ the table says so, confirmed on others.
 * Brophy AL (1987) Efficient estimation of probabilities in the t distribution. Behav Res Methods Instrum Comput 19(5):462-466. [doi:10.3758/BF03205616](https://doi.org/10.3758/BF03205616)
 * Butler H, Daly M, Doyle A, Gillies S, Hagen S, Schaub T (2016) The GeoJSON Format. RFC 7946, IETF. <https://www.rfc-editor.org/info/rfc7946/>
 * Cabinet Office (Japan), Quasi-Zenith Satellite System Interface Specification, Satellite Positioning, Navigation and Timing Service (IS-QZSS-PNT-006), 2024. <https://qzss.go.jp/en/technical/ps-is-qzss/ps-is-qzss.html>
+* Cai C, Liu Z, Xia P, Dai W (2013) Cycle slip detection and repair for undifferenced GPS observations under high ionospheric activity. GPS Solutions 17:247-260. [doi:10.1007/s10291-012-0275-7](https://doi.org/10.1007/s10291-012-0275-7)
 * Chang XW, Yang X, Zhou T (2005) MLAMBDA: a modified LAMBDA method for integer least-squares estimation. J Geod 79:552-565. [doi:10.1007/s00190-005-0004-x](https://doi.org/10.1007/s00190-005-0004-x)
 * Chen G, Herring TA (1997) Effects of atmospheric azimuthal asymmetry on the analysis of space geodetic data. J Geophys Res 102(B9):20489-20502. [doi:10.1029/97JB01739](https://doi.org/10.1029/97JB01739)
 * China Satellite Navigation Office, BeiDou Navigation Satellite System Signal In Space Interface Control Document, Open Service Signals B1I (version 3.0, 2019), B3I (1.0, 2018), B1C (1.0, 2017), B2a (1.0, 2017), B2b (1.0, 2020). <http://en.beidou.gov.cn/SYSTEMS/ICD/>

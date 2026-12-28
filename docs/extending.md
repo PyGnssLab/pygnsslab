@@ -356,6 +356,10 @@ def careful(epochs, code, phase, lli, freq, config):
 config = PPPConfig(slip=SlipConfig(detector="careful"))
 ```
 
+In PPP this replaces the detector `ionosphere-free`, elsewhere `geometry-free`. A detector with the attribute `needs_levels = True` also gets `level` and `piece` as keyword arguments from the two PPP engines: the ionosphere-free phase of every satellite
+without distance and clocks ([`PhaseLevels`](../src/pygnsslab/preprocess/phase_levels.py)), which jumps by some decimetres at a slip whatever the ionosphere does.
+`piece` counts the interruptions; levels of different pieces cannot be compared. The built-in detector `ionosphere-free` works like this.
+
 **Ambiguities.** `ARConfig.search` replaces the integer search (called with the decorrelated ambiguities), `ARConfig.ratio` takes a function for the threshold of the ratio test:
 
 ```python

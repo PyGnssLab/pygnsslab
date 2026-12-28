@@ -167,8 +167,13 @@ def test_ppp_recovers_from_undetected_slip(data, zimm_ref):
     rows = rows[rows.size // 2 :]
     s.values[rows, s.column("L1C")] += 5.0
     s.values[rows, s.column("L2W")] += 4.0
-    sol = pipeline.ppp_files(obs, **{k: data / v for k, v in PRODUCTS.items()})
+    files = {k: data / v for k, v in PRODUCTS.items()}
+    sol = pipeline.ppp_files(obs, config=PPPConfig(slip=SlipConfig(detector="geometry-free")), **files)
     assert sol.info["ambiguity_resets"] >= 1
+    assert np.linalg.norm(_enu(sol.final_xyz, zimm_ref)) < 0.05
+    # with known orbits and clocks the detector sees it, and the filter has nothing to do
+    sol = pipeline.ppp_files(obs, **files)
+    assert sol.info["slip_detector"] == "ionosphere-free" and sol.info["ambiguity_resets"] == 0
     assert np.linalg.norm(_enu(sol.final_xyz, zimm_ref)) < 0.05
 
 

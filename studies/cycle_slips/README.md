@@ -1,4 +1,6 @@
-# Cycle slips in sparse data
+# Cycle slips in sparse data and in geomagnetic storms
+
+The first part (up to [Geomagnetic storms](#geomagnetic-storms)) is about the detector `geometry-free`, which was the only one then. PPP uses the detector `ionosphere-free` now.
 
 With several minutes between the epochs and an active ionosphere the geometry-free test of
 `preprocess.cycle_slip.detect_cycle_slips` took changes of the ionosphere for cycle slips. The satellite got a new
@@ -13,6 +15,8 @@ between the epochs (`SlipConfig.gf_look_ahead`) is a slip only if it also disagr
 | `sparse.py` | false alarms and missed slips: 30-second data thinned out, eight stations on three days |
 | `positions.py` | PPP with GPS and Galileo against the coordinates of CODE, six stations on four days |
 | `full_rate.py` | the same stations and days: slips searched in all 30-second epochs before thinning, or in the thinned data |
+| `storm.py` | days with geomagnetic storms: the detectors `geometry-free` and `ionosphere-free` |
+| `one_second.py` | the same question with one-second data of four station-days, without orbits |
 
 ```
 python sparse.py --jobs 4 > results/sparse.txt
@@ -134,3 +138,80 @@ So the search in all epochs helps where slips are missed otherwise: with five mi
 and ordinary data the positions are the same. Most of the gain at 300 seconds comes from two of the 24 station days (KOUR on 2025-03-15 and NKLG on 2024-04-15).
 It is not better everywhere: at NKLG on 2023-10-15 the RMS at 120 seconds grows from 15 / 13 / 41 to 21 / 16 / 47 mm, and at 300 seconds
 89 instead of 93 % of the epochs are fixed. This is why the option is off by default.
+
+## Geomagnetic storms
+
+The accuracy table showed that a slip of one cycle can stay unseen when the ionosphere is very restless
+([KIR0, 2026-01-21](../accuracy_matrix/README.md#weak-spots)). The reason lies in the method: the geometry-free phase contains the whole
+ionosphere. The detector `ionosphere-free` uses the ionosphere-free phase
+instead, from which the orbits and clocks of PPP remove the distance; clock and displacement of the receiver follow from all satellites together
+([chapter 14 of the theory book](../../theory/14-data-quality.md#1412-when-the-ionosphere-is-disturbed)). Since these results it is the default of the two PPP engines;
+`SlipConfig(detector="geometry-free")` or `--set slip.detector=geometry-free` gives the former behaviour. Baselines, the ROTI and the quality check do not use precise clocks and keep the geometry-free test.
+
+The settings were chosen with 25 station-days (`DEVELOPMENT` in `storm.py`). The numbers below are from 26 other station-days on four other days
+(`VALIDATION`), which were processed once at the end. Neither set contains a station-day of the accuracy table.
+
+**Detection**, 30-second data, GPS and Galileo, above 10° elevation. What is a real slip was found with the known position of the station; the detector did not get it.
+
+| | geometry-free | ionosphere-free |
+|---|---:|---:|
+| real slips found, of 602 | 472 (78 %) | 597 (99 %) |
+| new arcs without a jump of the ionosphere-free phase, in 1.41 million steps | 11315 | 1 |
+
+Most of the slips that the geometry-free detector misses are single cycles on the second frequency. The false alarms are most frequent at high latitudes (more than 1000 at TRO1 and SCOR on 2025-06-01), while
+stations in middle latitudes have 1 to 20. The development days gave the same picture (`results/storm_detection.txt`).
+
+**With one observation per second** (`one_second.py`) one can look at what happened between two epochs. This check uses no orbits, clocks or positions. Four station-days:
+
+| | geometry-free | ionosphere-free |
+|---|---:|---:|
+| new arcs in 164 471 intervals in which neither the ionosphere-free phase nor the wide lane has a step | 1356 | 0 |
+| clear slips found, of 59 | 33 | 54 |
+
+**Positions** of the 26 station-days, PPP with ambiguity resolution, products and reference coordinates of CODE:
+
+| | RMS east / north / up [mm] | median of the days, 3D [mm] | farther off than 20 cm | epochs fixed | better / worse by more than 1 mm |
+|---|---:|---:|---:|---:|---:|
+| GPS + Galileo, as if moving: geometry-free | 6.3 / 7.0 / 23.5 | 21.3 | 0.12 % | 99.9 % | |
+| ionosphere-free | 6.2 / 6.5 / 20.7 | 20.0 | 0.00 % | 100.0 % | 7 / 1 |
+| Galileo, as if moving: geometry-free | 9.5 / 9.8 / 29.4 | 27.5 | 0.10 % | 98.3 % | |
+| ionosphere-free | 7.2 / 7.7 / 24.2 | 26.0 | 0.02 % | 99.8 % | 12 / 0 |
+| GPS, as if moving: geometry-free | 32.7 / 18.8 / 53.5 | 28.0 | 1.08 % | 97.8 % | |
+| ionosphere-free | 11.9 / 10.7 / 28.6 | 26.6 | 0.24 % | 100.0 % | 13 / 0 |
+| GPS + Galileo, static, 24 hours: geometry-free | 1.1 / 2.0 / 2.3 | 2.6 | | 98.8 % | |
+| ionosphere-free | 1.1 / 2.0 / 2.3 | 2.6 | | 99.1 % | 2 / 1 |
+
+The gain is much smaller than the table of the slips suggests. The test of the residuals in the filter notices a jump of the ionosphere-free phase, too, and starts a new
+ambiguity; and with some 20 satellites a needless new arc costs little. With one constellation the filter often cannot tell which satellite is wrong, and then single hours are far off:
+the median of the days hardly changes, the RMS does. For daily static positions it does not matter which detector is used.
+
+**The uncombined engine** (`--engine ppp-uc`, three frequencies, products of Wuhan) gains more. It has no smoother, so a new ambiguity costs more there:
+
+| | RMS east / north / up [mm] | median of the days, 3D [mm] | farther off than 20 cm | epochs fixed | better / worse by more than 1 mm |
+|---|---:|---:|---:|---:|---:|
+| GPS + Galileo, as if moving: geometry-free | 22.7 / 22.8 / 54.5 | 44.9 | 0.84 % | 96.2 % | |
+| ionosphere-free | 20.3 / 17.9 / 39.0 | 41.3 | 0.65 % | 98.8 % | 10 / 3 |
+| Galileo, as if moving: geometry-free | 36.3 / 36.8 / 96.7 | 74.5 | 2.06 % | 86.5 % | |
+| ionosphere-free | 23.4 / 27.6 / 64.9 | 55.7 | 1.26 % | 96.8 % | 15 / 1 |
+
+It is not better everywhere: at REYK on 2025-06-01 the RMS error of the height grows from 52 to 71 mm with both constellations and from 102 to 131 mm with Galileo alone, although more epochs are fixed.
+
+The case that started this, KIR0 on 2026-01-21 with Galileo alone, as if moving (products of Wuhan): the RMS error of the first five hours falls from 276 to 12 mm, that of the day from 133 to
+16 mm. It belongs to the accuracy table and was computed after all settings were fixed.
+
+**Thinned data** (`--interval`), PPP with GPS and Galileo, as if moving, 24 station-days of the development set:
+
+| | RMS up [mm], median of the days, 3D [mm]: geometry-free | ionosphere-free | epochs fixed: geometry-free | ionosphere-free |
+|---|---:|---:|---:|---:|
+| 120 s | 28.2, 26.4 | 25.1, 22.7 | 99.6 % | 100.0 % |
+| 120 s, slips searched in all epochs (`full_rate`) | 211.5, 25.9 | 24.2, 22.1 | 98.9 % | 100.0 % |
+| 300 s | 114.9, 36.7 | 37.4, 23.7 | 95.6 % | 98.2 % |
+| 300 s, slips searched in all epochs (`full_rate`) | 326.8, 26.9 | 24.0, 22.0 | 95.7 % | 100.0 % |
+
+The new detector should be combined with `full_rate=True` here (off by default). Without it, it is worse than the geometry-free one on 6 of the 24 days with one epoch every five minutes (at KIRU on 2025-11-12 the RMS of the height is 138 instead of
+74 mm), with it on one. For the geometry-free detector, searching all epochs is a risk on such days: the false alarms at 30 seconds cut the arcs. At KIRU on 2025-03-15 a few
+epochs (0.3 to 0.7 %) are then off by many metres, so that the RMS of the height exceeds one metre.
+
+**Limits.** Levels below 5° elevation are not used: errors of the troposphere model change them by decimetres. The orbits and clocks of the broadcast messages jump when a new message
+begins, so PPP with them keeps the geometry-free test. During strong scintillation near the equator
+(KOUR, 2025-03-15, 0 to 2 h, one of the development days) the positions with Galileo alone stay wrong by decimetres with both detectors.

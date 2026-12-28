@@ -1,0 +1,6 @@
+                       intervals  clear | geometry-free: new arcs   clear slips | ionosphere-free: new arcs   clear slips
+                  without a step  slips |   without any step              found |     without any step              found
+YEL2 2024-05-11              39641     20 |                556                 14 |                    0                 16
+SCOR 2024-10-11              39205      5 |                334                  2 |                    0                  4
+THU2 2025-11-12              41500     10 |                354                  6 |                    0                 10
+NKLG 2025-03-15              44125     24 |                112                 11 |                    0                 24

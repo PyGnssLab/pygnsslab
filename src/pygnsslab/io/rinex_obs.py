@@ -102,7 +102,9 @@ class ObsHeader:
     leap_seconds: Optional[int] = None
     glonass_slots: Dict[str, int] = field(default_factory=dict)
     glonass_code_phase_bias: Dict[str, float] = field(default_factory=dict)
-    phase_shifts: Dict[Tuple[str, str], float] = field(default_factory=dict)
+    #: (constellation, observation code) -> correction of the phase [cycles]; None: the field is blank,
+    #: which is not the same as zero (reference signal; with an empty code: alignment unknown)
+    phase_shifts: Dict[Tuple[str, str], Optional[float]] = field(default_factory=dict)
     scale_factors: Dict[Tuple[str, str], float] = field(default_factory=dict)
     signal_strength_unit: str = ""
     clock_offset_applied: bool = False
@@ -551,8 +553,8 @@ def _header_line(h: ObsHeader, line: str, label: str, r2_types: List[str], cur_s
                 h.glonass_code_phase_bias[c] = fortran_float(v, 0.0)
     elif label == "SYS / PHASE SHIFT":
         s, c = line[0:1], line[2:5].strip()
-        if s.strip() and c:
-            h.phase_shifts[(s, c)] = fortran_float(line[6:14], 0.0)
+        if s.strip():
+            h.phase_shifts[(s, c)] = fortran_float(line[6:14], 0.0) if line[6:14].strip() else None
     elif label == "SYS / SCALE FACTOR":
         s = line[0:1]
         factor = to_int(line[2:6], 1)

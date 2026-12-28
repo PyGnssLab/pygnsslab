@@ -71,8 +71,8 @@ def _header_lines(obs: ObsData, version: float, program: str, run_by: str, codes
             y, mo, dd, hh, mi, ss = gtime.calendar(t)
             out.append(_h(f"{int(y):6d}{int(mo):6d}{int(dd):6d}{int(hh):6d}{int(mi):6d}{float(ss):13.7f}     GPS", label))
     for (s, c), shift in sorted(h.phase_shifts.items()):
-        if s in codes and c in codes[s]:
-            out.append(_h(f"{s} {c:3s} {shift:8.5f}", "SYS / PHASE SHIFT"))
+        if s in codes and (not c or c in codes[s]):
+            out.append(_h(f"{s} {c:3s}" + ("" if shift is None else f" {shift:8.5f}"), "SYS / PHASE SHIFT"))
     if "R" in codes:
         slots = sorted(h.glonass_slots.items())
         for k in range(0, max(len(slots), 1), 8):
@@ -103,15 +103,12 @@ def rinex_obs_lines(obs: ObsData, version: float = 3.04, program: str = "pygnssl
         for j in cols:
             v = so.values[:, j]
             fin = np.isfinite(v)
-            field = np.full(n, " " * 16, dtype="U16")
+            # the flags are kept where the value is missing: a receiver can report a loss of lock without a phase
+            num = np.full(n, " " * 14, dtype="U14")
             if fin.any():
-                vv = np.where(np.abs(v[fin]) >= 1e10, np.fmod(v[fin], 1e10), v[fin])
-                num = np.char.mod("%14.3f", vv)
-                lli = so.lli[fin, j]
-                ssi = so.ssi[fin, j]
-                f1 = np.where(lli > 0, lli.astype("U1"), " ")
-                f2 = np.where(ssi > 0, ssi.astype("U1"), " ")
-                field[fin] = np.char.add(np.char.add(num, f1), f2)
+                num[fin] = np.char.mod("%14.3f", np.where(np.abs(v[fin]) >= 1e10, np.fmod(v[fin], 1e10), v[fin]))
+            flags = [np.where(k[:, j] > 0, k[:, j].astype("U1"), " ") for k in (so.lli, so.ssi)]
+            field = np.char.add(np.char.add(num, flags[0]), flags[1])
             text = np.char.add(text, field)
         rec_epoch.append(so.epoch_idx)
         rank = _SYSTEM_ORDER.find(s) if s in _SYSTEM_ORDER else 99
