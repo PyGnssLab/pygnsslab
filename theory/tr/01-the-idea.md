@@ -518,10 +518,10 @@ engelsiz gören iyi alıcılar için geçerlidir.
 |---|---|---:|---:|---:|
 | tek frekansın kodu, iyonosfer haritadan | tek an | 0.47 m | 0.61 m | 1.50 m |
 | tek frekansla PPP, hareketsiz | 24 saat | 24 mm | 25 mm | 61 mm |
-| PPP, ambiguity'ler gerçel sayı, hareketsiz | 1 saat | 17.8 mm | 7.4 mm | 19.1 mm |
-| PPP-AR, hareketsiz | 30 dakika | 4.0 mm | 4.0 mm | 15.3 mm |
-| PPP-AR, hareketsiz | 1 saat | 3.4 mm | 3.2 mm | 13.0 mm |
-| PPP-AR, hareketsiz | 24 saat | 0.6 mm | 1.0 mm | 5.1 mm |
+| PPP, ambiguity'ler gerçel sayı, hareketsiz | 1 saat | 17.3 mm | 7.1 mm | 19.3 mm |
+| PPP-AR, hareketsiz | 30 dakika | 3.5 mm | 4.0 mm | 14.8 mm |
+| PPP-AR, hareketsiz | 1 saat | 3.1 mm | 3.4 mm | 13.0 mm |
+| PPP-AR, hareketsiz | 24 saat | 0.7 mm | 1.8 mm | 4.8 mm |
 | 1.6 m ile 9.6 km arası bazlar, ambiguity'ler çözülmüş, her epokta yeni bir konum | tek an | 1.3 ile 8.6 mm arası | 1.8 ile 6.4 mm arası | 3.2 ile 18.2 mm arası |
 
 İki frekanslı PPP satırları GPS ve Galileo çözümleridir. 30 dakikalık satır, tam sayıların bulunabildiği oturumları içerir; bunlar bütün oturumların

@@ -520,10 +520,10 @@ single-frequency positioning. They hold for good receivers with a free view of t
 |---|---|---:|---:|---:|
 | code of one frequency, ionosphere from a map | one moment | 0.47 m | 0.61 m | 1.50 m |
 | PPP with one frequency, not moving | 24 hours | 24 mm | 25 mm | 61 mm |
-| PPP, ambiguities real numbers, not moving | 1 hour | 17.8 mm | 7.4 mm | 19.1 mm |
-| PPP-AR, not moving | 30 minutes | 4.0 mm | 4.0 mm | 15.3 mm |
-| PPP-AR, not moving | 1 hour | 3.4 mm | 3.2 mm | 13.0 mm |
-| PPP-AR, not moving | 24 hours | 0.6 mm | 1.0 mm | 5.1 mm |
+| PPP, ambiguities real numbers, not moving | 1 hour | 17.3 mm | 7.1 mm | 19.3 mm |
+| PPP-AR, not moving | 30 minutes | 3.5 mm | 4.0 mm | 14.8 mm |
+| PPP-AR, not moving | 1 hour | 3.1 mm | 3.4 mm | 13.0 mm |
+| PPP-AR, not moving | 24 hours | 0.7 mm | 1.8 mm | 4.8 mm |
 | baselines of 1.6 m to 9.6 km, ambiguities fixed, a new position at every epoch | one moment | 1.3 to 8.6 mm | 1.8 to 6.4 mm | 3.2 to 18.2 mm |
 
 The rows of PPP with two frequencies are solutions with GPS and Galileo. That of 30 minutes contains the 96 % of the sessions in which the integers could be found.

@@ -444,8 +444,8 @@ latitude   change of u in one hour, RMS: E     N    after removing the common pa
 
 Formal hataların oranı, doğrultu değişimlerinin oranını izler. Etki, izlerin en dik olduğu ekvatorda en güçlüdür, yüksek enlemlerde zayıflar.
 
-Bu etki yalnız formal değil, gerçektir ([Ge vd., 2008][ge-2008]). pygnsslab ile CODE koordinatlarına göre ölçtüğümüzde, GPS ile yapılan 192 adet bir saatlik statik oturumun RMS hatası doğuda 27.7 mm, kuzeyde 10.0 mm ve yükseklikte 25.4 mm çıkar. Ambiguity'ler tam sayılara çözülünce doğu bileşeni kuzey kadar iyidir: 3.9, 4.1 ve
-14.1 mm. Tam sayı olan bir ambiguity artık konum hatasını içine alamaz.
+Bu etki yalnız formal değil, gerçektir ([Ge vd., 2008][ge-2008]). pygnsslab ile CODE koordinatlarına göre ölçtüğümüzde, GPS ile yapılan 192 adet bir saatlik statik oturumun RMS hatası doğuda 27.2 mm, kuzeyde 10.0 mm ve yükseklikte 25.5 mm çıkar. Ambiguity'ler tam sayılara çözülünce doğu bileşeni kuzey kadar iyidir: 3.6, 4.2 ve
+14.2 mm. Tam sayı olan bir ambiguity artık konum hatasını içine alamaz.
 
 ## 15.8 Yükseklik, saat, troposfer ve ambiguity
 
@@ -585,16 +585,16 @@ Aşağıdaki sayılar pygnsslab ile ölçülmüştür: sekiz istasyon, 24 saat, 
 
 | oturum | sistemler | oturum sayısı | float: E | N | U | tam sayı: E | N | U |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| 30 dakika | GPS | 384 | 58.5 | 20.9 | 44.5 | 5.1 | 5.3 | 18.0 |
-| 30 dakika | GPS+Galileo | 384 | 30.8 | 13.8 | 31.4 | 4.0 | 4.0 | 15.3 |
-| 1 saat | GPS | 192 | 27.7 | 10.0 | 25.4 | 3.9 | 4.1 | 14.1 |
-| 1 saat | GPS+Galileo | 192 | 17.8 | 7.4 | 19.1 | 3.4 | 3.2 | 13.0 |
-| 2 saat | GPS | 96 | 14.1 | 5.2 | 14.5 | 3.4 | 3.2 | 11.6 |
-| 2 saat | GPS+Galileo | 96 | 8.6 | 4.3 | 12.4 | 3.0 | 2.6 | 10.6 |
-| 24 saat | GPS | 8 | 4.0 | 1.3 | 5.3 | 0.6 | 1.3 | 6.5 |
-| 24 saat | GPS+Galileo | 8 | 1.9 | 0.9 | 4.3 | 0.6 | 1.0 | 5.1 |
+| 30 dakika | GPS | 384 | 58.6 | 21.1 | 44.7 | 4.9 | 5.3 | 17.9 |
+| 30 dakika | GPS+Galileo | 384 | 29.4 | 13.6 | 31.7 | 3.5 | 4.0 | 14.8 |
+| 1 saat | GPS | 192 | 27.2 | 10.0 | 25.5 | 3.6 | 4.2 | 14.2 |
+| 1 saat | GPS+Galileo | 192 | 17.3 | 7.1 | 19.3 | 3.1 | 3.4 | 13.0 |
+| 2 saat | GPS | 96 | 14.0 | 5.3 | 15.0 | 3.1 | 3.3 | 11.8 |
+| 2 saat | GPS+Galileo | 96 | 8.3 | 4.5 | 13.2 | 2.7 | 2.9 | 11.1 |
+| 24 saat | GPS | 8 | 4.0 | 1.5 | 5.5 | 0.6 | 1.5 | 6.6 |
+| 24 saat | GPS+Galileo | 8 | 1.9 | 1.6 | 4.2 | 0.7 | 1.8 | 4.8 |
 
-(Tam sayı sütunları, tam sayıların bulunduğu oturumlara aittir: 30 dakikalık oturumların %89 ve %96'sı, daha uzun oturumların hepsi.)
+(Tam sayı sütunları, tam sayıların bulunduğu oturumlara aittir: 30 dakikalık oturumların %88 ve %96'sı, daha uzun oturumların hepsi.)
 
 ![Statik PPP'nin ölçülen hatasının oturum uzunluğuna göre değişimi, float ve tam sayı](figures/ch15-session-length.svg)
 
@@ -608,19 +608,19 @@ Tablonun öğrettikleri:
 * Tam sayılar en çok yatay bileşenlere, en başta doğuya yarar. Uzun bir oturumun yüksekliği hiçbir şey kazanmaz. Onun hataları troposferden ve antenlerden gelir.
 
 **Kinematik.** Her epokta yeni bir konum varsa bir epokun uyduları üç koordinatı, saati ve troposferi yalnız faz ölçüleriyle belirlemek zorundadır. pygnsslab ile bütün bir gün boyunca duran istasyonlarda, smoothing uygulanarak, GPS ve Galileo ile ölçülen değerler: verisi kesintisiz
-altı istasyonda doğuda 5 ile 9 mm, kuzeyde 4 ile 9 mm, yükseklikte 13 ile 23 mm arası; bütün uydularda kilidi 17 kez kaybeden bir istasyonda ise 45, 23 ve 39 mm. Yalnız ileri filtre ve yalnız GPS ile aynı istasyonlar 66, 45 ve 89 mm verir; bunda başlangıçtan ve her kilit kaybından sonraki yakınsama ağır basar.
+altı istasyonda doğuda 4 ile 8 mm, kuzeyde 4 ile 9 mm, yükseklikte 13 ile 23 mm arası; bütün uydularda kilidi 17 kez kaybeden bir istasyonda ise 45, 23 ve 39 mm. Yalnız ileri filtre ve yalnız GPS ile aynı istasyonlar 65, 43 ve 88 mm verir; bunda başlangıçtan ve her kilit kaybından sonraki yakınsama ağır basar.
 
 **Uydu sistemleri ve sinyaller.** Bütün seçenekler aynı veriyle: dünyanın her yanından on iki istasyon, 2026'nın dört günü, milimetre cinsinden medyan hata, yatay / yukarı, tam sayılarla, Wuhan ürünleriyle
 ([çalışma](https://github.com/PyGnssLab/pygnsslab/tree/main/studies/accuracy_matrix)):
 
 | | 24 saat | 1 saat | tam sayı bulunan 1 saatlik oturumlar | kinematik, smoothing ile |
 |---|---:|---:|---:|---:|
-| GPS L1/L2 | 2.2 / 3.1 | 5.2 / 12.4 | %100 | 10.4 / 20.4 |
-| GPS L1/L5 | 3.0 / 5.3 | 12.8 / 26.8 | %55 | 20.2 / 36.4 |
-| Galileo E1/E5a | 2.8 / 2.1 | 7.0 / 14.1 | %85 | 11.8 / 24.4 |
-| BeiDou-3 B1I/B3I | 4.2 / 5.7 | 9.7 / 15.7 | %82 | 15.0 / 27.2 |
-| GPS+Galileo | 2.0 / 2.4 | 4.7 / 8.5 | %100 | 8.0 / 15.3 |
-| GPS+GLONASS+Galileo+BeiDou-3 | 2.3 / 2.4 | 4.4 / 6.5 | %100 | 7.2 / 13.6 |
+| GPS L1/L2 | 2.1 / 3.0 | 5.2 / 12.7 | %100 | 9.2 / 19.4 |
+| GPS L1/L5 | 3.2 / 5.5 | 11.9 / 26.8 | %59 | 19.7 / 41.2 |
+| Galileo E1/E5a | 2.7 / 2.2 | 7.0 / 13.7 | %91 | 11.4 / 22.6 |
+| BeiDou-3 B1I/B3I | 4.2 / 5.6 | 10.4 / 17.6 | %85 | 14.5 / 25.5 |
+| GPS+Galileo | 1.8 / 2.5 | 4.6 / 8.0 | %100 | 8.1 / 15.3 |
+| GPS+GLONASS+Galileo+BeiDou-3 | 2.3 / 2.6 | 4.3 / 6.6 | %100 | 7.2 / 13.3 |
 
 Bütün bir gün için ikinci uydu sistemi gerekmez. Bir saat için ve kinematik çözüm için gerekir. L5'in zayıflığı sinyalden değil, onu yayınlayan uyduların sayısından gelir.
 

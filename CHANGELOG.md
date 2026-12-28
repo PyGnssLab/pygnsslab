@@ -17,7 +17,8 @@ change between minor versions).
   in geomagnetic storms small slips stayed unseen, and the ionosphere was taken for slips. The new detector `ionosphere-free` looks for jumps of the ionosphere-free phase after the orbits and clocks of PPP
   have removed the distance. On 26 station-days with storms or near the equator it found 597 of 602 slips with one false alarm; the former one found 472 with 11315 false alarms.
   Kinematic positions improve most with one constellation (GPS: height from 53.5 to 28.6 mm RMS) and with the uncombined engine (GPS and Galileo: from 54.5 to 39.0 mm), little with PPP and two constellations.
-  Daily static positions change by @STATIC@. A day takes about ten seconds longer. The former behaviour: `SlipConfig(detector="geometry-free")`, `--set slip.detector=geometry-free`.
+  Daily static positions change by 0.2 mm (median of the accuracy table), 95 % of them by less than 2 mm, and at most by 5.6 mm. The uncombined engine, which has no smoother, can need longer to converge at the beginning of a disturbed day:
+  on two of 24 station-days the errors of the first hour grew clearly (`studies/accuracy_matrix`). A day takes about ten seconds longer. The former behaviour: `SlipConfig(detector="geometry-free")`, `--set slip.detector=geometry-free`.
   Baselines, network RTK, the ROTI, the quality check and PPP with broadcast ephemerides are not affected (`studies/cycle_slips`, chapter 14 of the theory book). `sol.info["slip_detector"]` tells which
   detector was used. Own detectors with the attribute `needs_levels` get the same phases.
 - **Solid Earth tide after the complete model of the IERS Conventions (2010).** So far only the largest frequency-dependent correction was applied (K1, with an older

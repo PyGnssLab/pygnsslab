@@ -460,7 +460,7 @@ epoch), epoch-wise RMS over the whole day [mm]**
 | ISTA | 39.8 | 13.1 | 29.9 | 44.8 | 23.1 | 38.7 |
 
 These are smoothed solutions (the default in kinematic mode). With the
-forward filter alone the same GPS runs give 66 / 45 / 89 mm, dominated by
+forward filter alone the same GPS runs give 65 / 43 / 88 mm, dominated by
 the convergence at the start of the day and after losses of lock. ISTA lost
 lock on all satellites 17 times that day, which still shows after smoothing.
 
@@ -474,40 +474,42 @@ the CODE coordinates [mm]:
 
 | session | systems | sessions | fixed | float: E | N | U | fixed: E | N | U |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 min | GPS | 384 | 89 % | 58.5 | 20.9 | 44.5 | 5.1 | 5.3 | 18.0 |
-| 30 min | GPS+Galileo | 384 | 96 % | 30.8 | 13.8 | 31.4 | 4.0 | 4.0 | 15.3 |
-| 1 h | GPS | 192 | 100 % | 27.7 | 10.0 | 25.4 | 3.9 | 4.1 | 14.1 |
-| 1 h | GPS+Galileo | 192 | 100 % | 17.8 | 7.4 | 19.1 | 3.4 | 3.2 | 13.0 |
-| 2 h | GPS | 96 | 100 % | 14.1 | 5.2 | 14.5 | 3.4 | 3.2 | 11.6 |
-| 2 h | GPS+Galileo | 96 | 100 % | 8.6 | 4.3 | 12.4 | 3.0 | 2.6 | 10.6 |
-| 24 h | GPS | 8 | 100 % | 4.0 | 1.3 | 5.3 | 0.6 | 1.3 | 6.5 |
-| 24 h | GPS+Galileo | 8 | 100 % | 1.9 | 0.9 | 4.3 | 0.6 | 1.0 | 5.1 |
+| 30 min | GPS | 384 | 88 % | 58.6 | 21.1 | 44.7 | 4.9 | 5.3 | 17.9 |
+| 30 min | GPS+Galileo | 384 | 96 % | 29.4 | 13.6 | 31.7 | 3.5 | 4.0 | 14.8 |
+| 1 h | GPS | 192 | 100 % | 27.2 | 10.0 | 25.5 | 3.6 | 4.2 | 14.2 |
+| 1 h | GPS+Galileo | 192 | 100 % | 17.3 | 7.1 | 19.3 | 3.1 | 3.4 | 13.0 |
+| 2 h | GPS | 96 | 100 % | 14.0 | 5.3 | 15.0 | 3.1 | 3.3 | 11.8 |
+| 2 h | GPS+Galileo | 96 | 100 % | 8.3 | 4.5 | 13.2 | 2.7 | 2.9 | 11.1 |
+| 24 h | GPS | 8 | 100 % | 4.0 | 1.5 | 5.5 | 0.6 | 1.5 | 6.6 |
+| 24 h | GPS+Galileo | 8 | 100 % | 1.9 | 1.6 | 4.2 | 0.7 | 1.8 | 4.8 |
 
 The float and fixed columns refer to the same (fixed) sessions; such a table
 is produced by `python examples/validate_ppp.py 2024-04-09 WTZR POTS ...
 --systems GE --ar --session 1`. Among the
 30-minute sessions one fixed GPS-only solution is off by more than 3 cm
 horizontally (4.5 cm); none of the others. The 11 mm east offset of the
-GPS-only float solution at ABMF becomes 1.8 mm.
+GPS-only float solution at ABMF becomes 0.7 mm.
 
 Kinematic, forward filter restarted every hour (192 one-hour sessions), which
 shows how fast a fixed solution is available:
 
 | | GPS | GPS+Galileo |
 |---|---:|---:|
-| time to the first fixed epoch, median / 90 % | 23 / 40 min | 10 / 22 min |
-| fixed epochs, all / after the first 30 minutes | 56 % / 88 % | 76 % / 98 % |
-| horizontal RMS of the fixed epochs | 9.0 mm | 7.4 mm |
-| horizontal RMS of the float solution at these epochs | 80 mm | 57 mm |
-| fixed epochs off by more than 5 cm horizontally | 7 of 12 743 | 0 of 17 504 |
+| time to the first fixed epoch, median / 90 % | 23 / 40 min | 10 / 23 min |
+| fixed epochs, all / after the first 30 minutes | 55 % / 88 % | 76 % / 98 % |
+| horizontal RMS of the fixed epochs | 8.9 mm | 7.5 mm |
+| horizontal RMS of the float solution at these epochs | 80 mm | 56 mm |
+| fixed epochs off by more than 5 cm horizontally | 7 of 12 739 | 10 of 17 540 |
+
+The largest of these errors is 15.8 cm with GPS and 5.8 cm with GPS+Galileo.
 
 Kinematic over the whole day: the smoothed solutions are fixed at 100 % of
 the epochs (96–99 % at ISTA with its 17 losses of lock), the forward filter
-at 98–99 % after the first hour (76–87 % at ISTA). The fixed epochs have an
-RMS of 4–6 mm in east and north (8–9 mm at ABMF) and 12–26 mm in height;
+at 100 % after the first hour (77–87 % at ISTA). The fixed epochs have an
+RMS of 4–8 mm in east and north (9 mm at ABMF) and 12–26 mm in height;
 no fixed epoch is off by more than 5 cm horizontally. Compared with the
-smoothed float solution the gain is modest (e.g. ZIMM east 7.7 → 5.0 mm),
-compared with the forward float solution it is large (POTS east 24 → 5 mm).
+smoothed float solution the gain is modest (e.g. ZIMM east 7.4 → 4.7 mm),
+compared with the forward float solution it is large (POTS after the first hour, east 25 → 5 mm).
 
 ![Kinematic PPP of POTS with and without ambiguity resolution](docs/images/pots_kinematic_ar.png)
 
@@ -519,8 +521,8 @@ one is at the centimetre level 20 minutes after the start.*
 The same one-hour static sessions with the Wuhan all-frequency rapid
 products (now the default for ambiguity resolution) give practically the
 same result as CODE on these open-sky stations: all 192 sessions fixed,
-RMS 3.6 / 3.3 / 13.5 mm (east / north / up) for GPS+Galileo against
-3.5 / 3.4 / 12.8 mm with CODE, and 3.6 / 3.4 / 13.5 mm with BeiDou-3 added.
+RMS 3.2 / 3.2 / 13.8 mm (east / north / up) for GPS+Galileo against
+3.1 / 3.4 / 13.0 mm with CODE, and 3.2 / 3.3 / 13.9 mm with BeiDou-3 added.
 The benefit of the Wuhan products shows where the CODE Galileo biases fail
 or BeiDou helps, as in the car drive below.
 
@@ -900,7 +902,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 448 tests, a few minutes, no network needed
+pytest                 # 452 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 

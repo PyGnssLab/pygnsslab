@@ -563,11 +563,11 @@ sessions in which the filter starts from nothing (192 sessions of eight stations
 
 | | GPS | GPS and Galileo |
 |---|---:|---:|
-| first fixed epoch, median / 90 % of the sessions | 23 / 40 min | 10 / 22 min |
+| first fixed epoch, median / 90 % of the sessions | 23 / 40 min | 10 / 23 min |
 | fixed epochs after the first 30 minutes | 88 % | 98 % |
-| horizontal RMS of the fixed epochs | 9.0 mm | 7.4 mm |
-| horizontal RMS of the float solution at the same epochs | 80 mm | 57 mm |
-| fixed epochs that are more than 5 cm off | 7 of 12 743 | 0 of 17 504 |
+| horizontal RMS of the fixed epochs | 8.9 mm | 7.5 mm |
+| horizontal RMS of the float solution at the same epochs | 80 mm | 56 mm |
+| fixed epochs that are more than 5 cm off | 7 of 12 739 | 10 of 17 540 |
 
 With other rules (a threshold of the ratio that depends on the number of ambiguities, holding, wide lanes by their accuracy) and BeiDou-3 as
 a third system the median fell to 6 minutes in a kinematic test. But the study also shows the price: with GPS and Galileo alone the same
@@ -606,7 +606,7 @@ CODE in millimetres.
 * **The height of long sessions gains nothing.** It is limited by the troposphere and the antennas, not by the ambiguities. It can even
   become slightly worse: float ambiguities absorb some errors of the model that fixed ones cannot absorb.
 
-For a receiver in motion on a whole day the fixed epochs have an RMS of 4 to 6 mm in east and north (8 to 9 mm at one tropical station) and 12
+For a receiver in motion on a whole day the fixed epochs have an RMS of 4 to 8 mm in east and north (9 mm at one tropical station) and 12
 to 26 mm in height. In a city the picture is different. In a car drive the time between two interruptions was often little more than a
 minute, and even the smoothed solution could fix only a third of the epochs.
 

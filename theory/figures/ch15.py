@@ -129,8 +129,8 @@ def signatures():
 
 def session_length():
     t = np.array([0.5, 1, 2, 24])
-    flo = np.array([[58.5, 20.9, 44.5], [27.7, 10.0, 25.4], [14.1, 5.2, 14.5], [4.0, 1.3, 5.3]])
-    fix = np.array([[5.1, 5.3, 18.0], [3.9, 4.1, 14.1], [3.4, 3.2, 11.6], [0.6, 1.3, 6.5]])
+    flo = np.array([[58.6, 21.1, 44.7], [27.2, 10.0, 25.5], [14.0, 5.3, 15.0], [4.0, 1.5, 5.5]])
+    fix = np.array([[4.9, 5.3, 17.9], [3.6, 4.2, 14.2], [3.1, 3.3, 11.8], [0.6, 1.5, 6.6]])
     fig, axes = plt.subplots(1, 3, figsize=(8.6, 3.4), sharey=True)
     for i, (ax, name) in enumerate(zip(axes, ("east", "north", "up"))):
         ax.loglog(t, flo[:, i], "o-", color=BLUE, ms=5)

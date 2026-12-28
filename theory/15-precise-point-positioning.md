@@ -444,8 +444,8 @@ latitude   change of u in one hour, RMS: E     N    after removing the common pa
 
 The ratio of the formal errors follows the ratio of the direction changes. The effect is strongest at the equator, where the tracks are steepest, and weaker at high latitudes.
 
-The effect is real, not only formal ([Ge et al., 2008][ge-2008]). Measured with pygnsslab against the coordinates of CODE, 192 one-hour static sessions with GPS have an RMS error of 27.7 mm in east, 10.0 mm in north and 25.4 mm in height. With ambiguities resolved to integers, the east component is as good as north: 3.9, 4.1 and
-14.1 mm. An integer ambiguity cannot absorb an error of the position any more.
+The effect is real, not only formal ([Ge et al., 2008][ge-2008]). Measured with pygnsslab against the coordinates of CODE, 192 one-hour static sessions with GPS have an RMS error of 27.2 mm in east, 10.0 mm in north and 25.5 mm in height. With ambiguities resolved to integers, the east component is as good as north: 3.6, 4.2 and
+14.2 mm. An integer ambiguity cannot absorb an error of the position any more.
 
 ## 15.8 Height, clock, troposphere and ambiguity
 
@@ -585,16 +585,16 @@ The following numbers were measured with pygnsslab: eight stations, 24 hours, CO
 
 | session | systems | sessions | float: E | N | U | integer: E | N | U |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| 30 min | GPS | 384 | 58.5 | 20.9 | 44.5 | 5.1 | 5.3 | 18.0 |
-| 30 min | GPS+Galileo | 384 | 30.8 | 13.8 | 31.4 | 4.0 | 4.0 | 15.3 |
-| 1 h | GPS | 192 | 27.7 | 10.0 | 25.4 | 3.9 | 4.1 | 14.1 |
-| 1 h | GPS+Galileo | 192 | 17.8 | 7.4 | 19.1 | 3.4 | 3.2 | 13.0 |
-| 2 h | GPS | 96 | 14.1 | 5.2 | 14.5 | 3.4 | 3.2 | 11.6 |
-| 2 h | GPS+Galileo | 96 | 8.6 | 4.3 | 12.4 | 3.0 | 2.6 | 10.6 |
-| 24 h | GPS | 8 | 4.0 | 1.3 | 5.3 | 0.6 | 1.3 | 6.5 |
-| 24 h | GPS+Galileo | 8 | 1.9 | 0.9 | 4.3 | 0.6 | 1.0 | 5.1 |
+| 30 min | GPS | 384 | 58.6 | 21.1 | 44.7 | 4.9 | 5.3 | 17.9 |
+| 30 min | GPS+Galileo | 384 | 29.4 | 13.6 | 31.7 | 3.5 | 4.0 | 14.8 |
+| 1 h | GPS | 192 | 27.2 | 10.0 | 25.5 | 3.6 | 4.2 | 14.2 |
+| 1 h | GPS+Galileo | 192 | 17.3 | 7.1 | 19.3 | 3.1 | 3.4 | 13.0 |
+| 2 h | GPS | 96 | 14.0 | 5.3 | 15.0 | 3.1 | 3.3 | 11.8 |
+| 2 h | GPS+Galileo | 96 | 8.3 | 4.5 | 13.2 | 2.7 | 2.9 | 11.1 |
+| 24 h | GPS | 8 | 4.0 | 1.5 | 5.5 | 0.6 | 1.5 | 6.6 |
+| 24 h | GPS+Galileo | 8 | 1.9 | 1.6 | 4.2 | 0.7 | 1.8 | 4.8 |
 
-(The columns refer to the sessions in which integers were found: 89 and 96 % of those of 30 minutes and all of the longer ones.)
+(The columns refer to the sessions in which integers were found: 88 and 96 % of those of 30 minutes and all of the longer ones.)
 
 ![Measured error of static PPP against the length of the session, float and integer](figures/ch15-session-length.svg)
 
@@ -607,20 +607,20 @@ What the table teaches:
 * A second constellation helps most in short sessions: more satellites, more changes of geometry at the same time.
 * Integers help the horizontal components most, east first. The height of a long session gains nothing. Its errors come from the troposphere and the antennas.
 
-**Kinematic.** With a new position at every epoch, the satellites of one epoch must determine three coordinates, clock and troposphere with the phase alone. Measured with pygnsslab for stations at rest over a whole day, smoothed, GPS and Galileo: 5 to 9 mm in east, 4 to 9 mm in north and 13 to 23 mm in height for six stations with
-continuous data, but 45, 23 and 39 mm for one that lost lock on all satellites 17 times. With the forward filter alone and GPS only, the same stations give 66, 45 and 89 mm, dominated by the convergence after the start and after each loss of lock.
+**Kinematic.** With a new position at every epoch, the satellites of one epoch must determine three coordinates, clock and troposphere with the phase alone. Measured with pygnsslab for stations at rest over a whole day, smoothed, GPS and Galileo: 4 to 8 mm in east, 4 to 9 mm in north and 13 to 23 mm in height for six stations with
+continuous data, but 45, 23 and 39 mm for one that lost lock on all satellites 17 times. With the forward filter alone and GPS only, the same stations give 65, 43 and 88 mm, dominated by the convergence after the start and after each loss of lock.
 
 **Constellations and signals.** All variants on the same data: twelve stations all over the world on four days of 2026, median error in millimetres, horizontal / up, with integers, Wuhan products
 ([study](https://github.com/PyGnssLab/pygnsslab/tree/main/studies/accuracy_matrix)):
 
 | | 24 h | 1 h | sessions of 1 h with integers | kinematic, smoothed |
 |---|---:|---:|---:|---:|
-| GPS L1/L2 | 2.2 / 3.1 | 5.2 / 12.4 | 100 % | 10.4 / 20.4 |
-| GPS L1/L5 | 3.0 / 5.3 | 12.8 / 26.8 | 55 % | 20.2 / 36.4 |
-| Galileo E1/E5a | 2.8 / 2.1 | 7.0 / 14.1 | 85 % | 11.8 / 24.4 |
-| BeiDou-3 B1I/B3I | 4.2 / 5.7 | 9.7 / 15.7 | 82 % | 15.0 / 27.2 |
-| GPS+Galileo | 2.0 / 2.4 | 4.7 / 8.5 | 100 % | 8.0 / 15.3 |
-| GPS+GLONASS+Galileo+BeiDou-3 | 2.3 / 2.4 | 4.4 / 6.5 | 100 % | 7.2 / 13.6 |
+| GPS L1/L2 | 2.1 / 3.0 | 5.2 / 12.7 | 100 % | 9.2 / 19.4 |
+| GPS L1/L5 | 3.2 / 5.5 | 11.9 / 26.8 | 59 % | 19.7 / 41.2 |
+| Galileo E1/E5a | 2.7 / 2.2 | 7.0 / 13.7 | 91 % | 11.4 / 22.6 |
+| BeiDou-3 B1I/B3I | 4.2 / 5.6 | 10.4 / 17.6 | 85 % | 14.5 / 25.5 |
+| GPS+Galileo | 1.8 / 2.5 | 4.6 / 8.0 | 100 % | 8.1 / 15.3 |
+| GPS+GLONASS+Galileo+BeiDou-3 | 2.3 / 2.6 | 4.3 / 6.6 | 100 % | 7.2 / 13.3 |
 
 A whole day needs no second constellation. An hour does, and the kinematic solution does. L5 suffers from the number of satellites that send it, not from the signal.
 
