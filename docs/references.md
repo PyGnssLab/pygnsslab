@@ -182,6 +182,9 @@ the table says so, confirmed on others.
 | weight of the code of a moving antenna, `RelativeConfig` in kinematic mode | 1 m | one vehicle drive, README, "Moving receivers" |
 | ionosphere of baselines, `RelativeConfig.iono_sigma_ppm` | 3 ppm | baselines of two active days, README, "Baselines" |
 | the same with one frequency and ionosphere maps, `RelativeConfig.single` | 1.5 ppm | nine baselines on two days and eight low-cost receivers, `studies/single_frequency_baselines` |
+| test of the observations against the prediction of an IMU, `InsConfig.screen_sigma` | 4.5 standard deviations | one drive through Austin, `studies/gnss_ins` |
+| integers that the filter goes on with, `InsConfig.hold_time`, `hold_sigma` | 10 s, 3 mm | the same drive |
+| classes of inertial sensors, `inertial.sensors.GRADES` | see there | our choice, larger than the values of data sheets; two sensors in the same drive |
 
 ## Bibliography
 
@@ -274,6 +277,7 @@ the table says so, confirmed on others.
 * Montenbruck O, Gill E (2000) Satellite Orbits: Models, Methods and Applications. Springer. [doi:10.1007/978-3-642-58351-3](https://doi.org/10.1007/978-3-642-58351-3)
 * Montenbruck O, Hugentobler U, Dach R, Steigenberger P, Hauschild A (2012) Apparent clock variations of the Block IIF-1 (SVN62) GPS satellite. GPS Solutions 16(3):303-313. [doi:10.1007/s10291-011-0232-x](https://doi.org/10.1007/s10291-011-0232-x)
 * Montenbruck O, Schmid R, Mercier F, Steigenberger P, Noll C, Fatkulin R, Kogure S, Ganeshan AS (2015) GNSS satellite geometry and attitude models. Adv Space Res 56(6):1015-1029. [doi:10.1016/j.asr.2015.06.019](https://doi.org/10.1016/j.asr.2015.06.019)
+* Narula L, LaChapelle DM, Murrian MJ, Wooten JM, Humphreys TE, de Toldi E, Morvant G, Lacambre JB (2020) TEX-CUP: The University of Texas Challenge for Urban Positioning. In: IEEE/ION Position, Location and Navigation Symposium (PLANS), 277-284. [doi:10.1109/PLANS46316.2020.9109873](https://doi.org/10.1109/PLANS46316.2020.9109873)
 * Niell AE (1996) Global mapping functions for the atmosphere delay at radio wavelengths. J Geophys Res 101(B2):3227-3246. [doi:10.1029/95JB03048](https://doi.org/10.1029/95JB03048)
 * Odijk D, Teunissen PJG (2008) ADOP in closed form for a hierarchy of multi-frequency single-baseline GNSS models. J Geod 82:473-492. [doi:10.1007/s00190-007-0197-2](https://doi.org/10.1007/s00190-007-0197-2)
 * Odijk D, Zhang B, Khodabandeh A, Odolinski R, Teunissen PJG (2016) On the estimability of parameters in undifferenced, uncombined GNSS network and PPP-RTK user models by means of S-system theory. J Geod 90(1):15-44. [doi:10.1007/s00190-015-0854-9](https://doi.org/10.1007/s00190-015-0854-9)
