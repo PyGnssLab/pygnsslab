@@ -240,7 +240,7 @@ Fazın kendisi adım başına 5 ile 10 kilometre arası değişiyor; bunun için
 
 *Şekil 14.2. Örnekteki simüle uydu; slip'ler (1, 0), (9, 7) ve (4, 3) çevrim. Üstte: fazın kendisinde hiçbir şey görülmez. Ortada: test büyüklüğü (14.5) ve sınırı. Altta: Melbourne-Wübbena kombinasyonu; kesikli çizgiler gerçek değerlerdir.*
 
-Şekilde göz, üçüncü slip'i alttaki grafikte bulur: ondan sonraki noktalar ortalama bir çevrim daha yukarıdadır. Olası bir slip'ten *sonraki* birkaç epokun ortalamasına bakan bir test de onu bulabilirdi. Yeni değerleri tek tek sınayan test bulamaz, çünkü bir çevrim gürültünün yalnızca birkaç katıdır.
+Şekilde göz, üçüncü slip'i alt panelde bulur: ondan sonraki noktalar ortalama bir çevrim daha yukarıdadır. Olası bir slip'ten *sonraki* birkaç epokun ortalamasına bakan bir test de onu bulabilir (14.12 kısmı bunu yapar). Tek tek yeni değerlerin testi bulamaz, çünkü bir çevrim gürültünün yalnızca birkaç katıdır.
 
 **Kuralların geri kalanı.** Verideki birkaç dakikadan uzun bir boşluk, testler geçilse bile yeni bir ark başlatır, çünkü o zaman (14.5) öngörüsünün bir değeri kalmaz. Yalnız bir ya da iki epokluk arklar kullanılmaz: ambiguity'lerinin bedeli, sağladıkları katkı kadardır.
 
@@ -623,7 +623,89 @@ Sinyalin gönderilme anı, $t_r'-P'/c=t_r-P/c$, olması gerektiği gibi değişm
 Bu yolla onarılamayan, gerçekten başka bir anda ölçü yapmış bir alıcıdır. (14.22)'den sonra da *gerçek* alınma anları iki alıcı arasında saat hatası kadar farklıdır. Birkaç milisaniyelik bir hatanın statik bir alıcıya etkisi yoktur. Hareket eden bir anten ise başka bir yerdeydi: 20 m/s hızda ve 50 ms'de bu bir metre eder. Bu yüzden kaydırma 50 ms ile sınırlıdır ve hızlı araçlarda
 konum, gerçek alınma anına ($t_r-dt_r$) ait sayılmalıdır.
 
-## 14.12 Sık yapılan hatalar
+## 14.12 İyonosfer hareketliyken
+
+Geometry-free testi, iyonosferin düzgün değiştiğini varsayar. Jeomanyetik bir fırtınada ve akşamları ekvator yakınında böyle değildir. İsveç'in kuzeyindeki Kiruna'da 11 Mayıs 2024'te (14.5) test niceliği, hiç slip olmadığı hâlde 30 saniyelik adımların % 15'inde 10 cm'yi aştı. Test o zaman iki hatayı birden yapar. İyonosferi slip sanır; (14.6)'daki yürüyen saçılım büyüdükçe de tek çevrimlik gerçek slip'leri görmez olur.
+
+![İki olay sırasında geometry-free faz ve ionosphere-free fazın seviyesi, saniyede bir değer](figures/ch14-seconds.svg)
+
+*Şekil 14.5. Saniyede bir ölçüyle gözlenen iki olay. Düşey çizgiler, 30 saniyelik bir dosyanın epoklarıdır. Üstte: geometry-free faz. Altta: uzaklık ve saatlerden arındırılmış ionosphere-free faz. Solda: geometry-free faz dokuz saniyede 95 cm yükselir, ionosphere-free faz ise aynı kalır; bu iyonosferdir, slip değildir. Sağda: geometry-free fazda olağan dışı bir şey görülmez, ionosphere-free faz ise 40 cm düşer; bu, L2'de bir çevrimlik bir slip'tir ve alıcıda yaklaşık 20 saniyede gelişir.*
+
+**Öteki kombinasyon.** Ionosphere-free faz iyonosferi (birinci mertebede) bilmez, ama uzaklığı ve saatleri içerir. PPP'de bu bir engel değildir, çünkü hassas yörüngeler ve uydu saatleri elimizdedir. Hesaplanabilen her şeyi çıkarırız:
+
+```math
+\ell^s=L_{IF}^s-\left(\rho^s-c\,dt^s+T^s+\lambda_{IF}\,w^s\right)-c\,dt_r+(\mathbf u^s)^\top\mathbf d . \tag{14.23}
+```
+
+$T$ troposferin bir modelden gelen gecikmesi, $w$ da wind-up'tır ([11. bölüm](11-antennas.md)). Son iki terim alıcının saati ve, alıcı hareketliyse, varsayılan konuma göre $\mathbf d$ yer değiştirmesidir. Bunlar bütün uydular için aynı bilinmeyenlerdir; epoktan epoka değişimleri, 14.6 kısmındaki gibi fazlardan bulunur. Geriye ambiguity kalır: bir iki santimetre içinde sabit duran ve her slip'te şu kadar atlayan bir **seviye** (level):
+
+```math
+\Delta\ell=\frac{c\,(f_1n_1-f_2n_2)}{f_1^2-f_2^2} , \tag{14.24}
+```
+
+Bu, 14.5 kısmındaki tablonun son sütunudur: L1'de bir çevrim için 48 cm, L2'de bir çevrim için 38 cm, ikisinde birer çevrim için 11 cm. Galileo E1/E5a için bunlar 43, 32 ve 11 cm'dir.
+
+**Konum ne kadar iyi bilinmelidir?** İki epok arasında uydunun doğrultusu $\Delta\mathbf u$ kadar döner; bu, GPS için 30 saniyede yaklaşık $4\times10^{-3}$ rad'dır. Varsayılan konumdaki bir $\mathbf b$ hatası seviyeyi $\Delta\mathbf u^\top\mathbf b$ kadar, yani bir metre için 4 mm değiştirir. Demek ki koddan bulunan konum, hele birçok epokun ortalaması alınınca, yeterince iyidir. Hareketli bir alıcının iki epok arasındaki yer değiştirmesi ise fazlardan gelir.
+
+**Seviyenin göstermediği.** (4, 5) çifti seviyeyi yalnızca 5 cm değiştirir. Ama wide-lane'i bir çevrim değiştirir ve olası slip'ten önceki ve sonraki birkaç epokun *ortalamasında* bir çevrim kolayca görülür. [Cai vd. (2013)][cai-2013], hareketli bir iyonosferde küçük slip'leri bulmak için bu biçimde ileri ve geri ortalama alır. Önceki $n$ ve sonraki $m$ epok ile ortalamaların farkının standart sapması şöyledir:
+
+```math
+\sigma_\Delta=\sigma_{MW}\sqrt{\frac kn+\frac km} , \tag{14.25}
+```
+
+Bağımsız hatalarda $k=1$ olur. Yansımalar yavaş değişir, bu yüzden komşu değerler birbirine benzer; yazılım bunların yalnız üçte birini sayar, yani $k=3$ alır. Ortalamanın adım atması tek başına yetmez, çünkü kodun yavaş hataları da adımlar oluşturur. Wide-lane'i *ve* seviyeyi *ve*, iyonosfer izin verdiği ölçüde, geometry-free fazı açıklayan iki tam sayı bulunmalıdır.
+
+```python
+from pygnsslab.preprocess.cycle_slip import SlipConfig, detect_cycle_slips
+from pygnsslab.preprocess.phase_levels import ionosphere_free
+
+f1, f2 = systems["GPS L1/L2"]
+lam1, lam2, mu2 = C / f1, C / f2, (f1 / f2)**2
+rng = np.random.default_rng(11)
+rate = np.convolve(rng.normal(0, 0.45, 162), np.ones(3) / 3, "valid")    # change of the delay on L1 in 30 s [m]
+iono = 8.0 + np.cumsum(rate)
+L = np.column_stack([-iono, -mu2 * iono]) + 0.003 * rng.normal(size=(160, 2))     # phases without distance and clocks
+P = np.column_stack([iono, mu2 * iono]) + 0.3 * rng.normal(size=(160, 2))
+for epoch, n1, n2 in ((60, 0, 1), (110, 4, 5)):
+    L[epoch:] += (lam1 * n1, lam2 * n2)
+
+freq = np.array([[f1, f2]])
+gf = L[:, 0] - L[:, 1]
+level = ionosphere_free(L[:, None, :], freq)                              # (14.23), distance and clocks are known
+mw = ((f1 * L[:, 0] - f2 * L[:, 1]) / (f1 - f2) - (f1 * P[:, 0] + f2 * P[:, 1]) / (f1 + f2)) / (C / (f1 - f2))
+print("epoch   geometry-free, (14.5) [m]   change of the level [m]   MW: mean of 15 epochs after minus before")
+for k in (59, 60, 61, 109, 110, 111):
+    print(f"{k:5d}   {gf[k] - 2 * gf[k - 1] + gf[k - 2]:25.3f}   {level[k, 0] - level[k - 1, 0]:23.3f}   {mw[k:k + 15].mean() - mw[k - 15:k].mean():39.2f}")
+
+epochs = np.datetime64("2024-05-11T00:00", "ns") + np.arange(160) * np.timedelta64(30, "s")
+data = epochs, P[:, None, :], L[:, None, :], np.zeros((160, 1, 2), int), freq
+usual, _ = detect_cycle_slips(*data)
+new, _ = detect_cycle_slips(*data, SlipConfig(detector="ionosphere-free"), level=level, piece=np.zeros(160, int))
+print("arcs start, geometry-free test:  ", np.where(usual[:, 0])[0])
+print("arcs start, ionosphere-free test:", np.where(new[:, 0])[0])
+```
+
+```text
+epoch   geometry-free, (14.5) [m]   change of the level [m]   MW: mean of 15 epochs after minus before
+   59                       0.247                     0.004                                     -1.01
+   60                      -0.325                    -0.386                                     -1.06
+   61                       0.270                    -0.005                                     -0.98
+  109                       0.061                    -0.008                                     -0.95
+  110                      -0.113                     0.044                                     -1.02
+  111                       0.337                     0.001                                     -0.89
+arcs start, geometry-free test:   [ 0  1  3  6  8 10 14]
+arcs start, ionosphere-free test: [  0  60 110]
+```
+
+Simüle edilen fırtınada L1'deki gecikme 30 saniyede yaklaşık 25 cm değişir. Alışılmış test ilk yedi dakikada yedi ark başlatır. Ondan sonra sınırı büyümüştür ve iki gerçek slip'i de kaçırır. Yeni test tam bu ikisini bulur: birincisini seviyede, ikincisini, yani (4, 5) çiftini, wide-lane'de. İkincisi olabilirliğin sınırına yakındır: aynı büyüklükte başka rastgele sayılarla bazen kaçar.
+
+**Bir uydu fazla kötü olabilir.** Ekvator yakınındaki kuvvetli sintilasyonda alıcı, bazı uyduların fazını neredeyse her epokta kaybeder. Sınır saçılımla birlikte durmadan büyüseydi böyle bir uydu yalnızca gürültülü sayılır, bütün slip'leri de kabul edilirdi. Bu yüzden sınır yaklaşık 15 cm'yi hiç aşmamalıdır; bu, tek frekanstaki bir çevrimin yol açtığı en küçük atlamanın yarısından azdır. Arklar o zaman kullanılamayacak kadar kısalır; doğrusu da budur.
+
+**Hangi uyduydu?** Yedi ya da daha çok uyduyla, 14.7 kısmındaki arama atlayanı bulur. Altı uydulu hareketli bir alıcının redundancy'si ikidir. Bu, bir şeylerin yanlış olduğunu gösterir ama hangi uydunun yanlış olduğunu göstermez. Burada yine wide-lane yardım eder: wide-lane'i adım atan uydu dışarıda bırakılır; öteki beşi uyuşuyorsa doğru uydu bulunmuştur.
+
+**Ne kazandırır?** Jeomanyetik fırtınalı ya da ekvator yakınındaki, sınırların seçiminde kullanılmamış 26 istasyon-gününde 602 slip vardı. 14.3 ve 14.4 kısımlarındaki test bunların 472'sini buldu ve 11315 yanlış alarm verdi. Seviyeyle yapılan test 597'sini buldu ve bir yanlış alarm verdi. Konumdaki fark daha küçüktür, çünkü filtre birçok slip'i kendisi bulur (14.8 kısmı); bu fark uydu sayısına bağlıdır. Hareketli sayılan bir alıcının yükseklik hatasının RMS'i, GPS ve Galileo birlikteyken 23.5 mm'den 20.7 mm'ye, yalnız Galileo ile 29.4 mm'den 24.2 mm'ye, yalnız GPS ile 53.5 mm'den 28.6 mm'ye indi.
+
+## 14.13 Sık yapılan hatalar
 
 * **Veriyi seyreltip slip'leri sonra aramak.** 30 s'de görülen bir slip, 5 dakikada iyonosferin içinde kaybolur. Ayrıca alıcının, atılan bir epoka koyduğu işaret de yitirilir.
 * **Bir slip'i outlier sanmak.** Bir epoku dışarıda bırakmak yardım etmez; atlama kalır.
@@ -639,6 +721,7 @@ konum, gerçek alınma anına ($t_r-dt_r$) ait sayılmalıdır.
 * Geometry-free kombinasyon $L_1-L_2$ yalnız iyonosferi ve ambiguity'leri içerir. İyonosferin trendi öngörüldükten sonra, aralık kısaysa bir çevrimlik slip'leri gösterir. Eşik yaklaşık 4 cm.
 * Melbourne-Wübbena kombinasyonu $n_1-n_2$ kadar atlar; geometriden ve iyonosferden bağımsızdır, ama kodun gürültüsünü içerir. Eşik yaklaşık 2 çevrim.
 * GPS L1/L2'de (4, 3) ve (5, 4) gibi çiftler ikisinden de kaçar. Ionosphere-free fazı 0.8 ile 0.9 m arası değiştirirler ve filtrenin residual'larında bulunurlar.
+* Hareketli bir iyonosferde geometry-free testi iki yönde de yanılır. Yörüngeler ve uydu saatleri bilinince ionosphere-free faz, tek frekanstaki bir çevrimde 30 ile 50 cm arası atlayan bir seviyeye dönüşür. Seviyeyi neredeyse hiç değiştirmeyen birkaç çift, önceki ve sonraki ortalama wide-lane'de bulunur.
 * Tek frekansta bütün fazların iki epok arasındaki değişimleri karşılaştırılır. Bir grup dışarıda bırakıldıktan sonraki residual'lar: $\mathbf r'=\mathbf r-\mathbf M_{:,S}\mathbf M_{SS}^{-1}\mathbf r_S$; slip'lerin büyüklüğü: $\hat{\mathbf s}=\mathbf M_{SS}^{-1}\mathbf r_S$.
 * En kötü ölçüyü tekrar tekrar çıkarmak iyi ölçüleri de atabilir. Çelişkiyi açıklayan en küçük grubu arayın, redundancy'nin en az iki olmasını isteyin, böyle bir grup yoksa yeniden başlayın.
 * Uymayan bir faz yeni bir ambiguity alır; uymayan bir kod dışarıda bırakılır.
@@ -669,6 +752,8 @@ konum, gerçek alınma anına ($t_r-dt_r$) ait sayılmalıdır.
 * `preprocess/cycle_slip.py`: `detect_cycle_slips`, 14.3 ve 14.4 kısımlarını `SlipConfig` sınırlarıyla uygular (4 cm + saniyede 0.1 mm, yürüyen saçılımın 4 katı, Melbourne-Wübbena için 4 sigma ve en az 1.8 çevrim). Yürüyen saçılım 1.5 cm ile başlar; bu yüzden bir uydunun ilk epoklarında sınır 6 cm'dir ve (1, 1) slip'i geçebilir. 180 s'den uzun (en az 2.5 örnekleme aralığı) bir boşluk yeni bir ark başlatır, üç epoktan kısa arklar kullanılmaz. Bir arkın ilk adımında geometry-free testinin
   sınırına 10 cm eklenir. Epokları arasında 45 s'den fazla olan veride (14.7)'deki gibi ileriye bakar. Slip'ler onarılmaz. Hesap motorları kendi işledikleri epoklarda arar; `SlipConfig(full_rate=True)` ile dosya seyreltilmeden önce bütün epoklarında ararlar (`FullRate`, `carry_slips`).
 * `detect_arcs_single` ve `time_difference_slips`: 14.6 ve 14.7 kısımları. Sınır, 7 cm artı aralığın saniyesi başına 0.5 mm ya da uydunun yürüyen saçılımının dört katıdır. Uyumsuzluklar bütün uydular için eşit ağırlık kullanır. `ppp_uc.py` tek frekans işlerken onu en az beş ortak uyduyla (statik alıcıda üç) çağırır ve iki epoku da aynı konuma indirger (14.15). Kod eksi faz yalnız 15 m'den büyük atlamalar için kullanılır.
+* `preprocess/phase_levels.py`: 14.12 kısmı; (14.23) için `PhaseLevels`, testler için `ionosphere_free_detector`. İki PPP motorunun bir seçeneğidir: `SlipConfig(detector="ionosphere-free")` ya da `--set slip.detector=ionosphere-free`. Slip, seviyenin olağan değişiminin beş katından büyük, ama en az 7 ve en çok 15 cm olan bir atlamasıdır; ya da ortalama wide-lane'in
+  (öncesinde ve sonrasında en çok 450 saniye) 0.6 çevrimden ve (14.25)'in beş katından büyük bir adımıdır. Dışarı atlayıp geri dönen bir ila üç epok kullanılmaz. Seviyenin bilinmediği yerde, örneğin yörünge yoksa, 14.3 ve 14.4 kısımlarındaki test geçerlidir.
 * `detect_clock_jumps`, `repair_clock_jumps`: 14.9 kısmı; bütün hesap motorlarında vardır ve varsayılan olarak açıktır.
 * `positioning/ppp.py`, `ppp_uc.py`, `relative.py`: güncellemeden sonra $k=4$ ve 3 m (kod) ile 3 cm (faz; bazlarda 2 cm) alt sınırlarıyla test, epok başına en çok sekiz ret. Residual, ölçünün standart sapmasına bölünür. Uncombined hesap motoru yalnız etkilenen frekansın ambiguity'sini, baz motoru iki frekansınkini de yeniden kurar.
 * `preprocess/quality.py`: 14.10 kısmındaki sayılar (`pygnsslab qc`); `positioning/weighting.py`: (14.21).
@@ -678,12 +763,14 @@ konum, gerçek alınma anına ($t_r-dt_r$) ait sayılmalıdır.
 
 * [Blewitt (1990)][blewitt-1990], iki kombinasyonla otomatik veri ayıklama algoritması.
 * [Melbourne (1985)][melbourne-1985] ve [Wübbena (1985)][wubbena-1985], kod ve fazdan kurulan wide-lane kombinasyonunun kaynağı.
+* [Cai vd. (2013)][cai-2013], önceki ve sonraki wide-lane ortalamalarıyla, hareketli bir iyonosferde bir çevrimlik slip'ler.
 * [Estey ve Meertens (1999)][estey-meertens-1999], GPS verisinin kalite sayıları ve multipath kombinasyonları.
 * [Baarda (1968)][baarda-1968], hataların bulunabilirliğinin sınırları.
 * [Romero (2020)][romero-2020], loss-of-lock indicator'ı da içeren RINEX formatı.
 
 [baarda-1968]: appendix-e-bibliography.md#baarda-1968
 [blewitt-1990]: appendix-e-bibliography.md#blewitt-1990
+[cai-2013]: appendix-e-bibliography.md#cai-2013
 [estey-meertens-1999]: appendix-e-bibliography.md#estey-meertens-1999
 [guo-zhang-2014]: appendix-e-bibliography.md#guo-zhang-2014
 [melbourne-1985]: appendix-e-bibliography.md#melbourne-1985

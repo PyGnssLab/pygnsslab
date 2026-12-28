@@ -421,7 +421,16 @@ sol = pipeline.ppp_auto("KIRU", "2024-10-11", config=config, ac="COD")
 pygnsslab ppp KIRU --date 2024-10-11 --systems E --mode kinematic --ar --ac COD --set slip.detector=ionosphere-free
 ```
 
-@GUIDE@
+On 26 station-days with geomagnetic storms or near the equator it found 597 of 602 slips with one false alarm. The default detector found 472 and took the ionosphere for a slip 11315 times
+([study](../studies/cycle_slips/README.md#geomagnetic-storms)). What this means for the position depends on the number of satellites, because the filter notices many slips itself:
+
+| as if moving, RMS up [mm] | default | ionosphere-free |
+|---|---:|---:|
+| GPS + Galileo | 23.5 | 20.7 |
+| Galileo | 29.4 | 24.2 |
+| GPS | 53.5 | 28.6 |
+
+Daily static positions do not change, and in middle latitudes the kinematic ones differ by some tenths of a millimetre.
 
 * It is available for both PPP engines with two or three frequencies, not for baselines, single-frequency data, the TEC and the quality check, which do not have precise clocks.
 * The computation of a day takes about ten seconds longer.

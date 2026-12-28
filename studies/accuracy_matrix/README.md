@@ -174,7 +174,8 @@ the median over the stations and days (horizontal / up) and the RMS over all of 
   moving is 23 / 11 / 32 mm instead of 119 / 54 / 414 mm. The rows with E5b instead of E5a do not have the problem.
 * **A slip of one cycle can stay unseen if the ionosphere is very restless.** At KIR0 on 2026-01-21 the difference of the two frequencies jumps by up to 30 cm every 30 s. A slip of E5a
   (25 cm) at 04:28 was not found, and the first five hours of the Galileo solution are wrong by 10 to 25 cm while the solution claims 5 cm. The combination of Melbourne and Wübbena shows the slip, but the detector
-  ignores steps below 1.8 cycles there. With GPS and Galileo together the effect is not visible.
+  ignores steps below 1.8 cycles there. With GPS and Galileo together the effect is not visible. The detector `ionosphere-free`, an option of PPP, finds such slips
+  ([study](../cycle_slips/README.md#geomagnetic-storms)); the table is computed with the default detector.
 * **Baselines with one frequency** beyond 20 km near the equator (KOUG-KOUR) often fix wrong integers: with GPS alone four of the five sessions that were fixed. The ionosphere differs too much between the ends.
 * **GLONASS alone is never fixed in baselines.** The biases between receivers of different make are calibrated with the other constellations.
 * **Position from the code with one frequency**: the standard deviation is too optimistic (up to 13 % of the epochs beyond five sigma). The broadcast model leaves half of the ionospheric delay, an

@@ -703,7 +703,7 @@ In the simulated storm the delay on L1 changes by about 25 cm in 30 seconds. The
 
 **Which satellite was it?** With seven or more satellites the search of section 14.7 finds the one that jumped. A moving receiver with six satellites has a redundancy of two. This shows that something is wrong, but not which satellite it is. Here the wide lane helps again: the satellite whose wide lane has a step is left out, and if the five others agree, it was the right one.
 
-**What it brings.** @RESULT@
+**What it brings.** On 26 station-days with geomagnetic storms or near the equator, none of which was used to choose the limits, there were 602 slips. The test of sections 14.3 and 14.4 found 472 of them and gave 11315 false alarms. The test with the level found 597 and gave one false alarm. For the position the difference is smaller, because the filter finds many slips by itself (section 14.8), and it depends on the number of satellites. The RMS error of the height of a receiver treated as moving fell from 23.5 to 20.7 mm with GPS and Galileo together, from 29.4 to 24.2 mm with Galileo alone, and from 53.5 to 28.6 mm with GPS alone.
 
 ## 14.13 Common mistakes
 

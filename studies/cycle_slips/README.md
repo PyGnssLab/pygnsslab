@@ -152,20 +152,40 @@ The settings were chosen with 25 station-days (`DEVELOPMENT` in `storm.py`). The
 
 | | default | ionosphere-free |
 |---|---:|---:|
-@DETECTION@
+| real slips found, of 602 | 472 (78 %) | 597 (99 %) |
+| new arcs without a jump of the ionosphere-free phase, in 1.41 million steps | 11315 | 1 |
 
-@DETTEXT@
+Most of the slips that the default detector misses are single cycles on the second frequency. The false alarms are most frequent at high latitudes (more than 1000 at TRO1 and SCOR on 2025-06-01), while
+stations in middle latitudes have 1 to 20. The development days gave the same picture (`results/storm_detection.txt`).
 
 **With one observation per second** (`one_second.py`) one can look at what happened between two epochs. This check uses no orbits, clocks or positions. Four station-days:
 
 | | default | ionosphere-free |
 |---|---:|---:|
-@SECOND@
+| new arcs in 164 471 intervals in which neither the ionosphere-free phase nor the wide lane has a step | 1356 | 0 |
+| clear slips found, of 59 | 33 | 54 |
 
-**Positions**, 25 station-days (YEL2 has no reference coordinates), PPP with ambiguity resolution, products and reference coordinates of CODE:
+**Positions** of the 26 station-days, PPP with ambiguity resolution, products and reference coordinates of CODE:
 
 | | RMS east / north / up [mm] | median of the days, 3D [mm] | farther off than 20 cm | epochs fixed | better / worse by more than 1 mm |
 |---|---:|---:|---:|---:|---:|
-@POSITIONS@
+| GPS + Galileo, as if moving: default | 6.3 / 7.0 / 23.5 | 21.3 | 0.12 % | 99.9 % | |
+| ionosphere-free | 6.2 / 6.5 / 20.7 | 20.0 | 0.00 % | 100.0 % | 7 / 1 |
+| Galileo, as if moving: default | 9.5 / 9.8 / 29.4 | 27.5 | 0.10 % | 98.3 % | |
+| ionosphere-free | 7.2 / 7.7 / 24.2 | 26.0 | 0.02 % | 99.8 % | 12 / 0 |
+| GPS, as if moving: default | 32.7 / 18.8 / 53.5 | 28.0 | 1.08 % | 97.8 % | |
+| ionosphere-free | 11.9 / 10.7 / 28.6 | 26.6 | 0.24 % | 100.0 % | 13 / 0 |
+| GPS + Galileo, static, 24 hours: default | 1.1 / 2.0 / 2.3 | 2.6 | | 98.8 % | |
+| ionosphere-free | 1.1 / 2.0 / 2.3 | 2.6 | | 99.1 % | 2 / 1 |
 
-@POSTEXT@
+The gain is much smaller than the table of the slips suggests. The test of the residuals in the filter notices a jump of the ionosphere-free phase, too, and starts a new
+ambiguity; and with some 20 satellites a needless new arc costs little. With one constellation the filter often cannot tell which satellite is wrong, and then single hours are far off:
+the median of the days hardly changes, the RMS does. For daily static positions it does not matter which detector is used.
+
+@UC@The case that started this, KIR0 on 2026-01-21 with Galileo alone, as if moving (products of Wuhan): the RMS error of the first five hours falls from 276 to 12 mm, that of the day from 133 to
+16 mm. It belongs to the accuracy table and was computed after all settings were fixed.
+
+**Limits.** The detector needs orbits and clocks, so it works in the two PPP engines only, not in baselines, the TEC and the quality check. During strong scintillation near the equator
+(KOUR, 2025-03-15, 0 to 2 h, one of the development days) the positions with Galileo alone stay wrong by decimetres with both detectors. In data with several minutes between the epochs it should
+be combined with `full_rate=True`: alone it was worse than the default on one of six development days (KIRU, 2025-11-12, one epoch every five minutes), with all epochs it was the best or equal to it
+on all six.
