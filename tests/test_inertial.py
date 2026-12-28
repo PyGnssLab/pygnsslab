@@ -379,6 +379,8 @@ def test_files_without_a_base_station(data, zimm_ref):
         erp=data / "COD0OPSFIN_20241000000_01D_01D_ERP.ERP.gz")
     imu = _resting_imu(zimm_ref, lever, 70.0)
     options = InsConfig(noise="tactical", lever_arm=lever, heading=70.0, zero_velocity=False)
+    sol = pipeline.ins_files(rover, imu, ins=options, **products)                   # default: with ambiguity resolution
+    assert sol.info["ambiguity_resolution"]["searches"] > 0
     sol = pipeline.ins_files(rover, imu, config=PPPConfig(systems="G"), ins=options, **products)
     alone = sol.info["gnss"]
     inside = (t > 40.0) & (t < 42.0)

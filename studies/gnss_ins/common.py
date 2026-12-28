@@ -91,23 +91,30 @@ def attitude_line(name: str, ref: Reference, sol) -> str:
     return text
 
 
-def interruptions(ref: Reference, epochs, xyz, starts, length: int, limit: float = 0.12) -> str:
-    """Horizontal errors in interruptions of ``length`` seconds that begin at ``starts``; only those where the reference is good."""
-    e, i, j = ref.errors(epochs, xyz)
-    at = {int(b): e[k] for k, b in enumerate(j)}
-    rows, way = [], []
-    for s in starts:
-        k = int(np.searchsorted(ref.epochs, s))
-        if k + length >= ref.epochs.size or k - 1 not in at or np.linalg.norm(at[k - 1]) > 0.3:
-            continue
-        if ref.sigma is not None and ref.sigma[k - 1:k + length + 2].max() > limit:
-            continue
-        h = [np.hypot(*at[k + m][:2]) for m in range(length)]
-        rows.append([h[9], h[19], h[29], h[length - 1], max(h), np.linalg.norm(at[k + length])])
-        way.append(np.sum(np.linalg.norm(np.diff(ref.xyz[k:k + length], axis=0), axis=1)))
-    q = np.array(rows)
+def usable(ref: Reference, epochs, xyz, start, length: int, limit: float = 0.12) -> bool:
+    """Whether an interruption can be judged: the reference is good, and the solution ``xyz`` agrees with it to 0.3 m on both sides."""
+    e, _, j = ref.errors(epochs, xyz)
+    size = np.full(ref.epochs.size, np.nan)
+    size[j] = np.linalg.norm(e, axis=1)
+    k = int(np.searchsorted(ref.epochs, start))
+    if k < 1 or k + length + 1 >= ref.epochs.size or (ref.sigma is not None and ref.sigma[k - 1:k + length + 2].max() > limit):
+        return False
+    return bool(size[k - 1] < 0.3 and size[k + length] < 0.3)
+
+
+def interruptions(ref: Reference, epochs, xyz, starts, length: int):
+    """Horizontal errors in interruptions of ``length`` seconds that begin at ``starts``: one row for each, from the last epoch before to the
+    first one after it, and a text."""
+    e, _, j = ref.errors(epochs, xyz)
+    full = np.full((ref.epochs.size, 3), np.nan)
+    full[j] = e
+    first = [int(np.searchsorted(ref.epochs, s)) for s in starts]
+    rows = np.array([np.hypot(full[k - 1:k + length + 1, 0], full[k - 1:k + length + 1, 1]) for k in first])
+    after = np.array([np.linalg.norm(full[k + length]) for k in first])
+    way = [np.linalg.norm(np.diff(ref.xyz[k:k + length], axis=0), axis=1).sum() for k in first]
+    q = np.column_stack([rows[:, [10, 20, 30, length]], rows[:, 1:length + 1].max(axis=1), after])
     show = lambda p: " ".join(f"{v:6.2f}" for v in np.percentile(q, p, axis=0))  # noqa: E731
-    return f"{len(q):3d} interruptions, {np.median(way):4.0f} m   median {show(50)}   90 % {show(90)}"
+    return rows, f"{len(q):3d} interruptions, {np.median(way):4.0f} m   median {show(50)}   90 % {show(90)}"
 
 
-__all__ = ["HEADER", "Reference", "attitude_line", "ecef_to_geodetic", "interruptions", "line", "offsets"]
+__all__ = ["HEADER", "Reference", "attitude_line", "ecef_to_geodetic", "interruptions", "line", "offsets", "usable"]

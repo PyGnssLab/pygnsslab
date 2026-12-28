@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from common import HEADER, Reference, attitude_line, interruptions, line, offsets
+from common import HEADER, Reference, attitude_line, interruptions, line, offsets, usable
 from pygnsslab import gtime, io, pipeline
 from pygnsslab.download import Downloader
 from pygnsslab.inertial import InertialMotion, InsConfig, gnss_ins
@@ -98,7 +98,7 @@ def load(folder: Path) -> dict:
         rover.header.glonass_slots = channel_table(rover.header, messages)
         products = pipeline.load_products(
             [folder / f"COM2052{d}.EPH.Z" for d in (3, 4, 5)], folder / "COM20524.CLK.Z", Downloader().antex(DATE), folder / "COM20524.BIA.Z",
-            folder / "COM20524.ERP.Z")
+            folder / "COM20524.ERP.Z", satellite_antex=Downloader().antex(DATE, archived=True))    # the calibrations of the products
         _DATA.update(nav=nav, rover=rover, base=io.read_rinex_obs(folder / "base.19O"), products=products, reference=reference(folder))
     return _DATA
 
@@ -127,7 +127,7 @@ def engine(d, method: str, smoothing: bool, rover=None, motion=None):
         return relative(rover, d["base"], d["nav"], BASE, None, RelativeConfig(mode="kinematic", systems="GRE", smoothing=smoothing), motion=motion)
     p = d["products"]
     return ppp(rover, p.ephemeris, p.antex, p.bias, p.erp, motion=motion,
-               config=PPPConfig(mode="kinematic", systems="GRE", smoothing=smoothing, ar=ARConfig.fast()))
+               config=PPPConfig(mode="kinematic", systems="GRE", smoothing=smoothing, ambiguity_resolution=True, ar=ARConfig.fast()))
 
 
 def compute(task):
@@ -173,7 +173,18 @@ def run(folder: Path, jobs: int) -> None:
         text += [""] + [attitude_line(n, ref, s) for n, s in results.items() if "heading" in s.extra]
         text += ["", "Every two minutes 60 seconds without any satellite.  Horizontal error [m] after 10, 20, 30, 60 s, largest one, and 3D error at the first "
                  "epoch with satellites"]
-        text += [f"{n:34s} {interruptions(ref, s.epochs, s.xyz, STARTS, 60)}" for n, s in pool.imap(compute, gaps, chunksize=1)]
+        # the same interruptions for all: the reference is good, and RTK without IMU agrees with it before and afterwards
+        smooth = done["RTK alone, smoothed"]
+        starts = [s for s in STARTS if usable(ref, smooth.epochs, smooth.xyz, s, 60)]
+        medians = {}
+        for n, s in pool.imap(compute, gaps, chunksize=1):
+            errors, summary = interruptions(ref, s.epochs, s.xyz, starts, 60)
+            medians[n] = np.median(errors, axis=0)
+            text += [f"{n:34s} {summary}"]
+    with open(Path(__file__).parent / "results" / "texcup_interruptions.csv", "w") as file:
+        file.write("second," + ",".join(n.replace(", ", " ") for n in medians) + "\n")
+        for k in range(62):
+            file.write(f"{k}," + ",".join(f"{m[k]:.3f}" for m in medians.values()) + "\n")
     out = Path(__file__).parent / "results" / "texcup.txt"
     out.write_text("\n".join(text) + "\n")
     print("\n".join(text))

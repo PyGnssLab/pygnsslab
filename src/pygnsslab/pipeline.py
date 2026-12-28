@@ -811,7 +811,7 @@ def ins_files(
     imu : :class:`~pygnsslab.io.imu.ImuData` in the axes forward, right, down (:func:`~pygnsslab.io.imu.read_imu`), or
         a file whose header names the columns and whose axes are forward, right, down
     config : options of the engine, ``RelativeConfig`` or ``PPPConfig`` (default: GPS, GLONASS and Galileo,
-        for PPP with ``ARConfig.fast()``); ``smoothing`` belongs to ``ins``
+        for PPP with ambiguity resolution and ``ARConfig.fast()``); ``smoothing`` belongs to ``ins``
     ins : :class:`~pygnsslab.inertial.coupled.InsConfig` with the class of the IMU and the lever arm
     coupling : ``"tight"``: the IMU is a part of the filter that resolves the ambiguities;
         ``"loose"``: the positions are computed first and then combined with the IMU
@@ -836,7 +836,8 @@ def ins_files(
     rov = rov.with_epochs(missing)                          # the IMU knows the way through a tunnel
     if config is None:
         # a vehicle rarely sees a satellite for ten minutes without interruption: the ambiguities of PPP must be found early
-        config = RelativeConfig(systems="GRE") if base is not None else PPPConfig(systems="GRE", ar=ARConfig.fast())
+        config = RelativeConfig(systems="GRE") if base is not None else PPPConfig(
+            systems="GRE", ambiguity_resolution=True, ar=ARConfig.fast())
     cfg = replace(config, mode="kinematic")
     broadcast, messages = _broadcast(nav) if nav is not None else (None, None)
     if isinstance(gpt, (str, Path)):

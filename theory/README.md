@@ -57,6 +57,10 @@ pygnsslab; in the last case the study is named.
 23. [Water vapour and electron content](23-atmosphere-sounding.md)
 24. [Coordinates over the years](24-time-series.md)
 
+**Part VI. Together with other sensors**
+
+25. [Satellites and inertial sensors](25-inertial-sensors.md)
+
 **Appendices**
 
 * A. [Mathematical toolbox](appendix-a-mathematics.md)
