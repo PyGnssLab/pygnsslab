@@ -391,3 +391,25 @@ def test_files_without_a_base_station(data, zimm_ref):
         pipeline.ins_files(rover, imu, config=RelativeConfig(), **products)
     with pytest.raises(ValueError, match="orbits"):
         pipeline.ins_files(rover, imu)
+
+
+def test_command(data, zimm_ref, zim2_ref, tmp_path, capsys):
+    from pygnsslab import cli, io
+
+    lever = np.array([0.5, 0.2, -1.0])
+    io.write_imu(_resting_imu(zim2_ref, lever, 70.0, hours=0.4), tmp_path / "imu.csv")
+    products = ["--sp3", str(data / "COD0OPSFIN_20241000000_ORB_sample.SP3.gz"), "--clk", str(data / "COD0OPSFIN_20241000000_CLK_sample.CLK.gz"),
+                "--antex", str(data / "igs20_sample.atx.gz"), "--troposphere", "niell"]
+    options = ["--lever-arm", "0.5", "0.2", "-1.0", "--heading", "70", "--imu-class", "tactical", "--systems", "G", *products]
+    rover = str(data / "ZIM200CHE_R_20241000000_03H_30S_GO.rnx.gz")
+    call = ["ins", rover, str(tmp_path / "imu.csv"), str(data / "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz"),
+            "--base-position", *(str(x) for x in zimm_ref), *options, "--set", "hold_time=0", "iono_sigma_ppm=1.0"]
+    assert cli.main([*call, "--out", str(tmp_path / "track.csv")]) == 0
+    text = capsys.readouterr().out
+    assert "GNSS-INS solution" in text and "heading" in text
+    header = (tmp_path / "track.csv").read_text().splitlines()
+    assert any("heading" in line for line in header[:30])
+    assert cli.main([*call, "--output-rate", "10"]) == 2                              # needs --loose
+    # without a base station
+    assert cli.main(["ins", rover, str(tmp_path / "imu.csv"), *options, "--forward"]) == 0
+    assert "baseline from" not in capsys.readouterr().out
