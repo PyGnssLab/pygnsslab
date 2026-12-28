@@ -436,7 +436,8 @@ Daily static positions do not change, and in middle latitudes the kinematic ones
 
 * It is available for both PPP engines with two or three frequencies, not for baselines, single-frequency data, the TEC and the quality check, which do not have precise clocks.
 * The computation of a day takes about ten seconds longer.
-* If you thin the data to several minutes, combine it with `full_rate=True`, so that all epochs of the file are searched.
+* If you thin the data to some minutes, combine it with `full_rate=True`, so that all epochs of the file are searched. With one epoch every five minutes the kinematic
+  positions were then as good as with all epochs (24 mm RMS in the height).
 
 ### Ambiguity resolution
 

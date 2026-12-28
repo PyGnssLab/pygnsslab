@@ -196,7 +196,18 @@ It is not better everywhere: at REYK on 2025-06-01 the RMS error of the height g
 The case that started this, KIR0 on 2026-01-21 with Galileo alone, as if moving (products of Wuhan): the RMS error of the first five hours falls from 276 to 12 mm, that of the day from 133 to
 16 mm. It belongs to the accuracy table and was computed after all settings were fixed.
 
+**Thinned data** (`--interval`), PPP with GPS and Galileo, as if moving, 24 station-days of the development set:
+
+| | RMS up [mm], median of the days, 3D [mm]: default | ionosphere-free | epochs fixed: default | ionosphere-free |
+|---|---:|---:|---:|---:|
+| 120 s | 28.2, 26.4 | 25.1, 22.7 | 99.6 % | 100.0 % |
+| 120 s, slips searched in all epochs (`full_rate`) | 211.5, 25.9 | 24.2, 22.1 | 98.9 % | 100.0 % |
+| 300 s | 114.9, 36.7 | 37.4, 23.7 | 95.6 % | 98.2 % |
+| 300 s, slips searched in all epochs (`full_rate`) | 326.8, 26.9 | 24.0, 22.0 | 95.7 % | 100.0 % |
+
+The detector should be combined with `full_rate=True` here. Without it, it is worse than the default on 6 of the 24 days with one epoch every five minutes (at KIRU on 2025-11-12 the RMS of the height is 138 instead of
+74 mm), with it on one. For the default detector, searching all epochs is a risk on such days: the false alarms at 30 seconds cut the arcs. At KIRU on 2025-03-15 a few
+epochs (0.3 to 0.7 %) are then off by many metres, so that the RMS of the height exceeds one metre.
+
 **Limits.** The detector needs orbits and clocks, so it works in the two PPP engines only, not in baselines, the TEC and the quality check. During strong scintillation near the equator
-(KOUR, 2025-03-15, 0 to 2 h, one of the development days) the positions with Galileo alone stay wrong by decimetres with both detectors. In data with several minutes between the epochs it should
-be combined with `full_rate=True`: alone it was worse than the default on one of six development days (KIRU, 2025-11-12, one epoch every five minutes), with all epochs it was the best or equal to it
-on all six.
+(KOUR, 2025-03-15, 0 to 2 h, one of the development days) the positions with Galileo alone stay wrong by decimetres with both detectors.
