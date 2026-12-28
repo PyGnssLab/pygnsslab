@@ -16,3 +16,5 @@ Written on 2026-12-28 before the first solution was computed.
   stations named in this file or in the accuracy table and without BRUX, WTZR, HARB, MGUE and REYK, every 24th, or the next one that recorded GPS and Galileo on all four days. Smoothed, only filtered forward, and static.
 * PPP with GPS and Galileo, integers, 30 s, products of Wuhan University (of CODE on 2023-10-15 and 2026-07-15, for which the archive has none of Wuhan; the library does the same by itself), ocean loading, everything else as by default. Reference: the combined daily solution of the IGS, or that of CODE if the station is not in it.
 * A better setting does not become the default by itself: a station at rest does not show what a receiver does that changes its height quickly.
+
+**Chosen** after the development runs and before the validation: `zwd_noise` = 5e-5 with gradients, `gradient_noise` = 1e-5 (`results/development.txt`: median 16.8 instead of 19.6 mm, better on 21 of 24 station-days).
