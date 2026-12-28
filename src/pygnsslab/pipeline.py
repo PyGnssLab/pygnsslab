@@ -771,28 +771,38 @@ def _add_velocity(obs, ephemeris, solution, systems: str, nav=None) -> None:
 def ins_files(
     rover: Union[PathLike, ObsData],
     imu,
-    base: Union[PathLike, ObsData],
+    base: Union[PathLike, ObsData, None] = None,
     nav=None,
     sp3=None,
     clk=None,
     base_position=None,
     antex=None,
-    config: Optional[RelativeConfig] = None,
+    bias=None,
+    erp=None,
+    attitude=None,
+    satellite_antex=None,
+    config: Union[RelativeConfig, PPPConfig, None] = None,
     ins=None,
     coupling: str = "tight",
     gpt=None,
 ) -> PositionSolution:
-    """Trajectory of a vehicle from a GNSS receiver, a base station and an inertial measurement unit (IMU).
+    """Trajectory of a vehicle from a GNSS receiver and an inertial measurement unit (IMU).
+
+    With the observations of a ``base`` station the vehicle is positioned relative to it; without one by precise
+    point positioning, which needs precise products (``sp3``, ``clk`` ... as in :func:`ppp_files`).
 
     Parameters
     ----------
-    rover, base, nav, sp3, clk, base_position, antex, gpt : as in :func:`relative_files`
+    rover, base, nav, sp3, clk, base_position, antex, gpt : as in :func:`relative_files`; without a base ``nav`` gives only the
+        frequency channels of GLONASS, if the header of the observations does not contain them
+    bias, erp, attitude, satellite_antex : as in :func:`ppp_files`, only without a base
     imu : :class:`~pygnsslab.io.imu.ImuData` in the axes forward, right, down (:func:`~pygnsslab.io.imu.read_imu`), or
         a file whose header names the columns and whose axes are forward, right, down
-    config : options of the baseline (default: GPS, GLONASS and Galileo); ``smoothing`` belongs to ``ins``
+    config : options of the engine, ``RelativeConfig`` or ``PPPConfig`` (default: GPS, GLONASS and Galileo); ``smoothing`` belongs
+        to ``ins``
     ins : :class:`~pygnsslab.inertial.coupled.InsConfig` with the class of the IMU and the lever arm
     coupling : ``"tight"``: the IMU is a part of the filter that resolves the ambiguities;
-        ``"loose"``: the baseline is computed first, and its positions are combined with the IMU
+        ``"loose"``: the positions are computed first and then combined with the IMU
 
     Returns
     -------
@@ -804,34 +814,59 @@ def ins_files(
 
     if coupling not in ("tight", "loose"):
         raise ValueError(f"unknown coupling {coupling!r}; available: tight, loose")
+    wanted = PPPConfig if base is None else RelativeConfig
+    if config is not None and not isinstance(config, wanted):
+        raise ValueError(f"{'without' if base is None else 'with'} a base station config must be a {wanted.__name__}")
     ins = ins or InsConfig()
     data = _load("inertial", imu)
-    rov, bas = _load("observations", rover), _load("observations", base)
-    cfg = replace(config or RelativeConfig(systems="GRE"), mode="kinematic")
-    if _as_list(sp3):
-        eph = load_products(sp3, clk).ephemeris
-    elif nav is not None:
-        eph = _broadcast(nav)[0]
-    else:
-        raise ValueError("give broadcast ephemerides (nav) or precise orbits (sp3)")
-    atx = _load("antennas", antex)
+    rov = _load("observations", rover)
+    cfg = replace(config or wanted(systems="GRE"), mode="kinematic")
+    broadcast, messages = _broadcast(nav) if nav is not None else (None, None)
     if isinstance(gpt, (str, Path)):
         gpt = _load_gpt(gpt)
-    first = relative(rov, bas, eph, base_position, atx, replace(cfg, smoothing=False), gpt)
+    if base is None:
+        if not _as_list(sp3):
+            raise ValueError("without a base station precise orbits and clocks are needed (sp3, clk)")
+        prod = load_products(sp3, clk, antex, bias, erp, attitude, satellite_antex)
+        eph = prod.ephemeris
+        if messages is not None:
+            from .positioning.glonass import channel_table
+
+            rov.header.glonass_slots = channel_table(rov.header, messages)
+
+        def engine(smoothing, motion=None):
+            return ppp(rov, eph, prod.antex, prod.bias, prod.erp, config=replace(cfg, smoothing=smoothing), gpt=gpt, attitude=prod.attitude,
+                       motion=motion)
+    else:
+        bas = _load("observations", base)
+        if _as_list(sp3):
+            eph = load_products(sp3, clk).ephemeris
+        elif broadcast is not None:
+            eph = broadcast
+        else:
+            raise ValueError("give broadcast ephemerides (nav) or precise orbits (sp3)")
+        atx = _load("antennas", antex)
+
+        def engine(smoothing, motion=None):
+            return relative(rov, bas, eph, base_position, atx, replace(cfg, smoothing=smoothing), gpt, motion=motion)
+    first = engine(False)
     if not first.valid.any():
-        raise ValueError("no positions from the observations of rover and base")
-    _add_velocity(rov, eph, first, first.info.get("systems") or "G", getattr(eph, "nav", None))
-    # the time tags are those of the receiver; its clock error comes from the code observations
-    _, clock = track(rov, eph, first.info["systems"])
-    _, i, j = np.intersect1d(first.epochs, rov.epochs, return_indices=True)
-    offset = np.full(first.epochs.size, np.nan)
-    offset[i] = clock[j] * C
-    first.clock[first.info["systems"][0]] = offset
+        raise ValueError("no positions from the observations")
+    systems = first.info.get("systems") or "G"
+    if any(code[0] == "D" for s in systems for code in rov.systems[s].codes):
+        _add_velocity(rov, eph, first, systems, messages)      # without Doppler the velocity comes from the positions
+    if base is not None:
+        # the time tags are those of the receiver; its clock error comes from the code observations
+        _, clock = track(rov, eph, systems)
+        _, i, j = np.intersect1d(first.epochs, rov.epochs, return_indices=True)
+        offset = np.full(first.epochs.size, np.nan)
+        offset[i] = clock[j] * C
+        first.clock[systems[0]] = offset
     if coupling == "loose":
         sol = gnss_ins(data, first, ins)
         sol.info.update({k: first.info[k] for k in ("station", "base_station", "systems", "base_position") if k in first.info})
     else:
-        sol = relative(rov, bas, eph, base_position, atx, replace(cfg, smoothing=ins.smoothing), gpt, motion=InertialMotion(data, first, ins))
+        sol = engine(ins.smoothing, InertialMotion(data, first, ins))
         sol.kind = "gnss-ins"
     sol.info["coupling"] = coupling
     sol.info["gnss"] = first

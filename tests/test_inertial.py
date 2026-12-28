@@ -325,3 +325,61 @@ def test_motion_needs_a_kinematic_rover(baseline, zimm_ref, zim2_ref):
     _, motion = _motion(baseline, zim2_ref, zimm_ref, None)
     with pytest.raises(ValueError, match="motion"):
         relative(rover, base, eph, zimm_ref, None, RelativeConfig(mode="static"), motion=motion)
+
+
+def _resting_imu(truth, lever, heading, grade="tactical", hours=1.0, start="2024-04-09T00:00:00"):
+    n = int(36000 * hours)
+    epochs = np.datetime64(start, "ns") + (np.arange(n + 1) * 100_000_000).astype("timedelta64[ns]")
+    c = ned_rotation(truth).T @ euler_to_matrix(0.0, 0.0, np.radians(heading))
+    return simulate_imu(epochs, np.tile(truth - c @ lever, (n + 1, 1)), np.zeros(n + 1), np.zeros(n + 1), np.full(n + 1, heading), grade, seed=2)
+
+
+@pytest.mark.parametrize("coupling", ["loose", "tight"])
+def test_files_with_a_base_station(data, zimm_ref, zim2_ref, coupling):
+    from pygnsslab import io, pipeline
+
+    lever = np.array([0.5, 0.2, -1.0])
+    end = "2024-04-09T00:30:00"
+    rover = io.read_rinex_obs(data / "ZIM200CHE_R_20241000000_03H_30S_GO.rnx.gz").select(end=end)
+    options = dict(noise="tactical", lever_arm=lever, heading=70.0, zero_velocity=False)
+    sol = pipeline.ins_files(
+        rover, _resting_imu(zim2_ref, lever, 70.0, hours=0.5), data / "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz",
+        sp3=data / "COD0OPSFIN_20241000000_ORB_sample.SP3.gz", clk=data / "COD0OPSFIN_20241000000_CLK_sample.CLK.gz",
+        base_position=zimm_ref, ins=InsConfig(**options), coupling=coupling)
+    assert sol.kind == "gnss-ins" and sol.info["coupling"] == coupling and sol.valid.all()
+    e = np.linalg.norm(sol.xyz - zim2_ref, axis=1)
+    assert np.median(e) < 0.02 and np.nanmedian(sol.extra["heading_sigma"]) < 5.0
+    assert "IMU simulated" in sol.summary(zim2_ref)
+    with pytest.raises(ValueError, match="coupling"):
+        pipeline.ins_files(rover, None, coupling="deep")
+
+
+def test_files_without_a_base_station(data, zimm_ref):
+    """PPP: with two satellites for two minutes."""
+    from pygnsslab import io, pipeline
+    from pygnsslab.positioning.ppp import PPPConfig
+    from pygnsslab.positioning.relative import RelativeConfig
+
+    lever = np.array([0.5, 0.2, -1.0])
+    rover = io.read_rinex_obs(data / "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz").select(end="2024-04-09T01:00:00")
+    s = rover.systems["G"]
+    t = (rover.epochs - rover.epochs[0]) / np.timedelta64(60, "s")
+    seen = np.bincount(s.sat_idx, minlength=len(s.sats))
+    keep = ~((t > 40.0) & (t < 42.0))[s.epoch_idx] | np.isin(s.sat_idx, np.argsort(-seen)[:2])
+    rover.systems = {"G": replace(s, **{name: getattr(s, name)[keep] for name in ("epoch_idx", "sat_idx", "values", "lli", "ssi")})}
+    products = dict(
+        sp3=data / "COD0OPSFIN_20241000000_ORB_sample.SP3.gz", clk=data / "COD0OPSFIN_20241000000_CLK_sample.CLK.gz",
+        antex=data / "igs20_sample.atx.gz", bias=data / "COD0OPSFIN_20241000000_OSB_GPS_sample.BIA.gz",
+        erp=data / "COD0OPSFIN_20241000000_01D_01D_ERP.ERP.gz")
+    imu = _resting_imu(zimm_ref, lever, 70.0)
+    options = InsConfig(noise="tactical", lever_arm=lever, heading=70.0, zero_velocity=False)
+    sol = pipeline.ins_files(rover, imu, config=PPPConfig(systems="G"), ins=options, **products)
+    alone = sol.info["gnss"]
+    inside = (t > 40.0) & (t < 42.0)
+    assert sol.valid.all() and not alone.valid[inside].any()
+    e = np.linalg.norm(sol.xyz - zimm_ref, axis=1)
+    assert np.median(e) < 0.15 and e[inside].max() < 2.0
+    with pytest.raises(ValueError, match="PPPConfig"):
+        pipeline.ins_files(rover, imu, config=RelativeConfig(), **products)
+    with pytest.raises(ValueError, match="orbits"):
+        pipeline.ins_files(rover, imu)
