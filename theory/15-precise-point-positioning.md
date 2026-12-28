@@ -608,7 +608,7 @@ What the table teaches:
 * Integers help the horizontal components most, east first. The height of a long session gains nothing. Its errors come from the troposphere and the antennas.
 
 **Kinematic.** With a new position at every epoch, the satellites of one epoch must determine three coordinates, clock and troposphere with the phase alone. Measured with pygnsslab for stations at rest over a whole day, smoothed, GPS and Galileo: 5 to 9 mm in east, 4 to 9 mm in north and 13 to 23 mm in height for six stations with
-continuous data, but 45, 23 and 39 mm for one that lost lock on all satellites 17 times. With the forward filter alone the same GPS runs give 66, 45 and 89 mm, dominated by the convergence after the start and after each loss of lock.
+continuous data, but 45, 23 and 39 mm for one that lost lock on all satellites 17 times. With the forward filter alone and GPS only, the same stations give 66, 45 and 89 mm, dominated by the convergence after the start and after each loss of lock.
 
 **Constellations and signals.** All variants on the same data: twelve stations all over the world on four days of 2026, median error in millimetres, horizontal / up, with integers, Wuhan products
 ([study](https://github.com/PyGnssLab/pygnsslab/tree/main/studies/accuracy_matrix)):

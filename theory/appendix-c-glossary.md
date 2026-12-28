@@ -100,7 +100,7 @@ The number in brackets is the chapter that explains the term.
 * **epoch** - moment to which an observation or a coordinate refers (chapter 1)
 * **epoch alignment** - moving the time tags of a receiver to full seconds together with code and phase (chapter 14)
 * **equatorial anomaly** - two belts of high electron content about 15 degrees north and south of the magnetic equator (chapter 10)
-* **equilibrium tide** - height that a fluid Earth would take at once under the tidal potential; 0.36 m for the Moon, 0.16 m for the Sun (chapter 12)
+* **equilibrium tide** - height that a water surface would take if it followed the tidal potential at once; 0.36 m for the Moon, 0.16 m for the Sun (chapter 12)
 * **error ellipse** - ellipse that shows the size and direction of the horizontal uncertainty; the standard ellipse contains 39 % of the results (chapter 3)
 * **estimable parameter** - combination of unknowns that the observations do determine, for example the clock plus a code bias (chapter 8)
 * **ETRS89** - European reference system that moves with the stable part of the Eurasian plate and agreed with the ITRS at 1989.0; realised by the ETRF frames (chapter 3)

@@ -470,7 +470,7 @@ En zayıf bileşen 9 mm ile yüksekliktir; kartezyen sayılara bakarak bunu gör
 
 ![Benzetimle üretilen yatay hatalar, standart elips ve yüzde 95 elipsi](figures/ch03-ellipse.svg)
 
-*Benzetim: örnekteki kovaryans matrisine sahip 700 rastgele hata, standart elips ve %95 elipsi.*
+*Simülasyon: örnekteki kovaryans matrisine sahip 700 rastgele hata, standart elips ve %95 elipsi.*
 
 ## 3.8 Referans çerçevesi nedir
 
@@ -509,7 +509,7 @@ Yeni sürümlerde bunlara mevsimlik hareketler ve büyük depremlerden sonraki y
 Uluslararası GNSS Servisi (IGS), ITRF'ten iyi GNSS istasyonlarını seçer ve onlar için kendi gerçekleştirmesini yayımlar ([Kouba, 2015][kouba-2015], 5.3.2 kısmı): IGS20, ITRF2020'ye karşılık gelir ve 27 Kasım 2022'den beri kullanılmaktadır; IGS14 ise ITRF2014'e karşılık geliyordu. IGb20 (Şubat 2025'ten beri) ve IGc20 (Kasım 2025'te duyuruldu) güncellemeleri tek tek istasyonların yeni koordinatlarını içerir, ama başlangıç noktası, ölçek ve yönelim değişmez ([IGS, 2024][igs-2024]; [IGS, 2025][igs-2025]). Bir IGS çerçevesi ile onun ITRF'i arasındaki farklar
 istasyon belirsizlikleri düzeyindedir; ikisini eşit sayıyoruz. Analiz merkezleri yörüngeleri ve uydu saatlerini bu istasyonların koordinatlarıyla hesaplar.
 
-* **Precise point positioningda** (PPP) çerçeveyi kullanıcıya yörüngeler ve saatler taşır. Konum, ürünlerin çerçevesinde, örneğin IGS20'de ve **ölçülerin epokundadır**.
+* **Precise point positioning'de** (PPP) çerçeveyi kullanıcıya yörüngeler ve saatler taşır. Konum, ürünlerin çerçevesinde, örneğin IGS20'de ve **ölçülerin epokundadır**.
 * **Bağıl konumlamada** çerçeveyi base istasyonu taşır. Rover, base koordinatlarının verildiği çerçeveyi ve epoku alır. Base koordinatları 10 cm hatalıysa, baz ne kadar iyi belirlenirse belirlensin, rover da 10 cm hatalıdır.
 * **Tek noktadan konum belirlemede** (SPP) çerçeveyi navigasyon mesajındaki yörüngeler taşır. GPS için bu WGS 84'tür. Bugünkü gerçekleştirmeleri ITRF ile birkaç santimetre düzeyinde uyuşur ([Teunissen ve Montenbruck, 2017][teunissen-montenbruck-2017], 2. bölüm); bu, yöntemin doğruluğunun yanında çok küçüktür.
 
@@ -953,7 +953,7 @@ Aynı noktanın iki dilimdeki sağa değerleri 250 km farklıdır ve bir kilomet
 * [Altamimi vd. (2023b)][altamimi-2023b]: levha hareketi modeli.
 * [Altamimi ve Collilieux (2024)][altamimi-collilieux-2024]: ETRS89'un tanımı ve ITRF ile ETRF arasındaki parametreler.
 * EPSG: koordinat dönüşümü parametrelerini içeren veri kümesi.
-* Petit and Luzum (eds) (2010): yersel referans sisteminin kuralları.
+* Petit ve Luzum (ed.) (2010): yersel referans sisteminin kuralları.
 * [Bowring (1976)][bowring-1976]: enlem için hızlı bir formül.
 * [Karney (2011)][karney-2011] ve [Krüger (1912)][kruger-1912]: Transverse Mercator projeksiyonu.
 * [Pavlis vd. (2012)][pavlis-2012]: jeoit modeli EGM2008.

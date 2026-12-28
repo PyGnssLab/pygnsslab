@@ -200,7 +200,7 @@ g_m &= 9.8062\,\bigl(1-0.00265\cos2\varphi-0.31\times10^{-6}\,(7300+0.9\,h)\bigr
 ```
 
 $P_0$ hPa, $h$ metre cinsinden girilir, sonuç metre cinsinden çıkar. Deniz seviyesinde formül 2.307 m verir. Akılda tutulacak kural şudur: **1 hPa basınç 2.3 mm gecikme eder.**
-1 mm doğruluk için basıncın 0.4 hPa'ya kadar doğru olması gerekir. Basınç 8 m yükseklikte 1 hPa azaldığı için barometre ile anten arasındaki yükseklik
+1 mm doğruluk için basıncın 0.4 hPa'ya kadar doğru olması gerekir. Basınç her 8 m yükseklik artışında 1 hPa azaldığı için barometre ile anten arasındaki yükseklik
 farkı da 3 m kadar bir doğrulukla bilinmelidir.
 
 Bütün bunları, bir atmosferi sayısal olarak integre ederek sınıyoruz.
@@ -539,7 +539,7 @@ a(\varphi,t) = a_{\text{avg}}(\varphi) - a_{\text{amp}}(\varphi)\cos\frac{2\pi\,
 Burada doy yılın günüdür. Kuzey enlemlerinde atmosfer 28 Ocak dolayında en soğuk ve en sıkışık halindedir, bu yüzden $a$ o sırada en küçüktür; güney yarımkürede yarım yıl eklenir. Islak katsayılar yalnızca
 enleme bağlıdır. Hava durumu verisi gerekmez.
 
-**Yükseklik düzeltmesi.** Deniz seviyesi katsayılarıyla (9.27) kesri, dağdaki bir istasyon için doğru değildir. İstasyonun üzerindeki hava daha incedir ve bağıntı düz Dünya'daki bağıntıya yaklaşır. Niell
+**Yükseklik düzeltmesi.** Deniz seviyesi katsayılarıyla (9.27) kesri, dağdaki bir istasyon için doğru değildir. İstasyonun üzerindeki hava katmanı daha incedir ve bağıntı düz Dünya'daki bağıntıya yaklaşır. Niell
 hidrostatik kısma şunu ekler:
 
 ```math
@@ -673,7 +673,7 @@ Noktalar farklı yüksekliklerde olduğu için grid noktalarındaki gecikmeler 2
 
 ## 9.10 Yatay gradyanlar
 
-Şimdiye kadar gecikme yalnızca yükseklik açısına bağlıydı. Gerçekte atmosfer ekvatora doğru kutba doğru olduğundan daha kalındır; bir hava cephesi de gökyüzünün bir yanını öbüründen daha nemli yapar ([Landskron ve Böhm, 2018b][landskron-bohm-2018b]).
+Şimdiye kadar gecikme yalnızca yükseklik açısına bağlıydı. Gerçekte atmosfer ekvator yönünde, kutup yönünde olduğundan daha kalındır; bir hava cephesi de gökyüzünün bir yanını öbüründen daha nemli yapar ([Landskron ve Böhm, 2018b][landskron-bohm-2018b]).
 
 Refraktivitenin yatay bir yönde doğrusal değiştiğini varsayalım. $h$ yüksekliğinde ve istasyondan $\mathbf x$ yatay uzaklığında değeri şudur:
 
@@ -857,7 +857,7 @@ Basınçla ilgili son bir not. VMF3'ün hidrostatik gecikmeleri, aynı basınç 
 
 **9.7** (zor) $I_n(t)=\int_t^\infty \frac{(u-t)^n}{n!} e^{-u^2}du$ olarak tanımlayın. (a) $I_{-1}(t)=e^{-t^2}$ olmak üzere, $2n I_n = I_{n-2}-2t I_{n-1}$ olduğunu kısmi integrasyonla gösterin. (b) Bundan yola çıkarak 9.7 kısmındaki $\sqrt\pi e^{t^2}\mathrm{erfc}(t)$ sürekli kesrini türetin.
 
-**9.8** (bilgisayar) `height_effects` fonksiyonunu iki gradyanla genişletin. 0.5 mm'lik bir kuzey gradyanını simüle edin; gradyanlar kestirilerek ve kestirilmeden, 5°, 10° ve 20° sınırları için kuzey bileşeninin ve yüksekliğin hatasını belirleyin.
+**9.8** (Bilgisayar) `height_effects` fonksiyonunu iki gradyanla genişletin. 0.5 mm'lik bir kuzey gradyanını simüle edin; gradyanlar kestirilerek ve kestirilmeden, 5°, 10° ve 20° sınırları için kuzey bileşeninin ve yüksekliğin hatasını belirleyin.
 
 ## Nerede kullanılıyor
 

@@ -446,7 +446,7 @@ of the disturbed ones after 26.5 minutes (ionosphere-free engine, 184 quiet and 
 ## 23.5 Common mistakes
 
 * **Pressure at sea level.** Weather services report the pressure reduced to sea level. At 500 m the difference is about 60 hPa, 20 mm of water. The formula needs the pressure *at the antenna*.
-* **Pressure of an empirical model.** It gives water vapour with errors of centimetres that look like weather.
+* **Pressure of an empirical model.** It gives water vapour with errors of several millimetres that look like weather.
 * **Mixing constants** of different authors in one chain.
 * **Reading the water vapour from the estimated wet delay of the filter.** That value contains the error of the a priori hydrostatic delay. Take the sum and separate it again.
 * **Taking the slant delays of uncombined PPP for TEC** without calibration, or a map as constraint in the PPP and then "confirming" the map with the result.

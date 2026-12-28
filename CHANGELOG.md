@@ -40,6 +40,8 @@ change between minor versions).
 - Corrections in the theory book: the accuracy of a heading improves with the distance of the antennas (summary of chapter 18), the periodic relativistic clock
   term reaches 15 m (table in chapter 15), the cause of the frequency-dependent phase errors of GLONASS (chapter 6), the rule of the RINEX format for the record
   `GLONASS COD/PHS/BIS` (chapter 20), the coefficient of the K1 tide and the size of the other corrections (chapter 12), and some smaller ones.
+  Found while translating: the factor b/ρ in solution 18.1 (2.4e-4, not 2.4e-7), the number of observations before (8.36) (2n), the variance of a random walk after k steps (section 24.6),
+  the size of the delay that a tropospheric gradient causes at 7° (5.5 cm, section 9.10), and measured values of chapters 10, 19 and 24 that were older than the result files.
 
 ## 0.8.0 (2026-12-27)
 

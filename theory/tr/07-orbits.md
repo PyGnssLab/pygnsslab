@@ -243,7 +243,7 @@ bileşeniyle belirlenir ve bunlar da altı sayıdır.
 
 ![Yörünge düzleminin ekvatora göre durumu; eğim, düğüm ve yerberi argümanı](figures/ch07-elements.svg)
 
-*Yörünge düzleminin yönelimi. Çıkış düğümünün rektasensiyonu $\Omega$ ekvator düzleminde döndürür, eğim $i$ yörünge düzlemini yatırır, yerberi argümanı $\omega_p$ elipsi kendi düzleminde
+*Yörünge düzleminin yönelimi. Çıkış düğümünün rektasensiyonu $\Omega$, düğümü ekvator düzleminde döndürür, eğim $i$ yörünge düzlemini yatırır, yerberi argümanı $\omega_p$ elipsi kendi düzleminde
 döndürür. Enlem argümanı $\omega_p+\nu$ toplamıdır.*
 
 * **Eğim** (inclination) $i$, yörünge düzlemi ile ekvator arasındaki açıdır.
@@ -613,7 +613,7 @@ antenna offsets 0.6 to 2.0 m; radial difference + offset: mean -0.01 m, standard
 Birinci fark mikrometreye kadar sıfır: formüller eksiksiz. İkincisi yaklaşık bir metre; bu, yayın yörüngesinin tipik hatasıdır.
 
 Bütün uyduların istatistiği daha fazlasını söylüyor. Radyal farkların ortalaması sıfır değil, $-1.3$ m. Bu bir hata değildir. Yayın efemerisi *antenin*, hassas yörünge *kütle merkezinin* konumunu verir; anten de uydunun
-Dünya'ya bakan yüzüne takılıdır. Bir kalibrasyon dosyasındaki anten ofsetlerinı eklersek ([11. bölüm](11-antennas.md); çarpanlar, [8. bölümdeki](08-observation-equations.md) ionosphere-free kombinasyonun
+Dünya'ya bakan yüzüne takılıdır. Bir kalibrasyon dosyasındaki anten ofsetlerini eklersek ([11. bölüm](11-antennas.md); çarpanlar, [8. bölümdeki](08-observation-equations.md) ionosphere-free kombinasyonun
 çarpanlarıdır) ortalama kaybolur ve saçılma 11 cm'ye iner. Demek ki yayın yörüngelerinin en iyi olduğu doğrultu radyal doğrultudur; en önemli doğrultu da odur. Saçılma, öngörü hatalarının biriktiği yörünge boyunca en büyüktür.
 
 ### Hangi kayıt?
@@ -871,14 +871,14 @@ dt^s_i = dt^s-T_{GD}+\text{ISC}_i , \qquad i = \text{L1 C/A},\ \text{L2C},\ \tex
 ```
 
 L5 için bunun yerini tutan bir şey yoktur: (7.35) yalnız L1 ve L2 için geçerlidir ve tek başına $T_{GD}$ ile, frekanslarla ölçeklense bile, L1 ve L5'ten bulunan konumlar 8 ila 10 m yanlış olur. BeiDou da yeni sinyallerinin gecikmelerini yeni
-mesajlarında gönderir: B1C, B2a ve B2b'nin pilot bileşenleri için B3I'ya göre $T_{GD}$, B1C ve B2a'nın veri bileşenleri için bir ISC ([BeiDou ICD][beidou-icd]). Bunları sıfır saymak yaklaşık 20 m'ye mal olur. Bütün bu mesajlar yalnız RINEX 4
+mesajlarında gönderir: B1C ile B2a'nın (pilot bileşenleri için) ve B2b'nin B3I'ya göre $T_{GD}$ değerleri, B1C ve B2a'nın veri bileşenleri için bir ISC ([BeiDou ICD][beidou-icd]). Bunları sıfır saymak yaklaşık 20 m'ye mal olur. Bütün bu mesajlar yalnız RINEX 4
 dosyalarında bulunur, RINEX 3'te bulunmaz ([Gini ve Hauschild, 2024][gini-hauschild-2024]).
 
-Bu sabit P(Y) koduna ya da yaklaşık olarak C/A koduna uygulanır. Daha çok sinyal ve daha yüksek doğruluk için bias dosyaları kullanılır, bkz. [8. bölüm](08-observation-equations.md).
+$T_{GD}$, P(Y) koduna ya da yaklaşık olarak C/A koduna uygulanır. Daha çok sinyal ve daha yüksek doğruluk için bias dosyaları kullanılır, bkz. [8. bölüm](08-observation-equations.md).
 
 ## 7.10 Sinyal ne zaman gönderildi?
 
-Konum, *gönderilme* anı için gerekir. Sinyal yaklaşık 70 ms yol alır ve uydu bu sürede 280 m ilerler. Gönderilme anını nasıl buluruz?
+Konum, *gönderilme* anı için gerekir. Sinyal yaklaşık 70 ms yol alır ve uydu bu sürede 270 m ilerler. Gönderilme anını nasıl buluruz?
 
 **Pseudorange ile.** Şık yol budur. (6.17) tanımına göre pseudorange $P = c(\tilde t_r-\tilde t^s)$'dir. Burada $\tilde t_r$ alıcı saatinin okuması, yani ölçü dosyasındaki zaman, $\tilde t^s$ ise uydu saatinin gönderilme
 anındaki okumasıdır. Buradan şu çıkar:

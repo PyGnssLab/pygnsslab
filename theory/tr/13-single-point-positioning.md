@@ -23,7 +23,7 @@ Terimleri, haklarında ne bildiğimize göre sıralıyoruz.
 | terim | büyüklük | ne yapıyoruz |
 |---|---|---|
 | $\rho^s$, uzaklık | 20 000 ile 26 000 km arası | alıcının bilinmeyen, uydunun bilinen konumunu içerir |
-| $c dt_r$, alıcı saati | 300 km (1 ms) ve daha fazlasına kadar | bilinmeyen, bütün uydular için aynı |
+| $c dt_r$, alıcı saati | 300 km'ye (1 ms) kadar, daha fazla da olabilir | bilinmeyen, bütün uydular için aynı |
 | $c dt^s$, uydu saati | 300 km'ye kadar | mesajdan bilinir |
 | $T^s$, troposfer | zenitte 2.4 m, 10° yükseklik açısında 14 m kadar | model |
 | $\mu_j I^s$, iyonosfer | birkaç metre ile onlarca metre arası | iki frekansın kombinasyonu ya da model |
@@ -222,7 +222,7 @@ P_0 = \rho_0 + (c\,dt_r)_0 - c\,dt^s + T + \mu_j I . \tag{13.11}
 ## 13.4 Ağırlıklar
 
 Pseudorange'lerin hepsi aynı ölçüde iyi değildir. Alçaktaki bir uydunun sinyali atmosferde daha uzun yol alır ve atmosfer modelleri kusursuz değildir.
-Anten bu sinyali daha düşük kazançla alır, çevreden gelen yansımalar da daha güçlüdür. Yaygın ve basit anlatımı şudur ([Dach vd., 2015][dach-2015], 7.4.3 kısmı):
+Anten bu sinyali daha düşük kazançla alır, çevreden gelen yansımalar da daha güçlüdür. Bunun yaygın ve basit ifadesi şudur ([Dach vd., 2015][dach-2015], 7.4.3 kısmı):
 
 ```math
 \sigma(E)=\frac{\sigma_0}{\sin E},\qquad w=\frac1{\sigma^2(E)} . \tag{13.12}
@@ -299,7 +299,7 @@ sütunu $1$'in bir katı olur ve $\mathbf A^\top\mathbf A$'nın tersi yoktur. Ar
 ### Yükseklik neden daha kötüdür
 
 GNSS'te yükseklikler, yatay koordinatlardan yaklaşık iki kat daha belirsizdir. Neden olarak çoğu zaman bütün uyduların üstümüzde
-olduğu, altımızda hiç uydu bulunmadığı söylenir. Bu doğrudur, ama saat olmadan bu etki ortaya çıkmaz. Bunu bir formülle görebiliriz.
+olduğu, altımızda hiç uydu bulunmadığı söylenir. Bu doğrudur, ama bu etki ancak saat de bilinmeyen olduğu için ortaya çıkar. Bunu bir formülle görebiliriz.
 
 $n$ uydunun bütün azimutlara eşit dağıldığını varsayalım. O zaman doğu ve kuzey sütunları ne birbirleriyle
 ne de yükseklik ve saatle korelasyonludur, çünkü $\sum\sin\alpha=\sum\cos\alpha=\sum\sin\alpha\cos\alpha=0$'dır. Doğu için yalnızca kendi sütunu önemlidir:
@@ -462,7 +462,7 @@ Her seferinde tek bir uydu çıkarılır, çünkü kötü bir uzaklık birden ç
 $\sigma$'sı küçüktür ve pek zararı olmayan 3 m'lik bir sapma yüzünden kaybedilmemelidir.
 
 Test redundancy ister. Dört uydu ve dört bilinmeyenle, hatalar ne olursa olsun bütün residual'lar sıfırdır. Beş uyduyla bir şeylerin yanlış olduğu görülebilir, ama
-hangi uydunun hatalı olduğu her zaman anlaşılmaz: residual vektörünün yalnızca bir serbestlik derecesi vardır ve doğrultusunu geometri belirler. Altı uydudan itibaren kötü olan tek bir uydu
+hangi uydunun hatalı olduğu anlaşılmaz: residual vektörünün yalnızca bir serbestlik derecesi vardır ve doğrultusunu geometri belirler. Altı uydudan itibaren kötü olan tek bir uydu
 bulunabilir. Bu düşünce *receiver autonomous integrity monitoring* (RAIM, alıcının kendi başına bütünlük denetimi) adıyla bilinir ([Kaplan ve Hegarty, 2017][kaplan-hegarty-2017], 11. bölüm). [14. bölüm](14-data-quality.md)
 testleri, her ölçünün redundancy'sini hesaba katarak genel biçimde ele alır.
 
@@ -568,7 +568,7 @@ for it in range(1, 8):
      7           0.0000        954.204        -9.449
 ```
 
-İlk iterasyonlar benzetimdekilere benziyor. İkinciden itibaren doğrultular, ağırlıklar için yeterince iyidir. Dördüncüden itibaren yükseklik makuldür ve troposfer devreye girer.
+İlk iterasyonlar simülasyondekilere benziyor. İkinciden itibaren doğrultular, ağırlıklar için yeterince iyidir. Dördüncüden itibaren yükseklik makuldür ve troposfer devreye girer.
 
 Şimdi residual'lara bakıyor, sonucu bilinen koordinatlarla ve yazılımın `spp` fonksiyonuyla karşılaştırıyoruz:
 
@@ -678,7 +678,7 @@ gürültüsünden ve multipath'inden kurtulmak için ise taşıyıcı faz gereki
 ## 13.11 Kodu fazla yumuşatmak
 
 Taşıyıcı faz, uzaklığın *değişimini* milimetre düzeyinde ölçer. Bilinmeyen sabiti ambiguity'dir. Kod ise uzaklığın kendisini ölçer, ama gürültülü olarak. İkisini birleştiriyoruz.
-Faz, uzaklığın son epoktan beri ne kadar değiştiğini söylüyorsa eski kod ölçüleri bugünkü epoka taşınabilir ve ortalamaları alınabilir. Buna *Hatch filtresi* denir ([Hatch, 1982][hatch-1982]). $P_k$ ve
+Faz, uzaklığın son epoktan beri ne kadar değiştiğini söylüyorsa eski kod ölçüleri şimdiki epoka taşınabilir ve ortalamaları alınabilir. Buna *Hatch filtresi* denir ([Hatch, 1982][hatch-1982]). $P_k$ ve
 $L_k$ metre cinsinden olmak üzere:
 
 ```math
@@ -752,7 +752,7 @@ Bu, faz denkleminin zamana göre türevidir. Ambiguity sabit olduğu için ortad
 yüksektir; en yüksek noktanın yakınında uzaklığın değişim hızı sıfırdan geçer.*
 
 Terimlerin büyüklüğü: duran bir alıcı için $\dot\rho$ 800 m/s'ye kadar çıkar. Kuvars osilatörlü bir alıcının saat kayma hızı (clock drift) saniyede birkaç metre ile birkaç yüz metre arasındadır ([Teunissen ve Montenbruck, 2017][teunissen-montenbruck-2017], 5. bölüm). Uydu saati
-$10^{-12}$ ile $10^{-11}$ s/s arasında bir hızla kayar, yani 0.3 ila 3 mm/s. Troposfer $T_z\cos E \dot E/\sin^2E$ kadar değişir: $\dot E=10^{-4}$ rad/s ile bu, 45°'de 0.4 mm/s, 10°'de 8 mm/s'dir.
+$10^{-12}$ ile $10^{-11}$ s/s arasında bir hızla kayar, yani 0.3 ila 3 mm/s. Troposfer $T_z\cos E \dot E/\sin^2E$ kadar değişir: $\dot E=10^{-4}$ rad/s ile bu, 45°'de 0.3 mm/s, 10°'de 8 mm/s'dir.
 
 ### Uzaklığın değişimi
 
@@ -835,8 +835,8 @@ G09     22.1       563.7751       -0.0038      563.7712       0.001
 
 ### Doğruluk
 
-Bir tracking loop fazı yaklaşık bir milimetreye kadar ölçer. Bir saniyelik aralıkta bu, uzaklığın değişim hızında birkaç mm/s verir; (13.17) hız için de geçerlidir. Yazılımın formal modeli
-zenitte 3 cm/s kullanır, çünkü basit alıcıların loop'ları ve hareket halindeki yansımalar daha kötüdür. Yeterince uydu varsa saçılmayı residual'lardan alır.
+Bir tracking loop fazı yaklaşık bir milimetre hassasiyetle ölçer. Bir saniyelik aralıkta bu, uzaklığın değişim hızında birkaç mm/s verir; (13.17) hız için de geçerlidir. Yazılımın formal modeli
+zenitte 3 cm/s kullanır, çünkü basit alıcıların loop'ları ve hareket sırasındaki yansımalar daha kötüdür. Yeterince uydu varsa saçılmayı residual'lardan alır.
 
 pygnsslab ile ölçülen değerler: hareket etmeyen JOZE istasyonunda, GPS, Galileo ve BeiDou ile 1 Hz'lik 3000 epokun saçılması doğuda 2.3 mm/s, kuzeyde 2.7 mm/s, yükseklikte 6.0 mm/s'dir; ortalama 1 mm/s'nin altındadır. Yalnızca GPS
 ile bunlar 4.7, 4.9 ve 16.6 mm/s'dir. Bunu konumla karşılaştırın: kod bir metre verir, Doppler kayması ise saniyede milimetreler. Aradaki fark dalga boylarının farkıdır: kod için yüzlerce metre, taşıyıcı için 0.19 m.
@@ -878,7 +878,7 @@ position   10 m too high: velocity E N U [ 12.0043 -20.0023   0.4948] m/s, clock
 * **DOP doğruluk değildir.** Bir çarpandır. Çok iyi bir PDOP, 50 m'lik bir yansımaya karşı işe yaramaz.
 * **Grup gecikmesi** tek frekans için gereklidir ve saatin ait olduğu kombinasyona uygulanmamalıdır (GPS: L1 ve L2'de P(Y); Galileo: E1 ile mesajdaki eşi). *Başka* her kombinasyonda, kombinasyonun katsayılarıyla çarpılarak uygulanması gerekir: GPS L1 ve L5 ya da saati yalnızca B3I'ya ait olan BeiDou'nun herhangi bir çifti ([BeiDou ICD][beidou-icd]). O olmadan B1C ve B2a'dan elde edilen konumlar 20 m, onunla 1 ile 2 m arası hatalıdır (medyan, 3D, bir günde iki istasyon).
 * **İyi bir formal doğruluk**, bütün uyduların paylaştığı ya da tekrarlanan hatalar hakkında hiçbir şey kanıtlamaz. Formal sigma yalnızca $\sigma_0$ ile ona söylediğimizi bilir.
-* **Faz farklarından Doppler.** İki fazın farkının aralığa bölümü, aralık boyunca ortalama hızdır. Doppler ölçüsü ise tek bir epoka ya da alıcıya göre değişmek üzere epoktan hemen önceki zamana aittir.
+* **Faz farklarından Doppler.** İki fazın farkının aralığa bölümü, aralık boyunca ortalama hızdır. Doppler ölçüsü ise, alıcıdan alıcıya değişmek üzere, ya tek bir epoka ya da o epoktan hemen önceki zamana aittir.
 
 ## Özet
 
@@ -905,7 +905,7 @@ position   10 m too high: velocity E N U [ 12.0043 -20.0023   0.4948] m/s, clock
 
 **13.6** (13.24)'ü ionosphere-free kombinasyonlar için türetin ve bias'ın sıfır olduğunu gösterin.
 
-**13.7** (Bilgisayar) `dops` fonksiyonunu iki uydu sistemine genişletin: GPS olarak `satellites(t)`, Galileo olarak `satellites(t, 3, 8, 29.6e6, np.radians(56))` uydularını, her birini kendi saatiyle kullanın. Bir gün boyunca, 30°'lik sınırla elde edilen medyan PDOP'u yalnız GPS, ikisi birlikte iki saatle ve ikisi birlikte tek saatle karşılaştırın.
+**13.7** (Bilgisayar) `dops` fonksiyonunu iki uydu sistemine genişletin: GPS olarak `satellites(t)`, Galileo olarak `satellites(t, 3, 8, 29.6e6, np.radians(56))` uydularını, her birini kendi saatiyle kullanın. Bir gün boyunca, 30°'lik sınırla elde edilen medyan PDOP'u şu durumlar için karşılaştırın: yalnız GPS, iki sistem birlikte ve iki saatle, iki sistem birlikte ve tek saatle.
 
 **13.8** Bir tren 80 m/s ile gidiyor. $\mathbf u\cdot\dot{\mathbf r}^s=700$ m/s olan bir uydu için (13.29)'da ihmal edilen çarpım terimi ne kadardır? Doppler kayması varsayılandan 0.5 s önceki bir epoka aitse ve tren 1 m/s² ile fren yapıyorsa hata ne kadar olur?
 

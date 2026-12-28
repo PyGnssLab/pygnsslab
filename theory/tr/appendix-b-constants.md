@@ -152,8 +152,8 @@ kombinasyonunun gürültüsü $0.5\cdot0.83=0.4$ wide-lane çevrimidir; Galileo 
 | neden | büyüklük | geriye kalan | bölüm |
 |---|---|---|---|
 | yolculuk sırasında Dünya'nın dönmesi | 41 m'ye kadar | hiçbir şey | [7](07-orbits.md) |
-| iyonosfer, birinci derece | 1 ile 100 m arası | iki frekansla hiçbir şey | [10](10-ionosphere.md) |
-| iyonosfer, ikinci derece | mm'lerden 2 cm'ye | mm | [10](10-ionosphere.md) |
+| iyonosfer, birinci mertebe | 1 ile 100 m arası | iki frekansla hiçbir şey | [10](10-ionosphere.md) |
+| iyonosfer, ikinci mertebe | mm'lerden 2 cm'ye | mm | [10](10-ionosphere.md) |
 | troposfer, hidrostatik | zenitte 2.3 m, 5°'de 23 m | zenitte mm | [9](09-troposphere.md) |
 | troposfer, ıslak | zenitte 0 ile 0.4 m arası | kestirilir, birkaç mm | [9](09-troposphere.md) |
 | yatay gradyanlar | 10°'de birkaç cm | kestirilir | [9](09-troposphere.md) |
@@ -330,7 +330,7 @@ G1 at channel -7: 1598.0625 MHz, wavelength 187.597 mm
 
 * `constants`: fiziksel sabitler, sistem başına `GM` ve `OMEGA_E`, elipsoit, `F_REL`, `K_IONO`.
 * `gnss`: `FREQUENCIES`, `frequency`, `wavelength`, `BAND_NAMES`, `iono_free_coefficients`, `wide_lane_wavelength`, `narrow_lane_wavelength`.
-* `gtime`: epoklar ve zaman ölçekleri arasındaki farklar, artık saniye tablosu.
+* `gtime`: zaman ölçeklerinin başlangıç epokları ve aralarındaki farklar, artık saniye tablosu.
 
 ## Okuma önerileri
 

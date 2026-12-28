@@ -37,7 +37,7 @@ ARP'den uyduya olan $\rho$ uzaklığını hesaplıyoruz. Sinyalin yolu ise $\mat
 \rho_{\text{faz merkezi}} = \rho-\mathbf a\cdot\mathbf u+v(z,\alpha) . \tag{11.2}
 ```
 
-PCV'nin işareti bir uzlaşımdır. IGS dosyalarında artı bir $v$, ölçülen mesafeyi uzatır. Bu dosyaların biçimine **ANTEX** denir ([Rothacher ve Schmid, 2010][rothacher-schmid-2010]). Dosya her anten tipi için, her frekansta milimetre cinsinden PCO'yu ve genellikle zenit açısında ve azimutta 5° aralıklı bir PCV tablosunu içerir; NOAZI ile işaretli satır bütün azimutların ortalamasıdır. Tablo değerleri arasında çift doğrusal (bilineer) enterpolasyon yapılır.
+PCV'nin işareti bir uzlaşımdır. IGS dosyalarında pozitif bir $v$, ölçülen mesafeyi uzatır. Bu dosyaların biçimine **ANTEX** denir ([Rothacher ve Schmid, 2010][rothacher-schmid-2010]). Dosya her anten tipi için, her frekansta milimetre cinsinden PCO'yu ve genellikle zenit açısında ve azimutta 5° aralıklı bir PCV tablosunu içerir; NOAZI ile işaretli satır bütün azimutların ortalamasıdır. Tablo değerleri arasında çift doğrusal (bilineer) enterpolasyon yapılır.
 
 Anten tipine **radom**, yani koruyucu kapak da dahildir. Kapak, sinyali çok yoğun bir atmosfer gibi geciktirir. Aynı antenin radomlu ve radomsuz halleri arasında yükseklikte birkaç santimetreye varan fark olur.
 
@@ -101,7 +101,7 @@ TRM29659.00 : largest PCV above 7 deg 13 mm, height error without zenith delay -
 LEIAR20     : largest PCV above 7 deg 6 mm, height error without zenith delay -4 mm, with estimated zenith delay -18 mm
 ```
 
-İhmal edilen yaklaşık bir santimetrelik değişimler, zenit gecikmesi de kestirilirse yükseklikte dört santimetreye kadar çıkar. Demek ki anten modellerinin önemi son milimetreyle sınırlı değildir. *Aynı* tipten, kuzeye aynı biçimde yöneltilmiş iki anten arasındaki kısa bir bazda etki birbirini götürür. Farklı tiplerde götürmez, bir metrelik mesafede bile.
+İhmal edilen yaklaşık bir santimetrelik değişimler, zenit gecikmesi de kestirilirse yükseklikte dört santimetreye kadar çıkar. Demek ki anten modellerinin önemi son milimetreyle sınırlı değildir. *Aynı* tipten, kuzeye aynı biçimde yöneltilmiş iki anten arasındaki kısa bir bazda etki yok olur. Farklı tiplerde yok olmaz, bir metrelik mesafede bile.
 
 ## 11.3 Uydu antenleri
 
@@ -224,7 +224,7 @@ $\beta$ büyükse yaw açısı yumuşak biçimde salınır. $\beta$ küçükse u
 
 ![Uydunun yörüngesi boyunca yönelimi ve yaw açısı](figures/ch11-yaw.svg)
 
-*Solda: yukarıdan görünen yörünge; küçük artı bir beta açısı için $x$ ekseni (turuncu), $z$ ekseni (siyah) ve paneller (mavi). Öğlede ve gece yarısında $x$ ekseni sayfadan dışarı bakar; bir taraftan öbür tarafa geçmek zorundadır. Dünya'nın gölgesi gridir. Sağda: üç beta açısı için yaw açısı (11.8).*
+*Solda: yukarıdan görünen yörünge; küçük, pozitif bir beta açısı için $x$ ekseni (turuncu), $z$ ekseni (siyah) ve paneller (mavi). Öğlede ve gece yarısında $x$ ekseni sayfadan dışarı bakar; bir taraftan öbür tarafa geçmek zorundadır. Dünya'nın gölgesi gridir. Sağda: üç beta açısı için yaw açısı (11.8).*
 
 Bir GPS uydusu $\dot\mu=0.0084$°/s ile ilerler. $\beta=1^\circ$ için 0.48°/s ile dönmesi gerekirdi. Oysa tepki tekerleri (reaction wheel), tipe bağlı olarak ancak 0.1 ile 0.2°/s arasında bir hıza yeter ([Kouba, 2009][kouba-2009]). Bu yüzden $\lvert\beta\rvert$ birkaç dereceden küçükse uydu **noon turn** (öğle dönüşü) ve **midnight turn** (gece yarısı dönüşü) sırasında birkaç dakikadan yarım saate kadar geride kalır ve gerçek yönelimi (11.8)'den 180°'ye varan ölçüde ayrılır.
 
@@ -378,7 +378,7 @@ Her frekanstaki faz aynı sayıda *çevrim* değişir: $L_j\to L_j+\lambda_j\ome
 
 İkinci satır (10.9)'dan çıkar: $\dfrac{f_1^2\lambda_1-f_2^2\lambda_2}{f_1^2-f_2^2}=c \dfrac{f_1-f_2}{f_1^2-f_2^2}=\dfrac{c}{f_1+f_2}$.
 
-*Alıcı* anteninin dönmesi bütün uydular için aynıdır ve fazın saati bunu üstlenir. Ama dönen bir arabada faz saati ile kod saati her turda birbirinden 10.7 cm uzaklaşır. *Uydunun* dönmesi ise her uyduda farklıdır ve düzeltilmelidir. Kısa bazlarda iki alıcı uyduyu aynı açıyla görür ve etki birbirini götürür.
+*Alıcı* anteninin dönmesi bütün uydular için aynıdır ve fazın saati bunu üstlenir. Ama dönen bir arabada faz saati ile kod saati her turda birbirinden 10.7 cm uzaklaşır. *Uydunun* dönmesi ise her uyduda farklıdır ve düzeltilmelidir. Kısa bazlarda iki alıcı uyduyu aynı açıyla görür ve etki yok olur.
 
 Bir uydu geçişini hesaplıyoruz.
 

@@ -471,7 +471,7 @@ Konum belirleme yöntemlerini birbirinden ayıran, hangi terim için hangi yolu 
 **Single point positioning (SPP, tek noktadan mutlak konumlama)** kodu, uyduların kendi gönderdiği yörünge ve saatleri, geri kalan etkiler için de
 modelleri kullanır. Tek alıcı ve tek an yeter.
 
-**Precise point positioning (PPP, precise point positioning)** da tek alıcı kullanır. Ama hem kodla hem fazla çalışır; yörünge ve saatleri de analiz
+**Precise point positioning (PPP)** da tek alıcı kullanır. Ama hem kodu hem fazı kullanır; yörünge ve saatleri de analiz
 merkezlerinin dünya çapındaki bir istasyon ağının verilerinden hesapladığı ürünlerden alır ([Zumberge vd., 1997][zumberge-1997];
 [Kouba ve Héroux, 2001][kouba-heroux-2001]). Tablodaki bütün öteki etkilerin santimetre düzeyinde modellenmesi ya da kestirilmesi gerekir.
 Ambiguity'ler de kestirilir ve bu zaman alır: bilinmeyenlerin birbirinden ayrılması için uyduların gökyüzünde yol alması gerekir. Ürünler uyduların

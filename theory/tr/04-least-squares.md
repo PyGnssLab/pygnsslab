@@ -152,7 +152,7 @@ vektörü $\hat{\mathbf v}=\mathbf y-\mathbf A\hat{\mathbf x}$, $\mathbf A$ matr
 
 ![Modelin verebileceği değerlerin düzlemi dışında bir vektör olarak ölçüler ve dikmenin ayağı olarak dengelenmiş ölçüler](figures/ch04-projection.svg)
 
-*Şekil 4.1. İzdüşüm olarak en küçük kareler. Düzlem, modelin üretebileceği bütün değerleri içerir. Dengelenmiş ölçüler, düzlemin ölçülere en yakın noktasıdır; residual'lar de
+*Şekil 4.1. İzdüşüm olarak en küçük kareler. Düzlem, modelin üretebileceği bütün değerleri içerir. Dengelenmiş ölçüler, düzlemin ölçülere en yakın noktasıdır; residual'lar da
 düzleme diktir.*
 
 $\hat{\mathbf v}$ açık yazılırsa bu yine (4.7) eşitliğidir. Bu uzayda uzunlukların ve açıların nasıl ölçüleceğini $\mathbf W$ matrisi belirler. Bütün ağırlıklar eşitse bildiğimiz geometri
@@ -757,13 +757,13 @@ $\mathbf Q_{\hat x}\mathbf A^\top\mathbf W\mathbf c_i\nabla_i$ olur; burada $\ma
 *Şekil 4.4. Sınırı 3.29 olan w-testinin bir hatayı bulma olasılığı, hatanın büyüklüğüne bağlı olarak. Bir ölçü ne kadar az kontrol ediliyorsa (redundancy sayısı küçükse), fark edilmeden kalabilecek hata o kadar büyüktür. Noktalar (4.43)
 eşitliğini gösterir.*
 
-**İzlenecek yol.** Tek bir hatalı ölçü, çözümü kendine çektiği için ötekilerin residual'larını de bozar ([Ghilani, 2017][ghilani-2017], 21. bölüm). Bu yüzden:
+**İzlenecek yol.** Tek bir hatalı ölçü, çözümü kendine çektiği için ötekilerin residual'larını da bozar ([Ghilani, 2017][ghilani-2017], 21. bölüm). Bu yüzden:
 
 1. dengeleme yapın ve bütün standartlaştırılmış residual'ları hesaplayın;
 2. en büyüğü sınırı aşıyorsa bu ölçüyü, yalnız bu ölçüyü çıkarın;
 3. hiçbiri sınırı aşmayana ya da redundancy tükenene kadar 1. adımdan başlayarak yineleyin.
 
-Çıkarılmış bir ölçünün uyumsuzluğı, artık etkilemediği çözümden yeniden hesaplanabilir; o zaman hatasını neredeyse bütünüyle gösterir. Yöntem tek bir outlier'da iyi, birkaç outlier'da da genellikle iyi çalışır. Başarısız olabildiği durumlar vardır: aynı büyüklükte iki hata
+Çıkarılmış bir ölçünün uyumsuzluğu, artık etkilemediği çözümden yeniden hesaplanabilir; o zaman hatasını neredeyse bütünüyle gösterir. Yöntem tek bir outlier'da iyi, birkaç outlier'da da genellikle iyi çalışır. Başarısız olabildiği durumlar vardır: aynı büyüklükte iki hata
 birbirini destekleyebilir ve en büyük residual sağlam bir ölçüde çıkabilir. Ölçü azsa sağlamları çıkarıp hatalı olanı bıraktığı bile olur. [14. bölüm](14-data-quality.md) böyle bir durumu ve daha iyi bir arama yöntemini gösteriyor.
 
 **Konum belirleme programları ne yapar?** Hesap epok epok ilerlediği ve binlerce epok bulunduğu için işlem basitleştirilir. Yaygın kural şudur:
@@ -845,7 +845,7 @@ değerler seçin, bundan daha aşırılarını değil.
 
 ## 4.16 Sık yapılan hatalar
 
-* **Küçük residual'ları iyi bir konumun kanıtı saymak.** Fazla ölçü azsa residual'lar ne olursa olsun küçük çıkar. Redundancy sıfırsa residual'lar de sıfırdır.
+* **Küçük residual'ları iyi bir konumun kanıtı saymak.** Redundancy düşükse residual'lar ne olursa olsun küçük çıkar. Redundancy sıfırsa residual'lar da sıfırdır.
 * **Standart sapmalara inanmak.** Bunlar $\mathbf R$ matrisindeki varsayımlardan çıkar. Hatalar zaman içinde korelasyonlu ya da sistematikse gerçek belirsizlik daha büyüktür, çoğu zaman 2 ile 10 kat arasında.
 * **Bir residual'ı ölçünün standart sapmasıyla karşılaştırmak** ve redundancy sayısı küçük olan ölçülerin hatalarını gizlediğini unutmak.
 * **Birden çok ölçüyü bir seferde çıkarmak.** En kötüsü çıkarıldıktan sonra ötekiler çoğu zaman tümüyle sağlamdır.

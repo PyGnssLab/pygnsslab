@@ -124,8 +124,8 @@ K=\frac{Q^-}{Q^-+R},\qquad Q=\frac{Q^-R}{Q^-+R} . \tag{5.11}
 ```
 
 Öngörü ölçüden çok daha kötüyse $K\approx1$ olur ve ölçü olduğu gibi alınır. Çok daha iyiyse $K\approx0$ olur ve ölçü neredeyse yok sayılır. Hiç ölçülmeyen durumlar da
-$\mathbf Q^-$ matrisinin köşegen dışı elemanları yoluyla düzeltilir. GNSS'te bu sürekli olur: Hiçbir ölçü tek başına troposferi içermez, ama troposfer
-yükseklikle korelasyonu sayesinde öğrenir.
+$\mathbf Q^-$ matrisinin köşegen dışı elemanları yoluyla düzeltilir. GNSS'te bu sürekli olur: Hiçbir ölçü tek başına troposferi içermez, ama
+yükseklikle olan korelasyonu sayesinde troposfer kestirimi de bilgi kazanır.
 
 **Elle bir örnek.** Bir teknenin yüksekliği $\sigma=2$ m ile 10 m olarak öngörülüyor. $\sigma=1$ m ile 13 m ölçüyoruz. O zaman $K=4/(4+1)=0.8$, yeni yükseklik
 $10+0.8\cdot3=12.4$ m ve varyans $4\cdot1/5=0.8$ m² olur; bu 0.89 m standart sapma demektir. Bir sonraki epoka kadar yükseklik yaklaşık 0.45 m değişebilir, yani 0.2 m² varyans
@@ -166,7 +166,7 @@ height 12.20 m, variance 0.50 m^2
 
 ## 5.5 Durumlar zaman içinde nasıl davranır
 
-Filtrelemenin ustalığı, her durum için nasıl değiştiğini tanımlamaktır. GNSS'te dört tür yeter.
+Filtrelemenin ustalığı, her durumun nasıl değiştiğini tanımlamaktır. GNSS'te dört tür yeter.
 
 ![Simüle edilmiş beyaz gürültü, random walk ve Gauss-Markov süreci](figures/ch05-processes.svg)
 
@@ -219,7 +219,7 @@ S=(1-\varphi^2)\,\sigma^2 . \tag{5.14}
 *Otokorelasyon.* (5.13) eşitliğini $x_{k-1}$ ile çarpıyor ve beklenen değerini alıyoruz. $w_k$ ile $x_{k-1}$ bağımsızdır, bu yüzden $E(x_kx_{k-1})=\varphi\sigma^2$ olur. Bunu $n$ kez
 yineleyince $E(x_{k+n}x_k)=\varphi^n\sigma^2$ çıkar. İki epok arasındaki korelasyon, aralarındaki uzaklıkla geometrik olarak azalır.
 
-*Aralığa bağlılık.* $\varphi$ değeri belirli bir $\Delta t$ için geçerlidir. Random walk'ta olduğu gibi, iki adım uzun bir tek adımla aynı sonucu vermelidir:
+*Aralığa bağlılık.* $\varphi$ değeri belirli bir $\Delta t$ için geçerlidir. Random walk'ta olduğu gibi, iki adım, uzun tek bir adımla aynı sonucu vermelidir:
 $\varphi(\Delta t_1+\Delta t_2)=\varphi(\Delta t_1) \varphi(\Delta t_2)$. Bu özelliği taşıyan, $\varphi(0)=1$ değerinden başlayıp azalan sürekli fonksiyonlar üstel
 fonksiyonlardır:
 
@@ -365,7 +365,7 @@ gösteriyor.) 1'den çok büyük değerler, varsayılan gürültünün fazla kü
 \hat{\mathbf v}_k=\mathbf y_k-\mathbf A_k\hat{\mathbf x}_k=(\mathbf I-\mathbf A_k\mathbf K_k)\,\mathbf d_k=\mathbf R_k\mathbf D_k^{-1}\mathbf d_k . \tag{5.20}
 ```
 
-Güncellemeden önceki test durumu korur, ama hassas bir öngörü ister. Saat ve konum her epokta yeniden başlatılıyorsa tek bir ölçünün öngörüsü metrelerce belirsizdir ve
+Güncellemeden önceki test, durumu korur, ama hassas bir öngörü ister. Saat ve konum her epokta yeniden başlatılıyorsa tek bir ölçünün öngörüsü metrelerce belirsizdir ve
 $\sqrt{D_{ii}}$ o kadar büyük olur ki fazdaki 20 cm'lik bir sıçrama görünmez kalır. Bilgi yine de oradadır, $\mathbf D$ matrisinin korelasyonlarındadır: Bütün uydular aynı saati
 paylaşır. Bu bilgi güncellemeden sonra görünür hale gelir. Bu yüzden konumu yeniden başlatan programlar residual'ları güncellemeden sonra test eder. Biri fazla büyükse
 güncelleme geri alınır, ölçü çıkarılır (ya da ambiguity'si yeniden başlatılır) ve güncelleme yinelenir. [14. bölüm](14-data-quality.md) bunu ayrıntılı olarak ele alıyor.
@@ -380,7 +380,7 @@ güncelleme geri alınır, ölçü çıkarılır (ya da ambiguity'si yeniden ba�
 
 Buna *genişletilmiş Kalman filtresi* (extended Kalman filter) denir ([Teunissen ve Montenbruck, 2017][teunissen-montenbruck-2017], 22. bölüm). Innovation tam modelle hesaplanır, teğeti yalnızca kazanç ve
 kovaryans kullanır. Genel problemlerde genişletilmiş filtre başarısız olabilir, çünkü bir epok içinde iterasyon yoktur. GNSS'te uzaklıklar o kadar büyüktür ki teğetin hatası
-$d^2/(2\rho)$ kadardır. Öngörülen konumdaki 1 m hata için bu $2.5\times10^{-8}$ m, 100 m için 0.25 mm eder. Tek noktadan konum belirlemedan başlamak yeterince iyidir. Konum yeniden
+$d^2/(2\rho)$ kadardır. Öngörülen konumdaki 1 m hata için bu $2.5\times10^{-8}$ m, 100 m için 0.25 mm eder. Başlangıç değeri olarak tek noktadan konum belirlemenin (SPP) sonucu yeterince iyidir. Konum yeniden
 başlatılırken yaklaşık değeri aynı epokun kod çözümü olmalıdır, hızlı bir aracın çoktan uzaklaştığı çok önceki bir epokun konumu değil.
 
 ## 5.9 Süreç gürültüsü nasıl seçilir
@@ -444,7 +444,7 @@ q = 1e-03: gain 0.4179, sigma 6.46 mm (formula 6.46), lag 0.28 mm (formula 0.28)
 ```
 
 **Pratik öğüt.** $q$ değerini, büyüklük hakkında bilinenlerden seçin: Bir saatte ne kadar değişir? Yükselen bir uydunun iyonosfer gecikmesi gibi düzgün değişen bir büyüklük, filtrenin
-belleği boyunca olan *düzgün* değişimi karşılayacak bir gürültü ister, üstelik böyle bir hareket hiç de random walk olmadığı halde. Kuşkuya düşerseniz gürültüyü fazla büyük tarafta
+belleği boyunca olan *düzgün* değişimi karşılayacak bir gürültü ister; oysa böyle bir hareket hiç de random walk değildir. Kuşkuya düşerseniz gürültüyü fazla büyük tarafta
 seçin. O zaman kestirim biraz daha gürültülü olur, ama yanlış bir biçime zorlanmaz ve hata öteki durumlara sızmaz.
 
 Bu yalnızca kuramsal bir tehlike değildir. pygnsslab ile ölçülen: 24 saatlik uncombined konumlamada eğik iyonosfer gecikmelerinin gürültüsü 4'ten 20
@@ -552,7 +552,7 @@ Bunun kovaryansı $\mathbf Q_k-\mathbf G_k\mathbf Q_{k+1}^-\mathbf G_k^\top$ olu
 yalnızca $\mathbf x_{k+1}$ üzerinden bağlıdır.
 
 **Ama sonraki durum yalnızca kestirilmiştir.** Elimizde bütün ölçülerden elde edilmiş $\hat{\mathbf x}_{k+1}^{s}$ smoothing kestirimi ve
-onun $\mathbf Q_{k+1}^{s}$ kovaryansı vardır. (5.29) ifadesinin bu dağılım üzerinden ortalamasını alıyoruz. Ortalama, $\hat{\mathbf x}_{k+1}^s$ yerine konunca elde edilir. Kovaryans ise iki parçadan oluşur:
+onun $\mathbf Q_{k+1}^{s}$ kovaryansı vardır. (5.29) ifadesinin bu dağılım üzerinden ortalamasını alıyoruz. Ortalama, bu ifadede $\hat{\mathbf x}_{k+1}^s$ kullanılınca elde edilir. Kovaryans ise iki parçadan oluşur:
 $\mathbf x_{k+1}$ bilindiğinde de kalan kısım ve $\mathbf x_{k+1}$ belirsizliğinin $\mathbf G_k$ ile aktarılan kısmı:
 
 ```math

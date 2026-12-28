@@ -350,7 +350,7 @@ x\dot x+y\dot y &= \frac{na^2}{1-e\cos\mathcal E}\big[-(\cos\mathcal E-e)\sin\ma
 
 Son adımda $\nu$ yerine $M$ yazılabilir, çünkü aralarındaki fark yalnızca $e$'li bir terimdir ve burada $e^2$ verirdi. Zamana göre integral, $dM = n dt$ ile $\nu = M+2e\sin M$ olur. Sabit sıfırdır, çünkü iki açı da yerberide sıfırdır.
 
-**7.7** $m=1$ için $(t-t_0)(t-t_1)$ çarpımı mutlak değerce en büyük değerine, $\Delta^2/4$'e, ortada ulaşır. İkinci türev ivmedir: 0.565 m/s². Demek ki hata en çok $\tfrac12\cdot0.565\cdot\Delta^2/4 = 0.565 \Delta^2/8$ olur. $\Delta$ = 30 s için bu 64 m eder. 1 mm için dayanak noktalarının arası $\sqrt{8\cdot0.001/0.565} = 0.12$ s olması gerekirdi.
+**7.7** $m=1$ için $(t-t_0)(t-t_1)$ çarpımı mutlak değerce en büyük değerine, $\Delta^2/4$'e, ortada ulaşır. İkinci türev ivmedir: 0.565 m/s². Demek ki hata en çok $\tfrac12\cdot0.565\cdot\Delta^2/4 = 0.565 \Delta^2/8$ olur. $\Delta$ = 30 s için bu 64 m eder. 1 mm için dayanak noktalarının arasının $\sqrt{8\cdot0.001/0.565} = 0.12$ s olması gerekirdi.
 
 **7.8** (Bölümdeki değişkenlerle.)
 
@@ -714,7 +714,7 @@ print(np.median(r, axis=0))
 [9.01206504 3.8186603  3.69021557]
 ```
 
-**13.8** Çarpım terimi $80\cdot700/c=0.19$ mm/s'dir: ihmal edilebilir. İkinci hata $1\ \text{m/s}^2\cdot0.5\ \text{s}=0.5$ m/s, yani gürültüden iki üç büyüklük mertebesi fazladır. Hareketli alıcılarda Doppler kaymasının hangi ana ait olduğunun tanımı, bütün göreli inceliklerden daha önemlidir.
+**13.8** Çarpım terimi $80\cdot700/c=0.19$ mm/s'dir: ihmal edilebilir. İkinci hata $1\ \text{m/s}^2\cdot0.5\ \text{s}=0.5$ m/s, yani gürültüden iki üç büyüklük mertebesi fazladır. Hareketli alıcılarda Doppler kaymasının hangi ana ait olduğunun tanımı, görelilikle ilgili bütün inceliklerden daha önemlidir.
 
 ## 14. bölüm
 
@@ -722,7 +722,7 @@ print(np.median(r, axis=0))
 
 **14.2** $f_1/f_2=1.3051=77/59$. İyi yaklaşımlar $4/3=1.333$, $9/7=1.286$ ve $13/10=1.300$ kesirleridir. 10 çevrime kadar en küçük atlamayı (4, 3) çifti verir: $4\cdot0.19029-3\cdot0.24835=0.016$ m. Ardından $-26$ mm ile (9, 7), 32 mm ile (8, 6) ve $-42$ mm ile (5, 4) gelir. Melbourne-Wübbena yalnızca bir çevrim değişir ve (4, 3)'ü göstermez. Ionosphere-free faz 0.78 m atlar.
 
-**14.3** $L_{GF}$'nin değişme hızı $0.647\cdot1.5=0.97$ mm/s'dir; değişimler 1 mm, 29 mm ve 0.29 m olur. Test büyüklüğü her durumda sıfırdır, çünkü sabit hız kendini götürür. Gecikmenin ikinci türevi $a$ ise ikinci fark $0.647 a \Delta t^2$'dir: 1 s'de pratikte hiçbir şey, 30 s'de 0.6 mm, 300 s'de 58 mm. 5 dakikalık aralıkta iyonosferin bu olağan davranışı şimdiden (1, 1) slip'i kadar büyüktür.
+**14.3** $L_{GF}$'nin değişme hızı $0.647\cdot1.5=0.97$ mm/s'dir; değişimler 1 mm, 29 mm ve 0.29 m olur. Test büyüklüğü her durumda sıfırdır, çünkü sabit hız kendini götürür. Gecikmenin ikinci türevi $a$ ise ikinci fark $0.647 a \Delta t^2$'dir: 1 s'de pratikte hiçbir şey, 30 s'de 0.6 mm, 300 s'de 58 mm. 5 dakikalık aralıkta iyonosferin bu olağan davranışı bile (1, 1) slip'i kadar büyüktür.
 
 **14.4** $P_3=\tilde\rho+\mu_3I+M_3$. $P_3+aL_1+bL_2$ için koşullar $1+a+b=0$ ve $\mu_3-a-\mu_2b=0$ biçimindedir. $a=-1-b$ ile ikincisi $b=\frac{\mu_3+1}{\mu_2-1}$ verir, buradan:
 
@@ -819,7 +819,7 @@ $j$ üzerinden toplam $\bigl(3\sum\mu^2-(\sum\mu)^2\bigr)/\bigl(\dots\bigr)=1$ v
 \mathbf Q_{\check b}=\frac1f\left(\frac1{\sigma_P^2}+\frac1{\sigma_L^2}\right)^{-1}(\mathbf G^\top\mathbf C^{-1}\mathbf G)^{-1}.
 ```
 
-Float çözümde her faz vektörünün kendi ambiguity vektörü $\lambda_j\mathbf a_j$ vardır. Bu ambiguity'lerin tasarım matrisi $\lambda_j\mathbf I$ tersinirdir; dolayısıyla her faz vektörü yalnız ambiguity'lerle açıklanabilir. İndirgenmiş normal denklemlerde (4. bölüm) faz kısmı tümüyle çıkar. Geriye yalnız kod kalır:
+Float çözümde her faz vektörünün kendi ambiguity vektörü $\lambda_j\mathbf a_j$ vardır. Bu ambiguity'lerin tasarım matrisi $\lambda_j\mathbf I$ tersinirdir; dolayısıyla her faz vektörü yalnız ambiguity'lerle açıklanabilir. İndirgenmiş normal denklemlerde (4. bölüm) faz kısmı tümüyle çıkarılmış olur. Geriye yalnız kod kalır:
 
 ```math
 \mathbf Q_{\hat b}=\frac{\sigma_P^2}f(\mathbf G^\top\mathbf C^{-1}\mathbf G)^{-1}.
@@ -946,7 +946,7 @@ Faz artık uydu bias'ı içermez, kod residual'ında ise $-d^s$ vardır. Tam nar
 \frac{\gamma}{\Lambda}\sum_ic_ik_i(2848+k_i)=\frac{\gamma}{\Lambda}\left(2848\sum_ic_ik_i+\sum_ic_ik_i^2\right)=\frac{\gamma}{\Lambda}\sum_ic_ik_i^2
 ```
 
-$-7,0,6$ kanalları için katsayılar $-6,13,-7$ ve $\sum c_ik_i^2=-6\cdot49-7\cdot36=-546$ olur. $\gamma=0.025$ m ve $\Lambda=532.96$ m ile kalan miktar $-0.026$ çevrimdir; bu, kombinasyonun gürültüsünden çok daha küçüktür (tek bir fazınkinin $\sqrt{36+169+49}=16$ katı). Eğim ne olursa olsun kombinasyon bir tam sayıdır. Arama için bunun anlamı şudur: üç uyduyla, yanlış bir çözümü yalanlayabilecek böyle tek bir kombinasyon vardır; $m$ uyduyla $m-2$ tane olur. $J$'nin bir minimumunun derin olup olmadığına bu kombinasyonlar karar verir. Eğimin kendisi ise ancak (20.12)'deki $M$ ve $n$ seçimiyle birlikte belirlenir.
+$-7,0,6$ kanalları için katsayılar $-6,13,-7$ ve $\sum c_ik_i^2=-6\cdot49-7\cdot36=-546$ olur. $\gamma=0.025$ m ve $\Lambda=532.96$ m ile kalan miktar $-0.026$ çevrimdir; bu, kombinasyonun gürültüsünden, yani tek bir fazınkinin $\sqrt{36+169+49}=16$ katından çok daha küçüktür. Eğim ne olursa olsun kombinasyon bir tam sayıdır. Arama için bunun anlamı şudur: üç uyduyla, yanlış bir çözümü yalanlayabilecek böyle tek bir kombinasyon vardır; $m$ uyduyla $m-2$ tane olur. $J$'nin bir minimumunun derin olup olmadığına bu kombinasyonlar karar verir. Eğimin kendisi ise ancak (20.12)'deki $M$ ve $n$ seçimiyle birlikte belirlenir.
 
 **20.5** $\bar y_1$ ilk $n_1$ değerin, $\bar y_2$ bütün $n_2$ değerin ortalaması olsun; her değerin varyansı $\sigma^2$'dir. Ek değerlerin ortalaması $\bar y'$ ile $\bar y_2=(n_1\bar y_1+(n_2-n_1)\bar y')/n_2$ ve $\bar y_1-\bar y_2=\frac{n_2-n_1}{n_2}(\bar y_1-\bar y')$ yazılır. Sağdaki iki ortalama birbirinden bağımsızdır:
 
@@ -988,7 +988,7 @@ Bu da $Q_1-Q_2$'dir.
 
 Rastgele sayılar metindeki gibi `rng = np.random.default_rng(21)` ile üretilmiştir. Kendi tam sayıları doğru olsa bile ağın iyi bir sonuç vereceği garanti değildir.
 
-**21.8** Çarpan, istasyonların ağırlık merkezinde (doğu 14.5 km, kuzey 6.75 km) 0.50'dir: bu $1/\sqrt4$'tür (21.5 alıştırması). Oradan yöne göre 37 ila 61 km uzakta, ağın kenarına yakın yerlerde 1'e ulaşır (A ve C'de 0.90, B'de 1.00'dir). Gridin köşelerinde 5.3'e kadar çıkar. Ağın dışında bir düzeltme, hatalar kusursuz doğrusal olsa bile, kısa sürede iyileştirmesi beklenen ölçüden daha gürültülü olur.
+**21.8** Çarpan, istasyonların ağırlık merkezinde (doğu 14.5 km, kuzey 6.75 km) 0.50'dir: bu $1/\sqrt4$'tür (21.5 alıştırması). Oradan yöne göre 37 ila 61 km uzakta, ağın kenarına yakın yerlerde 1'e ulaşır (A ve C'de 0.90, B'de 1.00'dir). Gridin köşelerinde 5.3'e kadar çıkar. Ağdan dışarı çıkıldıkça düzeltme, hatalar kusursuz doğrusal olsa bile, çok geçmeden, iyileştirmesi beklenen ölçünün kendisinden daha gürültülü olur.
 
 ```python
 import numpy as np
@@ -1012,7 +1012,7 @@ print(factor.min(), X[i], Y[i], factor.max())
 
 **22.2** Dengelenmiş yükseklik ortalamadır, standart sapması $4/\sqrt2=2.8$ mm'dir. Residual'lar $\pm12$ mm'dir. Bunların standart sapması $\sigma\sqrt r=4\sqrt{0.5}=2.8$ mm, standartlaştırılmış residual'lar $\pm4.2$ olur. Bu 3.29'un ötesindedir; demek ki bazlardan birinde (ya da A veya B'nin koordinatlarında) bir yanlışlık vardır. Hangisinde olduğuna karar verilemez, çünkü iki değer eşittir. Üçüncü bir baz gerekir.
 
-**22.3** $4\cdot6=24$ bağımsız baz. Bir sabit istasyonla 6 bilinmeyen istasyon vardır, redundancy $3 (24-6)=54$ olur. Bütün çiftler $4\cdot21=84$ baz ve $3 (84-6)=234$ değerinde görünür bir redundancy verir. Hesaplanan standart sapmalar $\sqrt{7/2}=1.9$ kat fazla küçük çıkar.
+**22.3** $4\cdot6=24$ bağımsız baz. Bir sabit istasyonla 6 bilinmeyen istasyon vardır, redundancy $3 (24-6)=54$ olur. Bütün çiftler $4\cdot21=84$ baz ve görünüşte $3 (84-6)=234$ değerinde bir redundancy verir. Hesaplanan standart sapmalar $\sqrt{7/2}=1.9$ kat fazla küçük çıkar.
 
 **22.4** $n$ istasyonun tümünün normal matrisi, $\mathbf J\mathbf J=n\mathbf J$ olmak üzere $\mathbf N=\frac1q (n\mathbf I-\mathbf J)$'dir. $\mathbf Q=\frac qn (\mathbf I-\frac1n\mathbf J)$ matrisi (22.6)'ya götüren iki özelliği taşır: $\mathbf N\mathbf Q=\frac1n (n\mathbf I-\mathbf J)(\mathbf I-\frac1n\mathbf J)=\mathbf I-\frac1n\mathbf J=\mathbf I-\mathbf G^\top\mathbf G$ olur ve sütunlarının toplamı sıfırdır, $\mathbf G\mathbf Q=\mathbf 0$. Köşegen elemanı $\frac qn (1-\frac1n)=q\frac{n-1}{n^2}$'dir. Bir sabit istasyonla $\frac{2q}n$ olur, yani yaklaşık iki katı: bu, iki istasyonun farkının varyansıdır, öteki ise merkeze göre varyanstır.
 

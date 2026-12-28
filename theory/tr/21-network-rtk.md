@@ -347,7 +347,7 @@ ve uydu bu sürede yarım metre ilerler ([7. bölüm](07-orbits.md)). Troposfer 
 
 Sanal istasyonun tam sayı ambiguity'leri master'ınkilerdir. Rover'ın, tam sayılarını başka herhangi bir bazdaki gibi çözebilmesi bundandır.
 
-FKP ve MAC'ta rover, master'ın ölçülerini düzeltir, $L_m+\hat e_u$, ve master'a giden, hataları giderilmiş uzun bazı işler. Bütün yöntemler aynı ağırlıkları kullanırsa sonuç da aynı olur: (21.22)'nin geometrik parçası tam olarak bilinir ve rover onu çıkarınca yeniden yok olur.
+FKP ve MAC'ta rover, master'ın ölçülerini düzeltir, $L_m+\hat e_u$, ve master'a giden, hataları giderilmiş uzun bazı çözer. Bütün yöntemler aynı ağırlıkları kullanırsa sonuç da aynı olur: (21.22)'nin geometrik parçası tam olarak bilinir ve rover onu çıkarınca yeniden yok olur.
 
 ### Rover ne görür
 

@@ -59,7 +59,7 @@ Buradaki $\cos\zeta$ polinomları, $P_2$ ve $P_3$ **Legendre polinomlarıdır**.
 W = \frac{GM_b\,r^2}{d^3}P_2(\cos\zeta)+\frac{GM_b\,r^3}{d^4}P_3(\cos\zeta)+\dots \tag{12.4}
 ```
 
-Gelgit 2. dereceyle başlar. $P_2(\cos\zeta)=\frac12(3\cos^2\zeta-1)$ fonksiyonu $\zeta=0$ ve $\zeta=180^\circ$ için 1, $\zeta=90^\circ$ için $-\frac12$ değerini alır: iki kabarıklık ve aralarındaki kuşak. 3. derece terimi $r/d$ oranında, Ay için 1/60 oranında daha küçüktür.
+Gelgit 2. dereceyle başlar. $P_2(\cos\zeta)=\frac12(3\cos^2\zeta-1)$ fonksiyonu $\zeta=0$ ve $\zeta=180^\circ$ için 1, $\zeta=90^\circ$ için $-\frac12$ değerini alır: iki kabarıklık ve aralarındaki kuşak. 3. derece terimi bunun yalnızca $r/d$ katı, Ay için 1/60'ı kadardır.
 
 **Su ne kadar yükselirdi?** Kuvvetleri anında izleyen bir okyanusun yüzeyi, toplam potansiyelin her yerde eşit olduğu bir yüzey olurdu. $\mathcal H$ kadar yükselmenin bedeli $g\mathcal H$ olduğuna göre $g \mathcal H=W$ yazılır. $g=GM_E/R^2$ ile **denge gelgitini** (equilibrium tide) buluruz:
 
@@ -366,7 +366,7 @@ pygnsslab                  : [-1.53  0.1  -6.13] mm
 
 ## 12.9 Okyanus gelgiti yüklemesi
 
-Okyanusların gelgit kuvvetlerine verdiği karşılık, katı Yer'inkinden çok daha karmaşıktır. Kıtalar suyu durdurur, havzalar ve körfezler rezonansa girer. Gelgit bazı kıyılarda 10 m'yi bulur, bazılarında neredeyse fark edilmez. Bütün bu suyun ağırlığı vardır: bir metre su, her metrekareye $10^4$ N ile basar; bu, atmosferin onda biri kadardır. **Yer kabuğu su yükselince altında çöker, su çekilince yükselir.** Bu, 12.4 kısmında ele aldığımız doğrudan Ay etkisi değil, ikinci ve dolaylı bir etkidir.
+Okyanusların gelgit kuvvetlerine verdiği karşılık, katı Yer'inkinden çok daha karmaşıktır. Kıtalar suyu durdurur, havzalar ve körfezler rezonansa girer. Gelgit bazı kıyılarda 10 m'yi bulur, bazılarında neredeyse fark edilmez. Bütün bu suyun ağırlığı vardır: bir metre su, her metrekareye $10^4$ N ile basar; bu, atmosferin onda biri kadardır. **Yer kabuğu, üzerindeki su kabarınca çöker, su çekilince yükselir.** Bu, 12.4 kısmında ele aldığımız doğrudan Ay etkisi değil, ikinci ve dolaylı bir etkidir.
 
 Biçim değişimi iki adımda hesaplanır.
 
@@ -502,7 +502,7 @@ for km in (1, 10, 100, 1000):
 
 10 km'de fark 1 mm'nin altında kalır. Birkaç on kilometreden sonra model gereklidir. Okyanus yüklemesi kıyıya yakın yerlerde daha hızlı değişir: kıyıdaki bir istasyon ile 100 km içerideki bir istasyon arasında santimetreler düzeyinde fark olabilir.
 
-Hiçbir şeyin birbirini götürmediği precise point positioningda (PPP) ise yer değiştirmenin tamamı her an önemlidir.
+Hiçbir şeyin birbirini götürmediği precise point positioning'de (PPP) ise yer değiştirmenin tamamı her an önemlidir.
 
 ## 12.12 Modellenmeyenler
 

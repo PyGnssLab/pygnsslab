@@ -14,7 +14,7 @@ uyuşan tek değer 6.437 m'dir. Yalnızca 0.8 m doğrulukla kestiren üçüncü 
 
 Kod ölçüsü göz kararı kestirimdir. Faz ölçüsü ise katlanır metredir. Çizgileri her dalga boyunda yinelenir; bu, GPS L1'de 19 cm'dir.
 
-**Sayılarla tek bir uzaklık.** Bir $b$ uzaklığını kodla, $P=b$, ve fazla, $L=b+\lambda a$, ölçüyoruz. Gözlem denkleminin öteki bütün terimlerinin bilindiğini ve giderildiğini varsayalım. Standart sapmalar $\sigma_P=0.30$ m ve $\sigma_L=0.003$ m,
+**Sayılarla tek bir uzaklık.** Bir $b$ uzaklığını hem kod ile, $P=b$, hem de faz ile, $L=b+\lambda a$, ölçüyoruz. Gözlem denkleminin öteki bütün terimlerinin bilindiğini ve giderildiğini varsayalım. Standart sapmalar $\sigma_P=0.30$ m ve $\sigma_L=0.003$ m,
 dalga boyu $\lambda=0.19029$ m olsun. İki ölçü ve iki bilinmeyen var; ambiguity gerçel sayı alınırsa çözüm şöyledir:
 
 ```math
@@ -687,7 +687,7 @@ Başka testler de vardır. Örneğin *fark testi* (difference test), $R_2-R_1$ b
 ### Kısmi ambiguity çözümü
 
 Bütün ambiguity'leri çözmek gerekmez. Yeni doğmuş, kötü belirlenen bir uydu, ötekilerin çözülmesini engellememelidir. Dekorelasyondan sonra ambiguity'ler kabaca sıralıdır: koşullu varyansı en küçük olanlar sondakilerdir. Bu yüzden dönüştürülmüş ambiguity'lerin *sondan* başlayarak, başarı oranı (17.25)
-%99 gibi bir sınıra ulaşan en büyük kümesini alır, yalnız bu kümeyi arar ve test ederiz. Test başarısız olursa bir tane daha dışarıda bırakırız. Fixed çözüm (17.11)'den, $\mathbf C$ yerine $\mathbf Z^\top$'nin ilgili satırları konarak bulunur. Buna **kısmi ambiguity çözümü** (partial ambiguity resolution) denir
+%99 gibi bir sınıra ulaşan en büyük kümesini alır, aramayı yalnız bu kümede yapar ve sonucu test ederiz. Test başarısız olursa bir tane daha dışarıda bırakırız. Fixed çözüm (17.11)'den, $\mathbf C$ yerine $\mathbf Z^\top$'nin ilgili satırları konarak bulunur. Buna **kısmi ambiguity çözümü** (partial ambiguity resolution) denir
 ([Teunissen vd., 1999][teunissen-joosten-tiberius-1999]; [Teunissen ve Montenbruck, 2017][teunissen-montenbruck-2017], 23. bölüm).
 
 Yöntemin kolayca gözden kaçan bir zayıflığı vardır. Konumun hassasiyeti yavaş yavaş gelmez.

@@ -10,7 +10,7 @@ sonuca çeviriyor: havada ne kadar su var, iyonosferde ne kadar elektron var ve 
 Bir kentin üzerindeki su buharını bilmek isteyen meteorolog bir balon bırakır, en iyi durumda günde iki kez. GNSS istasyonu ise bunu sürekli, her havada ve ek maliyet olmadan
 ölçer ([Bevis vd., 1992][bevis-1992]). Bunun bedeli, bir profil değil yalnızca bütün yükseklik boyunca bir toplam ölçmesidir.
 
-| büyüklük | neden elde edilir | ayrıca ne bilinmelidir |
+| büyüklük | neyden elde edilir | ayrıca ne bilinmelidir |
 |---|---|---|
 | sütundaki su buharı | toplam zenit gecikmesi | antendeki hava basıncı, buharın ortalama sıcaklığı |
 | elektron içeriği | eğik iyonosfer gecikmeleri | uyduların ve alıcının kod bias'ları |
@@ -388,7 +388,7 @@ Bazen bir düşey TEC listesinde sıfırın altında sayılar bulunur. Negatif e
 \delta V=-\frac{\delta B}{F(E)} . \tag{23.17}
 ```
 
-Hata en çok $F=1$ olan zenitte büyüktür, 20°'de bunun yarısı kadardır. Bu yüzden iki şey görülür: gerçek içeriğin yalnızca birkaç TECU olduğu gecelerde sıfırın altında değerler ve uyduların bir yelpaze gibi açılan eğrileri;
+Hata, $F=1$ olan zenitte en büyüktür, 20°'de bunun yarısı kadardır. Bu yüzden iki şey görülür: gerçek içeriğin yalnızca birkaç TECU olduğu gecelerde sıfırın altında değerler ve uyduların bir yelpaze gibi açılan eğrileri;
 yüksek uydular alçaklardan daha çok sapar. Bias doğruysa bütün uyduların düşey değerleri, pierce point'leri birbirine yakın olduğunda uyuşur. Bu, yalnızca gözle bile yapılabilen iyi bir kalibrasyon testidir.
 
 ### Hangi elektronlar?
@@ -476,8 +476,8 @@ yukarı kaldırılır. O zaman yoğun plazma seyrek plazmanın üzerinde durur, 
 yükselir ve içlerinde yoğunluk, metrelere varıncaya dek her ölçekte değişir. Tek tek uydulara doğru TEC dakikalar içinde onlarca TECU düşer. Sinyallerin gücü ve fazı dalgalanır (*sintilasyon*), alıcılar kilidi yitirir
 ([Teunissen ve Montenbruck, 2017][teunissen-montenbruck-2017], 39. bölüm).
 
-pygnsslab ile, manyetik ekvatora yakın Libreville'de Ekim 2026'nın bir gününde ölçülen: ROTI, saat 19 ile 21 arasında dakikada 0.03 TECU'dan 1 TECU'nun üzerine çıktı. Bozulmaların ikinci kuşağı, manyetik fırtınalar
-sırasında kutup ışığı (aurora) bölgesidir ([Pi vd., 1997][pi-1997]).
+pygnsslab ile, manyetik ekvatora yakın Libreville'de Ekim 2026'nın bir gününde ölçülen: ROTI, saat 19 ile 21 arasında dakikada 0.03 TECU'dan 1 TECU'nun üzerine çıktı. Bozulmaların görüldüğü ikinci bölge, manyetik fırtınalar
+sırasında kutup ışığı (aurora) kuşağıdır ([Pi vd., 1997][pi-1997]).
 
 **Bunun konum belirleme için anlamı.** Ionosphere-free kombinasyon gecikmeyi yine giderir, ama cycle slip'lerin yakalanması güvenilmez olur, arklar kısalır ve iyonosferi fazla katı tutan bir filtre başarısız olur
 ([16. bölüm](16-uncombined-ppp.md)). pygnsslab ile yapılan, sıfırdan başlayan bir saatlik oturumlar o saatin ROTI değerine göre ayrıldığında, sakin oturumların %90'ında ambiguity'ler 16.5 dakika sonra, bozulmuş olanların
@@ -487,7 +487,7 @@ iyonosferde mi alıcıda mı olduğunu söyler.
 ## 23.5 Sık yapılan hatalar
 
 * **Deniz düzeyindeki basınç.** Meteoroloji servisleri basıncı deniz düzeyine indirgenmiş olarak bildirir. 500 m'de fark yaklaşık 60 hPa, yani 20 mm sudur. Formül *antendeki* basıncı ister.
-* **Ampirik bir modelin basıncı.** Hataları santimetreleri bulan ve hava olayı gibi görünen bir su buharı verir.
+* **Ampirik bir modelin basıncı.** Hataları birkaç milimetreyi bulan ve hava olayı gibi görünen bir su buharı verir.
 * Aynı hesap zincirinde farklı yazarların **sabitlerini karıştırmak**.
 * **Su buharını filtrenin kestirdiği ıslak gecikmeden okumak.** O değer, başta verilen (a priori) hidrostatik gecikmenin hatasını içerir. Toplamı alın ve yeniden ayırın.
 * Kalibrasyon yapmadan **uncombined PPP'nin eğik gecikmelerini TEC sanmak** ya da PPP'de bir haritayı koşul olarak kullanıp sonra sonuçla haritayı "doğrulamak".

@@ -5,9 +5,9 @@ sonuçlarına uyguluyor ve [14. bölümdeki](14-data-quality.md) outlier (kaba h
 
 ## 22.1 Tek bir baz neden yetmez
 
-Bir ölçmeci anteni sehpaya kurar, nokta işaretindan (marker) yüksekliğini 1.532 m ölçer ve deftere 1.482 m yazar. Bütün oturumun ölçüleri kusursuzdur. Ambiguity'ler çözülmüştür, residual'lar küçüktür, yükseklik için hesaplanan standart sapma 3 mm'dir. Ve noktanın yüksekliği 5 cm yanlıştır.
+Bir ölçmeci anteni sehpaya kurar, nokta işaretinden (marker) yüksekliğini 1.532 m ölçer ve deftere 1.482 m yazar. Bütün oturumun ölçüleri kusursuzdur. Ambiguity'ler çözülmüştür, residual'lar küçüktür, yükseklik için hesaplanan standart sapma 3 mm'dir. Ve noktanın yüksekliği 5 cm yanlıştır.
 
-Bu bazın hiçbir analizi bu hatayı ortaya çıkaramaz, çünkü 5 cm daha alçakta duran bir anten pekâlâ mümkündür. İşaret noktasının üzerinde merkezlenmemiş bir anten, yanlış bir anten tipi ve başka bir referans çerçevesine ait base koordinatları için de durum aynıdır. Hatayı ortaya çıkaran, aynı noktaya giden ikinci ve *bağımsız* bir yoldur: başka bir istasyondan başka bir baz veya
+Bu bazın hiçbir analizi bu hatayı ortaya çıkaramaz, çünkü 5 cm daha alçakta duran bir anten pekâlâ mümkündür. Nokta işaretinin üzerinde merkezlenmemiş bir anten, yanlış bir anten tipi ve başka bir referans çerçevesine ait base koordinatları için de durum aynıdır. Hatayı ortaya çıkaran, aynı noktaya giden ikinci ve *bağımsız* bir yoldur: başka bir istasyondan başka bir baz veya
 yeni bir kurulumla ikinci bir oturum. O zaman iki sonuç uyuşmaz ve bir şeyin yanlış olduğunu biliriz. Üçüncü bir yolla *neyin* yanlış olduğunu da biliriz.
 
 **Ağ**, gerekenden fazla bazla birbirine bağlanmış noktalar kümesidir. 4. bölümdeki gibi iki kazanç vardır: Koordinatların doğruluğu artar ve hatalar görünür hale gelir. Uygulamada ikincisi daha önemlidir.
@@ -68,7 +68,7 @@ Dengelemeye geçmeden önce luplara bakılabilir ([Ghilani, 2017][ghilani-2017],
 
 Ters yönde ölçülmüş bir baz buraya ters işaretle girer. Bu kovaryans, bağımsız bazlar için geçerlidir. Bazları 5 mm doğrulukta olan bir ağda 5 cm'lik bir kapanma hatası, üç bazdan birinin yanlış olduğunu söyler; hangisi olduğunu, birinciyle bir kenarı ortak olan ikinci bir lup söyler.
 
-Kaç bağımsız lup vardır? $n$ istasyonlu bir ağı birbirine bağlamaya $n-1$ baz ancak yeter; buna *ağaç* (tree) denir. Eklenen her baz bir lupu kapatır. $b$ baz varsa $b-(n-1)$ bağımsız lup ve bir o kadar fazla vektör vardır. Dengeleme bütün bu bilgiyi bir seferde ve doğru ağırlıklarla kullanır. Luplar ise bakıp görmek için bir araçtır.
+Kaç bağımsız lup vardır? $n$ istasyonlu bir ağı birbirine bağlamaya $n-1$ baz ancak yeter; buna *ağaç* (tree) denir. Eklenen her baz bir lupu kapatır. $b$ baz varsa $b-(n-1)$ bağımsız lup ve aynı sayıda fazla (redundant) vektör vardır. Dengeleme bütün bu bilgiyi bir seferde ve doğru ağırlıklarla kullanır. Luplar ise bakıp görmek için bir araçtır.
 
 **Hiçbir şey söylemeyen bir lup.** Üç alıcı aynı anda ölçüm yaparsa ve üç baz aynı ölçülerden hesaplanırsa, anten yükseklikleri ne kadar yanlış olursa olsun lupları neredeyse kusursuz kapanır. B noktasının anten yüksekliği $\mathbf y_{ab}$ vektörüne artı, $\mathbf y_{bc}$ vektörüne eksi işaretle girer ve toplamda yok olur. 22.5 kısmı bu konuya geri dönüyor.
 
@@ -89,7 +89,7 @@ her baza $\delta/3$. B $\delta/3$ kadar, C ise $2\delta/3$ kadar yanlış olur. 
 \mathbf G=\frac{1}{\sqrt n}\,(\mathbf I_3\ \ \mathbf I_3\ \cdots\ \mathbf I_3),\qquad \mathbf G\mathbf G^\top=\mathbf I_3,\qquad \mathbf N\mathbf G^\top=\mathbf 0 . \tag{22.5}
 ```
 
-Son denklem, ortak bir kaymanın hiçbir şeyi değiştirmediğini söyler. Bu koşullara **iç koşullar** (inner constraints) denir ([Koch, 1999][koch-1999]). Tekil sistemi bunlarla nasıl çözeriz? Koşulu, keyfi bir $s>0$ ağırlığıyla sanal ölçü olarak ekleriz; böylece matris düzenli hale gelir: $\mathbf N+s \mathbf G^\top\mathbf G$. $\mathbf Q$, $\mathbf N\mathbf Q=\mathbf I-\mathbf G^\top\mathbf G$ ve $\mathbf G\mathbf Q=\mathbf 0$ özelliklerini taşıyan matris olsun. O zaman
+Son denklem, ortak bir kaymanın hiçbir şeyi değiştirmediğini söyler. Bu koşullara **iç koşullar** (inner constraints) denir ([Koch, 1999][koch-1999]). Tekil sistemi bunlarla nasıl çözeriz? Koşulu, keyfi bir $s>0$ ağırlığıyla sanal ölçü olarak ekleriz; böylece matris tekil olmaktan çıkar: $\mathbf N+s \mathbf G^\top\mathbf G$. $\mathbf Q$, $\mathbf N\mathbf Q=\mathbf I-\mathbf G^\top\mathbf G$ ve $\mathbf G\mathbf Q=\mathbf 0$ özelliklerini taşıyan matris olsun. O zaman
 
 ```math
 (\mathbf N+s\,\mathbf G^\top\mathbf G)\Bigl(\mathbf Q+\frac1s\,\mathbf G^\top\mathbf G\Bigr)=\underbrace{\mathbf N\mathbf Q}_{\mathbf I-\mathbf G^\top\mathbf G}+\underbrace{\tfrac1s\,\mathbf N\mathbf G^\top\mathbf G}_{\mathbf 0}+\underbrace{s\,\mathbf G^\top\mathbf G\mathbf Q}_{\mathbf 0}+\mathbf G^\top\mathbf G\mathbf G^\top\mathbf G=\mathbf I ,
@@ -266,7 +266,7 @@ $a$ ve $b$, varyans faktörü hem kısa hem de uzun bazlar için yaklaşık 1 ol
 
 Kurallar 4.14 kısmındaki kurallardır; üç de ek vardır.
 
-**Bir bazın redundancy sayısı.** Bir bazın üç bileşeni vardır. Ötekilerin denetlediği pay şudur:
+**Bir bazın redundancy sayısı.** Bir bazın üç bileşeni vardır. Bu bazın, öteki bazların denetlediği payı şudur:
 
 ```math
 r_{ij}=\tfrac13\,\mathrm{tr}\bigl(\mathbf Q_{\hat v}\,\mathbf R_{ij}^{-1}\bigr),\qquad \mathbf Q_{\hat v}=\mathbf R_{ij}-\mathbf Q_{\hat y},\qquad \mathbf Q_{\hat y}=\mathbf Q_{ii}+\mathbf Q_{jj}-\mathbf Q_{ij}-\mathbf Q_{ji} . \tag{22.16}
@@ -274,7 +274,7 @@ r_{ij}=\tfrac13\,\mathrm{tr}\bigl(\mathbf Q_{\hat v}\,\mathbf R_{ij}^{-1}\bigr),
 
 $\mathbf Q_{\hat y}$, dengelenmiş vektörün kovaryansıdır ve koordinatların kovaryansının bloklarından kurulur. Bir istasyonun tek bağlantısı olan bazda $r=0$ olur. Residual'ı sıfırdır ve hatası olduğu gibi istasyonun koordinatlarına geçer. Bütün $3r_{ij}$ değerlerinin toplamı $f$ eder.
 
-**Standartlaştırılmış residual.** Yanlış yere kurulmuş veya eğik duran bir anten kendini doğu, kuzey veya yukarı yönünde gösterir. Bu yüzden residual, 3. bölümdeki $\mathbf E$ dönüşüm matrisiyle bu yönlere döndürülür, $\hat{\mathbf v}'=\mathbf E\hat{\mathbf v}$ ve $\mathbf Q_{\hat v'}=\mathbf E\mathbf Q_{\hat v}\mathbf E^\top$, ve her bileşen kendi standart sapmasına bölünür ([Baarda, 1968][baarda-1968]):
+**Standartlaştırılmış residual.** Yanlış yere kurulmuş veya eğik duran bir anten kendini doğu, kuzey veya yukarı yönünde gösterir. Bu yüzden residual, 3. bölümdeki $\mathbf E$ dönme matrisiyle bu yönlere döndürülür, $\hat{\mathbf v}'=\mathbf E\hat{\mathbf v}$ ve $\mathbf Q_{\hat v'}=\mathbf E\mathbf Q_{\hat v}\mathbf E^\top$, ve her bileşen kendi standart sapmasına bölünür ([Baarda, 1968][baarda-1968]):
 
 ```math
 t_c=\frac{\hat v'_c}{\sqrt{(\mathbf Q_{\hat v'})_{cc}}},\qquad c=\text{doğu, kuzey, yukarı} . \tag{22.17}
@@ -363,7 +363,7 @@ E\bigl(e^{tz^2}\bigr)=\int_{-\infty}^{\infty}\frac{1}{\sqrt{2\pi}}\,e^{-(1-2t)z^
 
 ## 22.10 Eksiksiz bir örnek
 
-Beş istasyon, her birinde dört baz olan üç oturum var; her oturumda ağaç başka. Bazları hesaplayan program 1, 1 ve 3 mm (doğu, kuzey, yukarı) standart sapma bildiriyor. Gerçek hatalar 2.5 kat daha büyük. İkinci oturumda C'deki anten yüksekliği deftere 5 cm küçük yazılmış, bu yüzden bu oturum C nokta işaretinı 5 cm fazla yüksekte gösteriyor. A istasyonu biliniyor.
+Beş istasyon, her birinde dört baz olan üç oturum var; her oturumda ağaç başka. Bazları hesaplayan program 1, 1 ve 3 mm (doğu, kuzey, yukarı) standart sapma bildiriyor. Gerçek hatalar 2.5 kat daha büyük. İkinci oturumda C'deki anten yüksekliği deftere 5 cm küçük yazılmış, bu yüzden bu oturum C nokta işaretini 5 cm fazla yüksekte gösteriyor. A istasyonu biliniyor.
 
 ```python
 names = ["A", "B", "C", "D", "E"]
@@ -574,9 +574,9 @@ Bunlarla, dosyadaki koordinatlar bir sonraki dengelemenin ölçüleri olur: $\ma
 
 **22.6** Bağımsız ölçüler için, $i$ ölçüsünü dışarıda bırakmanın ağırlıklı kareler toplamını $t_i^2$ kadar azalttığını kanıtlayın. İpucu: 14.6 kısmı, (14.14) ve (14.16) denklemleri.
 
-**22.7** (bilgisayar) 22.10 kısmındaki örneği 200 farklı rastgele sayı tohumu (seed) için yineleyin. Yanlış baz ne sıklıkta bulunuyor? İyi bir baz ne sıklıkta çıkarılıyor? Anten yüksekliği 2 cm yanlış olursa ne değişir?
+**22.7** (Bilgisayar) 22.10 kısmındaki örneği 200 farklı rastgele sayı tohumu (seed) için yineleyin. Yanlış baz ne sıklıkta bulunuyor? İyi bir baz ne sıklıkta çıkarılıyor? Anten yüksekliği 2 cm yanlış olursa ne değişir?
 
-**22.8** (bilgisayar) Örnekte C'ye *bütün* oturumlarda yanlış bir yükseklik verin. Varyans faktörü ve testler ne söylüyor? C'nin yüksekliği nasıl görünüyor?
+**22.8** (Bilgisayar) Örnekte C'ye *bütün* oturumlarda yanlış bir yükseklik verin. Varyans faktörü ve testler ne söylüyor? C'nin yüksekliği nasıl görünüyor?
 
 ## Nerede kullanılıyor
 

@@ -172,7 +172,7 @@ Aynı şey başka türlü de söylenebilir. Bütün tam sayıları şu kurala g�
 N_i \rightarrow N_i + M + n\,k_i, \qquad M, n\ \text{tam sayı} \tag{20.12}
 ```
 
-(20.3)'e göre $x_i$ değerindeki değişim $\lambda_0M+(n\lambda_0-M\lambda_0\delta)k_i$ olur; bundan ayrıca birkaç milimetrelik $n\lambda_0\delta k_i^2$ terimi çıkar. Değişim, $d$ içinde
+(20.3)'e göre $x_i$ değerindeki değişim $\lambda_0M+(n\lambda_0-M\lambda_0\delta)k_i$ olur; bundan ayrıca birkaç milimetrelik $n\lambda_0\delta k_i^2$ terimi çıkarılır. Değişim, $d$ içinde
 gizlenen bir sabit ile $k_i$ ile doğrusal değişen bir kısımdan oluşur. Modelde $k$ ile doğrusal değişen bir bilinmeyen varsa ([Banville vd., 2013][banville-2013]) veri, bu iki
 tam sayı takımını artık birbirinden ayıramaz. Şimdi böyle bir bilinmeyenle karşılaşacağız.
 
@@ -785,7 +785,7 @@ sinyal bulunsaydı kaç tane olurdu?
 * `positioning.ppp_uc`, ürünün uydu faz bias'larını epok epok uygular; böylece 15 dakikada bir verilen bir bias izlenmiş olur (20.11 kısmı). `ifcb` seçeneği (`"exclude"` veya `"estimate"`), günde bir değer veren ürünler içindir.
 * `positioning.network.common_signals` ve `restrict_signals`, bütün uydular için frekans başına tek bir sinyal seçer.
 
-Yazılımdaki basitleştirmeler: Eğim oturum boyunca sabittir ve kanal numarasıyla tam doğrusaldır; GLONASS kodunun bias'ları kestirilmez, koda yalnızca daha küçük ağırlık verilir; uncombined PPP ve network RTK, GLONASS ambiguity'lerini
+Yazılımdaki basitleştirmeler: Eğim oturum boyunca sabittir ve kanal numarasıyla tam doğrusaldır; GLONASS kodunun bias'ları kestirilmez, koda yalnızca daha küçük ağırlık verilir; uncombined PPP ve ağ RTK'sı, GLONASS ambiguity'lerini
 çözmez.
 
 ## Okuma önerileri

@@ -63,7 +63,7 @@ Son formül, $\partial C/\partial c_P=c_P/C$ ve $\partial C/\partial s_P=s_P/C$ 
 * $t_0$ için en iyi yer serinin ortasıdır. O zaman offset ile hız neredeyse korelasyonsuz olur ve sayılar küçük kalır.
 * İlk konumdan önceki ya da son konumdan sonraki bir atlama belirlenemez; aralarında veri bulunmayan iki atlama da belirlenemez. Böyle sütunlar başka sütunların doğrusal kombinasyonudur ve modele konmamalıdır.
 * Modelden çok uzakta kalan konumlar, yani *outlier'lar* (kaba hatalı ölçüler), her şeyi bozar. Model kestirilir, residual'lar hesaplanır, tipik büyüklüklerinin beş katından büyük olanlar çıkarılır. Hiçbir şey değişmeyene kadar bu yinelenir. "Tipik büyüklüğün" kendisi outlier'lardan bozulmamalıdır. Bunun için
-  mutlak residual'ların *medyanı* kullanılır. Normal dağılımlı değerlerin yarısı $0.6745\sigma$ değerinden küçüktür, öyleyse:
+  mutlak residual'ların *medyanı* kullanılır. Normal dağılımlı değerlerde mutlak residual'ların yarısı $0.6745\sigma$ değerinden küçüktür, öyleyse:
 
 ```math
 \hat\sigma=1.4826\cdot\mathrm{median}\,\lvert\hat v_i-\mathrm{median}(\hat v)\rvert,\qquad 1.4826=1/0.6745 \tag{24.6}
@@ -246,7 +246,7 @@ D_k=\frac{\sigma_w^2}{2\pi}\int_{-\pi}^{\pi}\frac{4\sin^2\frac{k\omega}2}{2\sin\
 D_k=\frac{4\sigma_w^2}{\pi}\left(1+\frac13+\frac15+\dots+\frac1{2k-1}\right) . \tag{24.21}
 ```
 
-Flicker noise'un bütün sırrı bu tek satırdadır. Beyaz gürültüde, ne kadar beklenirse beklensin, $D_k=2\sigma^2$ olur. Random walk'ta $D_k=k \sigma_{rw}^2$, yani süreyle orantılıdır (ilk konumdan önce olanlar o zaman yalnız bir sabittir). Flicker noise'da toplam $\frac12\ln k$ gibi büyür: bir günden bir aya
+Flicker noise'un bütün sırrı bu tek satırdadır. Beyaz gürültüde, ne kadar beklenirse beklensin, $D_k=2\sigma^2$ olur. Random walk'ta $D_k=k \sigma_w^2$, yani süreyle orantılıdır (ilk konumdan önce olanlar o zaman yalnız bir sabittir). Flicker noise'da toplam $\frac12\ln k$ gibi büyür: bir günden bir aya
 2.7 kat, bir aydan dört yıla 1.7 kat daha.
 
 Şimdi yine bir kovaryans matrisine dönüyoruz. $\mathbf D$ matrisi $D_{\lvert i-j\rvert}$ değerlerini içersin; $\mathbf H=\mathbf I-\frac1n\mathbf1\mathbf1^\top$ de bir vektörden ortalamasını çıkarsın ($\mathbf1$ birlerden oluşan bir sütundur). Değerlerin olağan bir $\mathbf C$ kovaryans matrisi olsaydı
@@ -568,15 +568,15 @@ Konum gibi hız da bir referans ister. PPP'den gelen günlük konumlar, uydu yö
 
 | istasyon | levha | ölçülen doğu, kuzey, yukarı | levha modeli doğu, kuzey |
 |---|---|---|---|
-| Potsdam, Almanya | Avrasya | 19.6, 15.0, 0.5 | 19.1, 15.0 |
-| Kiruna, İsveç | Avrasya | 16.2, 14.5, 6.8 | 16.4, 14.0 |
-| Matera, İtalya | Avrasya'nın güney kenarına yakın | 23.8, 18.9, 1.2 | 22.3, 14.6 |
+| Potsdam, Almanya | Avrasya | 19.6, 14.9, 0.7 | 19.1, 15.0 |
+| Kiruna, İsveç | Avrasya | 16.2, 14.5, 7.0 | 16.4, 14.0 |
+| Matera, İtalya | Avrasya'nın güney kenarına yakın | 23.8, 18.8, 1.3 | 22.3, 14.6 |
 | Kourou, Fransız Guyanası | Güney Amerika | $-5.3$, 11.7, $-1.2$ | $-5.0$, 11.7 |
-| Libreville, Gabon | Afrika (Nubya) | 22.2, 18.9, 0.0 | 22.2, 18.3 |
-| Cocos Adaları | Avustralya | 43.4, 51.2, $-1.6$ | 43.4, 50.0 |
-| Port Vila, Vanuatu | Pasifik levhasının kenarında | $-59.2$, 6.8, $-3.0$ | $-57.8$, 28.4 |
+| Libreville, Gabon | Afrika (Nubya) | 22.2, 18.8, 0.0 | 22.2, 18.3 |
+| Cocos Adaları | Avustralya | 43.4, 51.2, $-1.9$ | 43.4, 50.0 |
+| Port Vila, Vanuatu | Pasifik levhasının kenarında | $-59.1$, 6.7, $-2.7$ | $-57.8$, 28.4 |
 
-Levhaların iç kısımlarında ölçü ile model yılda yaklaşık bir milimetre içinde uyuşuyor. Kenarlarda uyuşmuyor: orada levhalar deforme olur ve jeofizikçilerin aradığı da bu farktır. Bir harita ya da bir şantiye için ise değişmeyen koordinatlar istenir. ETRS89 gibi bölgesel çerçeveler bu amaçla kendi levhalarıyla birlikte
+Levhaların iç kısımlarında ölçü ile model yılda yaklaşık bir milimetre düzeyinde uyuşuyor. Kenarlarda uyuşmuyor: orada levhalar deforme olur ve jeofizikçilerin aradığı da bu farktır. Bir harita ya da bir şantiye için ise değişmeyen koordinatlar istenir. ETRS89 gibi bölgesel çerçeveler bu amaçla kendi levhalarıyla birlikte
 hareket eder ([Altamimi ve Collilieux, 2024][altamimi-collilieux-2024]).
 
 **Düşey hareket** küçüktür ve birçok nedeni vardır. İskandinavya'nın karası buzul çağından sonra hâlâ yükseliyor ([Teunissen ve Montenbruck, 2017][teunissen-montenbruck-2017], 37. bölüm); Kiruna yılda 7 mm yükselir. İzlanda, buzulları kütle yitirdiği için yükseliyor: Höfn'de 2022 ile 2026 arası için yılda 16 mm ölçtük;
@@ -612,7 +612,7 @@ fazla küçüktür (simülasyonlarımızda %20'ye kadar), flicker noise azsa faz
 İkisi birbirinden bağımsız değildir, çünkü aynı yörüngeleri ve saatleri kullanırlar. IGS20 çerçevesinin hızları bağımsızdır, ama 2021'den önceki verilerden belirlenmiştir ([Altamimi vd., 2023a][altamimi-2023a]). Bunlardan farklar yılda 0.5, 0.5 ve 0.8 mm çıktı (mutlak değerlerin medyanı); yatay bileşenlerde bu, verilen
 belirsizliklerin bir buçuk katıdır. Üç istasyon yılda 4 mm'den çok saptı. Üçünün de nedeni yerin kendisindedir: Port Vila (depremler), Reykjavik (batıdaki yarımadada volkanik huzursuzluk) ve Höfn (daha hızlı yükselme).
 
-**Bir model hatası hareket gibi görünebilir.** Ekvatora yakın istasyonlarda kuzey bileşeni 3 ile 5 mm arasında fazla kuzeyde çıktı. Nedeni, iyonosferin düzeltilmemiş olan ikinci derece etkisiydi ([10. bölüm](10-ionosphere.md)). Güneş'in etkinliği yıllar içinde değiştiğinden böyle bir hata da değişir ve sahte bir hıza dönüşür,
+**Bir model hatası hareket gibi görünebilir.** Ekvatora yakın istasyonlarda kuzey bileşeni 3 ile 5 mm arasında fazla kuzeyde çıktı. Nedeni, iyonosferin düzeltilmemiş olan ikinci mertebeden etkisiydi ([10. bölüm](10-ionosphere.md)). Güneş'in etkinliği yıllar içinde değiştiğinden böyle bir hata da değişir ve sahte bir hıza dönüşür,
 burada yılda 0.4 mm'ye kadar.
 
 ## 24.13 Sık yapılan hatalar
@@ -622,7 +622,7 @@ burada yılda 0.4 mm'ye kadar.
 * **Haftada bir gün yetecekken on yılın bütün günlerini işlemek** ve sonra residual'ları incelemeye zaman bulamamak.
 * **Çözümleri karıştırmak**, yani farklı ayarlarla, ürünlerle ya da referans çerçeveleriyle yapılmış olanları tek seride toplamak. Her değişiklik bir atlama ya da bir trenddir.
 * **Residual'lar güzel görünene kadar modeli genişletmek.** Her atlama ve her ek periyot hızdan da bir şey alır.
-* **Residual'lardakı yavaş dalgaları yorumlamak.** Flicker noise'da bunlar her zaman vardır.
+* **Residual'lardaki yavaş dalgaları yorumlamak.** Flicker noise'da bunlar her zaman vardır.
 * **Farklı çerçevelerdeki hızları karşılaştırmak.** Yılda 25 mm'lik fark Avrupa'nın hareketidir.
 * **Bir depremin ötesine ekstrapolasyon yapmak** ya da önceki ve sonraki hızın aynı olduğunu varsaymak.
 
@@ -633,7 +633,7 @@ burada yılda 0.4 mm'ye kadar.
 * Genliği $C$ olan mevsimlik bir hareket hızı $6C/(\pi T^2)$ değerine kadar bozabilir. Seriler 2.5 yıldan uzun olmalıdır.
 * Kuvvet yasasına uyan gürültü, $(1-B)^{-\kappa/2}$ filtresinden geçmiş beyaz gürültüdür. Katsayıları $h_i=h_{i-1}(i-1+\kappa/2)/i$ bağıntısından bulunur, kovaryans matrisi $\mathbf J=\mathbf U\mathbf U^\top$ olur. Çok önce başlamış flicker noise için matris, farkların varyansından (24.21) bulunur.
 * Flicker noise'un payı en büyük olabilirlik ile kestirilir; kısa serilerde bütün paylar üzerinden, olabilirlikleriyle ağırlıklandırılmış ortalama alınır.
-* Aralarında bir yıl bulunan çiftlerin eğimlerinin medyanı robust bir ikinci kestirimdir. Mevsimler için model gerektirmez, outlier'lara ve tek tek atlamalara dayanır.
+* Aralarında bir yıl bulunan çiftlerin eğimlerinin medyanı robust bir ikinci kestirimdir. Mevsimler için model gerektirmez, outlier'lardan ve tek tek atlamalardan pek etkilenmez.
 * Unutulmuş bir $g$ atlaması hızı $1.5g/T$ değerine kadar bozar.
 * Bir hız bir çerçeveye göredir. ITRF'te her levha hareket eder; düşey hareketin birçok nedeni vardır.
 
@@ -649,9 +649,9 @@ burada yılda 0.4 mm'ye kadar.
 
 **24.5** (Kanıt) Üç epok için flicker noise'un $\mathbf J$ kovaryans matrisini (24.17) ve (24.19) eşitliklerinden elle hesaplayın. Sonra random walk için $J_{ij}$ elemanının $i$ ve $j$ sayılarından küçük olanı olduğunu gösterin.
 
-**24.6** 8 mm'lik unutulmuş bir atlama (a) 3 yıllık, (b) 10 yıllık bir seride, ikisinde de ortada bulunuyor. Bir doğrunun hızındaki hata ne kadardır? 24.9 kısmındaki eğimlerin ne kadarı bozulmuştur?
+**24.6** 8 mm'lik unutulmuş bir atlama (a) 3 yıllık, (b) 10 yıllık bir seride, ikisinde de ortada bulunuyor. Uydurulan bir doğrudan bulunan hızın hatası ne kadardır? 24.9 kısmındaki eğimlerin ne kadarı bozulmuştur?
 
-**24.7** (Bilgisayar) 24.7 kısmındaki denemeyi haftada bir konum içeren sekiz yıllık bir seriyle yineleyin. Beyaz gürültüyle bulunan belirsizlik şimdi kaç kat küçüktür? (Flicker katsayıları bir haftalık adımlara aittir. $\sigma_w=2.5$ mm seçin.)
+**24.7** (Bilgisayar) 24.7 kısmındaki denemeyi haftada bir konum içeren sekiz yıllık bir seriyle yineleyin. Beyaz gürültüyle bulunan belirsizlik şimdi olması gerekenden kaç kat küçüktür? (Flicker katsayıları bir haftalık adımlara aittir. $\sigma_w=2.5$ mm seçin.)
 
 **24.8** (Bilgisayar) 24.9 kısmındaki örneğe, birinciden bir yıl sonra, ters yönde ikinci bir unutulmuş atlama ekleyin. İki kestirime ne olur? Açıklayın.
 

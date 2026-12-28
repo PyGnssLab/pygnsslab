@@ -139,8 +139,7 @@ Bu fark 2017'den beri $37 - 19 = 18$ s'dir. GPS zamanını gösteren bir alıcı
 \text{BDT} = \text{TAI} - 33\ \text{s} = \text{GPST} - 14\ \text{s} . \tag{2.7}
 ```
 
-**GLONASS zamanı** bunun dışındadır. Rusya'nın UTC'sini artık saniyeleriyle birlikte izler ve ona üç saat ekler (Moskova saati; [GLONASS ICD][glonass-icd]). Ölçü dosyalarının alışılmış biçimi olan RINEX dosyalarında ([6. bölüm](06-signals.md)) GLONASS epokları, bu üç saat
-olmadan, UTC olarak verilir ([Gini ve Hauschild, 2024][gini-hauschild-2024], 4.1 kısmı). QZSS ve NavIC, GPS zamanının saniyelerini kullanır ([IS-QZSS-PNT][is-qzss-pnt]; [NavIC ICD][navic-icd]).
+**GLONASS zamanı** bunun dışındadır. Rusya'nın UTC'sini artık saniyeleriyle birlikte izler ve ona üç saat ekler (Moskova saati; [GLONASS ICD][glonass-icd]). Ölçü dosyalarının alışılmış biçimi olan RINEX dosyalarında ([6. bölüm](06-signals.md)) GLONASS mesajlarının epokları, dosyada yalnız GLONASS varsa ölçülerin epokları da, bu üç saat olmadan, UTC olarak verilir ([Gini ve Hauschild, 2024][gini-hauschild-2024], 4.1 kısmı). QZSS ve NavIC, GPS zamanının saniyelerini kullanır ([IS-QZSS-PNT][is-qzss-pnt]; [NavIC ICD][navic-icd]).
 
 Aynı an, bütün ölçeklerde şöyle görünür:
 

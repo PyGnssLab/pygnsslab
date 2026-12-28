@@ -172,7 +172,7 @@ Bias'lar ne kadar kararlıdır? GPS uydularının wide-lane bias'ları günler b
 Literatürde PPP-AR için birkaç ürün vardır. Farklı görünürler, ama aynı bilgiyi içerirler.
 
 1. **Kesirli çevrim bias'ları** (fractional cycle bias, FCB) ([Ge vd., 2008][ge-2008]). Saatler olduğu gibi kalır. Ek olarak uydu başına iki sayı yayımlanır: çevrimin kesrine indirgenmiş $w^s$ ve $d^s$.
-2. **Tam sayı saatleri** (integer recovery clocks) ([Laurichesse vd., 2009][laurichesse-2009]). Narrow-lane bias'ı saatin içine taşınır: yayımlanan saat, (19.3) saatinden metre cinsinden $d^s$ çıkarılmış halidir. Bu saatle (19.4) ambiguity'lerinde artık hiçbir uydu bias'ı kalmaz. Wide-lane bias'ı yine ayrıca yayımlanır. Saat artık koda tam uymaz, ama birkaç santimetrelik bu hata kodun gürültüsü yanında küçüktür.
+2. **Tam sayı saatleri** (integer recovery clocks) ([Laurichesse vd., 2009][laurichesse-2009]). Narrow-lane bias'ı saatin içine taşınır: yayımlanan saat, metre cinsinden, (19.3) saati eksi $d^s$ değeridir. Bu saatle (19.4) ambiguity'lerinde artık hiçbir uydu bias'ı kalmaz. Wide-lane bias'ı yine ayrıca yayımlanır. Saat artık koda tam uymaz, ama birkaç santimetrelik bu hata kodun gürültüsü yanında küçüktür.
 3. **Ayrık saatler** (decoupled clocks) ([Collins vd., 2010][collins-2010]). Kod ve faz ayrı saatler alır; bu hem uydu hem alıcı için böyledir. Faz saati faz bias'larını, kod saati kod bias'larını içerir.
 4. **Sinyale özgü bias'lar** (observable-specific bias, OSB) ([Schaer vd., 2021][schaer-2021]; [Geng vd., 2022b][geng-2022b]). Her uydunun her sinyali için, ölçüden çıkarılacak bir düzeltme yayımlanır: `C1C`, `C2W`, `L1C`, `L2W` ve benzerleri. Kullanıcı her ölçüyü düzeltir; bias'ların nasıl bulunduğunu bilmesi gerekmez.
 
@@ -181,7 +181,7 @@ Literatürde PPP-AR için birkaç ürün vardır. Farklı görünürler, ama ayn
 * *Saat ve bias'lar:* uydu saatine (metre cinsinden) ve dört bias'ın hepsine $\delta$ ekleyin. (18.1) gözlem denklemlerinde saatin işareti eksi, bias'larınki artıdır; bu yüzden $\delta$ yok olur.
 * *İyonosfer ve bias'lar:* kod bias'larına $\mu_jg$, faz bias'larına $-\mu_jg$ ekleyin. Bu, tam olarak ek bir $g$ iyonosfer gecikmesi gibi görünür. Ionosphere-free kombinasyonda ve Melbourne-Wübbena kombinasyonunda yok olur.
 
-Beş sayıdan iki serbest yön çıkarılırsa üç kalır: ionosphere-free kodun saati, $w^s$ ve $d^s$. PPP-AR'a gereken bu üçüdür ve dört ürünün her biri bunları içerir. Bunların nereye yazılacağına yalnızca kabuller karar verir. OSB'lerde örneğin kod bias'larının ionosphere-free kombinasyonunun sıfır olması (saat koda aittir) ve kod bias'larının farkının uydunun DCB'si olması istenir ([Schaer, 2018][schaer-2018], 6.3.3 kısmı). $w^s$ ve $d^s$ ile birlikte bunlar, dört bias için dört doğrusal denklemdir:
+Beş sayıdan iki serbest yön çıkarılırsa üç kalır: ionosphere-free kodun saati, $w^s$ ve $d^s$. PPP-AR'a gereken bu üçüdür ve dört ürünün her biri bunları içerir. Kabuller yalnızca bunların nereye yazılacağını belirler. OSB'lerde örneğin kod bias'larının ionosphere-free kombinasyonunun sıfır olması (saat koda aittir) ve kod bias'larının farkının uydunun DCB'si olması istenir ([Schaer, 2018][schaer-2018], 6.3.3 kısmı). $w^s$ ve $d^s$ ile birlikte bunlar, dört bias için dört doğrusal denklemdir:
 
 ```math
 \begin{aligned}
@@ -233,7 +233,7 @@ Simülasyondaki iki OSB takımı farklıdır, ama ikisi de aynı $w$ ve $d$ değ
 
 *Korelasyon süresi 5 dakika olan simülasyon. Noktalar: tek tek değerler, çizgiler: başlangıçtan o ana kadarki ortalama. Yüksek uydunun ortalaması bir dakika sonra güvenlidir. Alçak uydununki ise ilk altı dakikada yanlış tam sayıya yuvarlanırdı.*
 
-pygnsslab ile dört istasyonda ölçülen değerler: 10 dakikalık ortalamalar yüksek uydularda 0.05 çevrim, alçak uydularda 0.12 çevrim hatalıdır (durumların %68'i). 25 ile 40 derecenin üzerindeki uyduların wide-lane'leri bir dakika sonra çözülebilir, alçak olanlar için on dakikadan fazlası gerekir. Bunu bir kurala dönüştürmenin iki yolu vardır: hepsi için on dakika gibi sabit bir en kısa süre, ya da doğruluğu yükseklik açısına ve süreye bağlayan bir model.
+pygnsslab ile dört istasyonda ölçülen değerler: 10 dakikalık ortalamalar yüksek uydularda 0.05 çevrim, alçak uydularda 0.12 çevrim hatalıdır (durumların %68'i). Yükseklik açısı 25 ile 40 derece arasındaki bir sınırı aşan uyduların wide-lane'leri bir dakika sonra çözülebilir, alçak olanlar için on dakikadan fazlası gerekir. Bunu bir kurala dönüştürmenin iki yolu vardır: hepsi için on dakika gibi sabit bir en kısa süre, ya da doğruluğu yükseklik açısına ve süreye bağlayan bir model.
 
 **Alıcının bias'ı.** $w_r$ bir gruptaki bütün uydular için ortaktır. Ya uydular arasında fark alınır ya da bütün arkların ortak kesirli kısmı aranır: 0.00, 0.05, ..., 0.95 değerleri denenir, arkların çoğunu bir tam sayının yakınına getiren değer seçilir ve dairesel ortalamayla iyileştirilir. İkinci yöntem bütün uyduları kullanır ve tek bir referans uydunun kalitesine bağlı değildir.
 
@@ -247,7 +247,7 @@ L1 ile L2 faz merkezleri arasındaki 2 cm'lik fark 8 cm olur; bu, bir wide-lane 
 
 ## 19.6 İkinci adım: narrow-lane
 
-$N_{WL}$ bilinince (19.9) denklemlerinin ikincisi gerçel sayı olan bir $N_1$ verir. Bunun hassasiyeti, filtredeki ionosphere-free ambiguity'nin hassasiyetidir: 1 cm 0.09 çevrim, 2.7 cm çeyrek çevrim eder. İşte burada filtrenin zamana ihtiyacı vardır. Melbourne-Wübbena kombinasyonu geometriye bağlı değildir, ionosphere-free ambiguity ise bağlıdır. Ancak uydular yer değiştirdikten sonra hassaslaşır ([15. bölüm](15-precise-point-positioning.md)).
+$N_{WL}$ bilinince (19.9) denklemlerinin ikincisi gerçel sayı olan bir $N_1$ verir. Bunun hassasiyeti, filtredeki ionosphere-free ambiguity'nin hassasiyetidir: 1 cm 0.09 çevrim, 2.7 cm çeyrek çevrim eder. İşte burada filtrenin zamana ihtiyacı vardır. Melbourne-Wübbena kombinasyonu geometriye bağlı değildir, ionosphere-free ambiguity ise bağlıdır. Bu ambiguity ancak uydular yer değiştirdikten sonra hassaslaşır ([15. bölüm](15-precise-point-positioning.md)).
 
 Ne var ki ambiguity'ler aralarında yüksek korelasyonludur, çünkü konumun, saatin ve zenit gecikmesinin belirsizliğini paylaşırlar. Bu yüzden [17. bölümün](17-integer-ambiguities.md) yöntemleri bütün narrow-lane'lerin vektörüne uygulanır: dekorelasyon, arama ([Teunissen, 1995][teunissen-1995]), ratio test, kısmi çözüm. Tam sayılar, tek tek standart sapmalar daha çevrimin onda birkaçı iken bulunur.
 
@@ -294,7 +294,7 @@ the same with signal biases: wide lane 34.941, narrow lane 32.846
 
 Bias'lar olmasaydı kullanıcı 34.87 ve 33.26 görürdü. İkinci sayı bir tam sayıdan uzaktır; birincinin şans eseri doğru olduğunu ise ona hiçbir şey söylemezdi. Bias'larla değerler 34.94 ve 32.85 olur. Narrow-lane'de kalan 0.15, float çözümün hatasıdır. Float değer 17 mm hatalı olduğu halde fixed ambiguity milimetresine kadar doğrudur.
 
-Tam sayıların kendisine bakın: 35 ve 33. Simülasyon $N_1=23$ ve $N_2=-14$ kullandı; "gerçek" değerler 37 ve 23 olmalıydı. Bu bir hata değildir. Ağ, bias'larını başka tam çevrimlerle seçmiştir ve (19.9) yalnızca tam sayılarla bias'ların toplamının bir anlamı olduğunu gösterir. Konuma gereken, metre cinsinden ambiguity'dir ve o doğrudur. Son satır 19.4 kısmındaki eşdeğerliği gösterir: ölçülerinden sinyal bias'larını çıkaran kullanıcı aynı iki sayıyı bulur.
+Tam sayıların kendisine bakın: 35 ve 33. Simülasyon $N_1=23$ ve $N_2=-14$ kullandı; "gerçek" değerler 37 ve 23 olmalıydı. Bu bir hata değildir. Ağ, bias'larını başka tam çevrimlerle seçmiştir ve (19.9), anlamı olanın yalnızca tam sayılarla bias'ların toplamı olduğunu gösterir. Konuma gereken, metre cinsinden ambiguity'dir ve o doğrudur. Son satır 19.4 kısmındaki eşdeğerliği gösterir: ölçülerinden sinyal bias'larını çıkaran kullanıcı aynı iki sayıyı bulur.
 
 ## 19.8 Üçüncü adım: fixed çözüm
 
@@ -359,7 +359,7 @@ final ambiguities: 16 of 16 fixed
 
 *Ölçülen değerler: ZIMM istasyonunun, bir referans uyduya göre 16 arkı. Uydu faz bias'ları olmadan (içi boş daireler) kesirli kısımlar eşit biçimde dağılır. Onlarla birlikte (noktalar) sıfırın yakınında toplanır.*
 
-Eşit biçimde dağılmış bir sayının en yakın tam sayıya uzaklığının karesel ortalaması $\int_{-1/2}^{1/2}x^2dx=1/12$ olur; bu, standart sapma olarak 0.29 demektir. Bias'lar olmadan aşağı yukarı bu değeri, yani tam bir rastlantıyı buluyoruz. Onlarla birlikte narrow-lane'ler bir tam sayının 0.1 çevrim, yani bir santimetre yakınındadır. Bu sayıların nelerden oluştuğunu hatırlayın: İsviçre'deki bir alıcı, bütün dünyadaki istasyonlarla Bern'de hesaplanmış yörüngeler ve saatler, anten kalibrasyonları, gelgitler, troposfer. Hepsi birbirine bir santimetreye kadar uyar, yoksa tam sayılar ortaya çıkmazdı. Yalnız GPS'in bu üç saatinden elde edilen son konumun doğu bileşeni 6 mm'den 3 mm'ye iyileşir. Yükseklik neredeyse değişmez; 19.15 kısmı bu noktaya geri dönüyor.
+Eşit biçimde dağılmış bir sayının en yakın tam sayıya uzaklığının karesel ortalaması $\int_{-1/2}^{1/2}x^2dx=1/12$ olur; bu, standart sapma olarak 0.29 demektir. Bias'lar olmadan aşağı yukarı bu değeri, yani tam bir rastlantıyı buluyoruz. Onlarla birlikte narrow-lane'ler bir tam sayının 0.1 çevrim, yani bir santimetre yakınındadır. Bu sayıların nelerden oluştuğunu hatırlayın: İsviçre'deki bir alıcı, bütün dünyadaki istasyonlarla Bern'de hesaplanmış yörüngeler ve saatler, anten kalibrasyonları, gelgitler, troposfer. Hepsi birbirine bir santimetreye kadar uyar, yoksa tam sayılar ortaya çıkmazdı. Yalnız GPS'in bu üç saatinden elde edilen son konumun doğu bileşeni 6 mm'den 2 mm'ye iyileşir. Yükseklik neredeyse değişmez; 19.15 kısmı bu noktaya geri dönüyor.
 
 ## 19.10 Ürünler birbiriyle tutarlı olmalıdır
 
@@ -442,7 +442,7 @@ Başka kurallarla (ambiguity sayısına bağlı bir ratio eşiği, tam sayılar�
 
 [17. bölümün](17-integer-ambiguities.md) yanlış tam sayılar hakkında söylediği her şey burada da geçerlidir. Buna iki ek yapıyoruz.
 
-* **PPP'nin float çözümünde daha çok sistematik hata vardır.** Yörüngeler, saatler ve troposfer bir farkla küçültülmez. Saatler sonra ambiguity'lerin biçimsel standart sapmaları fazlasıyla küçük kalır. O zaman bias'lı tek bir ambiguity, görünüşte kesin biçimde yanlış tam sayıya yuvarlanabilir ve öbürlerini de peşinden sürükler. Bir istasyonun 24 saatlik çözümlerinde bu, bir saate varan sürelerle yaşandı ve yüksekliği, ratio değeri mükemmelken 19 cm'ye kadar kaydırdı. Bunu ortaya çıkaran *misfit* (17.31), yani tam sayı başına değişimlerin ağırlıklı kareler toplamı oldu: doğru fix'lerde 87'ye kadar, yanlış olanlarda 476 ve üzeri.
+* **PPP'nin float çözümünde daha çok sistematik hata vardır.** Yörüngeler, saatler ve troposfer bir farkla küçültülmez. Saatlerce süren ölçüden sonra ambiguity'lerin formal standart sapmaları gereğinden çok daha küçüktür. O zaman bias'lı tek bir ambiguity, görünüşte kesin biçimde yanlış tam sayıya yuvarlanabilir ve öbürlerini de peşinden sürükler. Bir istasyonun 24 saatlik çözümlerinde bu, bir saate varan sürelerle yaşandı ve yüksekliği, ratio değeri mükemmelken 19 cm'ye kadar kaydırdı. Bunu ortaya çıkaran *misfit* (17.31), yani tam sayı başına değişimlerin ağırlıklı kareler toplamı oldu: doğru fix'lerde 87'ye kadar, yanlış olanlarda 476 ve üzeri.
 * **Yükseklik ve troposfer.** En olası yanlış tam sayı takımları, yükseklik ile zenit gecikmesinin birlikte değişmesine benzeyenlerdir. Bu yüzden PPP'deki yanlış fix'ler çoğunlukla yükseklikte kendini gösterir.
 
 Kullanıcı ne yapabilir? Float ve fixed epoklar arasındaki sıçramalara bakın. Bir fix'ten önceki ve sonraki zenit gecikmesini karşılaştırın. Sonradan işlemede ileri yönlü çözümü yumuşatılmış çözümle karşılaştırın. Ve "fixed" sözcüğünü bir doğruluk belgesi saymayın.

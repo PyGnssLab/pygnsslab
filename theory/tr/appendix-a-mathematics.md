@@ -307,7 +307,7 @@ Birden çok değişkenli bir fonksiyonun her doğrultuda bir eğimi vardır. **K
 \nabla f=\begin{pmatrix}\partial f/\partial x\\\partial f/\partial y\end{pmatrix}, \qquad df=\frac{\partial f}{\partial x}dx+\frac{\partial f}{\partial y}dy=\nabla f\cdot d\mathbf x . \tag{A.19}
 ```
 
-Toplam diferansiyel denen ikinci denklem, küçük bir adımda değişimlerin toplandığını söyler. Bu bir skaler çarpım olduğu için, değişim adım gradyan doğrultusundaysa en büyük, gradyana dikse sıfırdır. Gradyan yokuş yukarıyı gösterir ve **eşit yükseklik çizgilerine diktir**. 3. bölüm bunu elipsoidin normali için kullanır.
+Toplam diferansiyel denen ikinci denklem, küçük bir adımda değişimlerin toplandığını söyler. Bu bir skaler çarpım olduğu için değişim, adım gradyan doğrultusundaysa en büyük, gradyana dikse sıfırdır. Gradyan yokuş yukarıyı gösterir ve **eşit yükseklik çizgilerine diktir**. 3. bölüm bunu elipsoidin normali için kullanır.
 
 Birden çok değişkenin birden çok fonksiyonu $f_1,\dots,f_m$ varsa, gradyanları bir matrisin satırları olarak yazılır. Buna **Jacobi matrisi** denir:
 
@@ -653,7 +653,7 @@ h = 1e-08: error of the derivative 9e-10
 h = 1e-12: error of the derivative 6e-06
 ```
 
-Çıkarma işleminin sonucu %18 yanlıştır. Son satırlar iki düşmanı iş başında gösteriyor: $h$ büyükse (A.23) yaklaşımı kötüdür, $h$ çok küçükse basamak kaybı onu bozar. En iyi değer ikisinin arasındadır. Ondan önceki satır, kayan noktalı sayıları hiçbir zaman eşitlikle sınamamanız için bir uyarıdır; farklarının küçük olup olmadığına bakın.
+Çıkarma işleminin sonucu %18 yanlıştır. Son satırlar iki düşmanı iş başında gösteriyor: $h$ büyükse (A.23) yaklaşımı kötüdür, $h$ çok küçükse basamak kaybı onu bozar. En iyi değer ikisinin arasındadır. Onlardan önceki satır, kayan noktalı sayıları hiçbir zaman eşitlikle sınamamanız için bir uyarıdır; farklarının küçük olup olmadığına bakın.
 
 Jeodezide alışılmış çare, *yaklaşık değerlerden farklarla* hesap yapmaktır. O zaman bilinmeyenler binlerce kilometre değil santimetredir ve yuvarlama zarar vermez.
 

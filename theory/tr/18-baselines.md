@@ -391,7 +391,7 @@ Depoda (repository) İsviçre'de, Zimmerwald'daki iki sabit istasyonun üç saat
 bulunuyor ve yalnızca GPS kullanılıyor. İkisinin de koordinatları analiz merkezi CODE'un günlük çözümünden biliniyor. **Her epoku kendi başına**, yayın
 yörüngeleriyle, atmosfer ve anten düzeltmesi olmadan işliyoruz.
 
-Simülasyona göre bir yeni adım var: Uzaklıklar, uyduların *yayın* anındaki konumlarından hesaplanmalıdır. Yayın anı, alım anı eksi yolculuk süresidir;
+Simülasyona göre bir yeni adım var: Uzaklıklar, uyduların *gönderilme* anındaki konumlarından hesaplanmalıdır. Gönderilme anı, alım anı eksi yolculuk süresidir;
 pseudorange, alıcı saatinin hatası dahil, ikisini de içerir ([13. bölüm](13-single-point-positioning.md)). Bu hesap iki alıcı için ayrı ayrı yapılır.
 Bunun neden önemli olduğunu 18.10 kısmı açıklıyor.
 
@@ -629,7 +629,7 @@ açıdır. Dünya üzerindeki bir alıcı için $\sin\eta\le R/a$ geçerlidir ve
 |\dot\rho|\le v\,\frac{R}{a}=3874\,\frac{6371}{26\,560}=929\ \text{m/s}. \tag{18.16}
 ```
 
-Dünya'nın dönmesi alıcıyı uyduyla birlikte taşır ve bunun bir kısmını alır. Pratikte, doğan ya da batan GPS uyduları için 750 ila 800 m/s'ye kadar değerler,
+Dünya'nın dönmesi alıcıyı uyduyla birlikte taşır ve bu hızın bir kısmını götürür. Pratikte, doğan ya da batan GPS uyduları için 750 ila 800 m/s'ye kadar değerler,
 arkın en yüksek noktasında ise sıfır bulunur.
 
 **Zamanlar 4 ms farklıysa ne olur?** Birçok basit alıcı saatini ayarlamaz. Dosyalarında 10:00:00.996 gibi zamanlar bulunur, base istasyonu ise 10:00:01.000
@@ -665,7 +665,7 @@ ettik: $dt_r'=dt_r-\delta$. $\delta=-0.004$ s ile 10:00:00.996 etiketi 10:00:01.
 Bunun *yapmadığı* bir şey var: Anteni taşımaz. Ölçü, yeni etiketin söylediğinden 4 ms önce yapılmıştır. 20 m/s ile giden bir araba bu sürede 8 cm yol almıştır ve konum, ölçünün
 gerçekten yapıldığı ana aittir. Uydular da hareket etmiştir, ama bunu (18.18) hesaba katar. Base'in saati ve atmosferi 4 ms sonraki bir ana aittir, bunun önemi yoktur. Daha
 büyük farklarda ise vardır: Yarım saniyelik bir kayma, iki alıcının gerçekten farklı zamanlarda ölçtüğü anlamına gelir. O zaman base ölçülerini *enterpole etmek* gerekir, bu da
-artık kesin değildir. 50 ms kadarın üzerindeki farklar etiket değiştirerek giderilmemelidir.
+artık kesin değildir. Yaklaşık 50 ms'nin üzerindeki farklar etiket değiştirerek giderilmemelidir.
 
 ## 18.11 Hareket eden rover
 
@@ -685,7 +685,7 @@ uzakta, iki saatlik pencerelerle işlendi.
 | smoothing | 4.2 / 5.7 / 13.6 | %100.0 | 4.2 / 5.7 / 13.6 |
 
 Fixed epokların kendisi pek iyileşmez. Kazanç şudur: İlk dakikalar ve her kesintiden sonraki dakikalar da geri kalanlar kadar iyi olur. Şehir içindeki bir araba
-sürüşünde fixed epokların payı %34'ten %46'ya çıktı; ama başka bir programın sonucundan 5 cm'den fazla ayrılan fixed epokların payı da 1.2'den %3.0'a yükseldi. Smoother,
+sürüşünde fixed epokların payı %34'ten %46'ya çıktı; ama başka bir programın sonucundan 5 cm'den fazla ayrılan fixed epokların payı da %1.2'den %3.0'a yükseldi. Smoother,
 ambiguity'leri verinin kötü olduğu yerlere de taşır.
 
 **Fixed çözüm her zaman bir konum demek değildir.** Bilinen tam sayılar fazları hassas uzaklıklara çevirir. Ama uyduların yerini tutmazlar. Üç koordinat için en az üç ikili
@@ -736,8 +736,8 @@ $u=H(\frac32\cos^2\psi-\frac12)$ biçimindedir; $\psi$, istasyon ile Ay'ın alt�
 \left|\frac{1}{R}\frac{du}{d\psi}\right|=\frac{3H}{2R}\,|\sin2\psi|\le\frac{3H}{2R}. \tag{18.20}
 ```
 
-Ay için $H=0.22$ m ile bu $5\times10^{-8}$ eder, Güneş'le birlikte $7.5\times10^{-8}$ değerine kadar çıkar: 20 km'de 1.5 mm, 100 km'de 7 mm. 10 km kadarın altında gelgitler
-ihmal edilebilir; daha uzunda düzeltme iki istasyona da uygulanmalıdır.
+Ay için $H=0.22$ m ile bu $5\times10^{-8}$ eder, Güneş'le birlikte $7.5\times10^{-8}$ değerine kadar çıkar: 20 km'de 1.5 mm, 100 km'de 7 mm. Yaklaşık 10 km'nin altında gelgitler
+ihmal edilebilir; daha uzun bazlarda düzeltme iki istasyona da uygulanmalıdır.
 
 **Phase wind-up** antenleri paralel olan iki alıcı arasında yok olur. Rover'ın anteni düşey ekseni etrafında dönerse bütün fazları aynı açı kadar değişir ve bu, saate
 gider. Uzun bazlarda antenler paralel değildir, çünkü Dünya eğridir ([Wu vd., 1993][wu-1993]). Kalan etki küçüktür: [11. bölümdeki](11-antennas.md) formüllere göre, bütün
@@ -816,7 +816,7 @@ veride gecikmeyi uzaklıktan ayıran hiçbir şey yoktur. Bilinen tam sayılar $
 \sigma_g^2=\sigma_L^2+\sigma_I^2=\sigma_L^2+(k\,b)^2 . \tag{18.21}
 ```
 
-Bunu (18.13) ile karşılaştırın. Orada hassasiyetin bir sınırı vardır, burada yoktur.
+Bunu (18.13) ile karşılaştırın. Orada hassasiyetin kötüleşmesi bir sınırda durur, burada durmaz.
 
 ```python
 print("sigma_I [mm]   one frequency: success, E N U [mm]       two frequencies: E N U [mm]")

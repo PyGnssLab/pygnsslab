@@ -114,7 +114,7 @@ c\,dt_r+b_{r,1}+I^s=\tilde t+\tilde I^s,\qquad c\,dt_r+b_{r,2}+\mu_2I^s=\tilde t
 
 Bu iki sonucu sözle okuyalım:
 
-* **Kestirilen saat, alıcı saati artı alıcı bias'larının ionosphere-free kombinasyonudur.** Çünkü $\alpha=\mu_2/(\mu_2-1)$ ve $\beta=-1/(\mu_2-1)$
+* **Kestirilen saat, alıcı saati artı alıcı bias'larının ionosphere-free kombinasyonudur.** $\alpha=\mu_2/(\mu_2-1)$ ve $\beta=-1/(\mu_2-1)$
   olduğundan $b_{IF}=\alpha b_{r,1}+\beta b_{r,2}$ olur. Bu, 15. bölümdeki saatin aynısıdır.
 * **Kestirilen iyonosfer, iyonosfer artı alıcı bias'larının ölçeklenmiş farkıdır**; bu farka *diferansiyel kod bias'ı* (differential code bias, DCB)
   denir. Bir uydu sisteminin bütün uyduları için aynıdır.
@@ -385,7 +385,7 @@ etmenin üç yolu vardır:
 * Bias ürünü bu değişimi içerir. Wuhan Üniversitesi'nin ürünü ([Geng vd., 2022a][geng-2022a]) her 15 dakikada bir faz bias'ı verir. Yazılım bunu
   epok epok uygular ve geriye en çok 2 cm kalır.
 * Üründe günde yalnızca bir değer varsa bu uyduların L5 fazı dışarıda bırakılır,
-* ya da L5 ambiguity'lerinin bir random walk olarak yavaşça değişmesine izin verilir ve onları tam sayıya sabitlemeye çalışılmaz.
+* ya da L5 ambiguity'lerinin bir random walk olarak yavaşça değişmesine izin verilir ve bunlar tam sayıya sabitlenmez.
 
 **Uygulamada işe yarıyor mu?** pygnsslab ile yapılan denemelerde, ilk fixed çözüme kadar geçen süre açısından yaramadı: bir istasyonda ikişer saatlik
 36 soğuk başlangıçta uncombined hesap motoru iki frekansla medyan 12.8 dakikaya, üç frekansla 15.3 dakikaya ihtiyaç duydu. Daha çok sinyal hem daha
@@ -501,7 +501,7 @@ en küçük olan çözümü verir; konum bu seçime bağlı değildir.)
 
 ### Harita kullanmak ve onu veriye düzelttirmek
 
-İyonosfer hakkında büsbütün bilgisiz değiliz. Harita gecikmeyi birkaç desimetreye kadar verir ve hatası yavaş değişir. Yazılım gerçek gecikmeyi şöyle
+İyonosfer hakkında büsbütün bilgisiz değiliz. Harita gecikmeyi birkaç desimetre doğrulukla verir ve hatası yavaş değişir. Yazılım gerçek gecikmeyi şöyle
 modeller:
 
 ```math
@@ -536,7 +536,7 @@ ile mapping fonksiyonundaki değişimin çarpımıdır. Verideki değişimi hari
 küçük mü olduğunu söyler.
 
 Kısa süreli kararlılıktan ne kazanırız? 30 saniyede (16.11) süreci $\sigma_g\sqrt{2\Delta t/\tau}$ kadar değişir; bu, zenitte $0.49\sqrt{60/3600}=6$
-cm eder. Demek ki *faz tek başına*, uzaklığın epoktan epoka değişimini birkaç santimetreye kadar verir; bu, (16.9) ile elde edilen 15 cm'den iyidir.
+cm eder. Demek ki *faz tek başına*, uzaklığın epoktan epoka değişimini birkaç santimetre doğrulukla verir; bu, (16.9) ile elde edilen 15 cm'den iyidir.
 Bir saat içinde bellek silinir ve kod ile fazın kombinasyonu belirleyici olur.
 
 ### Islak gecikme
@@ -685,7 +685,7 @@ Yazılımın hesap motorları arasında ölçülmüş karşılaştırma, kinemat
 walk ile hesaplanmıştır; bugünkü değerle, birer saatlik 192 kinematik oturumla yapılan başka bir testte ilk fixed çözüm medyan olarak 13 dakika sonra
 geldi, ionosphere-free hesap motorunda ise 10 dakika sonra.) İki frekansla yalnızca konum belirlemede burada eski yöntem kazanır. Kuramsal olarak
 uncombined filtre daha kötü olamaz, çünkü aynı ölçüleri doğru kovaryansla kullanır. Uygulamada ise daha çok varsayıma dayanır ve iki hesap motoru tam
-sayıları farklı yollarla arar. Kuram üst sınırı verir; bir programın bu sınıra ulaşmak için bunu hak etmesi gerekir.
+sayıları farklı yollarla arar. Kuram üst sınırı verir; bir programın bu sınıra ulaşmayı hak etmesi gerekir.
 
 ## 16.10 Sık yapılan hatalar
 

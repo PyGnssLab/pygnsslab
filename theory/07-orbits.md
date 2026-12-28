@@ -841,13 +841,13 @@ corrections cancel, as they must. Galileo has two such values, BGD(E1,E5a) for t
 dt^s_i = dt^s-T_{GD}+\text{ISC}_i , \qquad i = \text{L1 C/A},\ \text{L2C},\ \text{L5 I},\ \text{L5 Q} .
 ```
 
-For L5 there is no substitute: (7.35) holds for L1 and L2 only, and with $T_{GD}$ alone, even scaled with the frequencies, positions from L1 and L5 are wrong by 8 to 10 m. BeiDou sends the delays of its new signals in its new messages, too: $T_{GD}$ of B1C, B2a and B2b against B3I, for the pilot components, and an ISC for the data components of B1C and B2a ([BeiDou ICD][beidou-icd]). Taken as zero they cost about 20 m. All these messages are contained in RINEX 4 files only, not in RINEX 3 ([Gini and Hauschild, 2024][gini-hauschild-2024]).
+For L5 there is no substitute: (7.35) holds for L1 and L2 only, and with $T_{GD}$ alone, even scaled with the frequencies, positions from L1 and L5 are wrong by 8 to 10 m. BeiDou sends the delays of its new signals in its new messages, too: $T_{GD}$ of B1C and B2a (for the pilot components) and of B2b against B3I, and an ISC for the data components of B1C and B2a ([BeiDou ICD][beidou-icd]). Taken as zero they cost about 20 m. All these messages are contained in RINEX 4 files only, not in RINEX 3 ([Gini and Hauschild, 2024][gini-hauschild-2024]).
 
-The constant is applied to P(Y) or, approximately, to the C/A code. For more signals and more accuracy one uses bias files, see [chapter 8](08-observation-equations.md).
+$T_{GD}$ is applied to P(Y) or, approximately, to the C/A code. For more signals and more accuracy one uses bias files, see [chapter 8](08-observation-equations.md).
 
 ## 7.10 When was the signal sent?
 
-The position is needed for the moment of *emission*. The signal travels for about 70 ms, and in this time the satellite moves by 280 m. How do we get the emission time?
+The position is needed for the moment of *emission*. The signal travels for about 70 ms, and in this time the satellite moves by 270 m. How do we get the emission time?
 
 **With the pseudorange.** This is the elegant way. By its definition (6.17) the pseudorange is $P = c(\tilde t_r-\tilde t^s)$, where $\tilde t_r$ is the reading of the receiver clock, i.e. the time in the observation file, and $\tilde t^s$ the reading of the satellite clock at emission. So
 

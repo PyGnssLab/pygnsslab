@@ -156,7 +156,7 @@ n_g = 1+\frac{\kappa\,N_e}{f^2} . \tag{10.7}
 
 *Plazma içinde uzun bir yoldan sonra bir dalga paketi (simülasyon, dispersiyon çok abartılmıştır). Zarf, boşluktakinden (kesikli) daha geç, taşıyıcının işaretlenmiş tepesi daha erken varır.*
 
-Bunu sayısal bir deneyle denetliyoruz. Bir darbe, her biri kendi faz hızıyla ilerleyen pek çok frekanstan oluşur. $c=1$ olan birimlerle ve 1 taşıyıcı frekansıyla çalışıyoruz.
+Bunu sayısal bir deneyle denetliyoruz. Bir darbe, her biri kendi faz hızıyla ilerleyen pek çok frekanstan oluşur. $c=1$ olan birimlerle çalışıyor, taşıyıcı frekansını da 1 alıyoruz.
 
 ```python
 f = 1 + np.linspace(-0.05, 0.05, 401)
@@ -330,8 +330,8 @@ latitude  -47: north   2.1 mm, up  -0.7 mm, clock  -4.4 mm
 ```
 
 50 TECU'luk bir VTEC'te ekvatordaki konum 3 mm kuzeye kayar; kayma *iki* yarımkürede de kuzeye doğrudur ve etki elektron içeriğiyle büyür. Gerçek veride bulunan da budur. pygnsslab ile on iki istasyonda dört yıl boyunca ölçülen (docs/guide.md) şudur: düzeltme
-yapılmazsa kuzey koordinatı, düşük enlemlerdeki dört istasyonda (Cocos Adaları, Kourou, Libreville, Port Vila) CODE'unkinden 3.1 ile 4.6 mm arası, düzeltmeyle 0.0 ile 2.3 mm arası farklıdır. Cocos Adaları'nda farkın TEC ile korelasyonu 0.71'den 0.07'ye düşer. Öteki sekiz istasyonda
-farklar daha küçüktür: düzeltme olmadan 0.3 ile 1.8 mm arası. Doğu ve yükseklik neredeyse hiç değişmez. Güneş etkinliği yıllar içinde değiştiği için ihmal edilen etki hızları da bozar; burada kuzeyde yılda 0.5 mm'ye kadar.
+yapılmazsa kuzey koordinatı, düşük enlemlerdeki dört istasyonda (Cocos Adaları, Kourou, Libreville, Port Vila) CODE'unkinden 3.0 ile 4.7 mm arası, düzeltmeyle $-0.1$ ile 2.3 mm arası farklıdır. Cocos Adaları'nda farkın TEC ile korelasyonu 0.71'den 0.04'e düşer. Öteki sekiz istasyonda
+farklar daha küçüktür: düzeltme olmadan 0.3 ile 1.8 mm arası. Doğu ve yükseklik neredeyse hiç değişmez. Güneş etkinliği yıllar içinde değiştiği için ihmal edilen etki hızları da bozar; burada kuzeyde yılda 0.4 mm'ye kadar.
 
 Avrupa'da ölçülen etki yaklaşık 1 mm'dir. Bu, simülasyonla uyuşur: orada VTEC'in gün boyunca ortalaması 15 ile 25 TECU arasındadır (studies/coordinate_series/results/north_tec.txt); böylece 50 TECU için bulunan 2.1 mm, 0.6 ile 1.0 mm arasına iner.
 
@@ -375,7 +375,7 @@ latitude 80, longitude 8 E, 450 km: IGRF north   5.2, up  -45.5 uT; dipole north
 
 * **Üçüncü mertebe.** (10.4)'teki kökün açılımında bir sonraki terim $-X^2/8$'dir. Fazdaki etkisi $-\frac{\kappa^2}{2f^4}\int N_e^2 ds$ olur (alıştırma 10.4). 100 TECU'luk bir STEC için bu, L1'de yaklaşık 0.3 mm'dir; yalnız aşırı koşullarda 1 mm'yi geçer.
 * **Bükülme.** İndis yükseklikle değiştiği için ışın eğridir, her frekansta farklı biçimde. Yol uzar ve iki sinyal farklı elektronların yanından geçer. Bu, yüksek TEC'te 10° yükseklik açısının altında önem kazanır ve orada birkaç milimetreden bir santimetreye kadar çıkar ([Petit ve Luzum, 2010][petit-luzum-2010], 9. bölüm).
-* **Kırınım**, sintilasyon sırasında. Burada tek bir ışın resmi geçerliliğini yitirir ve hiçbir frekans kombinasyonu yardım etmez.
+* **Kırınım**, sintilasyon sırasında. Burada sinyali tek bir ışın olarak düşünmek artık geçerli değildir ve hiçbir frekans kombinasyonu yardım etmez.
 
 ## 10.10 Hacim yerine ince bir tabaka
 
@@ -527,7 +527,7 @@ Dünya'yı iki frekanslı birkaç yüz sabit istasyon kaplar (CODE haritalarınd
 P_2-P_1 = (\mu_2-1)\,\frac{\kappa}{f_1^2}\,F(E)\;\text{VTEC}(\varphi_p,\lambda_p,t)+(b_{r,2}-b_{r,1})+(b^s_2-b^s_1) . \tag{10.24}
 ```
 
-VTEC'in yerine küresel harmoniklerin bir toplamı konur. Bunun için Güneş'le birlikte dönen ve manyetik alana göre yönlendirilmiş bir koordinat sistemi kullanılır, çünkü iyonosfer en durağan orada görünür ([Schaer, 1999][schaer-1999]). CODE 15. derece ve mertebeye kadar gider, yani harita başına 256 katsayı kullanır. Katsayılar ve bias'lar en küçük karelerle birlikte kestirilir. Denklemde sabit bir bias'ı iyonosferden ayıran tek şey, her ölçüde
+VTEC'in yerine küresel harmoniklerin bir toplamı konur. Bunun için Güneş'le birlikte dönen ve manyetik alana göre yönlendirilmiş bir koordinat sistemi kullanılır, çünkü iyonosfer en durağan orada görünür ([Schaer, 1999][schaer-1999]). CODE 15. derece ve mertebeye kadar gider, yani harita başına 256 katsayı kullanır. Katsayılar ve bias'lar en küçük kareler yöntemiyle, hepsi birlikte kestirilir. Denklemde sabit bir bias'ı iyonosferden ayıran tek şey, her ölçüde
 farklı olan $F(E)$ çarpanıdır. Uyduların bias'ları ancak ortak bir sabit farkıyla belirlenebilir; bu yüzden toplamlarının sıfır olması koşulu konur.
 
 Haritalar **IONEX** formatında dağıtılır ([Schaer vd., 1998][schaer-1998]): 450 km'deki bir tabaka için, enlemde 2.5° ve boylamda 5° aralıklı bir grid üzerinde, 0.1 TECU biriminde VTEC.
@@ -583,7 +583,7 @@ bir saati genel olarak hiçbir şeyi kanıtlamaz, ama bütün günler de aynı �
 
 Haritaların zaman aralığının dışına (10.25) ile çıkılmamalıdır: ağırlıklar negatif ve birden büyük olur, birkaç saat sonra da sonucun hiçbir anlamı kalmaz. Kısa bir süre için, en yakın haritayı döndürerek kullanmak daha iyi bir seçimdir. Aynı üç günde, son haritanın bir saat ötesinde bunun hatası 4.3, 4.3 ve 2.5 TECU'dur (RMS); (10.25) dışarıya uzatılırsa 4.7, 4.5 ve 2.8 TECU bulunur.
 
-**Doğruluk.** Bir harita, yüzlerce kilometre ve bir saat üzerinden bir ortalamadır. Hatası birkaç TECU'dur; ekvator yakınında, istasyonların seyrek olduğu okyanusların üzerinde ve güneş maksimumunda daha büyüktür. Haritaların bağımsız verilerle karşılaştırılmasını [Hernández-Pajares vd. (2009)][hernandez-pajares-2009] anlatır. L1'de bu, zenitte 0.3 ile 1 m arası, alçak yükseklik açılarında bunun iki katıdır. Bir metre doğruluğunda bir konum için iyidir. Santimetreler için
+**Doğruluk.** Bir harita, yüzlerce kilometre ve bir saat üzerinden bir ortalamadır. Hatası birkaç TECU'dur; ekvator yakınında, istasyonların seyrek olduğu okyanusların üzerinde ve güneş maksimumunda daha büyüktür. Haritaların bağımsız verilerle karşılaştırılmasını [Hernández-Pajares vd. (2009)][hernandez-pajares-2009] anlatır. Haritaların hatası L1'de zenitte 0.3 ile 1 m arası, alçak yükseklik açılarında bunun iki katıdır. Bir metre doğruluğunda bir konum için iyidir. Santimetreler için
 harita ancak bir başlangıç değeri ya da kestirilen bir gecikme için koşul olarak iş görebilir ([16. bölüm](16-uncombined-ppp.md)). pygnsslab ile ölçülmüştür: tek frekanslı PPP'de harita, 24 saatlik oturumlarda yükseklik hatasını üçte bir oranında, 93 mm'den 61 mm RMS'e indirir (studies/single_frequency/README.md).
 
 ## 10.13 Değişim hızı: ROT ve ROTI
@@ -630,7 +630,7 @@ Farkta ambiguity'ler ve bütün sabit bias'lar düşer. Düzgün bir ROT, uydunu
 * Kodun gecikmesi, fazın öne geçmesi: $I_f=\kappa \text{STEC}/f^2$. 1 TECU, L1'de 16.2 cm'dir.
 * Ionosphere-free kombinasyon $1/f^2$ kısmını giderir. Manyetik alan fazda $+s/(f_1f_2(f_1+f_2))$ bırakır; ekvator yakınındaki konumları kuzeye kaydıran birkaç milimetre.
 * Tek tabaka modeli: $\sin z'=\frac{R}{R+H_I}\sin z$, $F=1/\cos z'$.
-* Klobuchar modeli sekiz sayıyla hatayı yarıya indirir. Küresel haritalar birkaç TECU'ya ulaşır.
+* Klobuchar modeli sekiz sayıyla hatayı yarıya indirir. Küresel haritaların doğruluğu birkaç TECU'dur.
 * ROTI, TEC değişim hızının beş dakika üzerinden standart sapmasıdır.
 
 ## Alıştırmalar

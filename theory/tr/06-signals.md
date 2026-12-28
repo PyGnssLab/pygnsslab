@@ -83,7 +83,7 @@ Hepsi aynı ilkeyle çalışır ve birbirine çok benzeyen sinyaller kullanır; 
 Tabloda birkaç yeni sözcük var:
 
 * **MEO** (medium Earth orbit, orta yükseklikte yörünge): ilk dört satırdaki uydular; yerden 19 000 ile 23 000 km arası yüksektedirler. Dünya'nın
-  çevresini 11 ile 14 saat arasında dolanırlar.
+  çevresini 11 ile 14 saat arası bir sürede dolanırlar.
 * **GEO**: ekvatorun üzerinde, periyodu bir yıldız günü olan dairesel yörünge. Dünya'dan bakınca uydu yerinde durur.
 * **IGSO**: aynı periyot, ama eğik yörünge. Dünya'dan bakınca uydu, hep aynı boylamda kalarak ekvatorun kuzeyine ve güneyine uzanan bir sekiz çizer.
   Bu izleri [7. bölüm](07-orbits.md) hesaplar.
@@ -382,7 +382,7 @@ yani $N_0$ değerine oranıdır. Buna **C/N0** (*carrier to noise density*) deni
 \tag{6.8}
 ```
 
-Yukarıdaki sayılarla $-158.5 - (-204) = 45.5$ dB-Hz bulunur. Tipik değerler, gökyüzünde yüksekte duran bir uydu için 50 dB-Hz, ufka yakın 35 ile
+Yukarıdaki sayılarla $-158.5 - (-204) = 45.5$ dB-Hz bulunur. Tipik değerler, gökyüzünde yüksekte duran bir uydu için 50 dB-Hz, ufka yakınken 35 ile
 40 arası, ağaçların altında ise 30'dan azdır. $T$ süresi boyunca ortalama alındıktan sonra sinyal gücünün gürültü gücüne oranı yaklaşık $(C/N_0) T$
 olur: 45 dB-Hz, yani 32 000 Hz ve 1 ms ile 32, 20 ms ile 630. Ölçü dosyalarında her sinyalin C/N0 değeri bulunur. Bir ölçünün kalitesini gösteren en
 iyi basit gösterge budur ve ağırlıklandırmada kullanılır ([13. bölüm](13-single-point-positioning.md)).
@@ -835,7 +835,7 @@ uzantısı `.crx` olur (eski adlarda `o` yerine `d`) ve programlar bunları okur
   genişliği veya ortalama süresi gerekir.
 * **"Faz koddan daha doğrudur."** Faz daha *hassastır*. Ambiguity bilinmeden mutlak uzaklık hakkında hiçbir şey söylemez.
 * **"`L1` bir uzaklıktır."** RINEX dosyalarındaki fazlar çevrim cinsindendir. Dalga boyuyla, GLONASS'ta uydunun kanalına ait dalga boyuyla çarpın.
-* **"Dosyadaki zaman gerçek zamandır."** Alıcı saatinin zamanıdır. Bazı alıcılar saatlerini bir mikrosaniye, bazıları ancak bir milisaniye içinde
+* **"Dosyadaki zaman gerçek zamandır."** Alıcı saatinin zamanıdır. Bazı alıcılar saat hatasını bir mikrosaniyenin, bazıları ancak bir milisaniyenin altında
   tutar ([14. bölüm](14-data-quality.md)).
 * **"`C1C` ve `C1W` aynı şeyin iki ölçüsüdür, o halde ortalamasını alırım."** Bias'ları farklıdır. Ortalama ikisinden hiçbirine ait olmaz.
 * **"Ondalıkların arkasındaki rakam sayıya aittir."** Üçüncü ondalıktan sonraki iki karakter LLI ve sinyal gücüdür.

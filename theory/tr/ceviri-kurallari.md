@@ -7,6 +7,7 @@ Nasıl çalışıldığı `theory/translation.py` dosyasının başında anlatı
 
 * Anlatım Türkçe, terimler tanıdık kalsın. Cümleyi kelime kelime çevirme; aynı bilgiyi bir Türk hocanın ders anlatırken kuracağı cümleyle ver. Uzun İngilizce
   cümleyi gerekirse ikiye böl. Hiçbir bilgi, koşul, sayı veya uyarı eksilmesin; hiçbir şey eklenmesin.
+* Aralıklar: "5 ila 10 cm" ya da "5 ile 10 cm arası". Epok sözcüğü yumuşamaz: epoku, epokun. Residual kalın ünlüyle çekilir: residual'lar.
 * Sade ve kısa yaz. Genel doğrular geniş zamanla ("faz birkaç milimetre hassasiyetle ölçülür"), metnin o anda yaptıkları şimdiki zamanla ("şimdi aynı hesabı
   gerçek veriyle yapıyoruz") anlatılır. Kitap "biz" diye konuşur, okura "siz" diye seslenir. Alıştırmalar "hesaplayın", "gösterin" diye emir kipindedir.
 * Çeviri kokan kalıplardan kaçın: "bu ... olarak adlandırılır" yerine "buna ... denir"; "tarafından yapılır" yerine etken cümle; gereksiz "bir" ve "olan" yok.
@@ -97,6 +98,13 @@ Bir bölümde ilk geçtiğinde, İngilizcesi alanda yaygınsa parantez içinde v
 | grid, interpolation, polynomial, series | grid, enterpolasyon, polinom, seri |
 | static, kinematic, real time, post-processing | statik, kinematik, gerçek zamanlı, sonradan işleme (post-processing) |
 | software, engine, program, default | yazılım, hesap motoru, program, varsayılan |
+| cycle, fractional part, offset | çevrim, kesirli kısım, ofset |
+| emission, reception, time tag, line of sight, range rate | gönderilme anı, alınma anı, zaman etiketi, bakış doğrultusu, uzaklığın değişim hızı |
+| relative positioning, single point positioning, uncombined | bağıl konum belirleme, tek noktadan konum belirleme (SPP), uncombined |
+| inertial, Earth-fixed, geostationary, marker | inersiyal, Dünya'ya bağlı, yer sabit, nokta işareti |
+| misfit, levelling (of the phase to the code), simulation | uyumsuzluk, düzeye oturtma, simülasyon |
+| integrated / precipitable water vapour | integre su buharı / yoğuşabilir su buharı |
+| tidal constituent, spring tide, neap tide | harmonik, büyük gelgit, küçük gelgit |
 
 ## Yinelenen başlıklar ve kalıplar
 

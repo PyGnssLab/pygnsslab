@@ -356,7 +356,7 @@ L_{GF} &= L_1-L_2 = (\mu_2-1)I+\lambda_1N_1-\lambda_2N_2+(\lambda_1-\lambda_2)\o
 \tag{8.23}
 ```
 
-Everything that is equal on both frequencies has disappeared: distance, clocks, troposphere, and also the motion of the receiver. What remains is the ionosphere and constants. The code gives the ionospheric delay $I = P_{GF}/(\mu_2-1)$ with much noise, but absolutely (after the correction of the biases). The phase gives its change very precisely. This is how one
+Everything that is equal on both frequencies has disappeared: distance, clocks, troposphere, and also the motion of the receiver. What remains is the ionosphere, the wind-up of the phase and constants. The code gives the ionospheric delay $I = P_{GF}/(\mu_2-1)$ with much noise, but absolutely (after the correction of the biases). The phase gives its change very precisely. This is how one
 measures the electron content of the ionosphere (chapters 10 and [23](23-atmosphere-sounding.md)). A cycle slip changes $L_{GF}$ abruptly by centimetres to decimetres, while the ionosphere changes slowly. So the combination is also used to find slips ([Blewitt, 1990][blewitt-1990]; [chapter 14](14-data-quality.md)).
 
 *Levelling* joins both advantages: shift the phase curve by the mean difference to the code ([Teunissen and Montenbruck, 2017][teunissen-montenbruck-2017], chapter 39),
@@ -740,7 +740,7 @@ of magnitude that we predicted in section 6.7 from the signal strength.
 
 Two double differences with the same reference satellite contain the same observations of the reference satellite. An error in them appears in both. Therefore double differences are not independent, and an adjustment must know that.
 
-Let the four times $n$ observations be independent with the variance $\sigma^2$. The $n$ single differences $\Delta\mathbf y$ consist of different observations, so they are independent, with the variance $2\sigma^2$: $\mathbf R_\Delta = 2\sigma^2\mathbf I$. The double differences are $\nabla\Delta\mathbf y = \mathbf D \Delta\mathbf y$ with, for the reference satellite 1,
+Let the $2n$ observations be independent with the variance $\sigma^2$. The $n$ single differences $\Delta\mathbf y$ consist of different observations, so they are independent, with the variance $2\sigma^2$: $\mathbf R_\Delta = 2\sigma^2\mathbf I$. The double differences are $\nabla\Delta\mathbf y = \mathbf D \Delta\mathbf y$ with, for the reference satellite 1,
 
 ```math
 \mathbf D = \begin{pmatrix}-1&1&0&\cdots&0\\-1&0&1&\cdots&0\\ \vdots&&&\ddots&\\-1&0&0&\cdots&1\end{pmatrix} .

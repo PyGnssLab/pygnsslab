@@ -1,13 +1,13 @@
 # 15. Precise point positioning (PPP)
 
 Tek bir alıcı, Dünya'nın herhangi bir yerinde ve referans istasyonu olmadan, konumunu birkaç milimetreye kadar belirleyebilir mi? Evet; yeter ki taşıyıcı fazı kullansın, uyduların
-yörüngeleri ve saatleri santimetre düzeyinde bilinsin ve bir santimetreden büyük hiçbir etki unutulmasın. Buna *precise point positioning* (PPP, precise point positioning) denir. Bu bölüm
+yörüngeleri ve saatleri santimetre düzeyinde bilinsin ve bir santimetreden büyük hiçbir etki unutulmasın. Buna *precise point positioning* (PPP) denir. Bu bölüm
 tek noktadan konum belirlemeya ([13. bölüm](13-single-point-positioning.md)), filtreye ([5. bölüm](05-kalman-filter.md)), gözlem denklemlerine ([8. bölüm](08-observation-equations.md)) ve
 [9.](09-troposphere.md) bölümden [12.](12-tides.md) bölüme kadar anlatılan modellere dayanır. Burada hepsi bir araya geliyor.
 
 ## 15.1 Temel düşünce
 
-Tek noktadan konum belirlemenın doğruluğunu üç şey sınırlar: yayın yörüngeleri ve saatleri (yaklaşık bir metre), atmosfer ve kodun gürültüsü. Birincisini ortadan kaldırmanın iki yolu vardır.
+Tek noktadan konum belirlemenin doğruluğunu üç şey sınırlar: yayın yörüngeleri ve saatleri (yaklaşık bir metre), atmosfer ve kodun gürültüsü. Birincisini ortadan kaldırmanın iki yolu vardır.
 
 *Bağıl konumlama* (relative positioning), koordinatları bilinen bir noktada ikinci bir alıcı kullanır. İki alıcı da aynı hataları görür; ölçülerinin farkında bu hatalardan neredeyse hiçbir şey kalmaz ([18. bölüm](18-baselines.md)).
 
@@ -203,7 +203,7 @@ without satellite antenna  position changes by E N U [-59. -22.  90.] mm
 without receiver antenna   position changes by E N U [-7.  5. 12.] mm
 ```
 
-Üç saat sonra tam model, CODE'un dünya çapında bir ağın bütün günlük verisinden bulduğu koordinatlara bir santimetre yakındadır. Uydu anteni modellenmezse yükseklik 9 cm, gelgit hesaba katılmazsa
+Üç saat sonra tam model, CODE'un dünya çapında bir ağın bütün bir günlük verisinden bulduğu koordinatlardan bir santimetre uzaktadır. Uydu anteni modellenmezse yükseklik 9 cm, gelgit hesaba katılmazsa
 kuzey bileşeni 6 cm kayar. Düzeltmelerin her biri gereklidir.
 
 ## 15.4 Bilinmeyenler ve nasıl değişebilecekleri
@@ -234,7 +234,7 @@ yalnız ambiguity'ler, ıslak gecikme ve sistemler arası bias'lar üzerinden gi
 
 Bütün bunlar, kod konumu gerçekten 100 m'ye kadar verdiği sürece doğrudur. Dört uydu öyle durabilir ki kod bunu veremez. O zaman bakış doğrultuları neredeyse bir koninin üzerinde bulunur, matris tekil hâle
 gelir ve PDOP birkaç dakikalığına yüzlere, binlere çıkar. Böyle bir durumu BREW istasyonunda yalnız BeiDou ile gördük: PDOP 7038, epokun konumu 5 km yanlış. Filtre 100 m'ye inandı ve standart sapmayı
-70 m olarak bildirdi. Doğrudan çok uzakta doğrusallaştırılan denklemler, sonraki çeyrek saat boyunca troposferi ve ambiguity'leri de bozdu. Bu yüzden yazılım önce kod konumunun standart sapmasını
+70 m olarak bildirdi. Gerçek konumdan çok uzakta doğrusallaştırılan denklemler, sonraki çeyrek saat boyunca troposferi ve ambiguity'leri de bozdu. Bu yüzden yazılım önce kod konumunun standart sapmasını
 ($\sigma_0\sqrt{G_{EE}+G_{NN}+G_{UU}}$) hesaplar ve bu değer 100 m'yi aşarsa epoku atlar. 1 m kod gürültüsüyle bu, PDOP'un 100 olması demektir. Ambiguity'ler bu boşluktan sağ çıkar ve bir sonraki iyi epok önceki kadar doğru olur.
 
 **Ambiguity'ler.** İlk değer, ilk faz ölçüsünü modele tam uyduran değerdir: $A_0=L_{IF}-(\text{şimdiki değerlerle model})$. Belirsizliği 60 m alınır; bu yüzden yeni bir arkın ilk faz ölçüsünün konuma etkisi olmaz, yalnız ambiguity'yi belirler. İkinci epoktan
@@ -292,7 +292,7 @@ rows, columns, rank: 12 12 12    rank of the code rows alone: 6
 ```
 
 Tek epokta 12 ölçümüz ve 12 bilinmeyenimiz var. Bilinmeyenlerin altısı, yani ambiguity'ler, yalnız birer faz satırında geçer. Demek ki altı faz ölçüsü yalnızca altı ambiguity'yi belirler; öteki altı bilinmeyen
-altı koddan gelmek zorundadır. **İlk epokta PPP, ionosphere-free kodla yapılan tek noktadan konum belirlemedan başka bir şey değildir.** Faz ancak uydular yer değiştirdikten sonra yardım etmeye başlar.
+altı koddan gelmek zorundadır. **İlk epokta PPP, ionosphere-free kodla yapılan tek noktadan konum belirlemeden başka bir şey değildir.** Faz ancak uydular yer değiştirdikten sonra yardım etmeye başlar.
 
 Güncellemenin kendisi genişletilmiş Kalman filtresinin güncellemesidir: doğrusal olmayan tam modelden öngörülen ölçüler, farklar $\mathbf z$, kazanç $\mathbf K=\mathbf Q\mathbf A^\top(\mathbf A\mathbf Q\mathbf A^\top+\mathbf R)^{-1}$, yeni durum ve kovaryans. Bunda PPP'ye
 özgü bir şey yoktur. Özel olan ne varsa modeldedir.
@@ -608,7 +608,7 @@ Tablonun öğrettikleri:
 * Tam sayılar en çok yatay bileşenlere, en başta doğuya yarar. Uzun bir oturumun yüksekliği hiçbir şey kazanmaz. Onun hataları troposferden ve antenlerden gelir.
 
 **Kinematik.** Her epokta yeni bir konum varsa bir epokun uyduları üç koordinatı, saati ve troposferi yalnız faz ölçüleriyle belirlemek zorundadır. pygnsslab ile bütün bir gün boyunca duran istasyonlarda, smoothing uygulanarak, GPS ve Galileo ile ölçülen değerler: verisi kesintisiz
-altı istasyonda doğuda 5 ile 9 mm, kuzeyde 4 ile 9 mm, yükseklikte 13 ile 23 mm arası; bütün uydularda kilidi 17 kez kaybeden bir istasyonda ise 45, 23 ve 39 mm. Yalnız ileri filtreyle aynı GPS hesapları 66, 45 ve 89 mm verir; bunda başlangıçtan ve her kilit kaybından sonraki yakınsama ağır basar.
+altı istasyonda doğuda 5 ile 9 mm, kuzeyde 4 ile 9 mm, yükseklikte 13 ile 23 mm arası; bütün uydularda kilidi 17 kez kaybeden bir istasyonda ise 45, 23 ve 39 mm. Yalnız ileri filtre ve yalnız GPS ile aynı istasyonlar 66, 45 ve 89 mm verir; bunda başlangıçtan ve her kilit kaybından sonraki yakınsama ağır basar.
 
 **Uydu sistemleri ve sinyaller.** Bütün seçenekler aynı veriyle: dünyanın her yanından on iki istasyon, 2026'nın dört günü, milimetre cinsinden medyan hata, yatay / yukarı, tam sayılarla, Wuhan ürünleriyle
 ([çalışma](https://github.com/PyGnssLab/pygnsslab/tree/main/studies/accuracy_matrix)):
@@ -680,7 +680,7 @@ Uygulama için üç kural:
 
 ## 15.15 Sık yapılan hatalar
 
-* **Formal hatalara güvenmek.** Bir gün sonra filtre bir milimetreden az bildirir. Gerçek hata bunun birkaç katıdır.
+* **Formal hatalara güvenmek.** Bir gün sonra filtre bir milimetreden küçük bir hata bildirir. Gerçek hata bunun birkaç katıdır.
 * **Anteni unutmak.** Anten tipi bilinmiyorsa yükseklik 10 cm kayabilir. Alıcının kendisi hangi antenin bağlı olduğunu bilmez; bunu başlığa biri yazmıştır.
 * **Yakınsamaya saçılıma bakarak karar vermek.** Float çözüm çok düzgün görünüp yine de gerçek değerden 5 cm uzakta olabilir. Ambiguity'ler yavaş değişir, hata da öyle.
 * **Ürün serilerini karıştırmak**, yukarıya bakın.

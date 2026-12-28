@@ -12,11 +12,11 @@ Alıcı, her uydunun taşıyıcısını bir tracking loop (izleme döngüsü) i�
 ```
 
 Bilinmeyen başlangıç değeri *ambiguity*'ye aittir. Döngü sinyali izlediği sürece aynı kalır. Sinyal bir ağaç ya da köprü yüzünden bir an kesilirse, zayıfsa, yansımalar veya iyonosferin küçük ölçekli yapıları onu bozarsa ya da anten güçlü biçimde ivmelenirse döngü taşıyıcıyı kaybedebilir ve bir an sonra yeniden bulabilir. Kesir hemen doğru olur. Sayım ise
-tam sayı kadar çevrim yanlıştır. Buna **cycle slip** denir.
+tam sayıda çevrim kadar yanlıştır. Buna **cycle slip** denir.
 
 Üç özelliği önemlidir:
 
-* Hata tam sayı kadar çevrimdir; birden milyonlara kadar olabilir. L1'de bir çevrim 19 cm eder.
+* Hata tam sayıda çevrimdir; tek bir çevrim de olabilir, milyonlarca çevrim de. L1'de bir çevrim 19 cm eder.
 * Hata *kalıcıdır*. Sonraki bütün ölçüler, bir sonraki slip'e kadar aynı hatayı içerir. Slip bir outlier (kaba hatalı ölçü) değil, bir atlamadır.
 * İki frekanstaki slip'ler genellikle farklı sayılardır, çünkü her frekansın kendi döngüsü vardır.
 
@@ -97,7 +97,7 @@ Kararı konumlar verir. Başka dört günde altı istasyon, hareket ediyorlarmı
 
 **Belirleyici olan aralıktır.** Saniyede bir ölçüyle iyonosfer sorun değildir ve bir çevrimlik slip'ler açıkça göze çarpar. 30 s'de basit test iyi çalışır; ileriye bakmak yalnızca küçük slip'leri gizlerdi. Birkaç dakikalık aralıkta küçük slip'leri hiçbir test bulamaz. Verinin seyreltilmesi gerekiyorsa slip'leri *önce* arayın. Bunun ne kadar yardım ettiği, altı istasyonun dört günlük 30 saniyelik verisinde, kesintisiz her arkın rastgele bir epokuna büyüklüğü bilinen bir slip konarak ölçüldü (her türden 10 736 slip; çalışma: `cycle_slips`):
 
-| L1 ve L2'deki (L5'teki) çevrimler | bütün epoklarda bulunan (30 s) | 120 s'ye seyreltildikten sonra | 300 s'ye |
+| L1 ve L2'deki (L5'teki) çevrimler | bütün epoklar aranınca bulunan (30 s) | 120 s'ye seyreltildikten sonra | 300 s'ye |
 |---|---:|---:|---:|
 | 1, 0 | %94 | %78 | %51 |
 | 0, 1 | %96 | %83 | %61 |
@@ -107,7 +107,7 @@ Kararı konumlar verir. Başka dört günde altı istasyon, hareket ediyorlarmı
 | 9, 7 | %87 | %79 | %74 |
 | 4, 3 | %2 | %2 | %7 |
 
-Son satır, 14.5 kısmında anlatılan kör noktadır: 4 ve 3 çevrimde geometry-free kombinasyon 28 mm (GPS) ya da 3 mm (Galileo), wide-lane ise bir çevrim değişir. Orada hiçbir aralık yardım etmez. Kalan iki epok arasında bulunan bir slip, sonraki epoka not edilir. Bu, slip'lerin başka türlü kaçtığı durumlarda konumlar için önemlidir: hareket ediyorlarmış gibi, beş dakikada bir epokla işlenen aynı istasyonlar, slip'ler seyreltilmiş veride arandığında 29, 100 ve 110 mm (doğu, kuzey, yukarı), önceden arandığında 10, 10 ve 26 mm verdi. İki dakikada bir epokla ise fark yoktu.
+Son satır, 14.5 kısmında anlatılan kör noktadır: 4 ve 3 çevrimde geometry-free kombinasyon 28.5 mm (GPS) ya da 3 mm (Galileo), wide-lane ise bir çevrim değişir. Orada hiçbir aralık yardım etmez. Kalan iki epok arasında bulunan bir slip, sonraki epoka not edilir. Bunun konumlar için önemi, aksi hâlde slip'lerin gözden kaçacağı durumlarda görülür: hareket ediyorlarmış gibi, beş dakikada bir epokla işlenen aynı istasyonlar, slip'ler seyreltilmiş veride arandığında 29, 100 ve 110 mm (doğu, kuzey, yukarı), önceden arandığında 10, 10 ve 26 mm verdi. İki dakikada bir epokla ise fark yoktu.
 
 ## 14.4 Melbourne-Wübbena kombinasyonu
 
@@ -135,7 +135,7 @@ $\sigma_P=0.3$ m olan bir kod 0.25 çevrim verir; alçak uydularda, 1 m ile, bu 
 \bar b_n=\bar b_{n-1}+\frac{b_n-\bar b_{n-1}}{n},\qquad s_n^2=s_{n-1}^2+\frac{(b_n-\bar b_{n-1})^2-s_{n-1}^2}{n} . \tag{14.11}
 ```
 
-Yeni bir değer $\lvert b_n-\bar b_{n-1}\rvert\le\max(4 s_{n-1},\ 1.8)$ ise arka aittir. Alttaki sınır, kodu çok sakin olan arkların koddaki yavaş bir hata yüzünden bölünmesini önler. Wide-lane'i yürüyen bir ortalamayla izleme ve her yeni değeri kendi saçılımına göre sınama düşüncesi [Blewitt (1990)][blewitt-1990] çalışmasından gelir.
+Yeni bir değer $\lvert b_n-\bar b_{n-1}\rvert\le\max(4 s_{n-1},\ 1.8)$ ise arka aittir. Alt sınır, kodu çok sakin olan arkların koddaki yavaş bir hata yüzünden bölünmesini önler. Wide-lane'i yürüyen bir ortalamayla izleme ve her yeni değeri kendi saçılımına göre sınama düşüncesi [Blewitt (1990)][blewitt-1990] çalışmasından gelir.
 
 İki kombinasyon birbirini tamamlar. Geometry-free kombinasyon tek çevrimleri görür ama iyonosferden etkilenir. Melbourne-Wübbena iyonosfere ve aralığa aldırmaz, ama frekanslar arasında yalnız iki ve daha fazla çevrimlik farkları görür.
 
@@ -242,13 +242,13 @@ Fazın kendisi adım başına 5 ile 10 kilometre arası değişiyor; bunun için
 
 Şekilde göz, üçüncü slip'i alttaki grafikte bulur: ondan sonraki noktalar ortalama bir çevrim daha yukarıdadır. Olası bir slip'ten *sonraki* birkaç epokun ortalamasına bakan bir test de onu bulabilirdi. Yeni değerleri tek tek sınayan test bulamaz, çünkü bir çevrim gürültünün yalnızca birkaç katıdır.
 
-**Kuralların geri kalanı.** Verideki birkaç dakikadan uzun bir boşluk, testler geçilse bile yeni bir ark başlatır, çünkü o zaman (14.5) öngörüsünün bir değeri kalmaz. Yalnız bir ya da iki epokluk arklar kullanılmaz: ambiguity'leri, sağladıkları katkı kadara mal olur.
+**Kuralların geri kalanı.** Verideki birkaç dakikadan uzun bir boşluk, testler geçilse bile yeni bir ark başlatır, çünkü o zaman (14.5) öngörüsünün bir değeri kalmaz. Yalnız bir ya da iki epokluk arklar kullanılmaz: ambiguity'lerinin bedeli, sağladıkları katkı kadardır.
 
 ## 14.6 Tek frekans: uyduları karşılaştırmak
 
 Tek frekansta geometry-free kombinasyon yoktur. Kod eksi faz, $P-L=2I-A+\text{gürültü}$, geometriden arınmıştır ama yalnız metrelerce büyüklükteki atlamaları gösterir. Tek çevrimler için iki epok arasında bütün uyduları karşılaştırırız.
 
-$z^s$, ölçülen fazdan hesaplanabilen her şeyin çıkarılmış hâli olsun: yaklaşık konumdan uzaklık, uydu saati, troposfer, wind-up ve bir haritadan alınan iyonosfer gecikmesi. Bunun bir epoktan ötekine *değişimi* neleri içerir?
+$z^s$, ölçülen fazdan hesaplanabilen her şeyin çıkarılmış hâli olsun: yaklaşık konumdan hesaplanan uzaklık, uydu saati, troposfer, wind-up ve bir haritadan alınan iyonosfer gecikmesi. Bunun bir epoktan ötekine *değişimi* neleri içerir?
 
 ```math
 y^s=\Delta z^s=c\,\Delta dt_r-(\mathbf u^s)^\top\mathbf d-\Delta I_{\text{rest}}^s+\Delta\varepsilon^s+\lambda\,n^s . \tag{14.13}
@@ -448,14 +448,14 @@ Veri hazırlandıktan sonra filtre her ölçüyü bir kez daha sınar. Residual'
 | 30° | 20 mm | 8 cm | 2.0 m | 8.0 m |
 | 10° | 52 mm | 21 cm | 5.2 m | 21 m |
 
-Yalnız L1'deki bir çevrimlik slip ionosphere-free fazı 48 cm, yalnız L2'deki 38 cm, (4, 3) ise 81 cm değiştirir. Bunlar sınırları her yerde aşar. (1, 1) slip'i onu yalnız 10.7 cm değiştirir ve alçak yükseklik açılarında testten geçerdi. O, geometry-free kombinasyonun işidir. Residual'ın, ölçünün redundancy sayısı oranında slip'ten küçük olduğuna dikkat edin: uydu azsa slip'in bir kısmı konuma gider.
+Yalnız L1'deki bir çevrimlik slip ionosphere-free fazı 48 cm, yalnız L2'deki 38 cm, (4, 3) ise 81 cm değiştirir. Bunlar sınırları her yerde aşar. (1, 1) slip'i onu yalnız 10.7 cm değiştirir ve alçak yükseklik açılarında testten geçerdi. O, geometry-free kombinasyonun işidir. Residual'ın slip'ten küçük olduğuna dikkat edin; residual, slip ile ölçünün redundancy sayısının çarpımıdır: uydu azsa slip'in bir kısmı konuma gider.
 
 **Şüpheli bir kod ölçüsü** o epokta dışarıda bırakılır. Bir sonrakine yeni bir şans tanınır.
 
 **Şüpheli bir faz ölçüsü** bulunamamış bir slip gibi ele alınır: ambiguity yeniden kurulur ve ölçü güncellemede kalır. (14.16)'dan sonraki açıklamaya göre yeni bilinmeyen, ölçüyü bütünüyle içine alır. Öteki durumlara etkisi *bu epokta* ölçüyü dışarıda bırakmakla aynıdır. Yararı sonra gelir. Bu bir slip idiyse yeni ambiguity artık doğrudur. Yalnızca ölçüyü dışarıda bırakıp
 eski ambiguity'yi tutsaydık bir sonraki epok aynı nedenle reddedilirdi, ondan sonraki de, ve böyle sürerdi. Bedel, yalnızca tek bir kötü ölçü söz konusuysa ödenir: belki bir santimetreye kadar bilinen eski ambiguity kaybolur.
 
-**Yöntemin sınırları.** Epok başına reddedilen ölçü sayısı sınırlanmalıdır. Ölçülerin üçte biri şüpheliyse "biri yanlış, ötekiler doğru" varsayımı artık geçerli değildir. O zaman tipik neden yanlış ölçüler değil, yanlış bir durumdur. Doğruluk gerçekte olduğundan iyi varsayılırsa da iyi ölçüler atılır; bu çözümü kötüleştirir, ötekilerin residual'larını büyütür. Alt sınırlar buna karşı korur.
+**Yöntemin sınırları.** Epok başına reddedilen ölçü sayısı sınırlanmalıdır. Ölçülerin üçte biri şüpheliyse "biri yanlış, ötekiler doğru" varsayımı artık geçerli değildir. O zaman tipik neden yanlış ölçüler değil, filtre durumunun yanlış olmasıdır. Doğruluk gerçekte olduğundan iyi varsayılırsa da iyi ölçüler atılır; bu çözümü kötüleştirir, ötekilerin residual'larını büyütür. Alt sınırlar buna karşı korur.
 
 ## 14.9 Alıcı saati atladığında
 
@@ -555,7 +555,7 @@ M_b+\text{sabit}=P_b-L_1-(\mu_b+1)\,\frac{L_1-L_2}{\mu_2-1} . \tag{14.21}
 
 Bu, herhangi bir $b$ bandının kodu için geçerlidir. $b=1$ için (14.19)'un kendisidir; $\mu_1=1$ konunca bu görülür. Bu yolla ölçülen hatalar kodları ağırlıklandırmak için kullanılabilir (4.13 kısmı).
 
-**Gerçek bir dosya.** Zimmerwald istasyonunun üç saati, 2024-04-09, GPS, 30 saniyede bir; repodaki test verisinden:
+**Gerçek bir dosya.** Zimmerwald istasyonunun üç saati, 2024-04-09, GPS, 30 saniyede bir; depodaki test verisinden:
 
 ```python
 from pygnsslab import io
@@ -635,14 +635,14 @@ konum, gerçek alınma anına ($t_r-dt_r$) ait sayılmalıdır.
 
 ## Özet
 
-* Cycle slip, fazda tam sayı kadar çevrimlik bir atlamadır. Bir uydunun verisini arklara böler ve her ark kendi ambiguity'sini alır.
+* Cycle slip, fazda tam sayıda çevrimlik bir atlamadır. Bir uydunun verisini arklara böler ve her ark kendi ambiguity'sini alır.
 * Geometry-free kombinasyon $L_1-L_2$ yalnız iyonosferi ve ambiguity'leri içerir. İyonosferin trendi öngörüldükten sonra, aralık kısaysa bir çevrimlik slip'leri gösterir. Eşik yaklaşık 4 cm.
 * Melbourne-Wübbena kombinasyonu $n_1-n_2$ kadar atlar; geometriden ve iyonosferden bağımsızdır, ama kodun gürültüsünü içerir. Eşik yaklaşık 2 çevrim.
 * GPS L1/L2'de (4, 3) ve (5, 4) gibi çiftler ikisinden de kaçar. Ionosphere-free fazı 0.8 ile 0.9 m arası değiştirirler ve filtrenin residual'larında bulunurlar.
 * Tek frekansta bütün fazların iki epok arasındaki değişimleri karşılaştırılır. Bir grup dışarıda bırakıldıktan sonraki residual'lar: $\mathbf r'=\mathbf r-\mathbf M_{:,S}\mathbf M_{SS}^{-1}\mathbf r_S$; slip'lerin büyüklüğü: $\hat{\mathbf s}=\mathbf M_{SS}^{-1}\mathbf r_S$.
 * En kötü ölçüyü tekrar tekrar çıkarmak iyi ölçüleri de atabilir. Çelişkiyi açıklayan en küçük grubu arayın, redundancy'nin en az iki olmasını isteyin, böyle bir grup yoksa yeniden başlayın.
 * Uymayan bir faz yeni bir ambiguity alır; uymayan bir kod dışarıda bırakılır.
-* Ölçü türlerinden yalnız birinde olan $n$ ms'lik saat atlamaları, bütün uydular $n\cdot299\ 792.458$ m atladığı için tanınır. Onarım tamdır.
+* Ölçü türlerinden yalnız birinde olan $n$ ms'lik saat atlamaları, bütün uydular $n\cdot299\ 792.458$ m atladığı için tanınır. Onarım hatasızdır.
 * Kod hatası, $k=2/(\mu_2-1)$ olmak üzere $MP_1=P_1-(1+k)L_1+kL_2$ büyüklüğünde, ark başına bir sabit farkla görülür.
 * Kod ve faz da onlarla birlikte kaydırılırsa zaman etiketleri kaydırılabilir, $P'=P-c\delta$.
 
@@ -670,7 +670,7 @@ konum, gerçek alınma anına ($t_r-dt_r$) ait sayılmalıdır.
   sınırına 10 cm eklenir. Epokları arasında 45 s'den fazla olan veride (14.7)'deki gibi ileriye bakar. Slip'ler onarılmaz. Hesap motorları kendi işledikleri epoklarda arar; `SlipConfig(full_rate=True)` ile dosya seyreltilmeden önce bütün epoklarında ararlar (`FullRate`, `carry_slips`).
 * `detect_arcs_single` ve `time_difference_slips`: 14.6 ve 14.7 kısımları. Sınır, 7 cm artı aralığın saniyesi başına 0.5 mm ya da uydunun yürüyen saçılımının dört katıdır. Uyumsuzluklar bütün uydular için eşit ağırlık kullanır. `ppp_uc.py` tek frekans işlerken onu en az beş ortak uyduyla (statik alıcıda üç) çağırır ve iki epoku da aynı konuma indirger (14.15). Kod eksi faz yalnız 15 m'den büyük atlamalar için kullanılır.
 * `detect_clock_jumps`, `repair_clock_jumps`: 14.9 kısmı; bütün hesap motorlarında vardır ve varsayılan olarak açıktır.
-* `positioning/ppp.py`, `ppp_uc.py`, `relative.py`: güncellemeden sonra $k=4$ ve 3 m (kod) ile 3 cm (faz; bazlarda 2 cm) alt sınırlarıyla test, epok başına en çok sekiz ret. Residual, ölçünün standart sapmasına bölünür. Uncombined (uncombined) hesap motoru yalnız etkilenen frekansın ambiguity'sini, baz motoru iki frekansınkini de yeniden kurar.
+* `positioning/ppp.py`, `ppp_uc.py`, `relative.py`: güncellemeden sonra $k=4$ ve 3 m (kod) ile 3 cm (faz; bazlarda 2 cm) alt sınırlarıyla test, epok başına en çok sekiz ret. Residual, ölçünün standart sapmasına bölünür. Uncombined hesap motoru yalnız etkilenen frekansın ambiguity'sini, baz motoru iki frekansınkini de yeniden kurar.
 * `preprocess/quality.py`: 14.10 kısmındaki sayılar (`pygnsslab qc`); `positioning/weighting.py`: (14.21).
 * `io/rinex_obs.py` içindeki `ObsData.align_epochs`: 14.11 kısmı, 50 ms sınırıyla. Yalnız istenirse yapılır (`--align-epochs`).
 

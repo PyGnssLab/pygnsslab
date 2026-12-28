@@ -356,7 +356,7 @@ L_{GF} &= L_1-L_2 = (\mu_2-1)I+\lambda_1N_1-\lambda_2N_2+(\lambda_1-\lambda_2)\o
 \tag{8.23}
 ```
 
-İki frekansta eşit olan her şey yok olmuştur: uzaklık, saatler, troposfer, hatta alıcının hareketi. Geriye iyonosfer ve sabitler kalır. Kod, iyonosfer gecikmesini $I = P_{GF}/(\mu_2-1)$ ile çok gürültülü ama (bias'lar düzeltildikten sonra) mutlak olarak verir. Faz ise gecikmenin değişimini çok hassas verir. İyonosferin elektron
+İki frekansta eşit olan her şey yok olmuştur: uzaklık, saatler, troposfer, hatta alıcının hareketi. Geriye iyonosfer, fazın wind-up etkisi ve sabitler kalır. Kod, iyonosfer gecikmesini $I = P_{GF}/(\mu_2-1)$ ile çok gürültülü ama (bias'lar düzeltildikten sonra) mutlak olarak verir. Faz ise gecikmenin değişimini çok hassas verir. İyonosferin elektron
 içeriği böyle ölçülür (10. bölüm ve [23. bölüm](23-atmosphere-sounding.md)). Bir cycle slip $L_{GF}$'yi aniden santimetrelerden desimetrelere varan miktarda değiştirir, iyonosfer ise yavaş değişir. Bu yüzden kombinasyon slip'leri bulmak için de kullanılır ([Blewitt, 1990][blewitt-1990]; [14. bölüm](14-data-quality.md)).
 
 *Düzeye oturtma* (levelling) iki üstünlüğü birleştirir: faz eğrisi, koda olan ortalama farkı kadar kaydırılır ([Teunissen ve Montenbruck, 2017][teunissen-montenbruck-2017], 39. bölüm):
@@ -656,10 +656,10 @@ Bir satırı soldan sağa izleyin. Pseudorange ile uzaklık arasında yüzlerce 
 multipath'idir. Gözlem denklemi doğrudur.
 
 Sütunlardan biri ikinci bir bakışı hak ediyor. Gece saat birde zenitte 7.6 m'lik bir iyonosfer gecikmesi çok fazladır. Dünya iyonosfer haritası yalnızca 2 m kadar veriyor. Yaklaşık 5 m olan fark bütün uydularda hemen hemen aynıdır; nereden geldiğini son satır gösteriyor. Geometry-free kombinasyon (8.23) kod
-bias'larının farkını, $b_2-b_1$ terimini içerir. Uydularınkini düzelttik, ama alıcınınkini düzeltmedik. Bu fark $\mu_2-1$ ile bölününce fazladan iyonosfer gibi görünür. Konum için zararsızdır: bütün uydularda ortaktır ve artan kısma, yani alıcı saatine karışır. Ama iyonosferin kendisini isteyen biri
+bias'larının farkını, $b_2-b_1$ terimini içerir. Uydularınkini düzelttik, ama alıcınınkini düzeltmedik. Bu fark $\mu_2-1$ ile bölününce fazladan iyonosfer gibi görünür. Konum için zararsızdır: bütün uydularda ortaktır ve geriye kalan kısma, yani alıcı saatine karışır. Ama iyonosferin kendisini isteyen biri
 bu bias'ı bilmek zorundadır ([23. bölüm](23-atmosphere-sounding.md)). Bu tür karışımların istisna değil kural olduğunu 8.11 kısmında göreceğiz.
 
-Uygulamada konum bilinmez ve işlemi tersine çeviririz: artan kısmı olabildiğince küçük yapan konumu ve saati ararız. [13. bölümün](13-single-point-positioning.md) en küçük kareler dengelemesi budur.
+Uygulamada konum bilinmez ve işlemi tersine çeviririz: geriye kalanı olabildiğince küçük yapan konumu ve saati ararız. [13. bölümün](13-single-point-positioning.md) en küçük kareler dengelemesi budur.
 
 ## 8.9 Farklar
 
@@ -740,7 +740,7 @@ sinyal gücünden öngördüğümüz büyüklük mertebesi budur.
 
 Referans uydusu aynı olan iki ikili fark, referans uyduya ait aynı ölçüleri içerir. Bu ölçülerdeki bir hata ikisinde de ortaya çıkar. Bu yüzden ikili farklar birbirinden bağımsız değildir ve dengeleme bunu bilmelidir.
 
-Dört kere $n$ ölçü birbirinden bağımsız, varyansları da $\sigma^2$ olsun. $n$ tekli fark, yani $\Delta\mathbf y$, farklı ölçülerden oluşur; dolayısıyla bunlar da bağımsızdır ve varyansları $2\sigma^2$ olur: $\mathbf R_\Delta = 2\sigma^2\mathbf I$. İkili farklar $\nabla\Delta\mathbf y = \mathbf D \Delta\mathbf y$ biçimindedir; referans uydu 1 numaralı uyduysa bu dönüşümün matrisi şöyledir:
+$2n$ ölçü birbirinden bağımsız, varyansları da $\sigma^2$ olsun. $n$ tekli fark, yani $\Delta\mathbf y$, farklı ölçülerden oluşur; dolayısıyla bunlar da bağımsızdır ve varyansları $2\sigma^2$ olur: $\mathbf R_\Delta = 2\sigma^2\mathbf I$. İkili farklar $\nabla\Delta\mathbf y = \mathbf D \Delta\mathbf y$ biçimindedir; referans uydu 1 numaralı uyduysa bu dönüşümün matrisi şöyledir:
 
 ```math
 \mathbf D = \begin{pmatrix}-1&1&0&\cdots&0\\-1&0&1&\cdots&0\\ \vdots&&&\ddots&\\-1&0&0&\cdots&1\end{pmatrix} .
@@ -756,7 +756,7 @@ Kovaryansların yayılması ([4. bölüm](04-least-squares.md)) şunu verir:
 
 Köşegende bir satırın kendisiyle çarpımı vardır: $1+1 = 2$. Farklı iki satırın ortak yanı yalnızca referans uydunun $-1$ değeridir; çarpımları 1 eder. Demek ki varyans $4\sigma^2$, herhangi iki ikili fark arasındaki korelasyon katsayısı da $0.5$ olur.
 
-Ağırlıklar bu matristen kurulursa hangi uydunun referans seçildiğinin önemi kalmaz. Her epokta her uydu ve her alıcı için bir saat hatası kestirilirse, sonuç özgün ölçülerle elde edilenle de tamamen aynıdır (alıştırma 8.7). Fark almak saatleri yok etmenin bir yoludur, yeni bir bilgi kaynağı değildir. Korelasyonlar
+Ağırlıklar bu matristen kurulursa hangi uydunun referans seçildiğinin önemi kalmaz. Özgün ölçülerle yapılan ve her epokta her uydu ve her alıcı için bir saat hatası kestiren dengeleme de tamamen aynı sonucu verir (alıştırma 8.7). Fark almak saatleri yok etmenin bir yoludur, yeni bir bilgi kaynağı değildir. Korelasyonlar
 göz ardı edilirse sonuç referans uyduya bağlı olur ve olabileceğinden daha az hassas çıkar.
 
 ## 8.10 Doğrusallaştırma: tasarım matrisi
