@@ -440,7 +440,7 @@ The strongest irregularities occur near the magnetic equator in the hours after 
 
 Measured with pygnsslab at Libreville, close to the magnetic equator, on a day in October 2026: between 19 and 21 h ROTI rose from 0.03 to more than 1 TECU per minute. A second zone of disturbances is the auroral region, during magnetic storms ([Pi et al., 1997][pi-1997]).
 
-**What this means for positioning.** The ionosphere-free combination still removes the delay, but the detection of cycle slips becomes unreliable, arcs become short, and a filter with a stiff ionosphere fails ([chapter 16](16-uncombined-ppp.md)). In one-hour cold starts with pygnsslab, separated by the ROTI of the hour, 90 % of the quiet sessions had resolved ambiguities after 16.5 minutes, 90 %
+**What this means for positioning.** The ionosphere-free combination still removes the delay, but the detection of cycle slips with the difference of the two phases becomes unreliable (section 14.12 shows a better way), arcs become short, and a filter with a stiff ionosphere fails ([chapter 16](16-uncombined-ppp.md)). In one-hour cold starts with pygnsslab, separated by the ROTI of the hour, 90 % of the quiet sessions had resolved ambiguities after 16.5 minutes, 90 %
 of the disturbed ones after 26.5 minutes (ionosphere-free engine, 184 quiet and 8 disturbed sessions, so this shows a tendency only). ROTI is therefore a useful companion of any positioning campaign: it tells whether the ionosphere or the receiver was to blame.
 
 ## 23.5 Common mistakes

@@ -140,10 +140,11 @@ phase observations:
 * zenith wet delay as random walk, horizontal gradients (default in static mode)
 * Rauch-Tung-Striebel smoother after the forward filter (default in kinematic
   mode), so every epoch benefits from the whole data set
-* float ambiguities, re-initialised at cycle slips (geometry-free,
-  Melbourne-Wübbena, loss-of-lock flags, gaps, and a post-fit residual test);
-  millisecond receiver clock jumps are repaired beforehand; for a disturbed ionosphere
-  there is a detector that uses the known orbits and clocks (`--set slip.detector=ionosphere-free`)
+* float ambiguities, re-initialised at cycle slips, which are found in the
+  ionosphere-free phase with the known orbits and clocks, also in
+  geomagnetic storms ([study](studies/cycle_slips/README.md#geomagnetic-storms)), in the Melbourne-Wübbena
+  combination, by loss-of-lock flags, gaps, and a post-fit residual test;
+  millisecond receiver clock jumps are repaired beforehand
 * **integer ambiguity resolution** (optional, GPS, Galileo and BeiDou-3) with
   products that provide satellite phase biases: by default the all-frequency
   rapid products of Wuhan University (`WUM0MGXRAP`, from CDDIS), without an
@@ -854,9 +855,9 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   too optimistic: the broadcast model leaves half of the ionospheric delay,
   an error that all satellites share.
 * In baselines GLONASS is fixed only together with another constellation.
-* A slip of one cycle can stay unseen if the ionosphere changes by
-  decimetres from epoch to epoch ([example](studies/accuracy_matrix/README.md#weak-spots)). In PPP the detector `ionosphere-free` finds it;
-  it is not the default ([study](studies/cycle_slips/README.md#geomagnetic-storms)).
+* In baselines, the ROTI and the quality check a slip of one cycle can stay unseen if the
+  ionosphere changes by decimetres from epoch to epoch; PPP has a detector without this
+  problem ([study](studies/cycle_slips/README.md#geomagnetic-storms)).
 * Ocean loading uses the 11 main constituents without nodal corrections, and
   only stations in the BLQ file of CODE can be looked up automatically.
 * Of the higher-order effects of the ionosphere only the second order is

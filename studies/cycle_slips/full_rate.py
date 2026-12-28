@@ -1,7 +1,7 @@
 """Cycle slips searched in all 30-second epochs of the file or only in those that are processed.
 
 PPP with ambiguity resolution (GPS and Galileo, products of CODE) with one epoch every 2 and every 5 minutes against the
-coordinates of CODE of the same day, stations and days of positions.py.  "thinned": `SlipConfig()`, "full rate":
+coordinates of CODE of the same day, stations and days of positions.py.  Detector `geometry-free`; "thinned": searched in the thinned data, "full rate":
 `SlipConfig(full_rate=True)`.  With --slips every satellite gets a slip of one or two cycles about every two
 hours in the 30-second data, on one or on both frequencies.  With --detection slips of known size are put into the
 data and counted, without positions.
@@ -43,7 +43,8 @@ def position(task):
         dl = Downloader()
         ref = pipeline.reference_position(station, day, dl)
         lat, lon, _ = (float(v) for v in ecef_to_geodetic(ref))
-        cfg = PPPConfig(systems="GE", mode=mode, ambiguity_resolution=True, interval=float(interval), slip=SlipConfig(full_rate=full))
+        cfg = PPPConfig(systems="GE", mode=mode, ambiguity_resolution=True, interval=float(interval), 
+                        slip=SlipConfig(detector="geometry-free", full_rate=full))
         obs = read_rinex_obs(dl.obs(station, day)).select(systems="GE")
         if slips:
             obs = add_slips(obs, np.random.default_rng([STATIONS.index(station), int(day.replace("-", ""))]))

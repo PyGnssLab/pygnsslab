@@ -395,36 +395,39 @@ The fields of `PPPConfig` with their defaults:
 | `solid_tides`, `pole_tide`, `ocean_loading`, `windup`, `satellite_antenna`, `receiver_antenna` | True | model switches |
 | `exclude_eclipsed` | False | drop satellites in the Earth's shadow |
 | `repair_clock_jumps` | True | millisecond jumps on code or phase only |
-| `slip` | `SlipConfig()` | cycle slip thresholds. If a file has a short interval and you process only some of its epochs, slips are searched in these epochs only; `SlipConfig(full_rate=True)` (`--set slip.full_rate=true`) searches all epochs before the data are thinned ([study](../studies/cycle_slips/README.md#searching-before-thinning)). With more than 45 s between them the detection looks one step ahead (`gf_look_ahead`), so that an active ionosphere is not taken for slips ([study](../studies/cycle_slips/README.md)). For a disturbed ionosphere there is another detector, see [below](#cycle-slips-in-a-disturbed-ionosphere) |
+| `slip` | `SlipConfig()` | cycle slip thresholds. If a file has a short interval and you process only some of its epochs, slips are searched in these epochs only; `SlipConfig(full_rate=True)` (`--set slip.full_rate=true`) searches all epochs before the data are thinned ([study](../studies/cycle_slips/README.md#searching-before-thinning)). How slips are found: [below](#cycle-slips-in-a-disturbed-ionosphere) |
 | `outlier_sigma`, `phase_floor`, `code_floor` | 4.0, 0.03, 3.0 | post-fit residual test |
 | `ambiguity_resolution` | False | resolve the integer ambiguities (next section) |
 | `ar` | `ARConfig()` | thresholds of the ambiguity resolution |
 
 ### Cycle slips in a disturbed ionosphere
 
-The default detector compares the two frequencies of each satellite. This works as long as the ionosphere is calmer than a cycle. During geomagnetic storms and in
+The difference of the two phases of a satellite shows a slip as long as the ionosphere is calmer than a cycle. During geomagnetic storms and in
 the evenings near the equator it changes by decimetres in 30 seconds. Then small slips stay unseen, and the ionosphere itself is taken for slips.
 
-The detector `ionosphere-free` uses that PPP knows the orbits and the satellite clocks: it removes distance and clocks from the ionosphere-free phase, on which the
-ionosphere has no effect (to the first order), and looks for jumps of what remains. It needs no known position and works for moving receivers as well.
+PPP does better because it knows the orbits and the satellite clocks: it removes distance and clocks from the ionosphere-free phase, on which the
+ionosphere has no effect (to the first order), and looks for jumps of what remains. This detector, `ionosphere-free`, needs no known position, works for moving receivers as well,
+and is the default of both PPP engines (`SlipConfig(detector="auto")`). `sol.info["slip_detector"]` tells which one was used. The former one can still be chosen:
 
 ```python
 from pygnsslab import pipeline
 from pygnsslab.positioning.ppp import PPPConfig
 from pygnsslab.preprocess.cycle_slip import SlipConfig
 
-config = PPPConfig(systems="E", mode="kinematic", ambiguity_resolution=True, slip=SlipConfig(detector="ionosphere-free"))
+config = PPPConfig(systems="E", mode="kinematic", ambiguity_resolution=True)
 sol = pipeline.ppp_auto("KIRU", "2024-10-11", config=config, ac="COD")
+config.slip = SlipConfig(detector="geometry-free")
+former = pipeline.ppp_auto("KIRU", "2024-10-11", config=config, ac="COD")
 ```
 
 ```bash
-pygnsslab ppp KIRU --date 2024-10-11 --systems E --mode kinematic --ar --ac COD --set slip.detector=ionosphere-free
+pygnsslab ppp KIRU --date 2024-10-11 --systems E --mode kinematic --ar --ac COD --set slip.detector=geometry-free
 ```
 
-On 26 station-days with geomagnetic storms or near the equator it found 597 of 602 slips with one false alarm. The default detector found 472 and took the ionosphere for a slip 11315 times
+On 26 station-days with geomagnetic storms or near the equator it found 597 of 602 slips with one false alarm. The detector `geometry-free` found 472 and took the ionosphere for a slip 11315 times
 ([study](../studies/cycle_slips/README.md#geomagnetic-storms)). What this means for the position depends on the number of satellites, because the filter notices many slips itself:
 
-| as if moving, RMS up [mm] | default | ionosphere-free |
+| as if moving, RMS up [mm] | geometry-free | ionosphere-free |
 |---|---:|---:|
 | GPS + Galileo | 23.5 | 20.7 |
 | Galileo | 29.4 | 24.2 |
@@ -434,9 +437,9 @@ On 26 station-days with geomagnetic storms or near the equator it found 597 of 6
 
 Daily static positions do not change, and in middle latitudes the kinematic ones differ by some tenths of a millimetre.
 
-* It is available for both PPP engines with two or three frequencies, not for baselines, single-frequency data, the TEC and the quality check, which do not have precise clocks.
-* The computation of a day takes about ten seconds longer.
-* If you thin the data to some minutes, combine it with `full_rate=True`, so that all epochs of the file are searched. With one epoch every five minutes the kinematic
+* It needs precise orbits and clocks. Baselines, the ROTI, the quality check and PPP with broadcast ephemerides use the detector `geometry-free`. Data with one frequency have a test of their own.
+* The computation of a day with 30-second data takes about ten seconds longer than with the former detector.
+* If you thin the data to some minutes, set `full_rate=True`, so that all epochs of the file are searched. With one epoch every five minutes the kinematic
   positions were then as good as with all epochs (24 mm RMS in the height).
 
 ### Ambiguity resolution
