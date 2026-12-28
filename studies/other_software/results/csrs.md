@@ -1,0 +1,85 @@
+### Station at rest, 24 hours; reference: combined daily solution of the IGS
+
+| | median H / U | RMS E / N / U | worst station H / U | closer than CSRS-PPP |
+|---|---:|---:|---:|---:|
+| **CSRS-PPP** | 1.3 / 2.0 | 2.0 / 1.6 / 3.0 | 7.9 / 6.6 |  |
+| **pygnsslab GRE, integers** | 2.2 / 2.0 | 2.8 / 1.9 / 2.9 | 9.2 / 6.1 | 1 / 4 of 12 |
+| pygnsslab GREC, integers | 2.0 / 2.4 | 2.8 / 2.0 / 2.7 | 9.8 / 5.0 | 2 / 6 of 12 |
+| pygnsslab GE, integers, CODE products | 2.4 / 2.6 | 2.3 / 2.4 / 3.3 | 7.7 / 7.3 | 4 / 4 of 12 |
+| pygnsslab GE, float, CODE products | 2.4 / 2.9 | 1.8 / 2.4 / 3.5 | 5.8 / 5.8 | 2 / 5 of 12 |
+| RTKLIB 2.4.3 GE, float, CODE products | 7.5 / 6.1 | 18.8 / 11.3 / 15.8 | 53.0 / 42.2 | 2 / 1 of 12 |
+| RTKLIB-EX GE, float, CODE products | 3.8 / 10.1 | 3.0 / 3.1 / 10.7 | 7.0 / 19.2 | 1 / 1 of 12 |
+
+### A new position every 30 s, smoothed, 24 hours; reference: combined daily solution of the IGS
+
+| | median H / U | RMS E / N / U | worst station H / U | half of the epochs below H / U | 95 % of the epochs below H / U | epochs | closer than CSRS-PPP |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **CSRS-PPP** | 4.9 / 9.7 | 5.2 / 6.0 / 14.2 | 18.1 / 27.6 | 3.7 / 6.7 | 8.9 / 19.3 | 100.0 % |  |
+| **pygnsslab GRE, integers** | 7.2 / 13.0 | 6.4 / 7.5 / 17.2 | 22.2 / 33.1 | 5.6 / 8.5 | 13.6 / 26.2 | 100.0 % | 0 / 1 of 12 |
+| pygnsslab GREC, integers | 6.8 / 11.9 | 6.1 / 7.2 / 15.7 | 21.7 / 29.5 | 5.3 / 8.0 | 12.8 / 23.9 | 100.0 % | 0 / 1 of 12 |
+| pygnsslab GE, integers, CODE products | 8.4 / 13.6 | 6.4 / 8.2 / 17.9 | 23.2 / 35.0 | 5.7 / 8.7 | 14.7 / 27.6 | 100.0 % | 1 / 1 of 12 |
+| pygnsslab GE, float, CODE products | 9.1 / 14.3 | 7.0 / 8.5 / 18.9 | 24.8 / 37.6 | 6.5 / 9.3 | 14.8 / 27.3 | 100.0 % | 1 / 1 of 12 |
+| RTKLIB 2.4.3 GE, float, CODE products | 26.0 / 34.8 | 67.8 / 48.1 / 73.2 | 194.3 / 187.4 | 21.3 / 20.9 | 47.1 / 69.8 | 99.9 % | 0 / 0 of 12 |
+| RTKLIB-EX GE, float, CODE products | 795.8 / 191.5 | 1698.2 / 3391.3 / 3621.7 | 12042.9 / 12501.3 | 14.8 / 16.7 | 134.2 / 54.4 | 100.0 % | 0 / 0 of 12 |
+
+### Station at rest, 24 hours; reference: daily solution of CODE
+
+| | median H / U | RMS E / N / U | worst station H / U | closer than CSRS-PPP |
+|---|---:|---:|---:|---:|
+| **CSRS-PPP** | 1.3 / 2.0 | 1.9 / 1.7 / 4.3 | 7.3 / 9.6 |  |
+| **pygnsslab GRE, integers** | 1.8 / 1.9 | 2.7 / 2.1 / 3.8 | 8.4 / 9.8 | 5 / 6 of 12 |
+| pygnsslab GREC, integers | 2.1 / 2.0 | 2.7 / 2.3 / 3.9 | 9.1 / 9.4 | 4 / 5 of 12 |
+| pygnsslab GE, integers, CODE products | 2.6 / 2.6 | 2.1 / 2.8 / 3.8 | 6.9 / 7.5 | 4 / 6 of 12 |
+| pygnsslab GE, float, CODE products | 2.4 / 2.3 | 1.8 / 2.8 / 4.3 | 6.2 / 11.2 | 3 / 5 of 12 |
+| RTKLIB 2.4.3 GE, float, CODE products | 8.2 / 6.5 | 18.2 / 11.4 / 16.8 | 51.4 / 44.1 | 0 / 3 of 12 |
+| RTKLIB-EX GE, float, CODE products | 4.6 / 9.4 | 2.9 / 3.2 / 11.7 | 6.5 / 21.1 | 2 / 1 of 12 |
+
+### A new position every 30 s, smoothed, 24 hours; reference: daily solution of CODE
+
+| | median H / U | RMS E / N / U | worst station H / U | half of the epochs below H / U | 95 % of the epochs below H / U | epochs | closer than CSRS-PPP |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **CSRS-PPP** | 5.0 / 9.4 | 5.1 / 6.0 / 14.6 | 18.1 / 28.0 | 3.8 / 6.8 | 9.3 / 18.8 | 100.0 % |  |
+| **pygnsslab GRE, integers** | 7.3 / 12.7 | 6.4 / 7.4 / 17.0 | 22.7 / 33.4 | 5.5 / 8.0 | 13.7 / 25.9 | 100.0 % | 0 / 2 of 12 |
+| pygnsslab GREC, integers | 6.9 / 11.7 | 6.2 / 7.2 / 15.5 | 22.1 / 30.0 | 5.3 / 7.6 | 13.0 / 23.4 | 100.0 % | 0 / 3 of 12 |
+| pygnsslab GE, integers, CODE products | 8.4 / 13.2 | 6.4 / 8.2 / 17.7 | 23.4 / 35.6 | 5.7 / 8.5 | 14.4 / 26.6 | 100.0 % | 1 / 0 of 12 |
+| pygnsslab GE, float, CODE products | 9.6 / 13.9 | 7.0 / 8.6 / 18.7 | 24.7 / 38.0 | 6.6 / 9.6 | 15.3 / 26.2 | 100.0 % | 1 / 0 of 12 |
+| RTKLIB 2.4.3 GE, float, CODE products | 26.1 / 33.9 | 67.2 / 48.0 / 73.5 | 193.0 / 187.9 | 21.7 / 21.3 | 46.5 / 67.1 | 99.9 % | 0 / 0 of 12 |
+| RTKLIB-EX GE, float, CODE products | 795.8 / 191.6 | 1698.2 / 3391.3 / 3621.7 | 12043.0 / 12501.3 | 14.7 / 16.9 | 133.1 / 55.0 | 100.0 % | 0 / 0 of 12 |
+
+### Station by station, reference: IGS; CSRS-PPP | pygnsslab GRE, integers, H / U [mm]
+
+| | static | | as if moving | |
+|---|---:|---:|---:|---:|
+| KIR0 | 1.7 / 2.8 | 2.2 / 3.5 | 4.4 / 8.1 | 5.2 / 11.5 |
+| ARHT | 0.8 / 2.4 | 2.1 / 4.4 | 3.0 / 7.5 | 4.5 / 11.7 |
+| DLF1 | 1.4 / 0.3 | 2.4 / 1.9 | 4.2 / 7.8 | 5.5 / 8.6 |
+| BBYS | 7.9 / 1.1 | 9.2 / 0.8 | 9.6 / 10.2 | 10.3 / 13.6 |
+| BREW | 0.5 / 1.2 | 1.7 / 6.1 | 4.3 / 7.7 | 5.5 / 10.5 |
+| MIZU | 0.7 / 2.2 | 2.4 / 0.4 | 4.8 / 8.4 | 6.3 / 9.3 |
+| DGAR | 0.9 / 6.6 | 1.8 / 0.4 | 18.1 / 27.6 | 22.2 / 33.1 |
+| GUAM | 1.3 / 2.8 | 2.0 / 3.0 | 9.7 / 19.2 | 11.5 / 22.9 |
+| ACRG | 1.3 / 0.5 | 1.2 / 1.9 | 7.2 / 17.0 | 9.9 / 15.3 |
+| AREG | 1.3 / 1.9 | 2.5 / 3.6 | 4.1 / 13.7 | 8.2 / 19.0 |
+| ALIC | 0.8 / 1.6 | 2.7 / 2.2 | 4.9 / 9.1 | 5.8 / 12.5 |
+| HAL1 | 2.1 / 5.5 | 2.2 / 1.0 | 7.9 / 17.9 | 8.8 / 21.1 |
+
+### Difference from CSRS-PPP, without a reference [mm]
+
+| | static, RMS E / N / U | as if moving, RMS E / N / U | as if moving, without the mean of the day |
+|---|---:|---:|---:|
+| pygnsslab GRE, integers | 1.3 / 1.3 / 3.0 | 3.6 / 3.8 / 10.8 | 2.9 / 3.1 / 9.8 |
+| pygnsslab GREC, integers | 1.3 / 1.3 / 2.9 | 3.5 / 3.6 / 10.9 | 2.8 / 3.0 / 9.7 |
+| pygnsslab GE, integers, CODE products | 0.6 / 2.2 / 3.1 | 3.4 / 5.1 / 11.9 | 3.1 / 3.8 / 10.8 |
+| pygnsslab GE, float, CODE products | 1.6 / 2.2 / 4.0 | 5.0 / 5.5 / 13.9 | 4.7 / 4.3 / 12.7 |
+| RTKLIB 2.4.3 GE, float, CODE products | 18.4 / 11.1 / 16.3 | 67.4 / 47.8 / 72.6 | 44.6 / 34.0 / 65.0 |
+| RTKLIB-EX GE, float, CODE products | 2.2 / 2.7 / 11.1 | 1698.2 / 3391.3 / 3621.6 | 1697.8 / 3390.7 / 3620.9 |
+
+### Errors divided by the standard deviation that the program states (1 would be right), RMS over E, N, U
+
+| | static | as if moving | as if moving: epochs beyond 3 sigma (0.3 % expected) |
+|---|---:|---:|---:|
+| CSRS-PPP | 2.1 | 0.7 | 0.7 % |
+| pygnsslab GRE, integers | 9.0 | 0.8 | 1.0 % |
+| pygnsslab GREC, integers | 9.8 | 0.9 | 1.1 % |
+| pygnsslab GE, integers, CODE products | 8.7 | 0.8 | 1.0 % |
+| pygnsslab GE, float, CODE products | 5.9 | 0.9 | 1.0 % |

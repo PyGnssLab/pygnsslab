@@ -2,7 +2,7 @@
 
     python troposphere.py run raw --set development --jobs 4      # half an hour; continues where it was stopped
     python troposphere.py table raw --set development             # writes results/development.txt
-    python troposphere.py run raw --set validation --chosen "zwd 5e-05, gradients 1.7e-06" --jobs 4
+    python troposphere.py run raw --set validation --chosen "zwd 5e-5, gradients 1.7e-6" --jobs 4
 
 See the rules in README.md.
 """
@@ -32,9 +32,11 @@ from pygnsslab.io.sinex import read_sinex  # noqa: E402
 DEVELOPMENT = [(s, d) for d in ("2023-10-15", "2024-04-15", "2025-03-15", "2026-07-15") for s in ("KOUR", "NKLG", "PTVL", "COCO", "POTS", "KIRU")]
 VALIDATION_DAYS = ("2024-01-17", "2024-07-17", "2025-01-15", "2025-07-16")
 USED = {s for s, _ in DEVELOPMENT} | set(matrix.STATIONS) | {"BRUX", "WTZR", "HARB", "MGUE", "REYK"}
-DEFAULT = "zwd 1e-04, no gradients"
-VARIANTS = {f"zwd {z:.0e}, " + ("no gradients" if g is None else f"gradients {g:.2g}"): dict(zwd_noise=z, estimate_gradients=g is not None, **({} if g is None else {"gradient_noise": g}))
-            for z in (1e-4, 5e-5, 2.5e-5) for g in (None, 1e-5, 1.7e-6)}
+DEFAULT = "zwd 1e-4, no gradients"
+VARIANTS = {f"zwd {z}, " + (f"gradients {g}" if g else "no gradients"): dict(zwd_noise=float(z), estimate_gradients=bool(g), **({"gradient_noise": float(g)} if g else {}))
+            for z in ("1e-4", "5e-5", "2.5e-5") for g in ("", "1e-5", "1.7e-6")}
+#: no products of Wuhan in the archive; the library then takes those of CODE by itself
+CODE_DAYS = {"2023-10-15"}
 MODES = {"smoothed": dict(mode="kinematic"), "forward": dict(mode="kinematic", smoothing=False), "static": dict(mode="static")}
 
 
@@ -78,7 +80,7 @@ def one_day(task) -> str:
             try:
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore")
-                    sol = matrix.solve("ppp", dict(systems="GE", ambiguity_resolution=True, **settings, **{k: v for k, v in MODES[mode].items() if k != "mode"}), "WUM", MODES[mode]["mode"], station, date)
+                    sol = matrix.solve("ppp", dict(systems="GE", ambiguity_resolution=True, **settings, **{k: v for k, v in MODES[mode].items() if k != "mode"}), "COD" if date in CODE_DAYS else "WUM", MODES[mode]["mode"], station, date)
                 x = sol.final_xyz[None] if mode == "static" else sol.xyz[sol.valid]
                 e = 1e3 * ecef_to_enu(x - truth, lat, lon)
                 row.update(rms=[round(float(v), 2) for v in np.sqrt(np.mean(e ** 2, axis=0))], std=[round(float(v), 2) for v in e.std(axis=0)], median=round(float(np.median(np.linalg.norm(e, axis=1))), 2),

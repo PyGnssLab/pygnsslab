@@ -187,8 +187,8 @@ def table(folder: Path, raw: Path) -> tuple:
         e = errors(data, centre)
         for kind, title in (("static", "Station at rest, 24 hours"), ("kinematic", "A new position every 30 s, smoothed, 24 hours")):
             lines += [f"### {title}; reference: {note}", "",
-                      "| | median H / U | RMS E / N / U | worst station H / U |" + ("" if kind == "static" else " 95 % of the epochs below H / U | epochs |") + f" closer than {SERVICE} |",
-                      "|---|---:|---:|---:|---:|" + ("" if kind == "static" else "---:|---:|")]
+                      "| | median H / U | RMS E / N / U | worst station H / U |" + ("" if kind == "static" else " half of the epochs below H / U | 95 % of the epochs below H / U | epochs |") + f" closer than {SERVICE} |",
+                      "|---|---:|---:|---:|---:|" + ("" if kind == "static" else "---:|---:|---:|")]
             service = np.array([size(e[SERVICE][kind][s]) for s in matrix.STATIONS])
             for row in e:
                 got = e[row].get(kind, {})
@@ -197,8 +197,10 @@ def table(folder: Path, raw: Path) -> tuple:
                 cells = [f"**{row}**" if row in (SERVICE, MAIN) else row, " / ".join(f"{v:.1f}" for v in np.nanmedian(s[:, :2], axis=0)),
                          " / ".join(f"{v:.1f}" for v in rms), " / ".join(f"{v:.1f}" for v in np.nanmax(s[:, :2], axis=0))]
                 if kind == "kinematic":
-                    p95 = np.median([[np.percentile(np.hypot(v[:, 0], v[:, 1]), 95), np.percentile(np.abs(v[:, 2]), 95)] for v in got.values()], axis=0)
-                    cells += [" / ".join(f"{v:.1f}" for v in p95), f"{100 * np.mean([len(v) for v in got.values()]) / 2880:.1f} %"]
+                    for q in (50, 95):
+                        part = np.median([[np.percentile(np.hypot(v[:, 0], v[:, 1]), q), np.percentile(np.abs(v[:, 2]), q)] for v in got.values()], axis=0)
+                        cells.append(" / ".join(f"{v:.1f}" for v in part))
+                    cells += [f"{100 * np.mean([len(v) for v in got.values()]) / 2880:.1f} %"]
                 closer = [int(np.sum(s[:, i] < service[:, i])) for i in (0, 1)]
                 cells.append("" if row == SERVICE else f"{closer[0]} / {closer[1]} of {len(got)}")
                 lines.append("| " + " | ".join(cells) + " |")
