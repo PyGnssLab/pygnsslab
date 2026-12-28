@@ -732,6 +732,20 @@ epochs of the GPS-only drive; with 1 m: 4 and 2), and the ionospheric
 constraint was computed once from the mean baseline length instead of the
 current one. Before these changes 11 % of the epochs were fixed.
 
+**GNSS with an IMU (open data of drives through cities).** Seven drives with a reference trajectory of a much better inertial system
+([studies/gnss_ins](studies/gnss_ins/README.md)): one through Austin (TEX-CUP), with which the method was developed, and six through Tokyo and Nagoya
+([PPC-Dataset](https://github.com/taroz/PPC-Dataset), MIT licence), processed afterwards with unchanged settings. One position per second, GPS, GLONASS and Galileo, smoothed; seconds without a
+position count as misses:
+
+| 3D error below 10 cm / 50 cm / 1 m | RTK without IMU | RTK + IMU, loose | RTK + IMU, tight | PPP without IMU | PPP + IMU, tight |
+|---|---:|---:|---:|---:|---:|
+| Austin, 83 min, base station at most 3 km away | 64 / 75 / 82 % | 76 / 90 / 92 % | **92 / 100 / 100 %** | 11 / 58 / 72 % | 41 / 94 / 100 % |
+| Tokyo, three drives, 2 h, at most 2.5 km | 45 / 63 / 72 % | 56 / 76 / 84 % | **74 / 92 / 97 %** | 0 / 30 / 65 % | 0 / 42 / 94 % |
+| Nagoya, three drives, 1.2 h, 8 to 9 km | 1 / 31 / 60 % | 1 / 19 / 37 % | 2 / 21 / 70 % | 0 / 0 / 22 % | 0 / 16 / 34 % |
+
+The IMU closes the gaps and removes the large errors, but where the ambiguities are not fixed, as in Nagoya, reflected signals still make the position wrong by decimetres and the height by metres.
+In the competition for which the Japanese data were made, the best three programs reached 78 to 86 % of the way within 50 cm in real time; pygnsslab reaches 50 % in this way (without smoothing) with its default settings.
+
 **A second day, worldwide.** 2025-07-15, 14 stations on all continents
 (ALIC, BAKO, DGAR, HRAO, ISTA, KIRU, KOUR, MAS1, MCM4, MKEA, REYK, SUTH, THTG,
 TSKB), GPS+Galileo where the file has both:
@@ -894,11 +908,14 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   receivers processed kinematically); network RTK leaves GLONASS out.
   Baselines of more than a few kilometres in
   a city, with frequent signal blockages, are fixed only now and then.
-* Moving receivers were tested with one public data set (the drive above, see
+* Without an IMU moving receivers were developed with one public data set (the car drive above, see
   Validation) that has no independent reference trajectory, only an RTKLIB
-  solution of the same data. In the car data the cycle slip detector
+  solution of the same data; seven others with a reference were used for the tests with an IMU. In the car data the cycle slip detector
   starts many more Galileo arcs than the receiver's loss-of-lock flags and
   the data gaps explain; whether these are real slips is open.
+* With an IMU: where the ambiguities are not fixed, the stated standard deviations of position and velocity are several times too small in a city; 4 % of the fixed epochs of the drives in Japan were more than
+  20 cm wrong. The uncombined engine and network RTK cannot use an IMU. Wheel sensors, cameras and several antennas are not supported, and the scale factors of the sensors are not estimated.
+  Base stations 8 km away gave few fixed epochs in a city with the default settings ([study](studies/gnss_ins/README.md)).
 * PPP ambiguity resolution needs long arcs (10 minutes by default); in the
   city drive, with 2-minute arcs, it fixed 34 % of the epochs with the Wuhan
   products (GPS+Galileo+BeiDou-3), 5 % with the CODE ones (GPS). With the
