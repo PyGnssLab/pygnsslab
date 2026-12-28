@@ -64,7 +64,7 @@ stations, horizontal / up. All rows, the second reference and the single station
 Computed after the comparison, with the same twelve files; no setting was chosen with them.
 
 * **The troposphere is a part of it.** CSRS-PPP estimates gradients in kinematic mode too and lets the zenith delay change more slowly. The same in pygnsslab gave 6.0 / 11.6 instead of 7.2 / 13.0 mm and was better at all twelve stations. This
-  closes about half of the gap. With independent stations the gain was 8 %, and only for smoothed solutions; see [the study](../kinematic_troposphere/README.md). The defaults are unchanged.
+  closes about half of the gap. With independent stations the gain was 8 %, and only for smoothed solutions of a whole day; on a short drive the setting did harm, so the defaults are unchanged ([study](../kinematic_troposphere/README.md)).
 * **The orbits and clocks are not the reason, as far as this can be tested.** The products that the service used (`EMR0MGBFIN`) were not in the archive of NASA; the public final products of NRCan contain only GPS. With GPS alone, pygnsslab gave 10.2 / 18.7 mm
   with the products of NRCan, 9.6 / 18.6 with those of Wuhan and 10.7 / 18.1 with those of CODE.
 * The rest is not explained. CSRS-PPP processes every signal by itself, up to four phases per GPS satellite, instead of one ionosphere-free combination. Whether that is the reason was not tested.

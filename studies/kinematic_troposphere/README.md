@@ -21,7 +21,7 @@ Written on 2026-12-28 before the first solution was computed.
 
 ## Result
 
-**It helps the smoothed solution a little, and only that one.** Errors in millimetres; medians over the station-days.
+**It helps the smoothed solution of a whole day a little, and only that one.** Errors in millimetres; medians over the station-days.
 
 | | station-days | default, H / U / 3D | chosen, H / U / 3D | better / worse |
 |---|---:|---:|---:|---:|
@@ -42,7 +42,10 @@ The defaults are unchanged. Whoever smooths a kinematic PPP solution of many hou
 pygnsslab ppp FILE --systems GE --mode kinematic --ar --gradients --set zwd_noise=5e-5
 ```
 
-The receivers of this study stand still. The setting was not tested with a receiver that changes its height quickly, where the zenith delay changes faster than above a station.
+**It must not be used for short drives.** After the validation both settings were tried on a real drive: a car in Warsaw, 50 minutes, one epoch per second
+([Zenodo 19347614](https://doi.org/10.5281/zenodo.19347614), the data of `examples/kinematic_zenodo.py`), smoothed PPP with GPS, Galileo and BeiDou and the acceptance rules `ARConfig.fast()`, against the fixed baseline solution. With the chosen
+setting only 25.5 % of the epochs had integer ambiguities instead of 51.1 %, and the median horizontal error of the fixed epochs was 2.9 instead of 1.4 cm. Only the solution without integers became better (13.8 instead of 17.7 cm). In so short
+a time the gradients cannot be separated from the other unknowns, and the integers are found later or not at all. It is one drive, but it is reason enough to leave the defaults as they are.
 
 ```bash
 python troposphere.py run raw --set development --jobs 4
