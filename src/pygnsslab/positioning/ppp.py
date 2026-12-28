@@ -62,8 +62,9 @@ from ..models.satellite import (
 )
 from ..orbits.sunmoon import sun_moon_ecef
 from ..preprocess.cycle_slip import (
-    FullRate, SlipConfig, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
+    FullRate, SlipConfig, detect_clock_jumps, detect_cycle_slips, effective_max_gap, needs_levels, repair_clock_jumps,
 )
+from ..preprocess.phase_levels import PhaseLevels
 from . import glonass as glo
 from .ambiguity import ARConfig, Resolver, WidelaneArcs
 from .observables import SubstitutionLog, SystemSignals, bias_priority, select_signals
@@ -645,15 +646,6 @@ def ppp(
         if n_jumps:
             for sy in systems:
                 sy.sig.phase = repair_clock_jumps(sy.sig.phase, jumps)
-    full = None
-    if cfg.slip.full_rate and every.n_epochs > n_ep:
-        full = FullRate(every, [s_.sig for s_ in systems], obs.epochs, cfg.repair_clock_jumps)
-    for i, sy in enumerate(systems):
-        sig = sy.sig
-        if full is not None:
-            sy.slip, sy.usable = full.detect(i, (0, 1), cfg.slip)
-            continue
-        sy.slip, sy.usable = detect_cycle_slips(obs.epochs, sig.code, sig.phase, sig.lli, sig.freq, cfg.slip)
     n_sat_total = offset
     sol.info["systems"] = "".join(s.system for s in systems)
     sol.info["clock_jumps"] = n_jumps
@@ -663,6 +655,34 @@ def ppp(
     if not systems:
         warnings.warn("no constellation with usable observations and orbits: the solution is empty")
         return sol
+    # ---- a priori position --------------------------------------------------
+    if initial_position is not None and np.linalg.norm(initial_position) > 1e6:
+        x0 = np.asarray(initial_position, dtype=float).copy()
+    else:
+        keep = np.zeros(n_ep, dtype=bool)
+        keep[:: max(1, n_ep // 60)] = True
+        s0 = spp(_thin(obs, keep), ephemeris, config=SPPConfig(systems="".join(s.system for s in systems)))
+        x0 = s0.mean_position()
+        if not np.isfinite(x0).all():
+            x0 = obs.header.approx_position.astype(float).copy()
+    if np.linalg.norm(x0) < 1e6:
+        raise ValueError("no a priori position available (SPP failed and the RINEX header has none)")
+
+    # ---- cycle slips ---------------------------------------------------------
+    full = None
+    if cfg.slip.full_rate and every.n_epochs > n_ep:
+        full = FullRate(every, [s_.sig for s_ in systems], obs.epochs, cfg.repair_clock_jumps)
+    levels = None
+    if needs_levels(cfg.slip):
+        levels = _phase_levels(obs.epochs, [s_.sig for s_ in systems], full, ephemeris, x0, cfg, gpt)
+    for i, sy in enumerate(systems):
+        sig = sy.sig
+        if full is not None:
+            sy.slip, sy.usable = full.detect(i, (0, 1), cfg.slip, levels)
+            continue
+        known = {} if levels is None else {"level": levels.level(i), "piece": levels.piece}
+        sy.slip, sy.usable = detect_cycle_slips(obs.epochs, sig.code, sig.phase, sig.lli, sig.freq, cfg.slip, **known)
+
     all_sats = np.concatenate([s.sig.sats for s in systems])
     sol.info["satellites"] = all_sats
 
@@ -728,19 +748,6 @@ def ppp(
                     sy.rcv_pco_enu[f] = (neu[1], neu[0], neu[2])
     delta = obs.header.antenna_delta          # height, east, north
     delta_enu = np.array([delta[1], delta[2], delta[0]])
-
-    # ---- a priori position --------------------------------------------------
-    if initial_position is not None and np.linalg.norm(initial_position) > 1e6:
-        x0 = np.asarray(initial_position, dtype=float).copy()
-    else:
-        keep = np.zeros(n_ep, dtype=bool)
-        keep[:: max(1, n_ep // 60)] = True
-        s0 = spp(_thin(obs, keep), ephemeris, config=SPPConfig(systems="".join(s.system for s in systems)))
-        x0 = s0.mean_position()
-        if not np.isfinite(x0).all():
-            x0 = obs.header.approx_position.astype(float).copy()
-    if np.linalg.norm(x0) < 1e6:
-        raise ValueError("no a priori position available (SPP failed and the RINEX header has none)")
 
     # ---- state vector -------------------------------------------------------
     # receiver clock groups: the constellations, BeiDou-2 separately if asked
@@ -1431,6 +1438,13 @@ def _thin(obs: ObsData, keep: np.ndarray) -> ObsData:
             s.values[m], s.lli[m], s.ssi[m],
         )
     return ObsData(obs.header, obs.epochs[keep], obs.epoch_flags[keep], obs.clock_offsets[keep], out, [], obs.path)
+
+
+def _phase_levels(epochs, signals, full, ephemeris, position, cfg, troposphere) -> PhaseLevels:
+    """Phase levels for the cycle slip detection, at all epochs of the file if ``full`` is given."""
+    if full is not None:
+        epochs, signals = full.epochs, [full.signals(i) for i in range(len(signals))]
+    return PhaseLevels(epochs, signals, ephemeris, position, cfg.mode == "kinematic", cfg.slip, troposphere)
 
 
 def _code_position_sigma(e, idx, group, code_sig) -> float:

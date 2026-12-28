@@ -80,13 +80,13 @@ from ..models.ionosphere import SecondOrderIonosphere, pierce_point, slm_mapping
 from ..models.satellite import nadir_angle, nominal_attitude, phase_windup, sagnac_rotate, shapiro_delay
 from ..orbits.sunmoon import sun_moon_ecef
 from ..preprocess.cycle_slip import (
-    FullRate, SlipConfig, detect_arcs_single, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
-    time_difference_slips,
+    FullRate, SlipConfig, detect_arcs_single, detect_clock_jumps, detect_cycle_slips, effective_max_gap, needs_levels,
+    repair_clock_jumps, time_difference_slips,
 )
 from .ambiguity import ARConfig, Resolver
 from ..io.bias import MATCHING_MODES
 from .observables import SubstitutionLog, SystemSignals, bias_priority, select_signals
-from .ppp import _beidou_wanted, _clock_groups, _code_position, _code_position_sigma, _reset, _thin
+from .ppp import _beidou_wanted, _clock_groups, _code_position, _code_position_sigma, _phase_levels, _reset, _thin
 from .solution import PositionSolution
 from .spp import SPPConfig, spp
 from .user_models import corrections, displacement, functions
@@ -396,17 +396,39 @@ def ppp_uc(
             for sy in systems:
                 sy.sig.phase = repair_clock_jumps(sy.sig.phase, jumps)
     single = _n_bands(cfg) == 1
+    # ---- a priori position ----------------------------------------------------
+    if initial_position is not None and np.linalg.norm(initial_position) > 1e6:
+        x0 = np.asarray(initial_position, dtype=float).copy()
+    else:
+        keep = np.zeros(n_ep, dtype=bool)
+        keep[:: max(1, n_ep // 60)] = True
+        scfg = SPPConfig(systems="".join(s.system for s in systems))
+        if single:
+            scfg.bands = {s.system: s.sig.bands for s in systems}
+            scfg.ionosphere = "ionex" if ionex is not None else "none"
+        s0 = spp(_thin(obs, keep), ephemeris, config=scfg, ionex=ionex)
+        x0 = s0.mean_position()
+        if not np.isfinite(x0).all():
+            x0 = obs.header.approx_position.astype(float).copy()
+    if np.linalg.norm(x0) < 1e6:
+        raise ValueError("no a priori position available")
+
+    # ---- cycle slips -----------------------------------------------------------
     full = None
     if cfg.slip.full_rate and every.n_epochs > n_ep:
         full = FullRate(every, [s.sig for s in systems], obs.epochs, cfg.repair_clock_jumps)
+    levels = None
+    if not single and needs_levels(cfg.slip):
+        levels = _phase_levels(obs.epochs, [s.sig for s in systems], full, ephemeris, x0, cfg, gpt)
 
     def slips(i, sg, bands):
         if full is not None:
-            return full.detect(i, bands, cfg.slip)
+            return full.detect(i, bands, cfg.slip, levels)
         if len(bands) == 1:
             return detect_arcs_single(obs.epochs, sg.code[:, :, 0], sg.phase[:, :, 0], sg.lli[:, :, 0], cfg.slip)
         b = list(bands)
-        return detect_cycle_slips(obs.epochs, sg.code[:, :, b], sg.phase[:, :, b], sg.lli[:, :, b], sg.freq[:, b], cfg.slip)
+        known = {} if levels is None else {"level": levels.level(i, bands), "piece": levels.piece}
+        return detect_cycle_slips(obs.epochs, sg.code[:, :, b], sg.phase[:, :, b], sg.lli[:, :, b], sg.freq[:, b], cfg.slip, **known)
 
     for i, sy in enumerate(systems):
         sg = sy.sig
@@ -495,23 +517,6 @@ def ppp_uc(
                     sy.rcv_pco_enu[b] = (neu[1], neu[0], neu[2])
     delta = obs.header.antenna_delta
     delta_enu = np.array([delta[1], delta[2], delta[0]])
-
-    # ---- a priori position ----------------------------------------------------
-    if initial_position is not None and np.linalg.norm(initial_position) > 1e6:
-        x0 = np.asarray(initial_position, dtype=float).copy()
-    else:
-        keep = np.zeros(n_ep, dtype=bool)
-        keep[:: max(1, n_ep // 60)] = True
-        scfg = SPPConfig(systems="".join(s.system for s in systems))
-        if single:
-            scfg.bands = {s.system: s.sig.bands for s in systems}
-            scfg.ionosphere = "ionex" if ionex is not None else "none"
-        s0 = spp(_thin(obs, keep), ephemeris, config=scfg, ionex=ionex)
-        x0 = s0.mean_position()
-        if not np.isfinite(x0).all():
-            x0 = obs.header.approx_position.astype(float).copy()
-    if np.linalg.norm(x0) < 1e6:
-        raise ValueError("no a priori position available")
 
     # ---- state vector ---------------------------------------------------------
     nsys = len(systems)
