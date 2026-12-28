@@ -13,6 +13,7 @@
 | pygnsslab G, integers, CODE products | 2.6 / 3.0 | 2.3 / 2.6 / 3.0 | 8.1 / 5.1 | 3 / 6 of 12 |
 | RTKLIB 2.4.3 GE, float, CODE products | 7.5 / 6.1 | 18.8 / 11.3 / 15.8 | 53.0 / 42.2 | 2 / 1 of 12 |
 | RTKLIB-EX GE, float, CODE products | 3.8 / 10.1 | 3.0 / 3.1 / 10.7 | 7.0 / 19.2 | 1 / 1 of 12 |
+| RTKLIB-EX GE, float, CODE products, BIA file | 3.4 / 10.3 | 2.9 / 2.8 / 10.7 | 7.1 / 19.3 | 2 / 1 of 12 |
 
 ### A new position every 30 s, smoothed, 24 hours; reference: combined daily solution of the IGS
 
@@ -29,6 +30,7 @@
 | pygnsslab G, integers, CODE products | 10.7 / 18.1 | 7.7 / 9.1 / 21.5 | 24.1 / 38.7 | 6.8 / 10.6 | 18.2 / 37.1 | 100.0 % | 0 / 0 of 12 |
 | RTKLIB 2.4.3 GE, float, CODE products | 26.0 / 34.8 | 67.8 / 48.1 / 73.2 | 194.3 / 187.4 | 21.3 / 20.9 | 47.1 / 69.8 | 99.9 % | 0 / 0 of 12 |
 | RTKLIB-EX GE, float, CODE products | 795.8 / 191.5 | 1698.2 / 3391.3 / 3621.7 | 12042.9 / 12501.3 | 14.8 / 16.7 | 134.2 / 54.4 | 100.0 % | 0 / 0 of 12 |
+| RTKLIB-EX GE, float, CODE products, BIA file | 803.4 / 285.4 | 26446.0 / 37893.3 / 6328.7 | 154936.4 / 19485.6 | 16.2 / 18.4 | 143.5 / 61.3 | 100.0 % | 0 / 0 of 12 |
 
 ### Station at rest, 24 hours; reference: daily solution of CODE
 
@@ -45,6 +47,7 @@
 | pygnsslab G, integers, CODE products | 2.5 / 2.6 | 2.0 / 2.9 / 4.1 | 7.5 / 7.7 | 2 / 4 of 12 |
 | RTKLIB 2.4.3 GE, float, CODE products | 8.2 / 6.5 | 18.2 / 11.4 / 16.8 | 51.4 / 44.1 | 0 / 3 of 12 |
 | RTKLIB-EX GE, float, CODE products | 4.6 / 9.4 | 2.9 / 3.2 / 11.7 | 6.5 / 21.1 | 2 / 1 of 12 |
+| RTKLIB-EX GE, float, CODE products, BIA file | 4.5 / 9.5 | 3.4 / 2.9 / 11.6 | 6.7 / 21.2 | 2 / 1 of 12 |
 
 ### A new position every 30 s, smoothed, 24 hours; reference: daily solution of CODE
 
@@ -61,6 +64,7 @@
 | pygnsslab G, integers, CODE products | 10.4 / 17.7 | 7.6 / 9.2 / 21.2 | 24.0 / 38.4 | 6.5 / 10.8 | 18.3 / 36.3 | 100.0 % | 0 / 0 of 12 |
 | RTKLIB 2.4.3 GE, float, CODE products | 26.1 / 33.9 | 67.2 / 48.0 / 73.5 | 193.0 / 187.9 | 21.7 / 21.3 | 46.5 / 67.1 | 99.9 % | 0 / 0 of 12 |
 | RTKLIB-EX GE, float, CODE products | 795.8 / 191.6 | 1698.2 / 3391.3 / 3621.7 | 12043.0 / 12501.3 | 14.7 / 16.9 | 133.1 / 55.0 | 100.0 % | 0 / 0 of 12 |
+| RTKLIB-EX GE, float, CODE products, BIA file | 803.5 / 285.4 | 26446.0 / 37893.3 / 6328.7 | 154936.4 / 19485.6 | 16.4 / 18.9 | 143.9 / 61.1 | 100.0 % | 0 / 0 of 12 |
 
 ### Station by station, reference: IGS; CSRS-PPP | pygnsslab GRE, integers, H / U [mm]
 
@@ -93,6 +97,7 @@
 | pygnsslab G, integers, CODE products | 0.5 / 2.3 / 2.1 | 5.1 / 6.7 / 17.4 | 5.0 / 5.9 / 16.3 |
 | RTKLIB 2.4.3 GE, float, CODE products | 18.4 / 11.1 / 16.3 | 67.4 / 47.8 / 72.6 | 44.6 / 34.0 / 65.0 |
 | RTKLIB-EX GE, float, CODE products | 2.2 / 2.7 / 11.1 | 1698.2 / 3391.3 / 3621.6 | 1697.8 / 3390.7 / 3620.9 |
+| RTKLIB-EX GE, float, CODE products, BIA file | 3.4 / 2.5 / 11.1 | 26446.0 / 37893.3 / 6328.7 | 26441.0 / 37887.0 / 6327.5 |
 
 ### Errors divided by the standard deviation that the program states (1 would be right), RMS over E, N, U
 
