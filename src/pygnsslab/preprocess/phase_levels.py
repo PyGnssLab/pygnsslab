@@ -100,14 +100,15 @@ class PhaseLevels:
         n = sats.size
         known = np.array([ephemeris.has(s) if hasattr(ephemeris, "has") else True for s in sats])
         windup = np.full(n, np.nan)
-        direction = np.full((self.epochs.size, n, 3), np.nan)
+        direction = np.full((n, 3), np.nan)                 # last one of every satellite in this piece
+        turned = np.zeros(n)                                # sum of the changes of the direction times the error of x [m]
         before = np.full(n, np.nan)                         # phase minus distance, at the last epoch [m]
         scatter = np.full(n, 0.01 ** 2)
         clock = 0.0
         suspect = self._wide_lane_steps(cfg)
-        # x: position whose error stays the same within a piece; error, weight: estimate of this error
+        # x: position, of a moving receiver the sum of its displacements; error, weight: running mean of its
+        # difference to the position from the code
         error, weight = np.zeros(3), 0.0 if moving else 20.0
-        errors: List[Tuple[int, np.ndarray]] = []           # first epoch of each piece, error of its position
         t_last = None
 
         for k, t in enumerate(self.epochs):
@@ -122,7 +123,6 @@ class PhaseLevels:
             fix = _code_position(x, pos, clk, code[k, j], group[j]) if j.size else None
             if j.size == 0 or (moving and fix is None):
                 self.piece[k:] += 1
-                errors.append((k, error))
                 t_last = None
                 continue
             if t_last is None and moving:
@@ -137,7 +137,7 @@ class PhaseLevels:
                 q = np.where(np.isfinite(before[j]) & (el > _LOWEST))[0]
                 if q.size:
                     jq = j[q]
-                    change = now[q] - before[jq] - (e[q] - direction[k - 1, jq]) @ error
+                    change = now[q] - before[jq] - (e[q] - direction[jq]) @ error
                     limit = np.maximum(0.05 + cfg.gf_rate * dt, 4.0 * np.sqrt(scatter[jq])) * np.where(el[q] < np.radians(15.0), 1.6, 1.0)
                     step = _common_change(change, e[q], limit, scatter[jq], moving, suspect[k, jq])
             if step is not None:
@@ -149,30 +149,26 @@ class PhaseLevels:
             elif k:
                 self.piece[k:] += 1
                 clock = 0.0
+                direction[:] = np.nan
                 if moving and t_last is not None:
                     x, error, weight = fix, np.zeros(3), 0.0
-            if step is None:
-                errors.append((k, error))
-            if fix is not None:
-                weight += 1.0
-                error = error + (x - fix - error) / weight
-                errors[-1] = (errors[-1][0], error)
 
             if moving:                                      # with the new position
                 rot, e, el, delay = _geometry(x, pos, clk, t, troposphere)
             windup[j] = np.where(np.isfinite(turn), turn, windup[j])
             before[:] = np.nan
             before[j] = phase[k, j] - delay - wave[j] * windup[j]
-            direction[k, j] = e
-            self.computed[k, j] = delay + clock
+            # only the change of this term matters: the sum of the displacements may drift slowly, and its product
+            # with the whole direction would pass the drift on to all satellites
+            seen = np.isfinite(direction[j, 0])
+            turned[j] = np.where(seen, turned[j] + (e - np.nan_to_num(direction[j])) @ error, 0.0)
+            direction[j] = e
+            self.computed[k, j] = delay + clock + turned[j]
             self.windup[k, j] = windup[j]
+            if fix is not None:
+                weight = min(weight + 1.0, 100.0) if moving else weight + 1.0
+                error = error + (x - fix - error) / weight
             t_last = t
-
-        # the error of the position of each piece is known best at its end
-        ends = [k for k, _ in errors[1:]] + [self.epochs.size]
-        for (first, error), end in zip(errors, ends):
-            self.computed[first:end] += direction[first:end] @ error
-
 
     def _wide_lane_steps(self, cfg) -> np.ndarray:
         """Size [cycles] of a possible step of the wide lane at every observation, 0 where there is none, for
@@ -241,25 +237,32 @@ def _common_change(change, direction, limit, scatter, moving, suspect):
     """Change of the clock [m], and displacement [m] if the receiver moves, on which the satellites agree,
     and the misfits of all satellites; ``None`` if too few agree.
 
-    With few satellites the phases do not tell which one jumped.  Therefore it is tried first whether the
+    With few satellites the phases do not tell which one jumped.  If not all agree, it is tried first whether the
     others agree without the ``suspect`` ones, whose wide lane has a step of this size [cycles]: without all
     of them, then without one of them."""
     n = change.size
     least = 5 if moving else 2                              # one more than the unknowns
-    everyone = np.ones(n, dtype=bool)
-    which = np.where(suspect > 0.0)[0]
-    groups = [suspect <= 0.0] if which.size else []
-    if which.size > 1:
-        groups += [np.arange(n) != i for i in which[np.argsort(-suspect[which])]]
-    agree = ~everyone
-    for tried in groups + [everyone]:
-        if tried.sum() < least:
-            continue
+    if n < least:
+        return None
+
+    def agreeing(tried):
         jumped, _ = time_difference_slips(change[tried], direction[tried], limit[tried], moving)
-        agree = ~everyone
-        agree[np.where(tried)[0][~jumped]] = True
-        if agree.sum() >= least:
-            break
+        out = np.zeros(n, dtype=bool)
+        out[np.where(tried)[0][~jumped]] = True
+        return out
+
+    everyone = np.ones(n, dtype=bool)
+    agree = agreeing(everyone)
+    if not agree.all():
+        which = np.where(suspect > 0.0)[0]
+        groups = [suspect <= 0.0] if which.size else []
+        if which.size > 1:
+            groups += [np.arange(n) != i for i in which[np.argsort(-suspect[which])]]
+        for tried in groups:
+            some = agreeing(tried) if tried.sum() >= least else ~everyone
+            if some.sum() >= least:
+                agree = some
+                break
     if agree.sum() < least:
         return None
     a = np.column_stack([np.ones(n), -direction]) if moving else np.ones((n, 1))
