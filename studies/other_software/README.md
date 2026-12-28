@@ -20,7 +20,7 @@ Written on 2026-12-28, before the first result with the data of the comparison w
     **For every row the best of the four counts**, chosen with the results, which pygnsslab is not allowed to do.
   * With GLONASS or BeiDou no ambiguity was fixed on the test day as long as the integers of GLONASS were wanted, and in 2.4.3 also those of BeiDou. These are switched off (`pos2-gloarmode=off`; `pos2-bdsarmode=off` in 2.4.3).
   * RTKLIB-EX: PPP with `l1+l2` and `combined-nophasereset`, which gave the smallest errors on the test day.
-  * **Corrected on 2026-12-29, after the first results were known**: the biases P1-C1 were given to both versions as a file in the old format (`.DCB`). RTKLIB-EX uses the values of such a file with the opposite sign when it computes positions
+  * **Corrected on 2026-12-28, after the first results were known**: the biases P1-C1 were given to both versions as a file in the old format (`.DCB`). RTKLIB-EX uses the values of such a file with the opposite sign when it computes positions
     from the code (test day, two frequencies, GPS: median error 2.6 m with the file, 1.6 m without, 1.1 m with the bias file of CODE itself, `.BIA`). All solutions of RTKLIB-EX for PPP and for the code were therefore computed a second time with the
     `.BIA` file, and **the better of the two counts in every row**. In PPP the old file had no effect on the test day, and the new one was not always better.
   * With two frequencies, RTKLIB has the biases of CODE also for the positions from the code. pygnsslab uses only the broadcast message there.
