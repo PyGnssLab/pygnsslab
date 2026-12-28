@@ -13,6 +13,8 @@ between the epochs (`SlipConfig.gf_look_ahead`) is a slip only if it also disagr
 | `sparse.py` | false alarms and missed slips: 30-second data thinned out, eight stations on three days |
 | `positions.py` | PPP with GPS and Galileo against the coordinates of CODE, six stations on four days |
 | `full_rate.py` | the same stations and days: slips searched in all 30-second epochs before thinning, or in the thinned data |
+| `storm.py` | days with geomagnetic storms: the default detector and the detector `ionosphere-free` |
+| `one_second.py` | the same question with one-second data of four station-days, without orbits |
 
 ```
 python sparse.py --jobs 4 > results/sparse.txt
@@ -134,3 +136,36 @@ So the search in all epochs helps where slips are missed otherwise: with five mi
 and ordinary data the positions are the same. Most of the gain at 300 seconds comes from two of the 24 station days (KOUR on 2025-03-15 and NKLG on 2024-04-15).
 It is not better everywhere: at NKLG on 2023-10-15 the RMS at 120 seconds grows from 15 / 13 / 41 to 21 / 16 / 47 mm, and at 300 seconds
 89 instead of 93 % of the epochs are fixed. This is why the option is off by default.
+
+## Geomagnetic storms
+
+The accuracy table showed that a slip of one cycle can stay unseen when the ionosphere is very restless
+([KIR0, 2026-01-21](../accuracy_matrix/README.md#weak-spots)). The reason lies in the method: the geometry-free phase contains the whole
+ionosphere. The detector `ionosphere-free` (`SlipConfig(detector="ionosphere-free")`, `--set slip.detector=ionosphere-free`) uses the ionosphere-free phase
+instead, from which the orbits and clocks of PPP remove the distance; clock and displacement of the receiver follow from all satellites together
+([chapter 14 of the theory book](../../theory/14-data-quality.md#1412-when-the-ionosphere-is-disturbed)). It is an option, not the default.
+
+The settings were chosen with 25 station-days (`DEVELOPMENT` in `storm.py`). The numbers below are from 26 other station-days on four other days
+(`VALIDATION`), which were processed once at the end. Neither set contains a station-day of the accuracy table.
+
+**Detection**, 30-second data, GPS and Galileo, above 10° elevation. What is a real slip was found with the known position of the station; the detector did not get it.
+
+| | default | ionosphere-free |
+|---|---:|---:|
+@DETECTION@
+
+@DETTEXT@
+
+**With one observation per second** (`one_second.py`) one can look at what happened between two epochs. This check uses no orbits, clocks or positions. Four station-days:
+
+| | default | ionosphere-free |
+|---|---:|---:|
+@SECOND@
+
+**Positions**, 25 station-days (YEL2 has no reference coordinates), PPP with ambiguity resolution, products and reference coordinates of CODE:
+
+| | RMS east / north / up [mm] | median of the days, 3D [mm] | farther off than 20 cm | epochs fixed | better / worse by more than 1 mm |
+|---|---:|---:|---:|---:|---:|
+@POSITIONS@
+
+@POSTEXT@

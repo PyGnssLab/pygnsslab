@@ -10,6 +10,10 @@ change between minor versions).
 
 - **Accuracy table**: every engine with every constellation and signal, at rest and as if moving, on the same 24 station-days and 7 baselines
   (`studies/accuracy_matrix`). It is made again before every release and compared with the one before.
+- **Cycle slips in a disturbed ionosphere**: the detector `ionosphere-free` for PPP and uncombined PPP (`SlipConfig(detector="ionosphere-free")`, `--set slip.detector=ionosphere-free`).
+  It looks for jumps of the ionosphere-free phase after the orbits and clocks of PPP have removed the distance. On 26 station-days with geomagnetic storms or near the equator it
+  found 597 of 602 slips with one false alarm; the default detector found 472 and took the ionosphere for a slip 11315 times.@CHANGE@ It is
+  an option, the default and all results with it stay the same (`studies/cycle_slips`, chapter 14 of the theory book). Own detectors with the attribute `needs_levels` get the same phases.
 
 ### Changed
 
