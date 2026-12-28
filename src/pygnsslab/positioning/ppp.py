@@ -1467,9 +1467,10 @@ def _code_position_sigma(e, idx, group, code_sig) -> float:
     clocks = (np.asarray(group)[idx][:, None] == np.unique(np.asarray(group)[idx])).astype(float)
     h = np.hstack([-e[idx], clocks]) / np.asarray(code_sig)[idx][:, None]
     try:
-        return float(np.sqrt(np.trace(np.linalg.inv(h.T @ h)[:3, :3])))
+        variance = float(np.trace(np.linalg.inv(h.T @ h)[:3, :3]))
     except (np.linalg.LinAlgError, FloatingPointError):
         return float("inf")
+    return float(np.sqrt(variance)) if variance >= 0.0 else float("inf")     # negative: singular but for rounding
 
 
 def _code_position(xr, clk, pre_code, e, idx, isys_a, code_sig):
