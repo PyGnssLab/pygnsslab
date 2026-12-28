@@ -32,13 +32,21 @@ from pygnsslab.download import Downloader  # noqa: E402
 from pygnsslab.io.sinex import read_sinex  # noqa: E402
 
 SERVICE = "CSRS-PPP"
-#: name of the row: systems, integers, products
+#: name of the row: systems, integers, products, other settings
 OWN = {
-    "pygnsslab GRE, integers": ("GRE", True, "WUM"),
-    "pygnsslab GREC, integers": ("GREC", True, "WUM"),
-    "pygnsslab GE, integers, CODE products": ("GE", True, "COD"),
-    "pygnsslab GE, float, CODE products": ("GE", False, "COD"),
+    "pygnsslab GRE, integers": ("GRE", True, "WUM", {}),
+    "pygnsslab GREC, integers": ("GREC", True, "WUM", {}),
+    "pygnsslab GE, integers, CODE products": ("GE", True, "COD", {}),
+    "pygnsslab GE, float, CODE products": ("GE", False, "COD", {}),
 }
+#: computed later, to find the reason of the difference; they changed no setting (../kinematic_troposphere)
+LATER = {
+    "pygnsslab GRE, integers, troposphere as chosen in ../kinematic_troposphere": ("GRE", True, "WUM", dict(zwd_noise=5e-5, estimate_gradients=True)),
+    "pygnsslab G, integers, NRCan products": ("G", True, "EMR", {}),
+    "pygnsslab G, integers, Wuhan products": ("G", True, "WUM", {}),
+    "pygnsslab G, integers, CODE products": ("G", True, "COD", {}),
+}
+OWN.update(LATER)
 RTKLIB = {"RTKLIB 2.4.3 GE, float, CODE products": "2.4.3", "RTKLIB-EX GE, float, CODE products": "EX"}
 MAIN = "pygnsslab GRE, integers"
 MODES = {"static": "static 24 h", "kinematic": "smoothed"}
@@ -104,8 +112,8 @@ def solution(row: str, kind: str, station: str, date: str, files: Path) -> tuple
         s = rtklib.solve(inputs, o, program=compare.PROGRAMS[RTKLIB[row]])
         good = s.quality != 5
         return (s.epochs[good][-1:], s.xyz[good][-1:], None) if kind == "static" else (s.epochs[good], s.xyz[good], None)
-    systems, integers, centre = OWN[row]
-    s = matrix.solve("ppp", dict(systems=systems, ambiguity_resolution=integers), centre, kind, station, date)
+    systems, integers, centre, settings = OWN[row]
+    s = matrix.solve("ppp", dict(systems=systems, ambiguity_resolution=integers, **settings), centre, kind, station, date)
     lat, lon, _ = ecef_to_geodetic(matrix.reference(station, date))
     turn = np.array([ecef_to_enu(v, lat, lon) for v in np.eye(3)]).T
     if kind == "static":
@@ -114,12 +122,16 @@ def solution(row: str, kind: str, station: str, date: str, files: Path) -> tuple
     return s.epochs[s.valid], s.xyz[s.valid], np.sqrt(np.einsum("nii->ni", cov))[:, [1, 0, 2]]
 
 
+def raw_name(station: str, date: str, row: str, kind: str) -> str:
+    return f"{station}_{date}_{row.replace(' ', '_').replace(',', '').replace('../', '')}_{kind}.npz"
+
+
 def one_station(task) -> str:
     station, date, raw = task
     matrix._DATA.clear()
     for row in (*OWN, *RTKLIB):
         for kind in MODES:
-            path = raw / f"{station}_{date}_{row.replace(' ', '_').replace(',', '')}_{kind}.npz"
+            path = raw / raw_name(station, date, row, kind)
             if path.exists():
                 continue
             with warnings.catch_warnings():
@@ -155,7 +167,7 @@ def load(folder: Path, raw: Path) -> dict:
                 raise SystemExit(f"{station} {kind}: {len(found)} results of the service")
             out.setdefault(SERVICE, {}).setdefault(kind, {})[station] = read_service(found[0], kind)
             for row in (*OWN, *RTKLIB):
-                path = raw / f"{station}_{days[0]}_{row.replace(' ', '_').replace(',', '')}_{kind}.npz"
+                path = raw / raw_name(station, days[0], row, kind)
                 if path.exists():
                     d = np.load(path)
                     out.setdefault(row, {}).setdefault(kind, {})[station] = (d["t"], d["xyz"], d["sigma"])

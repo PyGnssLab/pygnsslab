@@ -18,3 +18,34 @@ Written on 2026-12-28 before the first solution was computed.
 * A better setting does not become the default by itself: a station at rest does not show what a receiver does that changes its height quickly.
 
 **Chosen** after the development runs and before the validation: `zwd_noise` = 5e-5 with gradients, `gradient_noise` = 1e-5 (`results/development.txt`: median 16.8 instead of 19.6 mm, better on 21 of 24 station-days).
+
+## Result
+
+**It helps the smoothed solution a little, and only that one.** Errors in millimetres; medians over the station-days.
+
+| | station-days | default, H / U / 3D | chosen, H / U / 3D | better / worse |
+|---|---:|---:|---:|---:|
+| development, smoothed | 24 | 8.9 / 17.3 / 19.6 | 7.6 / 15.0 / 16.8 | 21 / 3 |
+| **validation, smoothed** | 40 | 7.9 / 16.0 / 18.0 | 7.3 / 14.9 / 16.5 | 34 / 6 |
+| validation, only filtered forward | 40 | 23.8 / 40.1 / 48.4 | 24.9 / 41.8 / 49.8 | 16 / 24 |
+| validation, static | 40 | 2.0 / 2.2 / 3.5 | 2.0 / 2.2 / 3.6 | 19 / 21 |
+
+* The gain is 8 % with the stations of the validation (3D), not the 14 % of the development data. That is why there is a validation.
+* In the development data the gradients do more than the slower zenith delay: 19.6 → 17.5 mm with gradients alone, 19.6 → 18.9 mm with the smaller noise alone, 16.8 mm with both.
+* Filtered forward, the solution becomes slightly worse: two more unknowns make the start of the day longer, and nothing smooths it.
+* Static positions do not change. Gradients are estimated there anyway, and the noise of the zenith delay hardly matters.
+* The stations of the validation were ABMF, CEDU, FRDN, INEG, MAS1, NTUS, RAEG, STR1, USUD and ZIM3 (MANA and NRMD had no file on one of the days). All epochs of the smoothed solutions have integer ambiguities.
+
+The defaults are unchanged. Whoever smooths a kinematic PPP solution of many hours can use the setting:
+
+```bash
+pygnsslab ppp FILE --systems GE --mode kinematic --ar --gradients --set zwd_noise=5e-5
+```
+
+The receivers of this study stand still. The setting was not tested with a receiver that changes its height quickly, where the zenith delay changes faster than above a station.
+
+```bash
+python troposphere.py run raw --set development --jobs 4
+python troposphere.py run raw --set validation --chosen "zwd 5e-5, gradients 1e-5" --jobs 4
+python troposphere.py table raw --set validation
+```
