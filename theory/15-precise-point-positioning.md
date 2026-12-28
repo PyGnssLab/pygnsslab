@@ -200,7 +200,7 @@ without solid Earth tide   position changes by E N U [-19. -65. -41.] mm
 without pole tide          position changes by E N U [-0. -0.  3.] mm
 without phase wind-up      position changes by E N U [ 17. -10.  -7.] mm
 without satellite antenna  position changes by E N U [-59. -22.  90.] mm
-without receiver antenna   position changes by E N U [-7.  5. 12.] mm
+without receiver antenna   position changes by E N U [-7.  5. 13.] mm
 ```
 
 After three hours the complete model is a centimetre from the coordinates that CODE derived from a whole day of data of a worldwide network. Without the satellite antenna the height is 9 cm off, without the
@@ -532,7 +532,7 @@ for minutes in (15, 30, 60, 180):
 
 ```text
   15 minutes: 12 sessions, RMS E N U [mm] [43.4 20.6 73. ]
-  30 minutes:  6 sessions, RMS E N U [mm] [20.7 12.  31.8]
+  30 minutes:  6 sessions, RMS E N U [mm] [20.7 11.9 31.8]
   60 minutes:  3 sessions, RMS E N U [mm] [16.1  3.  10.4]
  180 minutes:  1 sessions, RMS E N U [mm] [5.6 0.5 9.6]
 ```

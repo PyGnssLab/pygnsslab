@@ -34,8 +34,10 @@ class SlipConfig:
     """Thresholds of the cycle slip detector."""
 
     #: name of the detector, or an own function
-    #: (:data:`pygnsslab.extensions.slip_detectors`); it gets this object
-    detector: Union[str, Callable] = "geometry-free"
+    #: (:data:`pygnsslab.extensions.slip_detectors`); it gets this object.  ``"auto"``: in PPP
+    #: with two or more frequencies and precise orbits and clocks ``"ionosphere-free"``, which also works in a
+    #: disturbed ionosphere (``studies/cycle_slips``), everywhere else ``"geometry-free"``
+    detector: Union[str, Callable] = "auto"
 
     #: look for slips in all epochs of the file before the engine thins the data to
     #: its ``interval`` (or to the epochs that rover and base have in common).  In data
@@ -130,7 +132,8 @@ def detect_cycle_slips(
     piece: Optional[np.ndarray] = None,
 ):
     """Flag the epochs at which a new ambiguity arc starts, with the detector
-    named in ``config`` (default: :func:`geometry_free_detector`).
+    named in ``config`` (default: :func:`geometry_free_detector`, with ``level``
+    :func:`~pygnsslab.preprocess.phase_levels.ionosphere_free_detector`).
 
     Parameters
     ----------
@@ -149,15 +152,23 @@ def detect_cycle_slips(
         and the arc is long enough
     """
     cfg = config or SlipConfig()
-    detector = extensions.slip_detectors.resolve(cfg.detector)
-    if needs_levels(cfg):
+    name = cfg.detector
+    if is_auto(cfg):
+        name = "geometry-free" if level is None else "ionosphere-free"
+    detector = extensions.slip_detectors.resolve(name)
+    if getattr(detector, "needs_levels", False):
         return detector(epochs, code, phase, lli, freq, cfg, level=level, piece=piece)
     return detector(epochs, code, phase, lli, freq, cfg)
 
 
+def is_auto(config: SlipConfig) -> bool:
+    """The software chooses the detector."""
+    return isinstance(config.detector, str) and config.detector.strip().lower() == "auto"
+
+
 def needs_levels(config: SlipConfig) -> bool:
     """The detector works with the phase levels that the PPP engines compute from orbits and clocks."""
-    return bool(getattr(extensions.slip_detectors.resolve(config.detector), "needs_levels", False))
+    return is_auto(config) or bool(getattr(extensions.slip_detectors.resolve(config.detector), "needs_levels", False))
 
 
 def geometry_free_detector(epochs, code, phase, lli, freq, cfg: SlipConfig):

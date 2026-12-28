@@ -38,6 +38,8 @@ from .cycle_slip import (
 
 #: satellites below this elevation do not contribute to the clock and the displacement of the receiver [rad]
 _LOWEST = np.radians(7.0)
+#: below this elevation no level is given: errors of the troposphere model change it by decimetres from epoch to epoch [rad]
+_NO_LEVEL = np.radians(5.0)
 #: code of one epoch: standard deviation at the zenith [m], and the largest one of a usable position [m]
 _CODE_SIGMA, _WORST_POSITION = 1.0, 50.0
 #: zenith wet delay [m] of the computed distances
@@ -85,7 +87,8 @@ class PhaseLevels:
         self._run(config or SlipConfig(), ephemeris, np.array(position, dtype=float), moving, troposphere)
 
     def level(self, i: int, bands: Sequence[int] = (0, 1)) -> np.ndarray:
-        """(n_epochs, n_sats) level [m] of constellation ``i`` from two bands; NaN where it is not known."""
+        """(n_epochs, n_sats) level [m] of constellation ``i`` from two bands; NaN where it is not known
+        (no orbit, too few satellites) or below 5 degrees elevation."""
         s, cols, b = self.signals[i], slice(self.offset[i], self.offset[i + 1]), list(bands)
         freq = s.freq[:, b]
         return (ionosphere_free(s.phase[:, :, b], freq) - self.computed[:, cols]
@@ -111,15 +114,25 @@ class PhaseLevels:
         error, weight = np.zeros(3), 0.0 if moving else 20.0
         t_last = None
 
-        for k, t in enumerate(self.epochs):
+        def satellites(k):
             j = np.where(known & np.isfinite(code[k]) & np.isfinite(phase[k]))[0]
-            pos = clk = np.zeros((0, 3))
-            if j.size:
-                names = sats[j].tolist()
-                _, c0 = ephemeris.state(names, t, -code[k, j] / C)
-                pos, clk = ephemeris.state(names, t, -code[k, j] / C - np.nan_to_num(c0))[:2]
-                good = np.isfinite(pos[:, 0]) & np.isfinite(clk)
-                j, pos, clk = j[good], pos[good], clk[good]
+            if j.size == 0:
+                return j, np.zeros((0, 3)), np.zeros(0)
+            names, t = sats[j].tolist(), self.epochs[k]
+            _, c0 = ephemeris.state(names, t, -code[k, j] / C)
+            pos, clk = ephemeris.state(names, t, -code[k, j] / C - np.nan_to_num(c0))[:2]
+            good = np.isfinite(pos[:, 0]) & np.isfinite(clk)
+            return j[good], pos[good], clk[good]
+
+        if not moving:
+            # the given position may be a rough one from the file header
+            some = [(k, *satellites(k)) for k in np.unique(np.linspace(0, self.epochs.size - 1, 15).astype(int))]
+            fixes = [f for f in (_code_position(x, pos, clk, code[k, j], group[j]) for k, j, pos, clk in some if j.size) if f is not None]
+            if len(fixes) >= 3 and np.linalg.norm(np.median(fixes, axis=0) - x) > 10.0:
+                x = np.median(fixes, axis=0)
+
+        for k, t in enumerate(self.epochs):
+            j, pos, clk = satellites(k)
             fix = _code_position(x, pos, clk, code[k, j], group[j]) if j.size else None
             if j.size == 0 or (moving and fix is None):
                 self.piece[k:] += 1
@@ -163,7 +176,7 @@ class PhaseLevels:
             seen = np.isfinite(direction[j, 0])
             turned[j] = np.where(seen, turned[j] + (e - np.nan_to_num(direction[j])) @ error, 0.0)
             direction[j] = e
-            self.computed[k, j] = delay + clock + turned[j]
+            self.computed[k, j] = np.where(el > _NO_LEVEL, delay + clock + turned[j], np.nan)
             self.windup[k, j] = windup[j]
             if fix is not None:
                 weight = min(weight + 1.0, 100.0) if moving else weight + 1.0

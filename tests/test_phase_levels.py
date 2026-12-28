@@ -5,6 +5,7 @@ import pytest
 
 from pygnsslab import extensions, io, pipeline
 from pygnsslab.constants import C
+from pygnsslab.orbits.broadcast import BroadcastEphemeris
 from pygnsslab.positioning.observables import select_signals
 from pygnsslab.positioning.ppp import PPPConfig, ppp
 from pygnsslab.positioning.ppp_uc import UCPPPConfig, ppp_uc
@@ -72,7 +73,7 @@ def test_small_slips_in_a_storm(storm, products, zimm_ref, moving):
     new = {(sats[j], int(k)) for k, j in zip(*np.where(slip & ~before))}
     assert new == {(sat, k) for sat, k, _, _ in SLIPS} and not (before & ~slip).any()
     # the usual test takes the ionosphere for slips again and again
-    usual = _detect(storm, products, zimm_ref, SlipConfig())[1]
+    usual = _detect(storm, products, zimm_ref, SlipConfig(detector="geometry-free"))[1]
     high = [sats.index(s) for s in ("G05", "G07", "G13", "G14", "G20", "G30")]          # no gaps, no slips
     assert usual[:, high].sum() > 30 and before[:, high].sum() <= 7
 
@@ -102,7 +103,7 @@ def test_positions_in_a_storm(storm, products, zimm_ref, n_sats):
     slips = [(s, k, 0, 1) for i, s in enumerate(sats) for k in range(130 + 3 * i, 350, 100)]
     p, obs = products, _with_slips(storm.select(satellites=sats), slips)
     error = {}
-    for name, cfg in (("usual", SlipConfig()), ("new", STORM)):
+    for name, cfg in (("usual", SlipConfig(detector="geometry-free")), ("new", SlipConfig())):
         sol = ppp(obs, p.ephemeris, p.antex, p.bias, p.erp, config=PPPConfig(mode="kinematic", slip=cfg))
         assert sol.valid[120:].all()
         error[name] = np.sqrt(np.mean(np.sum((sol.xyz[120:] - zimm_ref) ** 2, axis=1)))
@@ -136,3 +137,24 @@ def test_orbits_are_needed(storm):
     with pytest.raises(ValueError, match="orbits and clocks"):
         detect_cycle_slips(storm.epochs, sig.code, sig.phase, sig.lli, sig.freq, STORM)
     assert "ionosphere-free" in extensions.slip_detectors
+
+
+def test_the_default_detector(storm, products, zimm_ref, data):
+    p, obs = products, storm.select(interval=300)
+    assert ppp(obs, p.ephemeris).info["slip_detector"] == "ionosphere-free"
+    assert ppp_uc(obs, p.ephemeris, config=UCPPPConfig(systems="G", frequencies=2)).info["slip_detector"] == "ionosphere-free"
+    assert ppp(obs, p.ephemeris, config=PPPConfig(slip=SlipConfig(detector="geometry-free"))).info["slip_detector"] == "geometry-free"
+    # orbits and clocks of the broadcast messages jump at every new message
+    nav = BroadcastEphemeris(io.read_rinex_nav(data / "BRDC00IGS_R_20241000000_02H_MN.rnx.gz"))
+    assert ppp(obs.select(end=np.datetime64("2024-04-09T01:59")), nav).info["slip_detector"] == "geometry-free"
+    # without levels, as in baselines and in the quality check, the default is the geometry-free test
+    sig = select_signals(storm, "G", None, require_phase=True)
+    args = storm.epochs, sig.code, sig.phase, sig.lli, sig.freq
+    assert all(np.array_equal(a, b) for a, b in zip(detect_cycle_slips(*args), detect_cycle_slips(*args, SlipConfig(detector="geometry-free"))))
+
+
+def test_a_rough_position_is_no_problem(storm, products, zimm_ref):
+    sig, good, _, _ = _detect(storm, products, zimm_ref, STORM)
+    # the position of a file header, 2 km off
+    slip = _detect(storm, products, zimm_ref + np.array([1500.0, -900.0, 1000.0]), STORM)[1]
+    assert np.count_nonzero(slip != good) <= 2

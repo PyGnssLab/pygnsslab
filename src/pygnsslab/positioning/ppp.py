@@ -60,9 +60,11 @@ from ..models.ionosphere import SecondOrderIonosphere
 from ..models.satellite import (
     in_eclipse, nadir_angle, nominal_attitude, phase_windup, sagnac_rotate, shapiro_delay,
 )
+from ..orbits.broadcast import BroadcastEphemeris
 from ..orbits.sunmoon import sun_moon_ecef
 from ..preprocess.cycle_slip import (
-    FullRate, SlipConfig, detect_clock_jumps, detect_cycle_slips, effective_max_gap, needs_levels, repair_clock_jumps,
+    FullRate, SlipConfig, detect_clock_jumps, detect_cycle_slips, effective_max_gap, is_auto, needs_levels,
+    repair_clock_jumps,
 )
 from ..preprocess.phase_levels import PhaseLevels
 from . import glonass as glo
@@ -673,8 +675,9 @@ def ppp(
     if cfg.slip.full_rate and every.n_epochs > n_ep:
         full = FullRate(every, [s_.sig for s_ in systems], obs.epochs, cfg.repair_clock_jumps)
     levels = None
-    if needs_levels(cfg.slip):
+    if needs_levels(cfg.slip) and not (is_auto(cfg.slip) and isinstance(ephemeris, BroadcastEphemeris)):
         levels = _phase_levels(obs.epochs, [s_.sig for s_ in systems], full, ephemeris, x0, cfg, gpt)
+    sol.info["slip_detector"] = _detector_name(cfg.slip, levels)
     for i, sy in enumerate(systems):
         sig = sy.sig
         if full is not None:
@@ -1445,6 +1448,12 @@ def _phase_levels(epochs, signals, full, ephemeris, position, cfg, troposphere) 
     if full is not None:
         epochs, signals = full.epochs, [full.signals(i) for i in range(len(signals))]
     return PhaseLevels(epochs, signals, ephemeris, position, cfg.mode == "kinematic", cfg.slip, troposphere)
+
+
+def _detector_name(slip, levels) -> str:
+    if is_auto(slip):
+        return "geometry-free" if levels is None else "ionosphere-free"
+    return slip.detector if isinstance(slip.detector, str) else getattr(slip.detector, "__name__", "own function")
 
 
 def _code_position_sigma(e, idx, group, code_sig) -> float:

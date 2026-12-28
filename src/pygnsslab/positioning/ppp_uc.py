@@ -78,15 +78,16 @@ from ..models import troposphere as tropo
 from ..models.gpt import GPT2w
 from ..models.ionosphere import SecondOrderIonosphere, pierce_point, slm_mapping
 from ..models.satellite import nadir_angle, nominal_attitude, phase_windup, sagnac_rotate, shapiro_delay
+from ..orbits.broadcast import BroadcastEphemeris
 from ..orbits.sunmoon import sun_moon_ecef
 from ..preprocess.cycle_slip import (
-    FullRate, SlipConfig, detect_arcs_single, detect_clock_jumps, detect_cycle_slips, effective_max_gap, needs_levels,
-    repair_clock_jumps, time_difference_slips,
+    FullRate, SlipConfig, detect_arcs_single, detect_clock_jumps, detect_cycle_slips, effective_max_gap, is_auto,
+    needs_levels, repair_clock_jumps, time_difference_slips,
 )
 from .ambiguity import ARConfig, Resolver
 from ..io.bias import MATCHING_MODES
 from .observables import SubstitutionLog, SystemSignals, bias_priority, select_signals
-from .ppp import _beidou_wanted, _clock_groups, _code_position, _code_position_sigma, _phase_levels, _reset, _thin
+from .ppp import _beidou_wanted, _clock_groups, _code_position, _code_position_sigma, _detector_name, _phase_levels, _reset, _thin
 from .solution import PositionSolution
 from .spp import SPPConfig, spp
 from .user_models import corrections, displacement, functions
@@ -418,8 +419,9 @@ def ppp_uc(
     if cfg.slip.full_rate and every.n_epochs > n_ep:
         full = FullRate(every, [s.sig for s in systems], obs.epochs, cfg.repair_clock_jumps)
     levels = None
-    if not single and needs_levels(cfg.slip):
+    if not single and needs_levels(cfg.slip) and not (is_auto(cfg.slip) and isinstance(ephemeris, BroadcastEphemeris)):
         levels = _phase_levels(obs.epochs, [s.sig for s in systems], full, ephemeris, x0, cfg, gpt)
+    sol.info["slip_detector"] = "single frequency" if single else _detector_name(cfg.slip, levels)
 
     def slips(i, sg, bands):
         if full is not None:
