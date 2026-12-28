@@ -282,9 +282,11 @@ So the attitude is found although no satellite measures it. A tilt is always vis
 **The measurement.** The satellites give the position of the antenna, not that of the IMU. If $\boldsymbol\ell$ is the vector from the IMU to the antenna in body axes, the **lever arm**, then
 
 ```math
-\mathbf r_A=\mathbf r+\mathbf C\,\boldsymbol\ell,\qquad
-\mathbf y-\hat{\mathbf y}=\mathbf r_{\text{GNSS}}-\mathbf r-\mathbf C\boldsymbol\ell
-=\begin{pmatrix}-[(\mathbf C\boldsymbol\ell)\times]&\mathbf 0&\mathbf I&\mathbf 0&\mathbf 0\end{pmatrix}\mathbf x+\boldsymbol\varepsilon . \tag{25.14}
+\begin{aligned}
+\mathbf r_A&=\mathbf r+\mathbf C\,\boldsymbol\ell\\
+\mathbf y-\hat{\mathbf y}&=\mathbf r_{\text{GNSS}}-\mathbf r-\mathbf C\boldsymbol\ell
+=\begin{pmatrix}-[(\mathbf C\boldsymbol\ell)\times]&\mathbf 0&\mathbf I&\mathbf 0&\mathbf 0\end{pmatrix}\mathbf x+\boldsymbol\varepsilon .
+\end{aligned} \tag{25.14}
 ```
 
 A wrong lever arm is a systematic error that turns with the vehicle. It should be measured to a centimetre. If it was not, a drive with curves shows it (exercise 25.6). The velocity of the antenna is $\mathbf v+\mathbf C(\boldsymbol\omega\times\boldsymbol\ell)$: in a curve, an antenna 1 m away from the IMU moves with another velocity, at 30° per second by 0.5 m/s.

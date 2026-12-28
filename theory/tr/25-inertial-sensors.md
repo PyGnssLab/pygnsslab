@@ -277,9 +277,11 @@ Böylece hiçbir uydu duruşu ölçmediği hâlde duruş bulunur. Eğim her zama
 **Ölçü.** Uydular IMU'nun değil, antenin konumunu verir. $\boldsymbol\ell$, gövde eksenlerinde IMU'dan antene giden vektör, yani **lever arm** ise:
 
 ```math
-\mathbf r_A=\mathbf r+\mathbf C\,\boldsymbol\ell,\qquad
-\mathbf y-\hat{\mathbf y}=\mathbf r_{\text{GNSS}}-\mathbf r-\mathbf C\boldsymbol\ell
-=\begin{pmatrix}-[(\mathbf C\boldsymbol\ell)\times]&\mathbf 0&\mathbf I&\mathbf 0&\mathbf 0\end{pmatrix}\mathbf x+\boldsymbol\varepsilon . \tag{25.14}
+\begin{aligned}
+\mathbf r_A&=\mathbf r+\mathbf C\,\boldsymbol\ell\\
+\mathbf y-\hat{\mathbf y}&=\mathbf r_{\text{GNSS}}-\mathbf r-\mathbf C\boldsymbol\ell
+=\begin{pmatrix}-[(\mathbf C\boldsymbol\ell)\times]&\mathbf 0&\mathbf I&\mathbf 0&\mathbf 0\end{pmatrix}\mathbf x+\boldsymbol\varepsilon .
+\end{aligned} \tag{25.14}
 ```
 
 Yanlış girilen lever arm, araçla birlikte dönen sistematik bir hatadır. Bir santimetre doğrulukla ölçülmelidir. Ölçülmediyse virajlı bir sürüş bunu ele verir (alıştırma 25.6). Antenin hızı $\mathbf v+\mathbf C(\boldsymbol\omega\times\boldsymbol\ell)$ olur: IMU'dan 1 m uzaktaki anten virajda başka bir hızla hareket eder, saniyede 30° dönerken fark 0.5 m/s'dir.
