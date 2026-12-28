@@ -1,0 +1,30 @@
+validation days, ppp-uc, kinematic, E: errors against CODE, east / north / up [mm], RMS of the day; farther off than 20 cm [%]; fixed epochs [%]
+KIRU 2024-08-12  geometry-free:   50.6   52.0  121.5    2.0   49.6   ionosphere-free:   30.0   37.8   70.4    2.0   92.2
+THU2 2024-08-12  geometry-free:   21.1   29.8   63.5    1.0   86.6   ionosphere-free:   16.6   25.2   57.9    0.5   92.6
+REYK 2024-08-12  geometry-free:   64.7   99.3  292.7   10.5   43.6   ionosphere-free:   18.5   43.4  119.3    3.3   93.5
+TRO1 2024-08-12  geometry-free:   39.5   48.2  156.5    3.2   55.4   ionosphere-free:   14.1   22.1   67.2    0.9   91.0
+PTVL 2024-08-12  geometry-free:   25.3   27.3  125.8    1.8   96.1   ionosphere-free:   22.5   30.6  116.8    1.9   96.2
+KOUR 2024-08-12  geometry-free:   17.5   37.4   67.8    3.2   94.2   ionosphere-free:   16.1   37.2   67.9    3.2   94.5
+POTS 2024-08-12  geometry-free:   13.1   38.3   68.7    1.5   96.9   ionosphere-free:   12.8   38.3   68.6    1.5   97.3
+KIRU 2025-06-01  geometry-free:   27.6   33.2   60.1    2.1   83.0   ionosphere-free:   21.7   21.3   45.5    1.1   97.5
+TRO1 2025-06-01  geometry-free:   21.4   18.1   30.0    0.6   78.2   ionosphere-free:   18.6   14.3   25.0    0.5   97.6
+REYK 2025-06-01  geometry-free:   63.8   31.8  101.8    2.7   65.5   ionosphere-free:   53.4   48.9  131.5    1.9   94.4
+SCOR 2025-06-01  geometry-free:   58.1   34.4   85.5    5.3   77.3   ionosphere-free:   10.3   25.6   31.0    1.0   98.5
+NKLG 2025-06-01  geometry-free:   38.0   15.5   47.2    1.6   95.4   ionosphere-free:   33.3   14.0   48.7    1.4   98.2
+MATE 2025-06-01  geometry-free:   10.7   20.7   51.6    1.6   98.2   ionosphere-free:   10.7   20.7   51.6    1.6   98.2
+KIRU 2026-03-20  geometry-free:   26.5   19.7   30.6    0.9   94.9   ionosphere-free:   26.2   19.3   30.0    0.9   98.9
+NYA2 2026-03-20  geometry-free:   16.1   13.0   23.3    0.2   98.5   ionosphere-free:   13.1   12.1   25.9    0.4   99.0
+HOFN 2026-03-20  geometry-free:   23.6   16.3   25.9    0.4   98.1   ionosphere-free:   23.6   16.3   24.7    0.3   98.9
+YEL2 2026-03-20  geometry-free:    9.6   14.9   28.3    0.6   97.0   ionosphere-free:    9.4   13.0   19.3    0.4   98.3
+KOUR 2026-03-20  geometry-free:   19.2   20.6   46.9    1.0   98.1   ionosphere-free:   16.2   19.9   43.2    1.0   98.8
+COCO 2026-03-20  geometry-free:   23.0   14.4   73.6    2.4   98.4   ionosphere-free:   23.0   14.4   73.2    2.4   98.4
+WTZR 2026-03-20  geometry-free:   48.4   42.4  124.3    2.1   97.9   ionosphere-free:   48.4   42.4  124.3    2.1   97.9
+KIRU 2026-10-05  geometry-free:   28.8   25.2   40.6    1.4   86.4   ionosphere-free:   16.7   14.9   38.0    0.2   96.7
+SCOR 2026-10-05  geometry-free:   79.5   53.3  161.0    3.1   88.8   ionosphere-free:   16.2   16.4   23.0    0.8   98.8
+KELY 2026-10-05  geometry-free:   29.7   51.5   45.7    1.7   82.4   ionosphere-free:   16.2   38.3   19.9    0.9   98.8
+NKLG 2026-10-05  geometry-free:   15.9   17.6   38.2    0.7   92.7   ionosphere-free:   15.7   17.4   32.5    0.5   94.1
+KOUR 2026-10-05  geometry-free:   23.7   39.1   62.4    1.0   98.6   ionosphere-free:   23.7   39.1   62.4    1.0   98.6
+BRUX 2026-10-05  geometry-free:   19.2   13.4   30.5    0.8   96.8   ionosphere-free:   19.2   13.4   30.7    0.8   96.8
+geometry-free: RMS of all 36.3 / 36.8 / 96.7 mm, median of the days 74.5 mm (3D), farther off than 20 cm 2.06 %, fixed 86.5 %
+ionosphere-free: RMS of all 23.4 / 27.6 / 64.9 mm, median of the days 55.7 mm (3D), farther off than 20 cm 1.26 %, fixed 96.8 %
+ionosphere-free better by more than 1 mm: 15, worse by more than 1 mm: 1, of 26 station days

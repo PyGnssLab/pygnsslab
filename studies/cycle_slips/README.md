@@ -182,7 +182,18 @@ The gain is much smaller than the table of the slips suggests. The test of the r
 ambiguity; and with some 20 satellites a needless new arc costs little. With one constellation the filter often cannot tell which satellite is wrong, and then single hours are far off:
 the median of the days hardly changes, the RMS does. For daily static positions it does not matter which detector is used.
 
-@UC@The case that started this, KIR0 on 2026-01-21 with Galileo alone, as if moving (products of Wuhan): the RMS error of the first five hours falls from 276 to 12 mm, that of the day from 133 to
+**The uncombined engine** (`--engine ppp-uc`, three frequencies, products of Wuhan) gains more. It has no smoother, so a new ambiguity costs more there:
+
+| | RMS east / north / up [mm] | median of the days, 3D [mm] | farther off than 20 cm | epochs fixed | better / worse by more than 1 mm |
+|---|---:|---:|---:|---:|---:|
+| GPS + Galileo, as if moving: default | 22.7 / 22.8 / 54.5 | 44.9 | 0.84 % | 96.2 % | |
+| ionosphere-free | 20.3 / 17.9 / 39.0 | 41.3 | 0.65 % | 98.8 % | 10 / 3 |
+| Galileo, as if moving: default | 36.3 / 36.8 / 96.7 | 74.5 | 2.06 % | 86.5 % | |
+| ionosphere-free | 23.4 / 27.6 / 64.9 | 55.7 | 1.26 % | 96.8 % | 15 / 1 |
+
+It is not better everywhere: at REYK on 2025-06-01 the RMS error of the height grows from 52 to 71 mm with both constellations and from 102 to 131 mm with Galileo alone, although more epochs are fixed.
+
+The case that started this, KIR0 on 2026-01-21 with Galileo alone, as if moving (products of Wuhan): the RMS error of the first five hours falls from 276 to 12 mm, that of the day from 133 to
 16 mm. It belongs to the accuracy table and was computed after all settings were fixed.
 
 **Limits.** The detector needs orbits and clocks, so it works in the two PPP engines only, not in baselines, the TEC and the quality check. During strong scintillation near the equator

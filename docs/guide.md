@@ -429,6 +429,8 @@ On 26 station-days with geomagnetic storms or near the equator it found 597 of 6
 | GPS + Galileo | 23.5 | 20.7 |
 | Galileo | 29.4 | 24.2 |
 | GPS | 53.5 | 28.6 |
+| uncombined, GPS + Galileo | 54.5 | 39.0 |
+| uncombined, Galileo | 96.7 | 64.9 |
 
 Daily static positions do not change, and in middle latitudes the kinematic ones differ by some tenths of a millimetre.
 

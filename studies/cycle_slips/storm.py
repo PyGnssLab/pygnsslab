@@ -12,7 +12,8 @@ Without --detection: precise point positioning with ambiguity resolution (produc
 
     python storm.py --set development --detection --jobs 4 > results/storm_detection.txt
     python storm.py --set validation --detection --jobs 4 > results/storm_detection_validation.txt
-    python storm.py --set validation --systems E --mode kinematic --jobs 4 > results/storm_E_validation.txt
+    python storm.py --set validation --systems E --mode kinematic --jobs 4 > results/storm_kinematic_E_validation.txt
+    python storm.py --set development --interval 300 --full-rate --jobs 4 > results/storm_300s_full_rate.txt
 """
 
 import argparse
@@ -126,19 +127,20 @@ def detection(task):
 
 
 def position(task):
-    station, day, engine, mode, systems, detector = task
+    station, day, engine, mode, systems, interval, full_rate, detector = task
     warnings.simplefilter("ignore")
     dl = Downloader()
     ref = pipeline.reference_position(station, day, dl)
     if ref is None:
         return task, None
     lat, lon, _ = (float(v) for v in ecef_to_geodetic(ref))
-    slip = SlipConfig(detector=detector)
+    slip = SlipConfig(detector=detector, full_rate=full_rate)
     if engine == "ppp":
         sol = pipeline.ppp_auto(station, day, ac="COD", downloader=dl, config=PPPConfig(
-            systems=systems, mode=mode, ambiguity_resolution=True, slip=slip))
+            systems=systems, mode=mode, interval=interval, ambiguity_resolution=True, slip=slip))
     else:
-        sol = pipeline.ppp_uc_auto(station, day, downloader=dl, config=UCPPPConfig(systems=systems, mode=mode, slip=slip))
+        sol = pipeline.ppp_uc_auto(station, day, downloader=dl, config=UCPPPConfig(
+            systems=systems, mode=mode, interval=interval, slip=slip))
     if mode == "static":
         enu = 1e3 * ecef_to_enu(sol.final_xyz - ref, lat, lon)[None]
     else:
@@ -153,6 +155,8 @@ def main():
     parser.add_argument("--engine", choices=("ppp", "ppp-uc"), default="ppp")
     parser.add_argument("--mode", choices=("static", "kinematic"), default="kinematic")
     parser.add_argument("--systems", default="GE")
+    parser.add_argument("--interval", type=float, default=None, help="thin the data to one epoch in so many seconds")
+    parser.add_argument("--full-rate", action="store_true", help="search the slips before thinning")
     parser.add_argument("--jobs", type=int, default=4)
     a = parser.parse_args()
     days = [(s, d) for d, names in (DEVELOPMENT if a.set == "development" else VALIDATION).items() for s in names.split()]
@@ -166,9 +170,10 @@ def main():
                 print(f"{station} {day}   {c[0]:8d} {c[1]:7d} | {c[2]:21d} {c[3]:13d} | {c[4]:23d} {c[5]:13d}", flush=True)
             print(f"all               {total[0]:8d} {total[1]:7d} | {total[2]:21d} {total[3]:13d} | {total[4]:23d} {total[5]:13d}")
             return
-        tasks = [(s, d, a.engine, a.mode, a.systems, name) for s, d in days for name in DETECTORS]
+        tasks = [(s, d, a.engine, a.mode, a.systems, a.interval, a.full_rate, name) for s, d in days for name in DETECTORS]
         results = [r for r in pool.map(position, tasks) if r[1] is not None]
-    print(f"{a.set} days, {a.engine}, {a.mode}, {a.systems}: errors against CODE, east / north / up [mm]"
+    thinned = f", one epoch in {a.interval:.0f} s" + (", slips searched in all epochs" if a.full_rate else "") if a.interval else ""
+    print(f"{a.set} days, {a.engine}, {a.mode}, {a.systems}{thinned}: errors against CODE, east / north / up [mm]"
           + (", RMS of the day; farther off than 20 cm [%]" if a.mode == "kinematic" else "") + "; fixed epochs [%]")
     both = {name: [] for name in DETECTORS}
     for old, new in zip(results[::2], results[1::2]):
