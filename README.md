@@ -30,13 +30,13 @@ print(sol.summary())
 
 ```
 PPP-STATIC solution: 2880 of 2880 epochs solved
-  position  X   4075580.2420  Y    931854.1279  Z   4801568.3264 m
-            lat 49.144201141 deg  lon 12.878915128 deg  h 666.0219 m
+  position  X   4075580.2389  Y    931854.1273  Z   4801568.3231 m
+            lat 49.144201143 deg  lon 12.878915130 deg  h 666.0173 m
   formal sigma  0.0007 0.0006 0.0008 m
   satellites per epoch: mean 17.0, min 13
 ```
 
-That position is 3.8 mm (3D) from the CODE daily SINEX coordinates of the
+That position is 2.5 mm (3D) from the CODE daily SINEX coordinates of the
 station. With `ambiguity_resolution=True` the integer ambiguities are
 resolved, which brings a 30-minute session to the 5 mm level horizontally;
 see [Validation](#validation).
@@ -364,12 +364,12 @@ available. `pygnsslab <command> --help` lists all options. With `--ar`:
 products: COD OPS FIN   constellations: GE   troposphere: VMF3 grid 1x1 + GRAD gradients
 satellite attitude: product quaternions
 PPP-STATIC solution: 2880 of 2880 epochs solved
-  position  X   4075580.2399  Y    931854.1260  Z   4801568.3237 m
-            lat 49.144201141 deg  lon 12.878915110 deg  h 666.0182 m
+  position  X   4075580.2399  Y    931854.1260  Z   4801568.3240 m
+            lat 49.144201143 deg  lon 12.878915110 deg  h 666.0184 m
   formal sigma  0.0006 0.0002 0.0007 m
   satellites per epoch: mean 17.0, min 13
   ambiguity resolution: 2852 epochs fixed (99.0 %), final position fixed
-  difference to reference: E      0.3  N      1.2  U     -0.4 mm  (3D 1.3 mm)
+  difference to reference: E      0.3  N      1.4  U     -0.2 mm  (3D 1.4 mm)
   epoch-wise RMS vs reference: E 0.007  N 0.011  U 0.023 m
 ```
 

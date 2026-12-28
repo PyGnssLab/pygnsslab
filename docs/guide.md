@@ -1295,7 +1295,7 @@ ambiguity groups: G:L1C G:L2W G:L5Q E:L1C E:L5Q E:L7Q
 PPP-UC-STATIC solution: 2880 of 2880 epochs solved
   ...
   ambiguity resolution: 2843 epochs fixed (98.7 %)
-  difference to reference: E      2.4  N     -1.8  U      1.8 mm  (3D 3.5 mm)
+  difference to reference: E      2.4  N     -1.6  U      1.8 mm  (3D 3.4 mm)
 ```
 
 Things to keep in mind:
