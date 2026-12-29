@@ -48,7 +48,8 @@ LATER = {
 }
 OWN.update(LATER)
 RTKLIB = {"RTKLIB 2.4.3 GE, float, CODE products": ("2.4.3", "float"), "RTKLIB-EX GE, float, CODE products": ("EX", "float"),
-          "RTKLIB-EX GE, float, CODE products, BIA file": ("EX", "float" + compare.BIA)}
+          "RTKLIB-EX GE, float, CODE products, BIA file": ("EX", "float" + compare.BIA),
+          "RTKLIB-EX 2.5.1 GE, float, CODE products": ("EX 2.5.1", "float"), "RTKLIB-EX 2.5.1 GE, float, CODE products, BIA file": ("EX 2.5.1", "float" + compare.BIA)}
 MAIN = "pygnsslab GRE, integers"
 MODES = {"static": "static 24 h", "kinematic": "smoothed"}
 
@@ -262,9 +263,10 @@ if __name__ == "__main__":
     a.add_argument("folder", type=Path)
     a.add_argument("--raw", type=Path, default=Path("raw_csrs"))
     a.add_argument("--jobs", type=int, default=4)
-    a.add_argument("--ex", default="rnx2rtkp-ex", help="program of RTKLIB-EX; its name must end with -ex")
+    a.add_argument("--ex", default="rnx2rtkp-ex", help="program of RTKLIB-EX, development version; its name must end with -ex")
+    a.add_argument("--ex-release", default="rnx2rtkp-2.5.1-ex", help="the same of the release 2.5.1")
     args = a.parse_args()
-    compare.PROGRAMS["EX"] = args.ex
+    compare.PROGRAMS.update({"EX": args.ex, "EX 2.5.1": args.ex_release})
     if args.step == "prepare":
         prepare(args.folder)
     elif args.step == "run":

@@ -20,10 +20,10 @@ sys.path.insert(0, str(HERE.parent / "gnss_ins"))
 import ppc  # noqa: E402
 import rtklib  # noqa: E402
 import texcup  # noqa: E402
+from compare import NAMES, PROGRAMS  # noqa: E402
 from common import HEADER, Reference, pooled_line  # noqa: E402
 from pygnsslab.download import Downloader  # noqa: E402
 
-PROGRAMS = {"2.4.3": "rnx2rtkp", "EX": "rnx2rtkp-ex"}
 DRIVES = [("austin", 0)] + ppc.RUNS
 SYSTEMS = "GRE"
 
@@ -49,7 +49,7 @@ def prepare(drive: tuple, austin: Path, japan: Path, raw: Path) -> tuple:
 
 def one(task) -> str:
     drive, variant, version, smoothed, austin, japan, raw, programs = task
-    name = f"{drive[0]}{drive[1]}_{variant.replace(', ', '-')}_{version}_{'combined' if smoothed else 'forward'}"
+    name = f"{drive[0]}{drive[1]}_{variant.replace(', ', '-')}_{version.replace(' ', '')}_{'combined' if smoothed else 'forward'}"
     out = raw / f"drive_{name}.pkl"
     if not out.exists():
         files, options = prepare(drive, austin, japan, raw)
@@ -97,14 +97,14 @@ def table(austin: Path, japan: Path, raw: Path) -> str:
                 for variant in rtklib.BASELINE:
                     parts, failed = [], 0
                     for d in drives:
-                        sol = pickle.load(open(raw / f"drive_{d[0]}{d[1]}_{variant.replace(', ', '-')}_{version}_{'combined' if smoothed else 'forward'}.pkl", "rb"))
+                        sol = pickle.load(open(raw / f"drive_{d[0]}{d[1]}_{variant.replace(', ', '-')}_{version.replace(' ', '')}_{'combined' if smoothed else 'forward'}.pkl", "rb"))
                         if isinstance(sol, str):
                             failed += 1
                             n = references[d].epochs.size
                             parts.append((np.full((n, 3), np.nan), np.zeros(n, dtype=bool)))
                         else:
                             parts.append(errors(references[d], sol.epochs, sol.xyz, sol.quality != 5, sol.quality == 1))
-                    lines.append(pooled_line(f"RTKLIB {version}, {variant}" + (f" ({failed} failed)" if failed else ""), *(np.concatenate(x) for x in zip(*parts))))
+                    lines.append(pooled_line(f"{NAMES[version]}, {variant}" + (f" ({failed} failed)" if failed else ""), *(np.concatenate(x) for x in zip(*parts))))
             lines.append("")
     return "\n".join(lines)
 
@@ -117,10 +117,11 @@ if __name__ == "__main__":
     a.add_argument("--raw", type=Path, required=True)
     a.add_argument("--jobs", type=int, default=4)
     a.add_argument("--ex", default="rnx2rtkp-ex")
+    a.add_argument("--ex-release", default="rnx2rtkp-2.5.1-ex")
     args = a.parse_args()
     if args.step == "run":
         args.raw.mkdir(parents=True, exist_ok=True)
-        tasks = [(d, v, p, s, args.austin, args.japan, args.raw, {**PROGRAMS, "EX": args.ex}) for d in DRIVES for v in rtklib.BASELINE for p in PROGRAMS for s in (False, True)]
+        tasks = [(d, v, p, s, args.austin, args.japan, args.raw, {**PROGRAMS, "EX": args.ex, "EX 2.5.1": args.ex_release}) for d in DRIVES for v in rtklib.BASELINE for p in PROGRAMS for s in (False, True)]
         for d in DRIVES:
             prepare(d, args.austin, args.japan, args.raw)
         for s in (False, True):                             # the drives in Japan are in results.pkl

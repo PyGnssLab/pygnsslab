@@ -6,8 +6,8 @@ How accurate is pygnsslab compared with RTKLIB, the open-source program that mos
 
 Written on 2026-12-28, before the first result with the data of the comparison was computed.
 
-* **Programs**: `rnx2rtkp` of RTKLIB 2.4.3 b34 (T. Takasu; the package of Ubuntu 24.04) and of RTKLIB-EX 2.5.1 in development ("demo5", [rtklibexplorer](https://github.com/rtklibexplorer/RTKLIB), commit a30fb2f of
-  2026-12-24), which its authors have improved for moving and low-cost receivers. pygnsslab as it is on this day.
+* **Programs**: `rnx2rtkp` of RTKLIB 2.4.3 b34 (T. Takasu; the package of Ubuntu 24.04) and of RTKLIB-EX ("demo5", [rtklibexplorer](https://github.com/rtklibexplorer/RTKLIB): the development version, commit a30fb2f of
+  2026-12-24, and the release 2.5.1 of 2026-06-22, see below), which its authors have improved for moving and low-cost receivers. pygnsslab as it is on this day.
 * **Data**: the stations, days, sessions and baselines of the [accuracy table](../accuracy_matrix/README.md), which were chosen by rules before any result was known, and the seven drives with a reference trajectory of the
   [study with an IMU](../gnss_ins/README.md), here without the IMU.
 * **The same input for all**: observations, broadcast ephemerides, orbits, clocks and code biases (CODE final), antenna calibrations, ocean loading, coordinates of the base station, elevation mask (7° in PPP, 10° otherwise). The same errors
@@ -23,6 +23,8 @@ Written on 2026-12-28, before the first result with the data of the comparison w
   * **Corrected on 2026-12-28, after the first results were known**: the biases P1-C1 were given to both versions as a file in the old format (`.DCB`). RTKLIB-EX uses the values of such a file with the opposite sign when it computes positions
     from the code (test day, two frequencies, GPS: median error 2.6 m with the file, 1.6 m without, 1.1 m with the bias file of CODE itself, `.BIA`). All solutions of RTKLIB-EX for PPP and for the code were therefore computed a second time with the
     `.BIA` file, and **the better of the two counts in every row**. In PPP the old file had no effect on the test day, and the new one was not always better.
+  * **Added on 2026-12-29, after the first results were known**: at first only the development version of RTKLIB-EX was used. Single epochs of its baselines were wrong by kilometres. The release 2.5.1 does not do this, but its PPP is worse. A
+    comparison with only one of them would have been unfair, so everything was computed with both, and **the better one counts in every row**; its name stands in the table.
   * With two frequencies, RTKLIB has the biases of CODE also for the positions from the code. pygnsslab uses only the broadcast message there.
 * RTKLIB writes positions from the code alone where the baseline solution fails (quality 5). They count as epochs without a solution, not as errors.
 * A run that fails is counted and not left out silently.

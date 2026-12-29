@@ -29,7 +29,9 @@ from pygnsslab.coords import ecef_to_enu, ecef_to_geodetic  # noqa: E402
 from pygnsslab.download import Downloader  # noqa: E402
 from pygnsslab.io import read_as  # noqa: E402
 
-PROGRAMS = {"2.4.3": "rnx2rtkp", "EX": "rnx2rtkp-ex"}
+#: RTKLIB-EX: the development version ("EX") and the last release.  Neither is better everywhere, so both are computed.
+PROGRAMS = {"2.4.3": "rnx2rtkp", "EX": "rnx2rtkp-ex", "EX 2.5.1": "rnx2rtkp-2.5.1-ex"}
+EX = ("EX", "EX 2.5.1")
 #: name of the mode: (static?, smoothed?, sessions of an hour?)
 MODES = {"static 24 h": (True, False, False), "static 1 h": (True, False, True), "forward": (False, False, False), "smoothed": (False, True, False)}
 #: RTKLIB-EX reads the code biases from the file of CODE itself (.BIA); it does not use the older format (.DCB) in the way of 2.4.3.  Both are computed.
@@ -94,13 +96,13 @@ def rtklib_row(kind: str, systems: str, mode: str, variant: str, version: str, f
     o = {**options, "pos1-navsys": rtklib.navsys(systems), "pos1-soltype": "combined" if smoothed else "forward"}
     if kind == "ppp":
         o = {**rtklib.PPP, **o, "pos1-posmode": "ppp-static" if static else "ppp-kine", "pos1-elmask": 7}
-        if version == "EX":
+        if version in EX:
             o.update({"pos1-frequency": "l1+2"}, **({"pos1-soltype": "combined-nophasereset"} if smoothed else {}))
         return [*files["obs"][:1], files["nav"], *files["products"]], o
     if kind == "spp":
-        return [*files["obs"][:1], files["nav"]], {**rtklib.SINGLE[variant], **o, "pos1-posmode": "single", "pos1-frequency": "l1+2+3" if version != "EX" else "l1+2"}
+        return [*files["obs"][:1], files["nav"]], {**rtklib.SINGLE[variant], **o, "pos1-posmode": "single", "pos1-frequency": "l1+2+3" if version not in EX else "l1+2"}
     o = {**rtklib.BASELINE[variant], **o, "pos1-posmode": "static" if static else "kinematic", "pos1-frequency": "l1+2", "pos2-gloarmode": "off",
-         "pos2-bdsarmode": "on" if version == "EX" else "off", "ant2-postype": "xyz", **{f"ant2-pos{i + 1}": f"{x:.4f}" for i, x in enumerate(base)}}
+         "pos2-bdsarmode": "on" if version in EX else "off", "ant2-postype": "xyz", **{f"ant2-pos{i + 1}": f"{x:.4f}" for i, x in enumerate(base)}}
     return [*files["obs"], files["nav"]], o
 
 
@@ -129,9 +131,9 @@ def rows(kind: str) -> list:
     """(systems, variant, program) of all lines."""
     if kind == "ppp":
         out = [(s, "float", p) for s in PPP_ROWS for p in ("pygnsslab", *PROGRAMS)] + [("GE", "integers", "pygnsslab")]
-        out += [(s, "float" + BIA, "EX") for s in PPP_ROWS]
+        out += [(s, "float" + BIA, p) for s in PPP_ROWS for p in EX]
     elif kind == "spp":
-        out = [(s, n, p) for s, n in SPP_ROWS.values() for p in ("pygnsslab", *PROGRAMS)] + [(s, n + BIA, "EX") for s, n in SPP_ROWS.values()]
+        out = [(s, n, p) for s, n in SPP_ROWS.values() for p in ("pygnsslab", *PROGRAMS)] + [(s, n + BIA, p) for s, n in SPP_ROWS.values() for p in EX]
     else:
         out = [(s, "", "pygnsslab") for s in BASELINE_ROWS] + [(s, v, p) for s in BASELINE_ROWS for v in rtklib.BASELINE for p in PROGRAMS]
     return out
@@ -235,6 +237,7 @@ def number(x: float) -> str:
     return f"{x:.0f}" if x >= 99.5 else f"{x:.1f}"
 
 
+NAMES = {"2.4.3": "RTKLIB 2.4.3", "EX": "RTKLIB-EX, development", "EX 2.5.1": "RTKLIB-EX 2.5.1"}
 TITLES = {"ppp": "PPP, CODE final products", "relative": "Baselines from 15 m to 92 km", "spp": "Position from the code alone"}
 
 
@@ -252,13 +255,13 @@ def table(raw: Path) -> str:
             lines += ["| " + " | ".join(head) + " |", "|---" + "|---:" * (len(head) - 1) + "|"]
             groups: dict = {}
             for s, v, p in some:
-                groups.setdefault((s, v.replace(BIA, "") if kind == "spp" or v == "integers" else ""), {}).setdefault(p, []).append(v)
+                groups.setdefault((s, v.replace(BIA, "") if kind == "spp" or v == "integers" else ""), {}).setdefault("EX" if p in EX else p, []).append((v, p))
             for (s, v), programs in groups.items():
                 for p, variants in programs.items():
-                    q = {x: statistics(data[kind][(s, x, p)][mode], static) for x in variants}
+                    q = {x: statistics(data[kind][(s, *x)][mode], static) for x in variants}
                     best = min(q, key=lambda x: (q[x]["failed"], q[x]["size"]))
                     b = q[best]
-                    name = f"{s}{' ' + v if v else ''}: " + ("pygnsslab" if p == "pygnsslab" else f"RTKLIB {p}" + (f" ({best})" if kind == "relative" else " (BIA file)" if BIA in best else ""))
+                    name = f"{s}{' ' + v if v else ''}: " + ("pygnsslab" if p == "pygnsslab" else NAMES[best[1]] + (f" ({best[0]})" if kind == "relative" else " (BIA file)" if BIA in best[0] else ""))
                     if not b["n"]:
                         lines.append(f"| {name} |" + " |" * (len(head) - 2) + f" {b['failed']} |")
                         continue
@@ -278,10 +281,11 @@ if __name__ == "__main__":
     a.add_argument("raw", type=Path)
     a.add_argument("--jobs", type=int, default=4)
     a.add_argument("--only", nargs="*", default=["spp", "ppp", "relative"])
-    a.add_argument("--ex", default="rnx2rtkp-ex", help="program of RTKLIB-EX; its name must end with -ex")
+    a.add_argument("--ex", default="rnx2rtkp-ex", help="program of RTKLIB-EX, development version; its name must end with -ex")
+    a.add_argument("--ex-release", default="rnx2rtkp-2.5.1-ex", help="the same of the release 2.5.1")
     args = a.parse_args()
     if args.step == "run":
-        run(args.raw, args.jobs, args.only, {**PROGRAMS, "EX": args.ex})
+        run(args.raw, args.jobs, args.only, {**PROGRAMS, "EX": args.ex, "EX 2.5.1": args.ex_release})
     else:
         text = table(args.raw)
         (HERE / "results").mkdir(exist_ok=True)
