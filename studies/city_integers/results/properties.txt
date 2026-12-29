@@ -1,0 +1,17 @@
+RTKLIB-EX on the first drive through Nagoya, one property changed at a time: 3D error below 10 cm / 50 cm / 1 m
+
+settings of its authors                  60.3 / 93.5 / 94.3 %   fixed 91.7 %   fixed but more than 20 cm wrong  34   way 82.0 %
+one epoch per second                     42.8 / 69.1 / 77.5 %   fixed 67.3 %   fixed but more than 20 cm wrong 157   way 53.1 %
+L1, L2, L5                               63.4 / 93.7 / 94.3 %   fixed 91.2 %   fixed but more than 20 cm wrong  43   way 81.7 %
+L1, L2                                   53.2 / 92.7 / 93.7 %   fixed 90.9 %   fixed but more than 20 cm wrong  27   way 80.0 %
+integers not held                        56.3 / 79.6 / 83.8 %   fixed 80.8 %   fixed but more than 20 cm wrong  41   way 53.2 %
+not held, ratio 3                        45.9 / 63.1 / 77.1 %   fixed 62.7 %   fixed but more than 20 cm wrong  63   way 41.9 %
+L1, L2, not held                         43.6 / 70.6 / 74.8 %   fixed 70.5 %   fixed but more than 20 cm wrong  28   way 47.7 %
+L1, L2, not held, one epoch per second   32.5 / 54.2 / 57.4 %   fixed 52.2 %   fixed but more than 20 cm wrong  34   way 24.7 %
+weak signals not left out                59.4 / 93.5 / 94.6 %   fixed 91.4 %   fixed but more than 20 cm wrong  36   way 82.3 %
+no motion model                          35.0 / 50.0 / 52.5 %   fixed 48.1 %   fixed but more than 20 cm wrong  18   way 38.0 %
+new satellites fixed at once             58.5 / 93.6 / 94.3 %   fixed 54.0 %   fixed but more than 20 cm wrong  19   way 82.5 %
+atmosphere estimated                      0.2 / 14.4 / 33.6 %   fixed  1.1 %   fixed but more than 20 cm wrong  17   way 13.8 %
+BeiDou not fixed                         58.5 / 93.5 / 94.1 %   fixed 86.0 %   fixed but more than 20 cm wrong  30   way 81.6 %
+no BeiDou                                56.6 / 76.0 / 77.3 %   fixed 80.3 %   fixed but more than 20 cm wrong 131   way 59.7 %
+elevation mask 10 deg                    60.1 / 93.3 / 94.3 %   fixed 91.7 %   fixed but more than 20 cm wrong  34   way 82.1 %
