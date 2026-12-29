@@ -166,13 +166,19 @@ class RelativeConfig:
     #: standard deviation of that delay (on the first frequency) in parts
     #: per million of the current baseline length, and its correlation
     #: time [s] (first-order Gauss-Markov process)
-    iono_sigma_ppm: float = 3.0
+    #: ``"auto"``: measured with the phases of the base station
+    #: (:func:`~pygnsslab.atmosphere.gradients.delay_gradient`) times ``iono_auto_factor``, not outside ``iono_auto_range``;
+    #: 3 where that is not possible (one frequency, moving base station, short data)
+    iono_sigma_ppm: Union[float, str] = 3.0
+    iono_auto_factor: float = 1.5
+    iono_auto_range: Sequence[float] = (0.3, 9.0)
     iono_correlation_time: float = 300.0
     #: learn the size of that delay from the epochs with fixed ambiguities, starting with ``iono_sigma_ppm``: it becomes
-    #: smaller on a quiet day and larger in a disturbed ionosphere
+    #: smaller in a quiet ionosphere
     iono_adaptive: bool = False
-    #: limits of what is learned, multiples of ``iono_sigma_ppm``
-    iono_adaptive_range: Sequence[float] = (0.1, 3.0)
+    #: limits of what is learned, multiples of ``iono_sigma_ppm``.  With an upper limit above 1 the reflections in a city
+    #: are taken for ionosphere: fewer integers on the drive through Austin (``studies/city_integers``)
+    iono_adaptive_range: Sequence[float] = (0.1, 1.0)
     #: time over which it is learned [s]
     iono_learning_time: float = 120.0
     #: lower limit of that standard deviation [m]; with corrections of a
@@ -457,6 +463,8 @@ def relative(
         raise ValueError("frequencies must be 1 or 2")
     if cfg.base_epochs not in base_epochs.METHODS:
         raise ValueError(f"base_epochs must be one of {', '.join(base_epochs.METHODS)}")
+    if isinstance(cfg.iono_sigma_ppm, str) and cfg.iono_sigma_ppm != "auto":
+        raise ValueError("iono_sigma_ppm must be a number or 'auto'")
     carried = cfg.base_epochs != "common"
     if carried and moving:
         raise ValueError("base_epochs is for a base station at rest, not for a moving base")
@@ -637,7 +645,15 @@ def relative(
     if est_ion is None:
         est_ion = length0 > 500.0 or cfg.iono_sigma_floor > 1e-3
 
-    ion_ppm = cfg.iono_sigma_ppm
+    ion_start = np.full(n_ep, 3.0 if cfg.iono_sigma_ppm == "auto" else float(cfg.iono_sigma_ppm))
+    if cfg.iono_sigma_ppm == "auto" and est_ion and not moving and not single:
+        from ..atmosphere.gradients import delay_gradient          # not above: the analysis of the atmosphere uses this package
+
+        measured = delay_gradient(every[1], ephemeris, xb, cfg.systems.replace("R", ""),
+                                  {p.system: p.bands[:2] for p in pairs}).at(common)
+        ion_start = np.where(np.isfinite(measured), np.clip(cfg.iono_auto_factor * measured, *cfg.iono_auto_range), ion_start)
+        sol.info["ionosphere_ppm_start"] = ion_start
+    ion_scale, ion_ppm = 1.0, float(ion_start[0])
 
     def ion_sigma(length: float) -> float:
         """Standard deviation of the relative ionospheric delay [m]."""
@@ -645,11 +661,11 @@ def relative(
 
     def learn_ionosphere(res, used, length: float, seconds: float) -> None:
         """Size of the delays from the states of a fixed epoch: expected square, the estimate and what it leaves open."""
-        nonlocal ion_ppm
+        nonlocal ion_scale
         at = i_ion + used
         square = float(np.mean(res.x[at] ** 2 + np.maximum(np.diag(res.cov(at)), 0.0))) / max(1e-6 * length, 1e-9) ** 2
-        gain = min(1.0, seconds / cfg.iono_learning_time)
-        ion_ppm = float(np.clip(np.sqrt(ion_ppm ** 2 + gain * (square - ion_ppm ** 2)), *(f * cfg.iono_sigma_ppm for f in cfg.iono_adaptive_range)))
+        gain, square = min(1.0, seconds / cfg.iono_learning_time), square * (ion_scale / ion_ppm) ** 2
+        ion_scale = float(np.clip(np.sqrt(ion_scale ** 2 + gain * (square - ion_scale ** 2)), *cfg.iono_adaptive_range))
 
     code_sigma = cfg.code_sigma if cfg.code_sigma is not None else (1.0 if cfg.mode == "kinematic" else 0.3)
     sampling = base_epochs.sampling_step(common)
@@ -903,6 +919,9 @@ def relative(
         if cfg.record_ambiguities:
             _record(k, x, res.x, slots)
         last_result = res
+        if learn and cfg.iono_adaptive and est_ion:
+            learn_ionosphere(res, np.asarray(used), float(np.linalg.norm(res.x[:3] - xb)), sampling)
+            sol.info.setdefault("ionosphere_ppm", np.full(n_ep, np.nan))[k] = ion_scale * ion_start[k]
         return res.x[:3].copy(), res.cov_position.copy()
 
     def keep_epoch(k, x, p, x_pred, p_pred, total=None) -> None:
@@ -963,6 +982,7 @@ def relative(
     riding, link, last_result = False, None, None
     for k in range(n_ep):
         t = common[k]
+        ion_ppm = ion_scale * float(ion_start[k])
         # ---- motion of the rover since the last epoch ------------------------
         began, riding = riding, motion is not None and motion.running and motion.covers(t)
         link = None
@@ -1344,9 +1364,6 @@ def relative(
             keep_epoch(k, x, p, x_pred, p_pred, total)
         if ar_on and not riding:
             fix_last = resolve_epoch(k, x, p, used, arc, amb_n0, resolver, resolver_all, True)
-            if cfg.iono_adaptive and est_ion and last_result is not None:
-                learn_ionosphere(last_result, used, float(np.linalg.norm(last_result.x[:3] - xb)), sampling)
-                sol.info.setdefault("ionosphere_ppm", np.full(n_ep, np.nan))[k] = ion_ppm
         reset_now.clear()
 
     valid = sol.valid
