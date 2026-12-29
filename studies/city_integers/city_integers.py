@@ -229,7 +229,7 @@ if __name__ == "__main__":
     a.add_argument("--japan", type=Path)
     a.add_argument("--raw", type=Path, default=Path("raw"))
     a.add_argument("--jobs", type=int, default=4)
-    a.add_argument("--chosen", default="zenith delay, measured x 1.5", choices=list(VARIANTS))
+    a.add_argument("--chosen", default="zenith delay, measured x 2, learned", choices=list(VARIANTS))
     args = a.parse_args()
     args.raw.mkdir(parents=True, exist_ok=True)
     if args.step == "troposphere":

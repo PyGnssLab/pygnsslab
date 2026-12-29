@@ -1,0 +1,13 @@
+Difference of the zenith delays of neighbouring stations minus a model [mm], 876 differences of the final troposphere of CODE
+
+  0.1 to   1 km, height difference    0 to   50 m, n   92   standard model RMS   3.1  95 %   5.0   VMF3 RMS   3.1  95 %   5.1
+  1.0 to   5 km, height difference   50 to  200 m, n  232   standard model RMS   4.7  95 %   9.0   VMF3 RMS   4.8  95 %   7.7
+  5.0 to  15 km, height difference    0 to   50 m, n   44   standard model RMS   8.0  95 %  13.7   VMF3 RMS   7.6  95 %  13.6
+  5.0 to  15 km, height difference   50 to  200 m, n  120   standard model RMS   5.5  95 %  11.2   VMF3 RMS   5.3  95 %  12.3
+ 15.0 to  30 km, height difference    0 to   50 m, n   52   standard model RMS  21.0  95 %  36.9   VMF3 RMS  20.0  95 %  34.4
+ 15.0 to  30 km, height difference   50 to  200 m, n   72   standard model RMS   9.7  95 %  19.8   VMF3 RMS   8.7  95 %  18.2
+ 30.0 to  60 km, height difference    0 to   50 m, n   88   standard model RMS   7.7  95 %  16.1   VMF3 RMS   6.8  95 %  12.4
+ 30.0 to  60 km, height difference  200 to 3000 m, n   16   standard model RMS  24.3  95 %  39.3   VMF3 RMS  30.0  95 %  63.5
+ 60.0 to 100 km, height difference    0 to   50 m, n   32   standard model RMS  20.3  95 %  49.0   VMF3 RMS  14.0  95 %  27.5
+ 60.0 to 100 km, height difference   50 to  200 m, n   64   standard model RMS  23.0  95 %  51.3   VMF3 RMS  12.1  95 %  28.2
+ 60.0 to 100 km, height difference  200 to 3000 m, n   64   standard model RMS  16.9  95 %  33.0   VMF3 RMS  12.5  95 %  25.4

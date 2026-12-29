@@ -12,3 +12,6 @@ Written on 2026-12-29, before any of these computations.
 * **Validation**, at the end: the drives 2 and 3 through Nagoya and the three through Tokyo. What was already seen of them: the results of the settings of 2026-12-28 and 2026-12-29, which are in the other studies, among them
   `iono_sigma_ppm=1`, which gave more integers with an IMU.
 * Every row that is computed with the validation data is reported.
+* **Chosen on 2026-12-29 with the development data, before the validation**: `error_correlation_time=5`, `zwd_sigma=None`, `iono_sigma_ppm="auto"` with `iono_auto_factor=2`, `iono_adaptive=True`
+  ("zenith delay, measured x 2, learned"). It had the most fixed epochs and the fewest wrong ones in the horizontal position on the station baselines and was among the best on both drives. A factor of 1.5 and the version without
+  learning were nearly the same.
