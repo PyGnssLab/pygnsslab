@@ -506,11 +506,12 @@ Ayarlar burada gösterilen sürüşle seçildiği için bu sayılar iyimserdir. 
 |---|---:|---:|---:|
 | Tokyo, base istasyonu en fazla 5.7 km uzakta, IMU yok | %45 | %72 | %50 |
 | aynısı, IMU ile, sıkı bağlı | %74 | %97 | %79 |
-| Nagoya, base istasyonu 7 ila 10 km uzakta, IMU yok | %1 | %60 | %5 |
-| aynısı, IMU ile, sıkı bağlı | %2 | %70 | %11 |
+| Nagoya, base istasyonu 7 ila 10 km uzakta, IMU yok | %3 | %58 | %5 |
+| aynısı, IMU ile, sıkı bağlı | %6 | %65 | %11 |
 
 * Tokyo'daki kazanç Austin'deki gibidir.
 * Nagoya'da ambiguity'ler nadiren bulunur. 7 ila 10 km üzerinde iyonosfer daha az bilinir (18.9 kısmı) ve binaların arasında yeterince uzun süre görünür kalan uydu azdır. Tam sayılar olmayınca konum kod ölçülerine dayanır. IMU yörüngeyi pürüzsüz yapar ve boşlukları kapatır, ama kalan birkaç uydunun birlikte yanlış olduğunu anlayamaz: bir sürüşte yükseklik beş dakika boyunca 3 ila 4 m yanlıştı, filtre ise 0.2 m standart sapma bildiriyordu. En olası neden yansıyan sinyallerdir.
+* Tek neden veri değildir. Başka bir açık program olan RTKLIB-EX, yazarlarının bu sürüşler için hazırladığı ayarlarla, Nagoya'da IMU olmadan epoch'ların %87'sinde ambiguity'leri çözer ([karşılaştırma](../../studies/other_software/README.md)). Araçtaki alıcının saniyedeki beş epoch'unun hepsini ve daha çok frekansı kullanır, zayıf sinyalleri dışarıda bırakır. Buradaki gibi saniyede bir epoch'la bu oran %58'dir.
 
 > IMU aracın nasıl hareket ettiğini bilir. Nerede olduğunu yalnız uydular söyleyebilir.
 

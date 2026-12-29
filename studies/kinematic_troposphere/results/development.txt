@@ -1,0 +1,12 @@
+development, smoothed, 24 station-days; errors in mm
+                                    median of the days H / U / 3D          RMS E / N / U   fixed  better / worse than the default (3D)
+zwd 1e-4, no gradients                    8.9 /  17.3 /  19.6     7.4 /   7.2 /  20.3  100.0 %    0 / 0
+zwd 1e-4, gradients 1e-5                  7.6 /  15.5 /  17.5     6.4 /   6.3 /  18.8  100.0 %   20 / 4
+zwd 1e-4, gradients 1.7e-6                7.8 /  16.5 /  18.5     6.4 /   6.6 /  19.3  100.0 %   21 / 3
+zwd 5e-5, no gradients                    8.9 /  16.1 /  18.9     7.4 /   7.2 /  18.9  100.0 %   21 / 3
+zwd 5e-5, gradients 1e-5                  7.6 /  15.0 /  16.8     6.3 /   6.3 /  17.6  100.0 %   21 / 3
+zwd 5e-5, gradients 1.7e-6                7.8 /  15.2 /  17.4     6.3 /   6.6 /  18.1  100.0 %   23 / 1
+zwd 2.5e-5, no gradients                  8.9 /  16.5 /  19.2     7.4 /   7.2 /  18.9  100.0 %   18 / 6
+zwd 2.5e-5, gradients 1e-5                7.6 /  15.8 /  17.7     6.1 /   6.3 /  18.0  100.0 %   19 / 5
+zwd 2.5e-5, gradients 1.7e-6              7.8 /  15.8 /  18.0     6.4 /   6.6 /  18.3  100.0 %   20 / 4
+

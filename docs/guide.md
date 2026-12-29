@@ -391,7 +391,7 @@ The fields of `PPPConfig` with their defaults:
 | `code_weighting` | `"elevation"` | relative code weights: `"elevation"`, `"signal"` (also the usual quality of each signal), `"snr"` or `"adaptive"` (also the code errors observed in the code-minus-carrier combination), see `positioning.weighting` |
 | `kinematic_noise` | None | position random walk [m/√s]; None = no dynamics |
 | `zwd_noise` | 1e-4 | m/√s |
-| `estimate_gradients` | None | None = in static mode |
+| `estimate_gradients` | None | None = in static mode. For smoothed kinematic positions of whole days, gradients and `zwd_noise=5e-5` gave 8 % smaller errors; on a short drive they did harm ([study](../studies/kinematic_troposphere/README.md)) |
 | `smoothing` | None | None = in kinematic mode |
 | `solid_tides`, `pole_tide`, `ocean_loading`, `windup`, `satellite_antenna`, `receiver_antenna` | True | model switches |
 | `exclude_eclipsed` | False | drop satellites in the Earth's shadow |
@@ -1664,10 +1664,10 @@ method, the six others were not.
 | **Tokyo**, base station at most 5.7 km away, three drives, 2 h: RTK without IMU | 45 % | 63 % | 72 % |
 | with an industrial IMU, tight | 74 % | 92 % | 97 % |
 | PPP with an industrial IMU, tight | 0 % | 42 % | 94 % |
-| **Nagoya**, base station 7 to 10 km away, three drives, 1.2 h: RTK without IMU | 1 % | 31 % | 60 % |
-| with an industrial IMU, tight | 2 % | 21 % | 70 % |
+| **Nagoya**, base station 7 to 10 km away, three drives, 1.2 h: RTK without IMU | 3 % | 28 % | 58 % |
+| with an industrial IMU, tight | 6 % | 18 % | 65 % |
 
-* **The IMU removes the gaps and the large errors.** The largest horizontal error of the six drives in Japan falls from 41 to 2.1 m.
+* **The IMU removes the gaps and the large errors.** The largest horizontal error of the six drives in Japan falls from 41 to 2.0 m.
 * **It does not replace the integers.** Where the ambiguities are not fixed, the errors stay at some decimetres, and reflected signals make the height wrong by metres, as in Nagoya. The stated
   standard deviations are then too small. Look at `extra["fixed"]`.
 * The attitude is good to 0.03° in roll and pitch and to 0.1 to 0.4° in heading (one standard deviation, about the constant angle between the sensor and the vehicle), 0.07° and 0.3° with the consumer IMU.
@@ -1677,9 +1677,10 @@ method, the six others were not.
 
 **What to try in a city** (found after the test above, so these gains are not confirmed with other data):
 
-* Use all constellations that both receivers observe: `--systems GRECJ` adds BeiDou and QZSS. In Tokyo 80 instead of 74 % of the positions were within 10 cm, in Nagoya 44 instead of 21 % within 50 cm.
-* With a base station 5 to 15 km away and a quiet ionosphere: `--set iono_sigma_ppm=1`. Both together gave 87 % within 10 cm in Tokyo and 63 % within 50 cm in Nagoya.
+* Use all constellations that both receivers observe: `--systems GRECJ` adds BeiDou and QZSS. In Tokyo 80 instead of 74 % of the positions were within 10 cm, in Nagoya 40 instead of 18 % within 50 cm.
+* With a base station 5 to 15 km away and a quiet ionosphere: `--set iono_sigma_ppm=1`. Both together gave 87 % within 10 cm in Tokyo and 62 % within 50 cm in Nagoya.
 * A base station nearby helps more than any setting.
+* With a base station only the epochs that both receivers have are used. RTKLIB-EX, which uses all epochs of the receiver in the car, is clearly better on these drives ([comparison](../studies/other_software/README.md#drives-without-an-imu)).
 
 ## 11. Quality check, editing, plots
 

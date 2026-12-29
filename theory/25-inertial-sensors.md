@@ -516,12 +516,14 @@ The settings had been chosen with the drive that is shown here, so these numbers
 |---|---:|---:|---:|
 | Tokyo, base station at most 5.7 km away, no IMU | 45 % | 72 % | 50 % |
 | the same, with IMU, tight | 74 % | 97 % | 79 % |
-| Nagoya, base station 7 to 10 km away, no IMU | 1 % | 60 % | 5 % |
-| the same, with IMU, tight | 2 % | 70 % | 11 % |
+| Nagoya, base station 7 to 10 km away, no IMU | 3 % | 58 % | 5 % |
+| the same, with IMU, tight | 6 % | 65 % | 11 % |
 
 * In Tokyo the gain is as in Austin.
 * In Nagoya the ambiguities are rarely found. Over 7 to 10 km the ionosphere is less well known (section 18.9), and between the buildings few satellites stay visible long enough. Without integers the position depends on the code observations. The IMU makes the trajectory smooth and closes the gaps, but it cannot tell when the few remaining satellites are wrong together: on one drive the
   height was wrong by 3 to 4 m for five minutes, while the filter stated a standard deviation of 0.2 m. Reflected signals are the most likely reason.
+* The data are not the only reason. RTKLIB-EX, another open program, with settings that its authors made for these drives, resolves the ambiguities for 87 % of the epochs in Nagoya without an IMU
+  ([comparison](../studies/other_software/README.md)). It uses all five epochs per second of the receiver in the car and more frequencies, and leaves out weak signals. With one epoch per second, as here, it is 58 %.
 
 > An IMU knows how the vehicle has moved. Where it is, only the satellites can tell.
 
