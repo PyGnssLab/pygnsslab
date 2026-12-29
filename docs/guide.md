@@ -391,7 +391,7 @@ The fields of `PPPConfig` with their defaults:
 | `code_weighting` | `"elevation"` | relative code weights: `"elevation"`, `"signal"` (also the usual quality of each signal), `"snr"` or `"adaptive"` (also the code errors observed in the code-minus-carrier combination), see `positioning.weighting` |
 | `kinematic_noise` | None | position random walk [m/√s]; None = no dynamics |
 | `zwd_noise` | 1e-4 | m/√s |
-| `estimate_gradients` | None | None = in static mode |
+| `estimate_gradients` | None | None = in static mode. For smoothed kinematic positions of whole days, gradients and `zwd_noise=5e-5` gave 8 % smaller errors; on a short drive they did harm ([study](../studies/kinematic_troposphere/README.md)) |
 | `smoothing` | None | None = in kinematic mode |
 | `solid_tides`, `pole_tide`, `ocean_loading`, `windup`, `satellite_antenna`, `receiver_antenna` | True | model switches |
 | `exclude_eclipsed` | False | drop satellites in the Earth's shadow |
@@ -1680,6 +1680,7 @@ method, the six others were not.
 * Use all constellations that both receivers observe: `--systems GRECJ` adds BeiDou and QZSS. In Tokyo 80 instead of 74 % of the positions were within 10 cm, in Nagoya 40 instead of 18 % within 50 cm.
 * With a base station 5 to 15 km away and a quiet ionosphere: `--set iono_sigma_ppm=1`. Both together gave 87 % within 10 cm in Tokyo and 62 % within 50 cm in Nagoya.
 * A base station nearby helps more than any setting.
+* With a base station only the epochs that both receivers have are used. RTKLIB-EX, which uses all epochs of the receiver in the car, is clearly better on these drives ([comparison](../studies/other_software/README.md#drives-without-an-imu)).
 
 ## 11. Quality check, editing, plots
 
