@@ -1,9 +1,10 @@
 """RTKLIB on the seven drives of ../gnss_ins, without the IMU.
 
-    python drives.py run --austin DIR --japan DIR --raw raw [--jobs 4] [--ex PATH]
+    python drives.py run --austin DIR --japan DIR --raw raw [--jobs 4] [--ex PATH] [--config septentrio_urban.conf]
     python drives.py table --austin DIR --japan DIR --raw raw          # writes results/drives.txt
 
-The folders are those of ../gnss_ins/texcup.py and ppc.py, after their results have been computed.
+The folders are those of ../gnss_ins/texcup.py and ppc.py, after their results have been computed.  ``--config`` is the file ``data/config/septentrio_urban.conf``
+of RTKLIB-EX, with the settings that its authors recommend for such drives.
 """
 
 import argparse
@@ -26,6 +27,8 @@ from pygnsslab.download import Downloader  # noqa: E402
 
 DRIVES = [("austin", 0)] + ppc.RUNS
 SYSTEMS = "GRE"
+#: settings of the authors of RTKLIB-EX: with all epochs of the rover (five per second in Japan), and with one epoch per second as in all other rows
+AUTHORS = {"settings of its authors": None, "settings of its authors, 1 Hz": 1}
 
 
 def prepare(drive: tuple, austin: Path, japan: Path, raw: Path) -> tuple:
@@ -48,13 +51,19 @@ def prepare(drive: tuple, austin: Path, japan: Path, raw: Path) -> tuple:
 
 
 def one(task) -> str:
-    drive, variant, version, smoothed, austin, japan, raw, programs = task
+    drive, variant, version, smoothed, austin, japan, raw, programs, config = task
+    if version == "own":
+        out = raw / f"own_{drive[0]}{drive[1]}_{variant}_{'combined' if smoothed else 'forward'}.pkl"
+        if not out.exists():
+            pickle.dump(ppc.alone(japan / drive[0] / f"run{drive[1]}", smoothed, variant), open(out, "wb"))
+        return out.stem
     name = f"{drive[0]}{drive[1]}_{variant.replace(', ', '-')}_{version.replace(' ', '')}_{'combined' if smoothed else 'forward'}"
     out = raw / f"drive_{name}.pkl"
     if not out.exists():
         files, options = prepare(drive, austin, japan, raw)
         try:
-            sol = rtklib.solve(files, {**options, **rtklib.BASELINE[variant], "pos1-soltype": "combined" if smoothed else "forward"}, interval=1, program=programs[version])
+            special = rtklib.configuration(config) if variant in AUTHORS else rtklib.BASELINE[variant]
+            sol = rtklib.solve(files, {**options, **special, "pos1-soltype": "combined" if smoothed else "forward"}, interval=AUTHORS.get(variant, 1), program=programs[version])
         except Exception as exc:  # noqa: BLE001 - a crash is a result of this study
             sol = f"{type(exc).__name__}: {exc}"
         pickle.dump(sol, open(out, "wb"))
@@ -70,8 +79,13 @@ def errors(ref: Reference, epochs, xyz, ok, fixed) -> tuple:
     return every, flag
 
 
+def competition(ref: Reference, e: np.ndarray) -> float:
+    pace = np.linalg.norm(ref.velocity, axis=1)
+    return 100.0 * pace[np.linalg.norm(np.nan_to_num(e, nan=np.inf), axis=1) <= 0.5].sum() / pace.sum()
+
+
 def table(austin: Path, japan: Path, raw: Path) -> str:
-    lines = []
+    lines, way = [], {}
     solutions = pickle.load(open(japan / "results.pkl", "rb"))
     groups = {"Austin": DRIVES[:1], "Tokyo, three drives": DRIVES[1:4], "Nagoya, three drives": DRIVES[4:]}
     references = {}
@@ -93,8 +107,17 @@ def table(austin: Path, japan: Path, raw: Path) -> str:
                     sol = solutions[(d[0], f"run{d[1]}", "RTK", "", smoothed)]
                 parts.append(errors(references[d], sol.epochs, sol.xyz, sol.valid, sol.extra["fixed"].astype(bool)))
             lines.append(pooled_line("pygnsslab", *(np.concatenate(x) for x in zip(*parts))))
+            if title != "Austin":
+                way.setdefault((smoothed, "pygnsslab"), []).extend(competition(references[d], e) for d, (e, _) in zip(drives, parts))
+            if title != "Austin":
+                parts = []
+                for d in drives:
+                    sol = pickle.load(open(raw / f"own_{d[0]}{d[1]}_GRECJ_{'combined' if smoothed else 'forward'}.pkl", "rb"))
+                    parts.append(errors(references[d], sol.epochs, sol.xyz, sol.valid, sol.extra["fixed"].astype(bool)))
+                lines.append(pooled_line("pygnsslab, all five constellations", *(np.concatenate(x) for x in zip(*parts))))
+                way.setdefault((smoothed, "pygnsslab, all five constellations"), []).extend(competition(references[d], e) for d, (e, _) in zip(drives, parts))
             for version in PROGRAMS:
-                for variant in rtklib.BASELINE:
+                for variant in [*rtklib.BASELINE, *(AUTHORS if version == "EX" else ())]:
                     parts, failed = [], 0
                     for d in drives:
                         sol = pickle.load(open(raw / f"drive_{d[0]}{d[1]}_{variant.replace(', ', '-')}_{version.replace(' ', '')}_{'combined' if smoothed else 'forward'}.pkl", "rb"))
@@ -104,8 +127,13 @@ def table(austin: Path, japan: Path, raw: Path) -> str:
                             parts.append((np.full((n, 3), np.nan), np.zeros(n, dtype=bool)))
                         else:
                             parts.append(errors(references[d], sol.epochs, sol.xyz, sol.quality != 5, sol.quality == 1))
-                    lines.append(pooled_line(f"{NAMES[version]}, {variant}" + (f" ({failed} failed)" if failed else ""), *(np.concatenate(x) for x in zip(*parts))))
+                    name = f"{NAMES[version]}, {variant}"
+                    lines.append(pooled_line(name + (f" ({failed} failed)" if failed else ""), *(np.concatenate(x) for x in zip(*parts))))
+                    if title != "Austin":
+                        way.setdefault((smoothed, name), []).extend(competition(references[d], e) for d, (e, _) in zip(drives, parts))
             lines.append("")
+    lines.append("measure of the competition (Tokyo 1 to 3, Nagoya 1 to 3): percentage of the way with a 3D error of at most 50 cm; mean")
+    lines += [f"{n + (', smoothed' if s else ', forward'):70s} " + " ".join(f"{x:5.1f}" for x in v) + f"   {np.mean(v):5.1f}" for (s, n), v in sorted(way.items(), key=lambda x: x[0][0])]
     return "\n".join(lines)
 
 
@@ -116,12 +144,17 @@ if __name__ == "__main__":
     a.add_argument("--japan", type=Path, required=True)
     a.add_argument("--raw", type=Path, required=True)
     a.add_argument("--jobs", type=int, default=4)
+    a.add_argument("--config", type=Path, help="data/config/septentrio_urban.conf of RTKLIB-EX")
     a.add_argument("--ex", default="rnx2rtkp-ex")
     a.add_argument("--ex-release", default="rnx2rtkp-2.5.1-ex")
     args = a.parse_args()
     if args.step == "run":
         args.raw.mkdir(parents=True, exist_ok=True)
-        tasks = [(d, v, p, s, args.austin, args.japan, args.raw, {**PROGRAMS, "EX": args.ex, "EX 2.5.1": args.ex_release}) for d in DRIVES for v in rtklib.BASELINE for p in PROGRAMS for s in (False, True)]
+        rest = (args.austin, args.japan, args.raw, {**PROGRAMS, "EX": args.ex, "EX 2.5.1": args.ex_release}, args.config)
+        tasks = [(d, v, p, s, *rest) for d in DRIVES for v in rtklib.BASELINE for p in PROGRAMS for s in (False, True)]
+        tasks += [(d, "GRECJ", "own", s, *rest) for d in DRIVES[1:] for s in (False, True)]
+        if args.config:
+            tasks += [(d, v, "EX", s, *rest) for d in DRIVES for v in AUTHORS for s in (False, True)]
         for d in DRIVES:
             prepare(d, args.austin, args.japan, args.raw)
         for s in (False, True):                             # the drives in Japan are in results.pkl

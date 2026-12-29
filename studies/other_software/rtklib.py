@@ -139,3 +139,8 @@ def solve(files, options: dict, start=None, end=None, interval=None, program: st
 
 def navsys(systems: str) -> int:
     return sum(NAVSYS[s] for s in systems)
+
+def configuration(path) -> dict:
+    """Options of a configuration file, without those of the output."""
+    lines = (x.partition("#")[0].partition("=") for x in Path(path).read_text().splitlines() if "=" in x.partition("#")[0])
+    return {k.strip(): v.strip() for k, _, v in lines if not k.startswith(("out-", "file-", "ant"))}
