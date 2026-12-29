@@ -1,0 +1,145 @@
+Austin, forward, 4957 epochs
+                                              none    <5cm <10cm <50cm   <1m   horizontal error 50, 68, 95 %, max   height 50, 95 %   fixed >20cm
+pygnsslab                                      138    52.6  59.3  66.9  76.9     0.021   0.179   3.043 1631.504     0.027   3.546    61.8    34
+RTKLIB 2.4.3, simple                          1574    25.0  25.7  36.6  44.8     0.187   0.543   2.366  22.194     0.157   3.329    26.1    11
+RTKLIB 2.4.3, simple, hold                    1574    33.3  36.7  40.5  45.1     0.035   0.393   2.368  21.882     0.031   3.471    28.9    12
+RTKLIB 2.4.3, estimated                       1574     1.0   4.8  32.1  42.1     0.286   0.508   2.357  22.708     0.353   3.449     1.2     3
+RTKLIB 2.4.3, estimated, hold                 1574     4.6  19.7  32.8  42.7     0.261   0.497   2.356  22.151     0.358   3.442    15.5     8
+RTKLIB-EX, development, simple                   7    27.3  28.3  29.3  36.1     0.992   1.933   7.641 123.087     0.997  17.091    29.5    34
+RTKLIB-EX, development, simple, hold             7    29.0  31.5  35.6  39.3     0.834   1.865   7.639 123.104     0.862  17.021    33.4    48
+RTKLIB-EX, development, estimated                7     0.9   3.1  12.4  20.6     1.129   1.983   7.849 122.465     2.012  18.867     2.7     5
+RTKLIB-EX, development, estimated, hold          7     3.0  10.5  12.4  20.5     1.129   1.983   7.856 122.468     1.999  18.874    10.3     3
+RTKLIB-EX, development, settings of its authors     8    24.7  25.3  29.2  35.5     1.053   2.111   8.858  48.196     0.987   7.668    26.4    49
+RTKLIB-EX, development, settings of its authors, 1 Hz     8    24.7  25.3  29.2  35.5     1.053   2.111   8.858  48.196     0.987   7.668    26.4    49
+RTKLIB-EX 2.5.1, simple                          7    27.4  28.4  29.6  36.4     0.983   1.891   4.861 127.857     0.987  17.389    30.4    70
+RTKLIB-EX 2.5.1, simple, hold                    7    24.2  26.7  30.6  34.3     1.213   1.904   4.756 127.829     1.101  17.351    29.6    83
+RTKLIB-EX 2.5.1, estimated                       7     0.8   3.1  12.4  18.8     1.133   1.918   4.586 127.209     2.075  19.774     2.8     9
+RTKLIB-EX 2.5.1, estimated, hold                 7     3.0  10.4  12.4  20.1     1.128   1.981   8.001 127.215     2.007  19.247    10.4     8
+
+Austin, smoothed, 4957 epochs
+                                              none    <5cm <10cm <50cm   <1m   horizontal error 50, 68, 95 %, max   height 50, 95 %   fixed >20cm
+pygnsslab                                      138    56.9  64.3  75.0  82.4     0.017   0.083   0.969 1488.316     0.024   1.518    66.6    30
+RTKLIB 2.4.3, simple                          1574    32.5  34.3  47.3  54.3     0.053   0.156   2.541  28.664     0.040   3.778    34.0    17
+RTKLIB 2.4.3, simple, hold                    1574    38.1  43.4  49.1  54.2     0.017   0.085   2.787  28.672     0.023   3.753    35.2    15
+RTKLIB 2.4.3, estimated                       1574     1.2   4.9  40.3  50.6     0.152   0.480   3.602  19.408     0.184   3.815     2.2     4
+RTKLIB 2.4.3, estimated, hold                 1574    18.0  37.0  43.8  53.6     0.040   0.444   3.585  19.433     0.083   3.873    29.3    11
+RTKLIB-EX, development, simple                   7    36.8  40.7  45.2  45.9     0.267   0.690   3.622  86.128     1.132   9.680    43.8    86
+RTKLIB-EX, development, simple, hold             7    40.0  45.1  55.2  58.1     0.128   0.631   3.339  86.114     0.128   9.332    49.1    83
+RTKLIB-EX, development, estimated                7     3.2   9.4  20.6  36.5     0.414   0.871   3.401  25.069     2.014  10.725    10.2    18
+RTKLIB-EX, development, estimated, hold          7    18.5  28.0  36.0  37.0     0.432   0.870   3.099  20.795     1.763  10.571    28.8    20
+RTKLIB-EX, development, settings of its authors     7    30.1  31.6  37.2  48.8     0.589   1.259   4.260  42.508     0.515   5.033    34.2   134
+RTKLIB-EX, development, settings of its authors, 1 Hz     7    30.1  31.6  37.2  48.8     0.589   1.259   4.260  42.508     0.515   5.033    34.2   134
+RTKLIB-EX 2.5.1, simple                          7    38.1  42.0  45.8  47.2     0.232   0.676   2.921  33.256     1.059   9.668    45.6   123
+RTKLIB-EX 2.5.1, simple, hold                    7    40.0  45.4  50.7  52.9     0.124   0.724   3.398  20.991     0.250   9.265    51.1   159
+RTKLIB-EX 2.5.1, estimated                       7     3.3   9.6  20.9  34.8     0.411   0.867   3.445  38.841     2.052  10.579    11.1    34
+RTKLIB-EX 2.5.1, estimated, hold                 7    18.8  28.3  36.2  37.3     0.431   0.873   3.245  66.634     1.832  10.512    29.7    36
+
+Tokyo, three drives, forward, 7283 epochs
+                                              none    <5cm <10cm <50cm   <1m   horizontal error 50, 68, 95 %, max   height 50, 95 %   fixed >20cm
+pygnsslab                                      733    34.3  42.1  54.6  63.6     0.074   0.376   8.999 107.856     0.089  16.046    47.2    79
+pygnsslab, all five constellations             440    32.5  42.9  66.4  75.6     0.065   0.200   2.949  40.690     0.086   6.924    49.4   115
+RTKLIB 2.4.3, simple                          2202    12.1  14.1  18.6  26.5     0.840   1.495  14.826 464.170     0.855  14.758    14.8    43
+RTKLIB 2.4.3, simple, hold                    2202    13.5  15.5  23.6  30.0     0.814   1.510  14.846 464.170     0.723  14.758    14.6    50
+RTKLIB 2.4.3, estimated                       2202     3.1   3.9   5.5  13.6     0.872   1.543  14.825 464.118     1.622  15.161     5.3    95
+RTKLIB 2.4.3, estimated, hold                 2202     4.3   4.9  13.9  22.4     0.868   1.543  14.837 463.982     1.053  15.125     5.1    32
+RTKLIB-EX, development, simple                   9     9.7  10.8  11.9  12.9     2.839   5.481  16.822 159.285     4.679  26.647    12.2    52
+RTKLIB-EX, development, simple, hold             9     8.9  10.0  11.9  14.7     2.691   5.167  16.738 159.285     3.694  26.647    11.7    77
+RTKLIB-EX, development, estimated                9     1.4   1.7   2.2   4.2     2.998   5.497  16.858 170.028     6.931  29.002     2.2    24
+RTKLIB-EX, development, estimated, hold          9     0.9   1.1   2.6   5.6     2.852   5.178  16.837 170.028     5.016  29.002     1.7    35
+RTKLIB-EX, development, settings of its authors    49    73.5  82.4  92.1  93.9     0.015   0.025   0.567  40.379     0.015   0.956    88.1   304
+RTKLIB-EX, development, settings of its authors, 1 Hz    56    45.4  53.4  68.3  73.5     0.036   0.319   5.299 235.740     0.041   8.228    64.2   507
+RTKLIB-EX 2.5.1, simple                          9     9.0   9.9  11.0  11.8     2.886   5.489  16.902 159.285     4.825  26.561    11.5    60
+RTKLIB-EX 2.5.1, simple, hold                    9     8.4   9.6  11.9  14.9     2.767   5.217  16.901 159.285     3.672  26.561    11.9   121
+RTKLIB-EX 2.5.1, estimated                       9     1.6   1.8   2.1   4.0     3.012   5.555  16.959 170.028     6.984  28.924     2.3    35
+RTKLIB-EX 2.5.1, estimated, hold                 9     0.9   1.1   2.5   5.6     2.876   5.218  16.958 170.028     5.025  28.898     2.0    60
+
+Tokyo, three drives, smoothed, 7283 epochs
+                                              none    <5cm <10cm <50cm   <1m   horizontal error 50, 68, 95 %, max   height 50, 95 %   fixed >20cm
+pygnsslab                                      733    35.4  44.5  63.4  71.8     0.049   0.188   4.172  40.734     0.058   8.432    50.2   116
+pygnsslab, all five constellations             440    33.0  49.1  73.0  79.5     0.038   0.139   1.045  14.414     0.061   2.459    54.1   146
+RTKLIB 2.4.3, simple                          2202    19.3  21.8  28.2  35.4     0.360   0.960   8.306 464.111     0.606   9.929    23.4    59
+RTKLIB 2.4.3, simple, hold                    2202    22.3  25.8  33.7  41.0     0.317   0.728   8.324 464.111     0.417  10.766    23.0    72
+RTKLIB 2.4.3, estimated                       2202     4.1   5.0   6.6  14.9     0.571   1.102   8.535 464.081     1.534  11.175     7.2   115
+RTKLIB 2.4.3, estimated, hold                 2202     5.9   7.3  17.2  31.1     0.420   1.398   8.504 463.967     0.992  10.140     8.7    42
+RTKLIB-EX, development, simple                   9    21.6  24.1  26.3  29.2     1.736   2.474   9.493 155.987     3.492  19.190    26.9   138
+RTKLIB-EX, development, simple, hold             9    22.5  25.9  31.2  37.3     1.651   2.533   9.476 156.364     1.556  18.884    31.4   311
+RTKLIB-EX, development, estimated                9     2.4   2.8   3.7   5.9     1.846   2.593  12.009 158.917     4.969  25.578     4.2    80
+RTKLIB-EX, development, estimated, hold          9     2.7   3.1   3.9  10.1     1.794   2.568  11.969 159.033     3.078  26.045     6.2   211
+RTKLIB-EX, development, settings of its authors    44    76.6  84.9  96.6  97.3     0.014   0.023   0.330  41.995     0.014   0.203    91.8   326
+RTKLIB-EX, development, settings of its authors, 1 Hz    50    61.3  70.5  86.7  91.5     0.018   0.041   0.736  21.313     0.023   1.943    80.1   424
+RTKLIB-EX 2.5.1, simple                          9    20.9  23.2  25.5  28.3     1.743   2.494   9.697  47.841     3.471  18.904    27.0   218
+RTKLIB-EX 2.5.1, simple, hold                    9    21.5  25.1  30.4  36.9     1.638   2.534   9.926  47.851     1.670  18.902    32.3   422
+RTKLIB-EX 2.5.1, estimated                       9     2.7   3.0   3.8   6.5     1.823   2.569  11.943  47.599     5.188  25.421     4.9   120
+RTKLIB-EX 2.5.1, estimated, hold                 9     2.7   3.1   4.0  11.4     1.813   2.604  11.954  47.614     3.125  25.877     7.3   281
+
+Nagoya, three drives, forward, 4463 epochs
+                                              none    <5cm <10cm <50cm   <1m   horizontal error 50, 68, 95 %, max   height 50, 95 %   fixed >20cm
+pygnsslab                                      469     0.2   0.7  14.7  30.0     0.470   0.863   5.745  25.392     1.408  11.309     1.1     1
+pygnsslab, all five constellations             179     0.7   1.6  28.2  46.7     0.383   0.680   4.229  48.186     0.867   6.342     2.3    13
+RTKLIB 2.4.3, simple                          2492     1.1   9.7  19.7  23.7     0.380   0.845  10.044 157.065     0.519  31.319    12.6    42
+RTKLIB 2.4.3, simple, hold                    2492     2.3  14.5  21.6  24.0     0.302   0.830  10.044 157.067     0.329  31.003    14.1    45
+RTKLIB 2.4.3, estimated                       2492     0.0   0.4  11.9  19.2     0.474   0.870  10.286 150.593     1.168  31.414     0.2     7
+RTKLIB 2.4.3, estimated, hold                 2492     0.0   0.4  11.9  19.2     0.474   0.870  10.286 150.593     1.168  31.414     0.2     7
+RTKLIB-EX, development, simple                  28     1.4   8.4  13.6  14.8     3.470   4.817  18.163 113.747     4.657  35.104    13.3    46
+RTKLIB-EX, development, simple, hold            28     1.5  11.9  19.5  21.5     2.983   4.382  18.294 113.746     3.721  35.105    19.3    95
+RTKLIB-EX, development, estimated               29     0.0   0.1   4.8   7.8     4.716   7.045  20.170 109.116    13.606  47.723     0.4    15
+RTKLIB-EX, development, estimated, hold         29     0.0   0.1   4.8   7.8     4.716   7.045  20.170 109.116    13.606  47.723     0.4    15
+RTKLIB-EX, development, settings of its authors    39     6.2  45.7  81.4  90.4     0.075   0.099   1.255  32.369     0.064   0.958    86.8   531
+RTKLIB-EX, development, settings of its authors, 1 Hz    40     3.9  29.8  58.8  71.8     0.118   0.548   5.545  34.421     0.123  12.276    57.7   476
+RTKLIB-EX 2.5.1, simple                         28     1.4   8.0  13.0  14.2     3.497   4.972  17.912 113.426     4.996  35.547    14.0   106
+RTKLIB-EX 2.5.1, simple, hold                   28     1.5  12.3  20.0  21.9     2.978   4.317  18.077 113.426     3.774  35.548    20.5   121
+RTKLIB-EX 2.5.1, estimated                      29     0.0   0.1   4.8   7.8     4.727   6.974  19.749 108.014    13.679  48.129     0.4    16
+RTKLIB-EX 2.5.1, estimated, hold                29     0.0   0.1   4.8   7.8     4.727   6.974  19.749 108.014    13.679  48.129     0.4    16
+
+Nagoya, three drives, smoothed, 4463 epochs
+                                              none    <5cm <10cm <50cm   <1m   horizontal error 50, 68, 95 %, max   height 50, 95 %   fixed >20cm
+pygnsslab                                      469     0.2   3.0  27.5  57.9     0.394   0.648   4.817  27.743     0.558  11.020     4.5    11
+pygnsslab, all five constellations             179     0.7   5.7  43.4  71.4     0.277   0.516   2.342   9.097     0.420   6.015     5.7     6
+RTKLIB 2.4.3, simple                          2492     1.8  12.3  21.8  24.6     0.180   0.631  10.014 157.567     0.364  33.432    17.1    50
+RTKLIB 2.4.3, simple, hold                    2492     2.3  16.6  26.0  27.1     0.095   0.503  10.058 157.568     0.105  33.431    18.5    51
+RTKLIB 2.4.3, estimated                       2492     0.0   0.2   8.5  14.7     0.382   0.621  10.329 157.249     1.851  36.637     0.2    10
+RTKLIB 2.4.3, estimated, hold                 2492     0.0   0.2   8.5  14.7     0.382   0.621  10.329 157.249     1.851  36.637     0.2    10
+RTKLIB-EX, development, simple                  28     1.9  13.2  26.7  27.1     2.233   3.429  16.415  24.354     6.942  29.761    26.2    82
+RTKLIB-EX, development, simple, hold            28     2.0  19.0  38.6  40.6     1.772   3.091  16.401  24.354     2.266  29.754    38.3   139
+RTKLIB-EX, development, estimated               28     0.0   0.1   1.8   2.2     2.849   3.912  19.717  26.485    16.616  34.971     2.0    28
+RTKLIB-EX, development, estimated, hold         28     0.1   2.5   6.9   8.1     2.735   3.756  19.053  26.485    17.297  36.450     6.6    25
+RTKLIB-EX, development, settings of its authors    38     7.2  48.6  83.8  90.7     0.070   0.097   1.557   7.095     0.062   0.941    87.9   516
+RTKLIB-EX, development, settings of its authors, 1 Hz    40     5.1  36.0  66.3  79.0     0.098   0.301   3.824  22.911     0.101  14.202    66.4   462
+RTKLIB-EX 2.5.1, simple                         28     1.9  12.7  25.6  26.0     2.253   3.580  16.233  26.491     7.033  30.054    26.9   166
+RTKLIB-EX 2.5.1, simple, hold                   28     1.9  19.7  38.8  40.8     1.726   3.134  16.283  24.354     2.292  30.044    38.8   172
+RTKLIB-EX 2.5.1, estimated                      28     0.0   0.1   1.9   2.2     2.843   3.878  19.556  26.355    17.192  36.516     2.1    33
+RTKLIB-EX 2.5.1, estimated, hold                28     0.1   2.5   6.9   8.1     2.758   3.765  19.907  26.355    17.605  38.068     6.8    32
+
+measure of the competition (Tokyo 1 to 3, Nagoya 1 to 3): percentage of the way with a 3D error of at most 50 cm; mean
+pygnsslab, forward                                                      35.8  73.8  55.6  24.6  10.4   0.5    33.5
+pygnsslab, all five constellations, forward                             44.6  82.8  70.4  47.1  13.9  10.3    44.8
+RTKLIB 2.4.3, simple, forward                                            3.7   7.2  23.8  18.4   8.9   8.2    11.7
+RTKLIB 2.4.3, simple, hold, forward                                      4.9   7.5  36.8  21.6   9.7  14.5    15.8
+RTKLIB 2.4.3, estimated, forward                                         2.1   2.9   3.7  13.9   7.4   0.8     5.2
+RTKLIB 2.4.3, estimated, hold, forward                                   2.4   3.3  20.9  13.9   7.4   0.8     8.1
+RTKLIB-EX, development, simple, forward                                  1.2   1.5  17.4  17.3  10.2   0.8     8.1
+RTKLIB-EX, development, simple, hold, forward                            0.8   1.5  22.4  29.4  10.2  10.5    12.5
+RTKLIB-EX, development, estimated, forward                               0.4   0.9   1.2   4.4   3.3   0.2     1.8
+RTKLIB-EX, development, estimated, hold, forward                         0.4   1.5   2.5   4.4   3.3   0.2     2.1
+RTKLIB-EX, development, settings of its authors, forward                84.5  94.5  93.4  82.0  69.0  93.0    86.1
+RTKLIB-EX, development, settings of its authors, 1 Hz, forward          31.8  80.7  72.8  53.1  36.7  50.2    54.2
+RTKLIB-EX 2.5.1, simple, forward                                         0.8   1.5  13.6  18.8  10.8   0.8     7.7
+RTKLIB-EX 2.5.1, simple, hold, forward                                   0.8   1.5  20.8  30.2  10.8  10.5    12.4
+RTKLIB-EX 2.5.1, estimated, forward                                      0.2   0.9   1.2   4.4   3.3   0.2     1.7
+RTKLIB-EX 2.5.1, estimated, hold, forward                                0.2   1.5   2.5   4.4   3.3   0.2     2.0
+pygnsslab, smoothed                                                     38.0  82.3  68.3  45.3  14.8  18.1    44.5
+pygnsslab, all five constellations, smoothed                            48.0  89.3  78.6  61.4  32.2  18.0    54.6
+RTKLIB 2.4.3, simple, smoothed                                           9.0   9.6  41.9  24.1   8.8   7.9    16.9
+RTKLIB 2.4.3, simple, hold, smoothed                                    11.3  18.7  50.5  34.9  10.5  14.4    23.4
+RTKLIB 2.4.3, estimated, smoothed                                        1.5   5.0   1.8  11.4   1.8   1.3     3.8
+RTKLIB 2.4.3, estimated, hold, smoothed                                  5.3  11.6  16.9  11.4   1.8   1.3     8.1
+RTKLIB-EX, development, simple, smoothed                                 6.7  15.1  37.1  24.4  13.0   0.2    16.1
+RTKLIB-EX, development, simple, hold, smoothed                          14.1  26.2  44.7  53.2  14.0   9.6    27.0
+RTKLIB-EX, development, estimated, smoothed                              1.2   2.8   2.1   2.7   0.1   0.0     1.5
+RTKLIB-EX, development, estimated, hold, smoothed                        1.4   3.5   3.7   8.2   0.1   0.0     2.8
+RTKLIB-EX, development, settings of its authors, smoothed               93.6  96.9  96.4  85.5  67.3  97.3    89.5
+RTKLIB-EX, development, settings of its authors, 1 Hz, smoothed         76.2  88.1  87.8  64.4  49.7  45.4    68.6
+RTKLIB-EX 2.5.1, simple, smoothed                                        5.8  16.4  32.7  25.5  13.0   0.2    15.6
+RTKLIB-EX 2.5.1, simple, hold, smoothed                                 15.4  25.8  41.4  55.3  14.9   9.6    27.1
+RTKLIB-EX 2.5.1, estimated, smoothed                                     1.0   3.7   2.4   2.8   0.1   0.0     1.6
+RTKLIB-EX 2.5.1, estimated, hold, smoothed                               1.2   3.8   3.8   8.4   0.1   0.0     2.9
