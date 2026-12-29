@@ -1470,7 +1470,7 @@ def ppp(
     if cfg.mode == "static" and forward_final is not None:
         sol.final_xyz, sol.final_cov = forward_final
         if ar_on:
-            sol.info["float_final_xyz"] = forward_final[0]
+            sol.info["float_final_xyz"], sol.info["float_final_cov"] = forward_final
             sol.info["final_fixed"] = fix_last is not None
             if fix_last is not None:
                 sol.final_xyz, sol.final_cov = fix_last
