@@ -35,12 +35,14 @@ GROUPS = {
     },
 }
 #: length of a session [h]: starts [h]
+#: other sampling intervals [s]: the sessions computed with them
+THINNED = {120: {4: (0, 8, 16), 24: (0,)}, 300: {4: (0, 8, 16), 24: (0,)}}
 SESSIONS = {1: range(1, 24, 3), 2: range(1, 24, 4), 4: range(0, 24, 4), 8: range(0, 24, 8), 24: (0,)}
 
 
 def measure(task) -> str:
     """All sessions of one station and day: errors and covariances (east, north, up) in millimetres."""
-    station, date, out = task
+    station, date, out, interval = task
     if out.exists():
         return f"{out.stem} (done)"
     warnings.simplefilter("ignore")
@@ -52,10 +54,10 @@ def measure(task) -> str:
             raise ValueError("not in the reference solution")
         lat, lon, _ = (float(v) for v in ecef_to_geodetic(truth))
         r = enu_rotation(lat, lon)
-        for hours, starts in SESSIONS.items():
+        for hours, starts in (THINNED[interval] if interval else SESSIONS).items():
             for h in starts:
                 window = tuple(np.datetime64(date) + np.timedelta64(int(60 * m), "m") for m in (h, h + hours)) if hours < 24 else None
-                sol = matrix.solve("ppp", dict(systems="GE", ambiguity_resolution=True), "COD", "static", station, date, window)
+                sol = matrix.solve("ppp", dict(systems="GE", ambiguity_resolution=True, interval=interval), "COD", "static", station, date, window)
                 if sol.final_xyz is None:
                     rows.append(dict(hours=hours, start=h, failed=True))
                     continue
@@ -74,11 +76,11 @@ def measure(task) -> str:
     return f"{out.stem} {len(rows)}" + (f" {rows[-1]['error']}" if "error" in rows[-1] else "")
 
 
-def load(group: str, raw: Path) -> list:
+def load(group: str, raw: Path, interval=None) -> list:
     out = []
     for date, names in GROUPS[group].items():
         for s in names.split():
-            f = raw / f"{s}_{date}.json"
+            f = raw / f"{s}_{date}{f'_{interval}' if interval else ''}.json"
             if f.exists():
                 d = json.loads(f.read_text())
                 out += [dict(r, station=s, date=date) for r in d["sessions"]]
@@ -117,7 +119,7 @@ if __name__ == "__main__":
     args = a.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     if args.step == "measure":
-        tasks = [(s, d, args.out / f"{s}_{d}.json") for d, names in GROUPS[args.group].items() for s in names.split()]
+        tasks = [(s, d, args.out / f"{s}_{d}{f'_{i}' if i else ''}.json", i) for i in (None, *THINNED) for d, names in GROUPS[args.group].items() for s in names.split()]
         with mp.get_context("fork").Pool(args.jobs, maxtasksperchild=4) as pool:
             for k, name in enumerate(pool.imap_unordered(measure, tasks, chunksize=1), 1):
                 print(f"{k}/{len(tasks)} {name}", flush=True)

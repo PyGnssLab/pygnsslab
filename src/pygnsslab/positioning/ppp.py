@@ -71,6 +71,7 @@ from ..preprocess.phase_levels import PhaseLevels
 from . import glonass as glo
 from .ambiguity import ARConfig, Resolver, WidelaneArcs
 from .observables import SubstitutionLog, SystemSignals, bias_priority, select_signals
+from .realistic import realistic_covariance
 from .solution import PositionSolution
 from .spp import SPPConfig, spp
 from .user_models import corrections, displacement, functions
@@ -1474,6 +1475,10 @@ def ppp(
             sol.info["final_fixed"] = fix_last is not None
             if fix_last is not None:
                 sol.final_xyz, sol.final_cov = fix_last
+        used = sol.epochs[sol.valid]
+        if used.size > 1 and not isinstance(ephemeris, BroadcastEphemeris):       # the model is made for precise products
+            seconds = (used - used[0]).astype("timedelta64[ns]").astype(np.int64) / 1e9
+            sol.realistic_cov = realistic_covariance(sol.final_cov, sol.final_xyz, float(seconds[-1]), float(np.median(np.diff(seconds))))
     return sol
 
 

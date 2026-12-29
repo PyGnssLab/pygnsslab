@@ -8,7 +8,7 @@ from typing import Dict, Optional
 import numpy as np
 
 from .. import extensions, gtime
-from ..coords import ecef_to_enu, ecef_to_geodetic
+from ..coords import ecef_to_enu, ecef_to_geodetic, enu_rotation
 
 
 class PositionSolution:
@@ -43,6 +43,8 @@ class PositionSolution:
         #: final static estimate (PPP static mode) and its covariance
         self.final_xyz: Optional[np.ndarray] = None
         self.final_cov: Optional[np.ndarray] = None
+        #: the same with errors that last (:mod:`.realistic`), only static PPP with two frequencies
+        self.realistic_cov: Optional[np.ndarray] = None
         #: per-satellite residual records produced by the engine
         self.residuals: Optional[dict] = None
 
@@ -65,6 +67,16 @@ class PositionSolution:
         if self.final_xyz is not None:
             return self.final_xyz
         return self.mean_position()
+
+    def realistic_sigma(self) -> Optional[np.ndarray]:
+        """Realistic standard deviations of the final static position in east, north and up [m], or ``None``.
+
+        The formal ones (``final_cov``) take the errors of all epochs as independent and are several times too small."""
+        if self.realistic_cov is None:
+            return None
+        lat, lon, _ = ecef_to_geodetic(self.final_xyz)
+        r = enu_rotation(float(lat), float(lon))
+        return np.sqrt(np.diag(r @ self.realistic_cov @ r.T))
 
     def reception_epochs(self, system: Optional[str] = None) -> np.ndarray:
         """Epochs corrected for the receiver clock offset.
@@ -283,6 +295,9 @@ class PositionSolution:
         if self.final_cov is not None:
             s = np.sqrt(np.diag(self.final_cov))
             lines.append(f"  formal sigma  {s[0]:.4f} {s[1]:.4f} {s[2]:.4f} m")
+        s = self.realistic_sigma()
+        if s is not None:
+            lines.append(f"  realistic sigma  east {s[0]:.4f}  north {s[1]:.4f}  up {s[2]:.4f} m")
         lines.append(f"  satellites per epoch: mean {self.n_sat[v].mean():.1f}, min {self.n_sat[v].min()}")
         if "baseline" in self.info:
             b = np.asarray(self.info["baseline"], dtype=float)
