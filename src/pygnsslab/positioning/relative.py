@@ -169,8 +169,10 @@ class RelativeConfig:
     iono_sigma_ppm: float = 3.0
     iono_correlation_time: float = 300.0
     #: learn the size of that delay from the epochs with fixed ambiguities, starting with ``iono_sigma_ppm``: it becomes
-    #: smaller on a quiet day and larger in a disturbed ionosphere (between a tenth and three times the start value)
+    #: smaller on a quiet day and larger in a disturbed ionosphere
     iono_adaptive: bool = False
+    #: limits of what is learned, multiples of ``iono_sigma_ppm``
+    iono_adaptive_range: Sequence[float] = (0.1, 3.0)
     #: time over which it is learned [s]
     iono_learning_time: float = 120.0
     #: lower limit of that standard deviation [m]; with corrections of a
@@ -647,7 +649,7 @@ def relative(
         at = i_ion + used
         square = float(np.mean(res.x[at] ** 2 + np.maximum(np.diag(res.cov(at)), 0.0))) / max(1e-6 * length, 1e-9) ** 2
         gain = min(1.0, seconds / cfg.iono_learning_time)
-        ion_ppm = float(np.clip(np.sqrt(ion_ppm ** 2 + gain * (square - ion_ppm ** 2)), 0.1 * cfg.iono_sigma_ppm, 3.0 * cfg.iono_sigma_ppm))
+        ion_ppm = float(np.clip(np.sqrt(ion_ppm ** 2 + gain * (square - ion_ppm ** 2)), *(f * cfg.iono_sigma_ppm for f in cfg.iono_adaptive_range)))
 
     code_sigma = cfg.code_sigma if cfg.code_sigma is not None else (1.0 if cfg.mode == "kinematic" else 0.3)
     sampling = base_epochs.sampling_step(common)

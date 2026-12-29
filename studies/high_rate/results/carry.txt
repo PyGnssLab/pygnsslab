@@ -1,0 +1,6 @@
+base station every  2 s, interpolate  RMS error of the phase [mm] at 10-20, 20-40, 40-90 deg:    2.5    1.6    1.0   more than 9 cm: 0 of 75862
+base station every  2 s, last         RMS error of the phase [mm] at 10-20, 20-40, 40-90 deg:    3.6    2.4    1.5   more than 9 cm: 0 of 75669
+base station every  5 s, interpolate  RMS error of the phase [mm] at 10-20, 20-40, 40-90 deg:    2.7    1.7    1.1   more than 9 cm: 0 of 121291
+base station every  5 s, last         RMS error of the phase [mm] at 10-20, 20-40, 40-90 deg:    6.3    4.5    2.7   more than 9 cm: 0 of 120964
+base station every 30 s, interpolate  RMS error of the phase [mm] at 10-20, 20-40, 40-90 deg:    4.0    4.2    4.5   more than 9 cm: 0 of 145359
+base station every 30 s, last         RMS error of the phase [mm] at 10-20, 20-40, 40-90 deg:   29.8   22.4   12.2   more than 9 cm: 1015 of 142490
