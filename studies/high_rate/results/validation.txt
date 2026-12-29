@@ -1,0 +1,42 @@
+3D error below 10 cm / 50 cm / 1 m, and the measure of the competition: share of the way below 50 cm, mean of the six drives
+
+GRE   forward  one  per second, correlation time 0 s
+    Tokyo   42.1 / 54.6 / 63.6 %   fixed 47.2 %   fixed but more than 20 cm wrong  79
+    Nagoya   0.7 / 14.7 / 30.0 %   fixed  1.1 %   fixed but more than 20 cm wrong   1
+    way      35.8  73.8  55.6  24.6  10.4   0.5   mean 33.5
+GRE   forward  one  per second, correlation time 5 s
+    Tokyo   44.3 / 53.5 / 62.9 %   fixed 46.9 %   fixed but more than 20 cm wrong  12
+    Nagoya   0.8 / 13.7 / 30.4 %   fixed  2.4 %   fixed but more than 20 cm wrong  29
+    way      34.5  69.5  51.8  22.4  12.8   1.2   mean 32.0
+GRE   smoothed one  per second, correlation time 0 s
+    Tokyo   44.5 / 63.4 / 71.8 %   fixed 50.2 %   fixed but more than 20 cm wrong 116
+    Nagoya   3.0 / 27.5 / 57.9 %   fixed  4.5 %   fixed but more than 20 cm wrong  11
+    way      38.0  82.3  68.3  45.3  14.8  18.1   mean 44.5
+GRE   smoothed one  per second, correlation time 5 s
+    Tokyo   51.8 / 66.9 / 73.2 %   fixed 54.5 %   fixed but more than 20 cm wrong  14
+    Nagoya   1.7 / 22.7 / 58.7 %   fixed  3.0 %   fixed but more than 20 cm wrong   1
+    way      41.1  81.5  70.6  31.1  16.7  16.5   mean 42.9
+GRECJ forward  one  per second, correlation time 0 s
+    Tokyo   42.9 / 66.4 / 75.6 %   fixed 49.4 %   fixed but more than 20 cm wrong 115
+    Nagoya   1.6 / 28.2 / 46.7 %   fixed  2.3 %   fixed but more than 20 cm wrong  13
+    way      44.6  82.8  70.4  47.1  13.9  10.3   mean 44.8
+GRECJ forward  one  per second, correlation time 5 s
+    Tokyo   53.7 / 68.8 / 76.3 %   fixed 56.3 %   fixed but more than 20 cm wrong  51
+    Nagoya   1.7 / 27.2 / 51.4 %   fixed  3.2 %   fixed but more than 20 cm wrong  10
+    way      49.0  80.3  69.1  41.5  18.1  10.9   mean 44.8
+GRECJ forward  five per second, correlation time 0 s
+    Tokyo   40.8 / 61.2 / 74.1 %   fixed 49.2 %   fixed but more than 20 cm wrong 161
+    Nagoya   0.0 / 15.7 / 45.1 %   fixed  0.0 %   fixed but more than 20 cm wrong   0
+    way      36.1  84.0  69.5  24.0  19.7   2.4   mean 39.3
+GRECJ forward  five per second, correlation time 5 s
+    Tokyo   59.7 / 70.7 / 78.5 %   fixed 62.5 %   fixed but more than 20 cm wrong  28
+    Nagoya   3.2 / 18.8 / 45.8 %   fixed  5.2 %   fixed but more than 20 cm wrong  13
+    way      47.6  80.9  71.5  34.1  13.0   1.1   mean 41.4
+GRECJ smoothed one  per second, correlation time 0 s
+    Tokyo   49.1 / 73.0 / 79.5 %   fixed 54.1 %   fixed but more than 20 cm wrong 146
+    Nagoya   5.7 / 43.4 / 71.4 %   fixed  5.7 %   fixed but more than 20 cm wrong   6
+    way      48.0  89.3  78.6  61.4  32.2  18.0   mean 54.6
+GRECJ smoothed one  per second, correlation time 5 s
+    Tokyo   61.4 / 73.9 / 81.3 %   fixed 61.6 %   fixed but more than 20 cm wrong  21
+    Nagoya   4.8 / 32.2 / 71.2 %   fixed  6.0 %   fixed but more than 20 cm wrong  10
+    way      54.3  88.1  79.0  44.2  23.4  23.6   mean 52.1
