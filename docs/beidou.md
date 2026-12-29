@@ -48,7 +48,7 @@ Contents
   hours on the 95th percentile of the 3D error drops from 22 cm to 4 cm.
   With GPS and Galileo also used, the gain is small (float height RMS
   8.9 → 8.2 cm on the car). On the car drive the fix rate drops from
-  34 % to 29 %, which is why BeiDou-2 stays off by default.
+  43 % to 35 %, which is why BeiDou-2 stays off by default.
 
 ## 2. BeiDou-2 and BeiDou-3
 
@@ -311,6 +311,9 @@ All runs use 2025-11-27 and the B1I/B3I signals (`C2I/L2I/C6I/L6I`). The
 scripts are `examples/beidou2_comparison.py` (JOZE, 24 hours) and
 `examples/kinematic_zenodo.py` (car drive); the tests in
 `tests/test_beidou.py` repeat the main points on two hours of JOZE.
+
+The tables are from version 0.4.0. With version 0.9.0 the runs with the default setting and with `beidou2=True` were repeated for the Wuhan products: at JOZE the errors after three hours are the same within
+1 mm (median) and the convergence within 2 minutes. On the car drive more epochs are fixed, 43 % with BeiDou-3 only and 35 % with BeiDou-2; the conclusions are the same.
 
 ### JOZE, 24 hours, BeiDou only
 

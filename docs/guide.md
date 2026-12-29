@@ -24,6 +24,8 @@ Contents
 The publications behind every module are listed in [references.md](references.md). The theory behind it all, from the
 beginning and with derivations, is in the textbook [GNSS from the ground up](../theory/README.md).
 
+Which names and options stay as they are: [the public interface](interface.md).
+
 ## 1. Conventions
 
 * **Time.** Epochs are `numpy.datetime64[ns]` values in **GPS time**. Readers
@@ -1326,8 +1328,8 @@ two-hour kinematic cold starts of an EPN station, Wuhan products, measured with
 The global map (2-5 TECU, i.e. 30-80 cm of delay on L1) is far too coarse
 to help ambiguity resolution, and GPS L5 slowed the convergence. In the car
 drive of the README (forward filter, 1 Hz, Wuhan products, GPS+Galileo+BeiDou-3)
-the uncombined engine fixes 2 % of the epochs, the ionosphere-free one 9 %
-without and 34 % with its smoother (`python examples/kinematic_zenodo.py
+the uncombined engine fixes 4 % of the epochs, the ionosphere-free one 13 %
+without and 43 % with its smoother (`python examples/kinematic_zenodo.py
 --no-ppp --uc`).
 
 Use `ppp` for positions. Use `ppp_uc` to study the frequencies and the

@@ -459,6 +459,9 @@ Results of `examples/validate_ppp.py` for 2024-04-09 (30 s data, 24 h, CODE
 final products, default settings), compared with the station coordinates of
 the CODE daily SINEX solution of the same day.
 
+**Single tests.** The tables from here on were made when the method in question was added, some with version 0.4.0; they show the effect of the method. With the present version daily static
+positions differ from those of 0.8.0 by 0.2 mm (median; 95 % of them by less than 2 mm), and kinematic ones are somewhat better. The accuracy of the present version is in the first table.
+
 **Static PPP, final estimate minus reference [mm]**
 
 | station | GPS: E | N | U | 3D | GPS+Galileo: E | N | U | 3D |
@@ -709,14 +712,14 @@ solution, at the epochs where both are fixed, median [cm]:
 
 | products, constellations | PPP epochs fixed | both fixed | east | north | up | horizontal median / 95 % |
 |---|---:|---:|---:|---:|---:|---:|
-| Wuhan all-frequency rapid, GPS+Galileo+BeiDou-3 (default) | 34 % | 764 | 0.0 | 0.7 | −3.7 | 1.3 / 2.3 |
-| Wuhan all-frequency rapid, GPS+Galileo | 22 % | 496 | −0.1 | 1.0 | −3.0 | 1.4 / 2.3 |
-| Wuhan all-frequency rapid, GPS | 5 % | 141 | −0.2 | 0.2 | −8.0 | 0.9 / 1.9 |
-| CODE final, GPS | 5 % | 140 | 0.1 | 0.3 | −6.9 | 0.9 / 2.1 |
-| CODE final, GPS+Galileo | 18 % | 43 | 3.4 | 3.6 | **−29.8** | 5.0 / 6.8 |
+| Wuhan all-frequency rapid, GPS+Galileo+BeiDou-3 (default) | 43 % | 901 | 0.0 | 0.3 | −1.3 | 1.3 / 2.5 |
+| Wuhan all-frequency rapid, GPS+Galileo | 38 % | 804 | 0.0 | 0.4 | −0.9 | 1.3 / 2.2 |
+| Wuhan all-frequency rapid, GPS | 5 % | 140 | −0.2 | 0.0 | −6.8 | 0.9 / 1.6 |
+| CODE final, GPS | 0 % | 2 | | | | |
+| CODE final, GPS+Galileo | 0 % | 0 | | | | |
 
 The float solution of the same run (Wuhan, three constellations) is
-−1.5 / −17.8 / −7.3 cm (east / north / up, median) from the baseline
+−5.0 / −16.9 / 6.8 cm (east / north / up, median) from the baseline
 solution. The arcs are short in the city (median 76 s between signal
 blockages), so a narrow-lane integer is rarely well enough determined; with
 GPS alone the ambiguities are fixed only in two minutes near the base. Two
@@ -724,16 +727,15 @@ settings were needed for any fix at all: the same signals for all
 satellites of a constellation (GPS C1C/L1C and C2W/L2W, Galileo C1C/L1C and
 C5Q/L5Q, BeiDou C2I/L2I and C6I/L6I; chosen per satellite, the GPS
 satellites fell into four groups with different receiver biases, each too
-small) and arcs from 2 minutes on instead of 10. With the CODE products the
-Galileo ambiguities of that day are fixed to wrong integers (also at the
-base JOZE, not moving: 13 cm in height); with the Wuhan products JOZE is
-fixed at 94 % of the epochs of the forward filter, first fix after 167 s,
-height RMS 0.9 cm. Sharing one receiver clock with BeiDou-3, the BeiDou-2
+small) and arcs from 2 minutes on instead of 10. With the CODE products
+practically no epoch is fixed; with the Wuhan products the base JOZE, computed
+as if moving, is fixed at 95 % of the epochs of the forward filter, first fix after 152 s,
+height RMS 0.7 cm. Sharing one receiver clock with BeiDou-3, the BeiDou-2
 satellites spoil the float solution by decimetres (the Wuhan BeiDou-2 clocks
 are 15 m off in the code datum); with their own inter-system bias they
 improve it slightly, but fewer epochs are fixed, so they are not used by
 default ([BeiDou-2 in PPP](docs/beidou.md)). Not every fix is right:
-the fixed stretch between minutes 4 and 8, where the baseline solution is
+the fixed stretch between minutes 5 and 8, where the baseline solution is
 float, drifts to 20 cm north of the float solution.
 
 ![Kinematic PPP minus the fixed baseline solution, float and fixed epochs](docs/images/car_drive_ppp_ar.png)
@@ -852,9 +854,9 @@ Galileo on three frequencies, Wuhan products,
 `pygnsslab ppp-uc WTZR --date 2024-04-09 --systems GE --compare`) fixes
 99 % of the epochs and its final (float) position is 2.4 / -1.8 / 1.8 mm
 (E / N / U) from the CODE coordinates, against 0.7 / -1.1 / 0.6 mm with the
-ionosphere-free engine (`ppp --ar`). In the car drive the uncombined engine fixes 2 % of
+ionosphere-free engine (`ppp --ar`). In the car drive the uncombined engine fixes 4 % of
 the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
-9 % forward and 34 % smoothed
+13 % forward and 43 % smoothed
 (`python examples/kinematic_zenodo.py --no-ppp --uc`).
 
 ## Known limitations
@@ -945,8 +947,8 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   20 cm wrong. The uncombined engine and network RTK cannot use an IMU. Wheel sensors, cameras and several antennas are not supported, and the scale factors of the sensors are not estimated.
   Base stations 7 to 10 km away gave few fixed epochs in a city with the default settings ([study](studies/gnss_ins/README.md)).
 * PPP ambiguity resolution needs long arcs (10 minutes by default); in the
-  city drive, with 2-minute arcs, it fixed 34 % of the epochs with the Wuhan
-  products (GPS+Galileo+BeiDou-3), 5 % with the CODE ones (GPS).
+  city drive, with 2-minute arcs, it fixed 43 % of the epochs with the Wuhan
+  products (GPS+Galileo+BeiDou-3) and none with those of CODE.
 * Lenient signal matching assumes, as the analysis centres' conventions
   do, that all tracking modes of a band share the phase bias and that the
   data, pilot and combined channels of a signal share the code bias; a
