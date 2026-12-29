@@ -134,6 +134,11 @@ class RelativeConfig:
     #: 0.3 m the float solution becomes over-optimistic and wrong integers
     #: are accepted)
     code_sigma: Optional[float] = None
+    #: the errors of the code (reflected signals) stay nearly the same from one epoch to the next: with a car in a city the
+    #: correlation was 0.9 after one second and 0.4 after five.  Epochs that follow each other faster than this time [s]
+    #: therefore share the weight of one epoch per ``code_correlation_time``; without it (0) five epochs per second count as five
+    #: times the information of one
+    code_correlation_time: float = 0.0
     phase_sigma: float = 0.003
     #: additional factors per constellation
     code_factor: Dict[str, float] = field(default_factory=lambda: {"R": 3.0})
@@ -619,6 +624,9 @@ def relative(
         return max(cfg.iono_sigma_ppm * 1e-6 * length, cfg.iono_sigma_floor)
 
     code_sigma = cfg.code_sigma if cfg.code_sigma is not None else (1.0 if cfg.mode == "kinematic" else 0.3)
+    step = base_epochs.sampling_step(common)
+    if 0.0 < step < cfg.code_correlation_time:
+        code_sigma *= float(np.sqrt(cfg.code_correlation_time / step))
 
     # ---- state vector -------------------------------------------------------
     nsys = len(pairs)
