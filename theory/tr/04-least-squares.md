@@ -426,7 +426,7 @@ bunların iki ile dört katı, bütün bir günde dört ile dokuz katı çıktı
 ```
 
 Birinci terim (4.26) eşitliğinin basit bir biçimidir: epok aralığı $\Delta t$ ise $\tau$ süresi içindeki $\tau/\Delta t$ ölçünün hepsi bir tek ölçü sayılır. İkinci terim troposferin, yörüngelerin ve saatlerin yavaş hatalarını içerir; doğu, kuzey ve yükseklikte $s=2.1$, 3.4 ve
-6.4 mm'dir. Oturumun uzunluğu $T$ arttıkça küçülür, ama yavaş. Bir gün için $s$ yerine $s/\sqrt{1+24/11}=0.56\,s$, yani 1.2, 1.9 ve 3.6 mm gelir; formal değerler ise 0.2 ile 1 mm arasındadır.
+6.4 mm'dir. Oturumun uzunluğu $T$ arttıkça küçülür, ama yavaş. Bir gün için $s$ yerine $s/\sqrt{1+24/11}=0.56 s$, yani 1.2, 1.9 ve 3.6 mm gelir; formal değerler ise 0.2 ile 1 mm arasındadır.
 
 Bu beş sayı bazı istasyon ve günlerle seçildi, başkalarıyla sınandı. Sınamada 1 ile 24 saat arasındaki oturumların hataları $\sigma_{\text{gerçekçi}}$ değerinin 0.6 ile 1.2 katıydı (RMS) ve %89 ile %99'u iki standart sapmanın içinde kaldı; normal dağılımda %95 bekleriz. Formül,
 duran iyi antenleri ve yalnızca bu programı anlatır. Aynı formül [16. bölümdeki](16-uncombined-ppp.md) uncombined hesap motorunda tutmadı. Böyle bir model sayılara dökülmüş deneyimdir, doğa yasası değil: programı, anteni ya da yeri değiştiren onu yeniden sınamalıdır.

@@ -444,7 +444,7 @@ of one hour were two to four times as large, those of a whole day four to nine t
 ```
 
 The first term is (4.26) in a simple form: with the interval $\Delta t$ of the epochs, all $\tau/\Delta t$ observations within the time $\tau$ count as one. The second term contains the slow errors of the troposphere, the orbits and the clocks, with $s=2.1$, 3.4 and
-6.4 mm in east, north and height. It falls with the length $T$ of the session, but slowly. For a day $s$ becomes $s/\sqrt{1+24/11}=0.56\,s$, that is 1.2, 1.9 and 3.6 mm, while the formal values are 0.2 to 1 mm.
+6.4 mm in east, north and height. It falls with the length $T$ of the session, but slowly. For a day $s$ becomes $s/\sqrt{1+24/11}=0.56 s$, that is 1.2, 1.9 and 3.6 mm, while the formal values are 0.2 to 1 mm.
 
 The five numbers were chosen with some stations and days and tested with others. There the errors of sessions of 1 to 24 hours were 0.6 to 1.2 times as large as $\sigma_{\text{real}}$ (RMS), and 89 to 99 % of them lay within two standard deviations; for a normal distribution we expect 95 %. The
 formula describes good antennas at rest and this one program. The same formula failed for the uncombined engine of [chapter 16](16-uncombined-ppp.md). Such a model is an experience in numbers and no law of nature: whoever changes the program, the antenna or the place has to test it again.
