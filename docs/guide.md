@@ -796,7 +796,7 @@ pygnsslab relative rover.obs base.obs --nav base.nav --mode kinematic --systems 
 
 They are off by default. On five independent drives through Tokyo and Nagoya the options about the atmosphere brought most of the gain. The motion model and held integers gave more fixed epochs, but hardly more positions below 50 cm, and together with the smoother
 clearly more wrong integers: do not combine `hold_time` with `--smooth`. What they do on drives with a known trajectory is in the studies [city_integers](../studies/city_integers/README.md) and [high_rate](../studies/high_rate/README.md).
-With an IMU ([section 10](#10-gnss-with-an-inertial-measurement-unit-imu)) the motion model and the holding are part of the tight coupling; the options about the atmosphere and the correlation time can be used there too.
+With an IMU ([section 10](#10-gnss-with-an-imu)) the motion model and the holding are part of the tight coupling; the options about the atmosphere and the correlation time can be used there too.
 
 The code observations are weighted with `code_sigma` = 0.3 m in static and
 1 m in kinematic mode: the code errors of a moving antenna (multipath,

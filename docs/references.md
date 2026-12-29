@@ -94,9 +94,10 @@ How this list is kept:
 | `positioning.weighting` | code-minus-carrier combination; the weights are our own measurement (below) | Estey and Meertens (1999) |
 | `positioning.attitude` | integers with a known distance of the antennas | Teunissen (2006), Teunissen (2010) |
 | `positioning.relative` | integer ambiguities, ionosphere weighted with the baseline length | Teunissen (1995), Schaffrin and Bock (1988), Odijk and Teunissen (2008) |
-| `positioning.motion` | motion of a rover without sensors, test of the observations against the prediction | Singer (1970), Baarda (1968) |
 |  | one frequency with two constellations | Odolinski and Teunissen (2017) |
 |  | smoother | Rauch et al. (1965) |
+| `positioning.motion` | motion of a rover without sensors, test of the observations against the prediction | Singer (1970), Baarda (1968) |
+| `positioning.base_epochs` | observations of the base station between its epochs: interpolation of what the known geometry leaves; our own test in [high_rate](../studies/high_rate/README.md) | none needed |
 | `positioning.glonass` | inter-frequency biases | Wanninger (2012), Sleewaegen et al. (2012), Banville et al. (2013) |
 | `positioning.glonass_bias` | satellite phase biases from a network | Ge et al. (2008), Geng and Bock (2016) |
 | `positioning.network` | linear combination of the reference stations | Han and Rizos (1996) |
@@ -131,6 +132,7 @@ How this list is kept:
 |  | weather model used for the validation | Hersbach et al. (2020) |
 | `atmosphere.ionosphere` | rate of TEC index | Pi et al. (1997) |
 |  | electron content, mapping function of CODE | Schaer (1999), Dach et al. (2015), Hernández-Pajares et al. (2009) |
+| `atmosphere.gradients` | change of the delay over the way of the pierce point; our own procedure, tested in [city_integers](../studies/city_integers/README.md) | single-layer model: Schaer (1999) |
 | `timeseries` | motion model | Blewitt and Lavallée (2002) |
 |  | noise and uncertainty of velocities | Zhang et al. (1997), Williams (2003), Hosking (1981), Bos et al. (2008) |
 |  | robust velocity | Blewitt et al. (2016) |
