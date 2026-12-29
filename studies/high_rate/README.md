@@ -11,6 +11,37 @@ A receiver in a car records five epochs per second, the base station one. pygnss
   Both were **worse** than one epoch per second (39 and 36 % against 45 % of the way within 50 cm, five constellations). This started the search for the reason, which was then done with the development data only.
 * **Chosen on 2026-12-29 with the development data, before the validation**: `error_correlation_time = 5` s for code and phase. Between 2 and 8 s the results differ little.
 
+## Can the missing epochs of the base station be computed?
+
+Yes. A base station with one epoch per second (GOP7, 2025-11-16, 8 to 10 h) was thinned, the missing observations were computed and compared with the real ones (`results/carry.txt`; RMS of the phase,
+receiver clock removed):
+
+| the base station records | interpolated, 10-20° / 20-40° / above 40° | last epoch kept |
+|---|---:|---:|
+| every 2 s | 2.5 / 1.6 / 1.0 mm | 3.6 / 2.4 / 1.5 mm |
+| every 5 s | 2.7 / 1.7 / 1.1 mm | 6.3 / 4.5 / 2.7 mm |
+| every 30 s | 4.0 / 4.2 / 4.5 mm | 29.8 / 22.4 / 12.2 mm |
+
+Up to 5 s an interpolated phase is as good as a measured one. After 30 s it still is good enough for centimetres. The last epoch, which is all a rover has in real time, should not be older than some seconds.
+
+## Development: do more epochs help?
+
+Austin and Warsaw, one epoch per second at most, GPS+GLONASS+Galileo, filtered forward (`results/development.txt`; there are more rows; every tenth second is evaluated, so that all rows have the same epochs):
+
+| rover every | correlation time | Austin, below 10 cm / 50 cm / 1 m | fixed | Warsaw, fixed |
+|---|---|---:|---:|---:|
+| 1 s | 0 | 59 / 67 / 77 % | 61 % | 33 % |
+| 5 s | 0 | 66 / 70 / 74 % | 67 % | 39 % |
+| 10 s | 0 | 61 / 66 / 73 % | 62 % | 33 % |
+| 1 s | 2 s | 69 / 74 / 82 % | 71 % | 37 % |
+| **1 s** | **5 s** | **70 / 75 / 83 %** | **71 %** | **37 %** |
+| 1 s | 8 s | 68 / 74 / 82 % | 69 % | 37 % |
+| 1 s | 15 s | 62 / 68 / 79 % | 62 % | 42 % |
+
+* **With independent errors in every epoch, the filter became better when four of five epochs were thrown away.** The errors of the code in Austin are not independent: their correlation is 0.92 after 1 s and 0.62 after 5 s.
+  The filter believed the same reflection five times.
+* `error_correlation_time` lets the epochs of that time share the weight of one. All epochs are used then, and the result is better than with any thinning.
+
 ## Validation
 
 Tokyo and Nagoya, no IMU, all five constellations, filtered forward (`results/validation.txt` has all rows; 3D error below 10 cm / 50 cm / 1 m, share of all seconds):
