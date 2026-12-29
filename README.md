@@ -873,7 +873,8 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   improves the horizontal components, in particular of short sessions; the
   height of a 24 h solution is not improved (see Validation).
 * Uncombined PPP (`ppp_uc`) has no smoother, and in static mode its final position is the float
-  state of the last epoch (the epoch-wise series is fixed). It converges
+  state of the last epoch unless `fix_final` is set (the epoch-wise series is fixed). With `fix_final` the positions of 23 stations on one day were on average 2 mm too far west
+  ([study](studies/static_sigma/README.md)); the cause is not known. In kinematic mode it converges
   more slowly than the ionosphere-free engine in our tests; the global
   ionosphere map is too coarse to help. GLONASS is not processed. Code
   biases of all frequencies used are needed, so a third frequency without
@@ -959,12 +960,12 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 476 tests, a few minutes, no network needed
+pytest                 # 516 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 
 The suite uses small excerpts of real files in `tests/data` (see the README
-there for their origin).
+there for their origin). With every change it runs on Linux, Windows and macOS, with Python 3.10 and 3.13.
 
 ## Project layout
 
@@ -991,7 +992,7 @@ examples/        validation scripts (stations, sessions, a car drive from Zenodo
 studies/         comparison studies with their scripts, results and reports
 docs/            user guide (its code blocks are run by docs/check_guide.py), atmosphere,
                  coordinate time series, troposphere models, BeiDou-2 and GLONASS ambiguity resolution notes,
-                 references (publications behind every module)
+                 references (publications behind every module), extensions, the public interface
 theory/          GNSS from the ground up, a textbook of the theory (its examples are run by theory/check_examples.py);
                  theory/tr is the Turkish edition
 tests/           pytest suite and sample data

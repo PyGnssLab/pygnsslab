@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from pygnsslab import io, pipeline
 from pygnsslab.models import troposphere as tropo
 from pygnsslab.models.gpt import GPT2w, GPT3, _day_of_year
 from pygnsslab.models.vmf3 import (
@@ -280,7 +281,6 @@ PRODUCTS = dict(
 
 
 def test_ppp_with_vmf3_grid_and_sites(grid, sites, zimm_ref):
-    from pygnsslab import io, pipeline
     from pygnsslab.coords import ecef_to_enu, ecef_to_geodetic
 
     lat, lon, _ = ecef_to_geodetic(zimm_ref)
@@ -308,7 +308,6 @@ def test_relative_accepts_vmf3(grid):
 
 
 def test_troposphere_model_selection():
-    from pygnsslab import pipeline
 
     assert pipeline.troposphere_model("niell") is None
     obj = object()
@@ -348,3 +347,27 @@ def test_downloader_vmf3_names_and_span(tmp_path):
         dl.vmf3_grid("2025-11-27T03:00:00")
     with pytest.raises(DownloadError, match="2025331.v3gr_g"):
         dl.vmf3_sites("2025-11-27")
+
+
+def test_functions_with_files_accept_the_name_of_a_model(monkeypatch):
+    """As in the functions that download everything; the days are those of the observations."""
+    from pygnsslab.positioning.ppp import PPPConfig, ppp
+
+    asked = []
+
+    def model(kind, date=None, downloader=None, start=None, end=None, **_):
+        asked.append((kind, str(date)[:10], start, end))
+        return None
+
+    monkeypatch.setattr(pipeline, "troposphere_model", model)
+    files = {k: DATA / v for k, v in PRODUCTS.items()}
+    cfg = PPPConfig(interval=600.0)
+    named = pipeline.ppp_files(DATA / OBS, config=cfg, troposphere="VMF3", **files)
+    assert asked == [("VMF3", "2024-04-09", None, None)]
+    assert np.array_equal(named.final_xyz, pipeline.ppp_files(DATA / OBS, config=cfg, **files).final_xyz)
+    two_days = np.array(["2024-04-09T22:00", "2024-04-10T02:00"], dtype="datetime64[ns]")
+    pipeline._a_priori("gpt3", two_days)
+    assert asked[-1] == ("gpt3", "2024-04-09", two_days[0], two_days[1])
+    products = pipeline.load_products(files["sp3"], files["clk"], files["antex"])
+    with pytest.raises(TypeError, match="pipeline.troposphere_model"):           # the engines do not download anything
+        ppp(io.read_rinex_obs(DATA / OBS), products.ephemeris, products.antex, config=cfg, troposphere="vmf3")
