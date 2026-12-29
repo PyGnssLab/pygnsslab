@@ -72,7 +72,7 @@ from ..preprocess.cycle_slip import (
     FullRate, SlipConfig, detect_arcs_single, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
     time_difference_slips,
 )
-from . import attitude
+from . import attitude, base_epochs
 from . import glonass as glo
 from .ambiguity import ARConfig, Resolver
 from .observables import SystemSignals, select_signals
@@ -108,6 +108,18 @@ class RelativeConfig:
     #: sampling interval) if they are up to 50 ms off, see
     #: :meth:`~pygnsslab.io.rinex_obs.ObsData.align_epochs`
     align_epochs: bool = False
+    #: epochs of the rover at which the base station did not measure (a rover with five epochs per second and a base
+    #: station with one, or receivers that measure at different moments), see :mod:`.base_epochs`:
+    #:
+    #: * ``"common"``: only the epochs that both have are used
+    #: * ``"interpolate"``: the observations of the base station are interpolated between its two neighbouring epochs
+    #: * ``"last"``: those of its last epoch are used, as in real time
+    base_epochs: str = "common"
+    #: ``"interpolate"``: largest step between two epochs of the base station that is bridged, ``"last"``: largest age of
+    #: its observations [s]; ``None`` = 1.5 sampling intervals of the base station
+    base_max_age: Optional[float] = None
+    #: growth of the error of a phase at the zenith with the age of the observations of the base station [m/s]
+    base_age_noise: float = 1e-3
     #: number of frequencies: 2, or 1 for receivers that observe L1 and E1
     #: only (see :meth:`single` for suitable settings)
     frequencies: int = 2
@@ -420,6 +432,11 @@ def relative(
         raise ValueError("a moving base needs mode='kinematic'")
     if cfg.frequencies not in (1, 2):
         raise ValueError("frequencies must be 1 or 2")
+    if cfg.base_epochs not in base_epochs.METHODS:
+        raise ValueError(f"base_epochs must be one of {', '.join(base_epochs.METHODS)}")
+    carried = cfg.base_epochs != "common"
+    if carried and moving:
+        raise ValueError("base_epochs is for a base station at rest, not for a moving base")
     nb = cfg.frequencies
     single = nb == 1
     all_bands = tuple(range(nb))
@@ -430,16 +447,20 @@ def relative(
     if cfg.interval:
         rover = rover.select(interval=cfg.interval)
         base = base.select(interval=cfg.interval)
-    # common epochs
-    problem = _epoch_mismatch(rover.epochs, base.epochs, cfg.align_epochs)
-    if problem:
-        warnings.warn(problem, stacklevel=2)
-    common, ir, ib = np.intersect1d(rover.epochs, base.epochs, return_indices=True)
-    keep_r = np.zeros(rover.n_epochs, dtype=bool)
-    keep_r[ir] = True
-    keep_b = np.zeros(base.n_epochs, dtype=bool)
-    keep_b[ib] = True
-    rover, base = _thin(rover, keep_r), _thin(base, keep_b)
+    if carried:                                          # the base station keeps its own epochs for now
+        max_age = cfg.base_max_age or 1.5 * base_epochs.sampling_step(base.epochs)
+        rover = _thin(rover, base_epochs.covered(rover.epochs, base.epochs, cfg.base_epochs, max_age))
+        common = rover.epochs
+    else:                                                # common epochs
+        problem = _epoch_mismatch(rover.epochs, base.epochs, cfg.align_epochs)
+        if problem:
+            warnings.warn(problem, stacklevel=2)
+        common, ir, ib = np.intersect1d(rover.epochs, base.epochs, return_indices=True)
+        keep_r = np.zeros(rover.n_epochs, dtype=bool)
+        keep_r[ir] = True
+        keep_b = np.zeros(base.n_epochs, dtype=bool)
+        keep_b[ib] = True
+        rover, base = _thin(rover, keep_r), _thin(base, keep_b)
     n_ep = common.size
     sol = PositionSolution(common, "relative-" + cfg.mode)
     sol.info.update({"mode": cfg.mode, "base_station": base.header.station, "station": rover.header.station,
@@ -471,10 +492,11 @@ def relative(
                               "--frequencies 1 computes the baseline with it", stacklevel=2)
         return sol
     n_jumps = 0
+    own_epochs = {"rov": common, "bas": base.epochs}
     if cfg.repair_clock_jumps:
         for which in ("rov", "bas"):
             jumps = detect_clock_jumps(
-                common,
+                own_epochs[which],
                 np.concatenate([getattr(p, which).code[:, :, 0] for p in pairs], axis=1),
                 np.concatenate([getattr(p, which).phase[:, :, 0] for p in pairs], axis=1),
             )
@@ -483,22 +505,20 @@ def relative(
                 for p in pairs:
                     getattr(p, which).phase = repair_clock_jumps(getattr(p, which).phase, jumps)
     sol.info["clock_jumps"] = n_jumps
-    full = [FullRate(o, [getattr(p, which) for p in pairs], common, cfg.repair_clock_jumps)
-            if cfg.slip.full_rate and o.n_epochs > n_ep else None for o, which in zip(every, ("rov", "bas"))]
+    full = [FullRate(o, [getattr(p, which) for p in pairs], own_epochs[which], cfg.repair_clock_jumps)
+            if cfg.slip.full_rate and o.n_epochs > own_epochs[which].size else None for o, which in zip(every, ("rov", "bas"))]
+    found = {}
     for i, p in enumerate(pairs):
-        if any(full):
-            (s1, u1), (s2, u2) = (
-                f.detect(i, all_bands, cfg.slip) if f is not None
-                else detect_arcs_single(common, o.code[:, :, 0], o.phase[:, :, 0], o.lli[:, :, 0], cfg.slip) if single
-                else detect_cycle_slips(common, o.code, o.phase, o.lli, p.freq, cfg.slip)
-                for f, o in zip(full, (p.rov, p.bas)))
-        elif single:                              # small slips are found in the loop over the epochs
-            (s1, u1), (s2, u2) = (detect_arcs_single(common, o.code[:, :, 0], o.phase[:, :, 0], o.lli[:, :, 0], cfg.slip)
-                                  for o in (p.rov, p.bas))
-        else:
-            s1, u1 = detect_cycle_slips(common, p.rov.code, p.rov.phase, p.rov.lli, p.freq, cfg.slip)
-            s2, u2 = detect_cycle_slips(common, p.bas.code, p.bas.phase, p.bas.lli, p.freq, cfg.slip)
-        p.slip, p.usable = s1 | s2, u1 & u2
+        for f, which in zip(full, ("rov", "bas")):
+            o, at = getattr(p, which), own_epochs[which]
+            if f is not None:
+                found[which] = f.detect(i, all_bands, cfg.slip)
+            elif single:                          # small slips are found in the loop over the epochs
+                found[which] = detect_arcs_single(at, o.code[:, :, 0], o.phase[:, :, 0], o.lli[:, :, 0], cfg.slip)
+            else:
+                found[which] = detect_cycle_slips(at, o.code, o.phase, o.lli, p.freq, cfg.slip)
+        p.slip_rov, p.usable_rov = found["rov"]
+        p.slip_bas, p.usable_bas = found["bas"]
     all_sats = np.concatenate([p.sats for p in pairs])
     sol.info["satellites"] = all_sats
 
@@ -531,6 +551,19 @@ def relative(
     if np.linalg.norm(xb) < 1e6:
         raise ValueError("no coordinates of the base station (give base_position)")
     sol.info["base_position"] = xb
+    if carried:
+        def seen_from_base(spos, t):
+            rho, _, az, el, llh = st_bas.geometry(xb, spos, np.zeros(3))
+            return rho + _troposphere(gpt, t, llh, el, az)[0] if cfg.troposphere else rho
+
+        moved = base_epochs.carry(base.epochs, [p.bas for p in pairs], [(p.slip_bas, p.usable_bas) for p in pairs], common, ephemeris,
+                                  seen_from_base, cfg.base_epochs, max_age)
+        for p, new in zip(pairs, moved):
+            p.bas, p.slip_bas, p.usable_bas = new
+        carried_sigma = base_epochs.carry_noise(common, base.epochs, cfg.base_epochs, cfg.base_age_noise)
+        sol.info["base_epochs"] = {"method": cfg.base_epochs, "computed": int((~np.isin(common, base.epochs)).sum()), "max_age": max_age}
+    for p in pairs:
+        p.slip, p.usable = p.slip_rov | p.slip_bas, p.usable_rov & p.usable_bas
     farthest: Optional[np.ndarray] = None            # kinematic: rover position farthest from the base
     if moving:
         track_r, clock_r = attitude.track(rover, ephemeris, "".join(p.system for p in pairs))
@@ -1026,6 +1059,8 @@ def relative(
         fac_p = np.array([cfg.phase_factor.get(pairs[i].system, 1.0) for i in isys_a])
         code_sig = code_sigma * fac_c * sig_scale
         phase_sig = cfg.phase_sigma * fac_p * sig_scale
+        if carried and carried_sigma[k] > 0.0:             # sig_scale is 2 at the zenith
+            code_sig, phase_sig = (np.hypot(s, 0.5 * carried_sigma[k] * sig_scale) for s in (code_sig, phase_sig))
         if cfg.mode == "kinematic" and cfg.kinematic_noise is None and not riding \
                 and not _code_position_sigma(e, idx, isys_a, code_sig / np.sqrt(nb)) <= cfg.position_sigma:
             continue
