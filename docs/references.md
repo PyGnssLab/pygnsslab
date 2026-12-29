@@ -94,6 +94,7 @@ How this list is kept:
 | `positioning.weighting` | code-minus-carrier combination; the weights are our own measurement (below) | Estey and Meertens (1999) |
 | `positioning.attitude` | integers with a known distance of the antennas | Teunissen (2006), Teunissen (2010) |
 | `positioning.relative` | integer ambiguities, ionosphere weighted with the baseline length | Teunissen (1995), Schaffrin and Bock (1988), Odijk and Teunissen (2008) |
+| `positioning.motion` | motion of a rover without sensors, test of the observations against the prediction | Singer (1970), Baarda (1968) |
 |  | one frequency with two constellations | Odolinski and Teunissen (2017) |
 |  | smoother | Rauch et al. (1965) |
 | `positioning.glonass` | inter-frequency biases | Wanninger (2012), Sleewaegen et al. (2012), Banville et al. (2013) |
@@ -184,6 +185,8 @@ the table says so, confirmed on others.
 | the same measured with the base station, `iono_sigma_ppm="auto"`: `iono_auto_factor`, `iono_auto_range` | 2; 0.3 to 9 ppm | six baselines of stations on three days, one with a geomagnetic storm, and two drives, [city_integers](../studies/city_integers/README.md) |
 | zenith delay difference, `zwd_sigma=None`, `zenith_delay_sigma` | 3 mm + 0.7 mm/km + 0.03 mm per metre of height difference | troposphere of CODE at neighbouring stations on eight days, the same study |
 | epochs with common errors, `error_correlation_time` (default 0) | 5 s | drives through Austin and Warsaw, confirmed in Tokyo, not in Nagoya, [high_rate](../studies/high_rate/README.md) |
+| motion model, `MotionConfig`: `acceleration`, `acceleration_time`, `velocity_floor` | 1.5 and 0.3 m/s², 3 s, 0.5 m/s | our choice for a car (twice the acceleration gave the same result); `velocity_floor` from the drives through Austin and Warsaw, [city_integers](../studies/city_integers/README.md) |
+| going on with the integers, `RelativeConfig.hold_time` (off by default), `hold_sigma` | 30 s, 3 mm | the same two drives |
 | the same with one frequency and ionosphere maps, `RelativeConfig.single` | 1.5 ppm | nine baselines on two days and eight low-cost receivers, `studies/single_frequency_baselines` |
 | test of the observations against the prediction of an IMU, `InsConfig.screen_sigma` | 4.5 standard deviations | one drive through Austin, `studies/gnss_ins` |
 | integers that the filter goes on with, `InsConfig.hold_time`, `hold_sigma` | 10 s, 3 mm | the same drive |
@@ -312,6 +315,7 @@ the table says so, confirmed on others.
 * Scherneck HG (1991) A parametrized solid earth tide model and ocean tide loading effects for global geodetic baseline measurements. Geophys J Int 106(3):677-694. [doi:10.1111/j.1365-246X.1991.tb06339.x](https://doi.org/10.1111/j.1365-246X.1991.tb06339.x)
 * Schönemann E, Becker M, Springer T (2011) A new approach for GNSS analysis in a multi-GNSS and multi-signal environment. J Geod Sci 1(3):204-214. [doi:10.2478/v10156-010-0023-2](https://doi.org/10.2478/v10156-010-0023-2)
 * Shi C, Gu S, Lou Y, Ge M (2012) An improved approach to model ionospheric delays for single-frequency Precise Point Positioning. Adv Space Res 49(12):1698-1708. [doi:10.1016/j.asr.2012.03.016](https://doi.org/10.1016/j.asr.2012.03.016)
+* Singer RA (1970) Estimating optimal tracking filter performance for manned maneuvering targets. IEEE Trans Aerosp Electron Syst AES-6(4):473-483. [doi:10.1109/TAES.1970.310128](https://doi.org/10.1109/TAES.1970.310128)
 * Sleewaegen JM, Simsky A, de Wilde W, Boon F, Willems T (2012) Demystifying GLONASS inter-frequency carrier phase biases. Inside GNSS 7(3):57-61. <https://www.insidegnss.com/auto/mayjune12-Sleewaegen.pdf>
 * Teunissen PJG (1995) The least-squares ambiguity decorrelation adjustment: a method for fast GPS integer ambiguity estimation. J Geod 70(1-2):65-82. [doi:10.1007/BF00863419](https://doi.org/10.1007/BF00863419)
 * Teunissen PJG (1998) Success probability of integer GPS ambiguity rounding and bootstrapping. J Geod 72(10):606-612. [doi:10.1007/s001900050199](https://doi.org/10.1007/s001900050199)

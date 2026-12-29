@@ -713,6 +713,46 @@ hatalarının korelasyonu bir saniye sonra 0.92, beş saniye sonra hâlâ 0.62 i
 epokların oranı %61'den %67'ye *yükseldi*. Veri atmak yerine, korelasyon süresi $\tau_e$ içindeki bütün epoklara tek bir epokun ağırlığı paylaştırılabilir. Aralık $\Delta t$ bundan kısaysa varyansları $\tau_e/\Delta t$ ile
 çarpılır. Kod ve faz için 5 s alınınca epokların %71'i fixed oldu. Outlier testi ise tek bir epokun varyansıyla çalışmaya devam etmelidir: bir hata, daha uzun sürdüğü için büyümez.
 
+**Araba sıçrayamaz.** Şimdiye kadar konum her epokta yeniden bilinmez sayıldı, sanki rover her yerde olabilirmiş gibi. Araba söz konusuysa bu, eldeki bilgiyi boşa harcamaktır: hızı bir saniyede birkaç metre/saniye değişir,
+daha fazla değil. Filtrede bu bilgi, konumu, hızı ve ivmeyi birlikte taşıyan bir hareket modeli olur. İvme, (18.15)'teki iyonosfer gibi bir Gauss-Markov sürecidir: rastgeledir, ama birkaç saniye içinde yavaş yavaş değişir
+([Singer, 1970][singer-1970]). Model, daha hiçbir uydu gözlenmeden bir sonraki konumu ne kadar iyi bilir?
+
+```python
+def predicted(dt, sigma_a=1.5, tau=3.0, sigma_x=0.01):
+    """Standard deviation [m] of one coordinate at the next epoch, if all positions before are known to sigma_x."""
+    a, e = 1 / tau, np.exp(-dt / tau)
+    Phi = np.array([[1, dt, (a * dt - 1 + e) / a ** 2], [0, 1, (1 - e) / a], [0, 0, e]])
+    s = (np.arange(1000) + 0.5) / 1000 * dt                                  # noise that enters s seconds before the end
+    G = np.stack([(a * s - 1 + np.exp(-a * s)) / a ** 2, (1 - np.exp(-a * s)) / a, np.exp(-a * s)])
+    Q = 2 * a * sigma_a ** 2 * (G @ G.T) * dt / 1000
+    P = np.diag([100.0, 100.0, sigma_a ** 2])
+    for _ in range(300):
+        P = Phi @ P @ Phi.T + Q
+        ahead = np.sqrt(P[0, 0])
+        P = P - np.outer(P[:, 0], P[0]) / (P[0, 0] + sigma_x ** 2)
+    return ahead
+
+
+for dt in (0.1, 0.2, 1.0, 5.0):
+    print(f"next epoch after {dt:.1f} s: position known to {100 * predicted(dt):6.1f} cm")
+```
+
+```text
+next epoch after 0.1 s: position known to    1.8 cm
+next epoch after 0.2 s: position known to    3.4 cm
+next epoch after 1.0 s: position known to   70.1 cm
+next epoch after 5.0 s: position known to 2288.1 cm
+```
+
+Her şeyi aralık belirler. Saniyede beş epokta tahmin, 19 cm'lik dalga boyundan çok daha iyidir. Bir köprü bütün sinyalleri kısa süre keserse tam sayılar köprünün ardındaki ilk epokta yeniden bulunur; bir cycle slip ya da yansımış bir
+kod da kendini ele verir. Saniyede bir epokta tahmin, açık alandaki iyi bir alıcının kodundan kötüdür, ama yüksek binaların arasında yine de işe yarar. 30 s'de ise hiçbir değeri yoktur. Bir ataletsel algılayıcı
+([25. bölüm](25-inertial-sensors.md)) aynı işi bu sınır olmadan yapar, çünkü ivmeyi varsaymaz, ölçer.
+
+**Tam sayılarla devam etmek.** Bir epokun tam sayıları yalnız o epok için kullanılabilir; filtre float ambiguity'lerini korur. Ya da filtre onları devralır ve o andan sonra ambiguity'leri birkaç milimetreyle bilir ("fix and hold"). O zaman
+tek tek kötü epoklar zarar vermez: geriye kalan fazlar hemen kesin uzaklıklardır. Tehlikesi açıktır. Yanlış tam sayılar da devralınır ve filtre onlara inanır. İki önlem işe yarar: Tam sayılar bir süre kesintisiz kabul edilmiş olmalıdır; ayrıca her
+epokta üzerlerine biraz gürültü eklenir, böylece filtre onlardan yeniden ayrılabilir. Austin'deki sürüşte 5 s'lik bekleme süresi yanlış epokların sayısını 496'da 3'ten 16'ya çıkardı. 30 s ile bu sayı yine 3 kaldı ve epokların
+%73 yerine %76'sı fixed oldu.
+
 **Smoothing.** Sürüş bittikten sonra veri geriye doğru da işlenebilir ([5. bölüm](05-kalman-filter.md)). İleri yönlü filtrede iki dakika sonra çözülen bir
 ambiguity ancak o andan sonra işe yarar. Smoothing uygulanmış durumlarda ise arkın başından beri bilinir ve önceki epoklar da çözülebilir. Bu yüzden tam sayılar, her
 epokun smoothing uygulanmış durumundan yeniden çözülür. pygnsslab ile ölçülen: konumu bilinen dört istasyon, hareket ediyorlarmış gibi, base'den 23 ila 71 km
@@ -1042,6 +1082,7 @@ bazıyla uyuşuyor (farkların medyanı 0.04 mm, en büyüğü 8.5 mm). İstasyo
 * Tam sayıların ne kadar çabuk bulunacağını, atmosfer hakkında varsayılan şey belirler. Base istasyonu iyonosferin büyüklüğünü kendi fazlarından tahmin edebilir; troposfer modelleri ise birbirinden 5 ila 15 km uzaktaki
   istasyonlar arasında zenit gecikmesinin 10 mm'den azını açıkta bırakır.
 * Komşu epokların hataları birbiriyle ilişkilidir. Bunu bilmeyen bir filtre yansımalara fazla güvenir.
+* Bir hareket modeli arabanın bir sonraki konumunu 0.2 s sonrası için 3 cm, 1 s sonrası için ancak 70 cm doğrulukla tahmin eder. Bir süre kabul edilmiş tam sayılar filtrede tutulabilir; bunun riski yanlışlarının da tutulmasıdır.
 * Tek frekansta tam sayılar için ikinci bir uydu sistemi gerekir ve "fixed" iyonosfer hakkında hiçbir şey söylemez: $kb$ hatası konumda kalır.
 * Bir araçtaki iki anten, aralarında bir metre varken heading ve pitch açılarını 0.1 ile 0.2 derece arası doğrulukla verir; mesafe uzadıkça doğruluk aynı oranda artar. Aracın
   konumunun bilinmesi gerekmez, ama iki ölçü arasındaki süre ile hız bilinmelidir. Antenler arasındaki uzaklığın bilinmesi tam sayıları bulmaya yardım eder.
@@ -1091,6 +1132,8 @@ olurdu?
   o zaman da yeni zaman etiketine değil, ölçünün yapıldığı ana aittir (18.10 kısmı).
 * `positioning/base_epochs.py`: base istasyonunun rover epokları için hesaplanan ölçüleri (18.10 kısmı), `RelativeConfig(base_epochs="interpolate")` ya da `"last"`. Varsayılan ayarda yalnızca iki dosyada da bulunan
   epoklar kullanılır. `error_correlation_time`, 18.11 kısmındaki $\tau_e$'dir ve varsayılan değeri 0'dır.
+* `positioning/motion.py`: 18.11 kısmındaki hareket modeli, `RelativeConfig(smooth_motion=True)`; seçenekleri `MotionConfig` içindedir. `hold_time`, filtrenin tam sayılarla devam etmeye başlayacağı süredir. Varsayılan ayarda ikisi de
+  kapalıdır.
 * Basitleştirmeler: Phase wind-up modellenmez. İyonosfer gecikmesinin varyansı yükseklik açısına
   bağlı değildir.
 * `RelativeConfig.single` tek frekans için ayarları içerir (18.14 kısmı): GPS ve Galileo, $k$ = 1.5 mm/km ve `ionex` olarak verilen iyonosfer haritası. Slip'leri
@@ -1114,6 +1157,7 @@ olurdu?
 [odijk-teunissen-2008]: appendix-e-bibliography.md#odijk-teunissen-2008
 [odolinski-teunissen-2017]: appendix-e-bibliography.md#odolinski-teunissen-2017
 [schaffrin-bock-1988]: appendix-e-bibliography.md#schaffrin-bock-1988
+[singer-1970]: appendix-e-bibliography.md#singer-1970
 [takasu-yasuda-2009]: appendix-e-bibliography.md#takasu-yasuda-2009
 [teunissen-1995]: appendix-e-bibliography.md#teunissen-1995
 [teunissen-2006]: appendix-e-bibliography.md#teunissen-2006

@@ -735,6 +735,46 @@ believes it five times as firmly. The consequence is strange at first sight: wit
 let all epochs within the correlation time $\tau_e$ share the weight of one, that is multiply their variances by $\tau_e/\Delta t$ if the interval $\Delta t$ is shorter. With 5 s for code and phase 71 % were
 fixed. The test for outliers must keep the variance of a single epoch: an error of one epoch does not become larger because it lasts longer.
 
+**A car cannot jump.** So far the position was unknown again at every epoch, as if the rover could be anywhere. For a car this gives away knowledge. Its velocity changes by a few metres per
+second in a second, not more. In the filter this becomes a motion model with position, velocity and acceleration as states. The acceleration is a Gauss-Markov process like the ionosphere in (18.15): random, but changing
+gradually within some seconds ([Singer, 1970][singer-1970]). How well does it know the next position before any satellite has been observed?
+
+```python
+def predicted(dt, sigma_a=1.5, tau=3.0, sigma_x=0.01):
+    """Standard deviation [m] of one coordinate at the next epoch, if all positions before are known to sigma_x."""
+    a, e = 1 / tau, np.exp(-dt / tau)
+    Phi = np.array([[1, dt, (a * dt - 1 + e) / a ** 2], [0, 1, (1 - e) / a], [0, 0, e]])
+    s = (np.arange(1000) + 0.5) / 1000 * dt                                  # noise that enters s seconds before the end
+    G = np.stack([(a * s - 1 + np.exp(-a * s)) / a ** 2, (1 - np.exp(-a * s)) / a, np.exp(-a * s)])
+    Q = 2 * a * sigma_a ** 2 * (G @ G.T) * dt / 1000
+    P = np.diag([100.0, 100.0, sigma_a ** 2])
+    for _ in range(300):
+        P = Phi @ P @ Phi.T + Q
+        ahead = np.sqrt(P[0, 0])
+        P = P - np.outer(P[:, 0], P[0]) / (P[0, 0] + sigma_x ** 2)
+    return ahead
+
+
+for dt in (0.1, 0.2, 1.0, 5.0):
+    print(f"next epoch after {dt:.1f} s: position known to {100 * predicted(dt):6.1f} cm")
+```
+
+```text
+next epoch after 0.1 s: position known to    1.8 cm
+next epoch after 0.2 s: position known to    3.4 cm
+next epoch after 1.0 s: position known to   70.1 cm
+next epoch after 5.0 s: position known to 2288.1 cm
+```
+
+The interval decides everything. With five epochs per second the prediction is much better than the wavelength of 19 cm. If a bridge interrupts all signals for a moment, the integers are found again at the first epoch behind it, and
+a cycle slip or a reflected code betrays itself. With one epoch per second the prediction is worse than the code of a good receiver in the open, but in a street canyon it still helps. With 30 s it is useless. An
+inertial sensor ([chapter 25](25-inertial-sensors.md)) does the same without this limit, because it measures the acceleration instead of guessing it.
+
+**Going on with the integers.** The integers of an epoch can be used for this epoch only, and the filter keeps its float ambiguities. Or the filter takes them over, so that from then on it knows the ambiguities to
+some millimetres ("fix and hold"). Then single bad epochs do no harm: the phases that remain are precise distances at once. The danger is plain. Wrong integers are taken over as well, and the filter believes them. Two precautions
+help. The integers must have been accepted without interruption for some time, and a little noise is added to them at every epoch, so that the filter can leave them again. On the drive through Austin a waiting time of 5 s raised the number of wrong
+epochs from 3 to 16 of 496. With 30 s there were 3 as before, and 76 instead of 73 % were fixed.
+
 **Smoothing.** After the drive one can run through the data backwards as well ([chapter 5](05-kalman-filter.md)). In a forward filter an
 ambiguity that is resolved after two minutes helps only from then on. In the smoothed states it is known from the beginning of the arc, and
 the epochs before can be fixed too. So the integers are resolved again from the smoothed state of every epoch. Measured with pygnsslab: four
@@ -1084,6 +1124,7 @@ correction for this time the median difference would be 7 mm.
 * What is assumed about the atmosphere decides how soon the integers are found. The base station can estimate the size of the ionosphere from its own phases, and the troposphere models leave less than 10 mm of
   the zenith delay between stations 5 to 15 km apart.
 * The errors of neighbouring epochs are related. A filter that does not know this trusts reflections too much.
+* A motion model predicts the next position of a car to 3 cm after 0.2 s, but only to 70 cm after 1 s. Integers that were accepted for some time can be kept in the filter, at the risk of keeping wrong ones.
 * With one frequency the integers need a second constellation, and "fixed" says nothing about the ionosphere: the error
   $kb$ stays in the position.
 * Two antennas on a vehicle give heading and pitch with an accuracy of 0.1 to 0.2 degrees at a distance of one metre, and in proportion better at longer ones. The position of the vehicle need
@@ -1138,6 +1179,7 @@ What would it be for antennas along the keel?
   The position of a moving rover then still belongs to the moment of the measurement, not to the new time tag (section 18.10).
 * `positioning/base_epochs.py`: observations of the base station calculated for the epochs of the rover (section 18.10), `RelativeConfig(base_epochs="interpolate")` or `"last"`. The
   default is to use only epochs that both files contain. `error_correlation_time` is $\tau_e$ of section 18.11, by default 0.
+* `positioning/motion.py`: the motion model of section 18.11, `RelativeConfig(smooth_motion=True)`; its options are in `MotionConfig`. `hold_time` is the time after which the filter goes on with the integers. Both are off by default.
 * Simplifications: Phase wind-up is not modelled. The variance of the
   ionospheric delay does not depend on the elevation.
 * `RelativeConfig.single` contains the settings for one frequency (section 18.14): GPS and Galileo, $k$ = 1.5 mm/km and the ionosphere map
@@ -1161,6 +1203,7 @@ What would it be for antennas along the keel?
 [odijk-teunissen-2008]: appendix-e-bibliography.md#odijk-teunissen-2008
 [odolinski-teunissen-2017]: appendix-e-bibliography.md#odolinski-teunissen-2017
 [schaffrin-bock-1988]: appendix-e-bibliography.md#schaffrin-bock-1988
+[singer-1970]: appendix-e-bibliography.md#singer-1970
 [takasu-yasuda-2009]: appendix-e-bibliography.md#takasu-yasuda-2009
 [teunissen-1995]: appendix-e-bibliography.md#teunissen-1995
 [teunissen-2006]: appendix-e-bibliography.md#teunissen-2006
