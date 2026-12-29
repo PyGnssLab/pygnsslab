@@ -15,6 +15,13 @@ change between minor versions).
   Study: `studies/gnss_ins`; theory: chapter 25; guide: section 10 (the later sections have new numbers).
 - `ObsData.with_epochs` adds epochs without observations.
 - PPP says which constellation was asked for but not used, and why (no orbits or clocks, no frequency channels of GLONASS).
+- **More fixed ambiguities with a base station 5 to 25 km away** (options, off by default). The atmosphere was given more freedom than it has. `zwd_sigma=None` takes the start value of the zenith delay difference from the distance (measured with the
+  troposphere of CODE; 10 mm at 10 km instead of 10 cm), `iono_sigma_ppm="auto"` measures the size of the ionosphere with the phases of the base station before any ambiguity is known, `iono_adaptive=True` learns it from fixed epochs. In 108 sessions at
+  stations 80 instead of 74 % of the epochs are fixed, the first ones after 3.8 instead of 8 minutes, with 6 instead of 17 wrong positions but 38 instead of 21 wrong heights. New: `pygnsslab.atmosphere.delay_gradient`.
+- **Drives through cities** (options, off by default): `smooth_motion=True`, a motion model with position, velocity and acceleration, and `hold_time`, after which the filter goes on with the integers. With all options 73 instead of 49 % of the epochs in Tokyo are
+  fixed; Nagoya is better but not solved. Held integers give more wrong ones together with the smoother. Studies: `studies/city_integers`, `studies/high_rate`; theory: sections 18.9 to 18.11; guide: section 7.
+- **A rover with more epochs than the base station**: `base_epochs="interpolate"` or `"last"` computes the missing observations of the base station (1 to 3 mm of error if it records every 5 s). `error_correlation_time` tells the filter how long errors last; with 5 s the
+  drives through Austin, Warsaw and Tokyo have more fixed epochs and fewer wrong ones. Without the options nothing changes.
 - **Comparison with RTKLIB and CSRS-PPP** on the same observations (`studies/other_software`): PPP is more accurate than with RTKLIB and less accurate than CSRS-PPP, baselines have about the same typical error as with RTKLIB and more
   fixed epochs, and on drives through cities RTKLIB-EX is clearly better with the settings that its authors made for them. The study names the reasons that were found.
 - Study of the troposphere in kinematic PPP (`studies/kinematic_troposphere`): with gradients and a slower zenith delay the smoothed positions of whole days are 8 % better, on a short drive they are worse. The defaults are unchanged.
@@ -40,6 +47,7 @@ change between minor versions).
 
 ### Fixed
 
+- `--set NAME=false` on the command line switched an option **on**, because the word was taken for a text. `true`, `false` and `none` may now be written with small or capital letters.
 - **Kinematic positions could be wrong by up to kilometres for some epochs if the satellites were in a singular geometry**, for example four satellites with a PDOP of several
   hundred, which happens with one constellation. Every epoch starts from a position computed with the code; the filter took it as known to 100 m
   (`position_sigma`) although it was not, and the error also spoiled the troposphere and the ambiguities for the following quarter of an hour. Epochs whose

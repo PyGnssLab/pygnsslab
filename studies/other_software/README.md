@@ -93,7 +93,9 @@ All rows are in `results/table.md`, every solution in `results/solutions.json`. 
   forward and 80 % smoothed ([study with an IMU](../gnss_ins/README.md)).
 * **The rate of the observations is one reason.** The base station records one epoch per second, the car five. pygnsslab forms differences only at the common epochs and so leaves out four of five; RTKLIB-EX uses the last epoch of the base station.
   With one epoch per second RTKLIB-EX falls from 86 to 54 %, which is still more than the 45 % of pygnsslab.
-* **The integers are the other.** In Nagoya RTKLIB-EX fixes 87 % of the epochs (58 % with one per second), pygnsslab 1 to 2 %. RTKLIB-EX also uses L5 and L6 and leaves out weak signals; which of these matters most was not examined.
+* **The integers are the other.** In Nagoya RTKLIB-EX fixes 87 % of the epochs (58 % with one per second), pygnsslab 1 to 2 %. RTKLIB-EX also uses L5 and L6 and leaves out weak signals.
+* **Which of its properties matter was examined afterwards** ([city_integers](../city_integers/README.md)): not the additional frequencies nor the weak signals, but that it does not estimate the atmosphere, its motion model, the five epochs per second and the integers
+  that it holds. The options that pygnsslab got from this raise its mean from 45 to 54 % (one epoch per second; 51 % without the drive with which the reasons were found). The table above shows the program as it was.
 * The settings of RTKLIB-EX were validated by its authors with these drives. Those of pygnsslab were not adapted to them.
 * With the general settings of the baselines RTKLIB-EX reaches at most 13 % in this measure, less than RTKLIB 2.4.3. Without the file of its authors this comparison would have said the opposite of the truth.
 * In Austin pygnsslab is better. The method for the IMU was developed with this drive, so this is no independent result.

@@ -60,7 +60,7 @@ Tokyo and Nagoya, no IMU, all five constellations, filtered forward (`results/va
 * Where integers are found, as in Tokyo, the correlation time gives more of them and far fewer wrong ones, with and without the additional epochs. Five epochs per second are then better than one.
 * Where they are not found, as in Nagoya, the positions become somewhat worse. They depend on the code there, and the phase, which smooths the code, has less weight now.
 * The measure of the competition does not improve: 45 % before and after, 41 % with five epochs per second, 52 instead of 55 % smoothed. It counts errors below 50 cm, which needs few integers but good code.
-* **The distance to RTKLIB-EX (86 %) remains, and the number of epochs is not its main reason.** RTKLIB-EX fixes 87 % of the epochs in Nagoya, pygnsslab 5 %.
+* **The distance to RTKLIB-EX (86 %) remains, and the number of epochs is not its main reason.** RTKLIB-EX fixes 87 % of the epochs in Nagoya, pygnsslab 5 %. The reasons were found afterwards: [city_integers](../city_integers/README.md).
 
 Both options are off by default.
 
