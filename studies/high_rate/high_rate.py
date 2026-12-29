@@ -105,6 +105,18 @@ def warsaw() -> tuple:
             pipeline.reference_position("JOZE", ex.DATE, dl), io.read_antex(dl.antex(ex.DATE)), pipeline.troposphere_model("vmf3", ex.DATE, dl))
 
 
+def inputs(drive: str, folder: Path) -> tuple:
+    """Rover, base station, orbits, position of the base station, antennas, troposphere model."""
+    if drive == "austin":
+        d = texcup.load(folder)
+        return d["rover"], d["base"], d["nav"], texcup.BASE, None, None
+    if drive == "warsaw":
+        return warsaw()
+    where = folder / drive[:-1] / f"run{drive[-1]}"
+    return (io.read_rinex_obs(where / "rover.obs"), io.read_rinex_obs(where / "base.obs"), pipeline._broadcast(where / "base.nav")[0], None,
+            io.read_antex(Downloader().antex("2024-07-23")), None)
+
+
 def solve(task) -> str:
     """One solution, stored as epochs, positions, valid, fixed."""
     name, drive, folder, systems, step, base_step, method, tau, smoothing, out = task
@@ -112,15 +124,7 @@ def solve(task) -> str:
         return name
     warnings.simplefilter("ignore")
     cfg = RelativeConfig(mode="kinematic", systems=systems, smoothing=smoothing, base_epochs=method, error_correlation_time=tau)
-    if drive == "austin":
-        d = texcup.load(folder)
-        rover, base, nav, position, antex, gpt = d["rover"], d["base"], d["nav"], texcup.BASE, None, None
-    elif drive == "warsaw":
-        rover, base, nav, position, antex, gpt = warsaw()
-    else:
-        where = folder / drive[:-1] / f"run{drive[-1]}"
-        rover, base, nav = io.read_rinex_obs(where / "rover.obs"), io.read_rinex_obs(where / "base.obs"), where / "base.nav"
-        nav, position, antex, gpt = pipeline._broadcast(nav)[0], None, io.read_antex(Downloader().antex("2024-07-23")), None
+    rover, base, nav, position, antex, gpt = inputs(drive, folder)
     if step:
         rover = rover.select(interval=float(step))
     if base_step:
