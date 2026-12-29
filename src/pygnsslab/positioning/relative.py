@@ -156,7 +156,9 @@ class RelativeConfig:
     #: estimate a relative zenith wet delay; ``None`` = for baselines longer
     #: than 5 km or with more than 200 m height difference
     estimate_troposphere: Optional[bool] = None
-    zwd_sigma: float = 0.10
+    #: its standard deviation at the beginning [m]; ``None``: from the distance and the height difference
+    #: (:func:`zenith_delay_sigma`).  Between stations 5 to 15 km apart the difference that the models leave is 5 to 8 mm (RMS)
+    zwd_sigma: Optional[float] = 0.10
     zwd_noise: float = 1e-4          # m/sqrt(s)
     #: estimate the between-receiver ionospheric delay of each satellite;
     #: ``None`` = if the baseline is longer than 500 m at some time
@@ -166,6 +168,11 @@ class RelativeConfig:
     #: time [s] (first-order Gauss-Markov process)
     iono_sigma_ppm: float = 3.0
     iono_correlation_time: float = 300.0
+    #: learn the size of that delay from the epochs with fixed ambiguities, starting with ``iono_sigma_ppm``: it becomes
+    #: smaller on a quiet day and larger in a disturbed ionosphere (between a tenth and three times the start value)
+    iono_adaptive: bool = False
+    #: time over which it is learned [s]
+    iono_learning_time: float = 120.0
     #: lower limit of that standard deviation [m]; with corrections of a
     #: reference station network (:mod:`.network`) the remaining delay does
     #: not depend on the distance to the (virtual) base, so a value of a few
@@ -358,6 +365,15 @@ class _Station:
         rho = np.linalg.norm(d, axis=1)
         az, el = azimuth_elevation(arp, prot)
         return rho, d / rho[:, None], az, el, (lat, lon, hgt)
+
+
+def zenith_delay_sigma(length: float, height: float = 0.0) -> float:
+    """Standard deviation [m] of the difference of the zenith delays of two stations that the troposphere models leave.
+
+    ``length``, ``height``: distance and height difference [m].  Measured with the final troposphere of CODE on eight days of 2024 and 2025
+    (``studies/city_integers``): 3 mm below 1 km, 5 mm at 1 to 5 km, 5 to 8 mm at 5 to 15 km, 10 to 21 mm at 15 to 30 km, 17 to 23 mm at 60 to 100 km.
+    The function is larger than that, above all for long baselines, where there is time to estimate it."""
+    return min(0.10, 0.003 + 0.7e-6 * length + 0.03e-3 * abs(height))
 
 
 def _troposphere(gpt, t, llh, el, az=None):
@@ -619,9 +635,19 @@ def relative(
     if est_ion is None:
         est_ion = length0 > 500.0 or cfg.iono_sigma_floor > 1e-3
 
+    ion_ppm = cfg.iono_sigma_ppm
+
     def ion_sigma(length: float) -> float:
         """Standard deviation of the relative ionospheric delay [m]."""
-        return max(cfg.iono_sigma_ppm * 1e-6 * length, cfg.iono_sigma_floor)
+        return max(ion_ppm * 1e-6 * length, cfg.iono_sigma_floor)
+
+    def learn_ionosphere(res, used, length: float, seconds: float) -> None:
+        """Size of the delays from the states of a fixed epoch: expected square, the estimate and what it leaves open."""
+        nonlocal ion_ppm
+        at = i_ion + used
+        square = float(np.mean(res.x[at] ** 2 + np.maximum(np.diag(res.cov(at)), 0.0))) / max(1e-6 * length, 1e-9) ** 2
+        gain = min(1.0, seconds / cfg.iono_learning_time)
+        ion_ppm = float(np.clip(np.sqrt(ion_ppm ** 2 + gain * (square - ion_ppm ** 2)), 0.1 * cfg.iono_sigma_ppm, 3.0 * cfg.iono_sigma_ppm))
 
     code_sigma = cfg.code_sigma if cfg.code_sigma is not None else (1.0 if cfg.mode == "kinematic" else 0.3)
     step = base_epochs.sampling_step(common)
@@ -649,7 +675,7 @@ def relative(
     p[0, 0] = p[1, 1] = p[2, 2] = cfg.position_sigma ** 2
     sol.info["apriori"] = np.array(x0, dtype=float), cfg.position_sigma
     if est_zwd:
-        p[i_zwd, i_zwd] = cfg.zwd_sigma ** 2
+        p[i_zwd, i_zwd] = (cfg.zwd_sigma if cfg.zwd_sigma is not None else zenith_delay_sigma(length0, dh0)) ** 2
     amb_init = np.zeros(nb * n_sat_total, dtype=bool)
     pending = np.ones(n_sat_total, dtype=bool)
     arc = np.zeros(nb * n_sat_total, dtype=np.int64)
@@ -1316,6 +1342,9 @@ def relative(
             keep_epoch(k, x, p, x_pred, p_pred, total)
         if ar_on and not riding:
             fix_last = resolve_epoch(k, x, p, used, arc, amb_n0, resolver, resolver_all, True)
+            if cfg.iono_adaptive and est_ion and last_result is not None:
+                learn_ionosphere(last_result, used, float(np.linalg.norm(last_result.x[:3] - xb)), step)
+                sol.info.setdefault("ionosphere_ppm", np.full(n_ep, np.nan))[k] = ion_ppm
         reset_now.clear()
 
     valid = sol.valid
