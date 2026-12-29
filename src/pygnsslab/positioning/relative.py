@@ -380,8 +380,8 @@ def zenith_delay_sigma(length: float, height: float = 0.0) -> float:
 
     ``length``, ``height``: distance and height difference [m].  Measured with the final troposphere of CODE on eight days of 2024 and 2025
     (``studies/city_integers``): 3 mm below 1 km, 5 mm at 1 to 5 km, 5 to 8 mm at 5 to 15 km, 10 to 21 mm at 15 to 30 km, 17 to 23 mm at 60 to 100 km.
-The function gives 3 mm, 5 mm, 10 mm, 19 mm and 59 mm in the
-    middle of these ranges: about the measured values, and more for long baselines, where there is time to estimate it."""
+    The function gives 3, 5, 10, 19 and 59 mm in the middle of these ranges: about the measured values, and more for
+    long baselines, where there is time to estimate it."""
     return min(0.10, 0.003 + 0.7e-6 * length + 0.03e-3 * abs(height))
 
 
