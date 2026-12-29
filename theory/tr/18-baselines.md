@@ -609,9 +609,34 @@ tablonun gösterdiği gibi, çoğu zaman tek epok yeter.) Sonra süre hızla art
 yaklaşır. Bu noktadan sonra uzunluğun önemi kalmaz ve baz, PPP gibi davranır. Süreyi en çok kısaltan şey daha fazla uydudur. $k$ sabiti üzerinde de
 düşünmeye değer: $k=1$ mm/km ile fixed çözüm çok daha erken gelir, ama iyonosfer hareketliyse model tutamayacağı bir söz verir ve sonuç yanlış tam sayılar olur.
 
+**Bugün $k$ ne kadar?** Base istasyonu bunu, daha hiçbir tam sayı bilinmeden ölçebilir. İyonosferi 450 km yükseklikte ince bir tabaka gibi düşünelim. Uyduya giden doğrultunun bu tabakayı deldiği nokta uyduyla
+birlikte, genellikle 50 ila 200 m/s hızla ilerler. Birkaç dakika sonra 20 km ötededir. Gecikmenin bu yolda ne kadar değiştiği iki frekansın fazlarından birkaç milimetre doğrulukla bulunur.
+Bilinmeyen ambiguity'ler iki epokta da aynı olduğu için birbirini götürür:
+
+```math
+\Delta I=\frac{\Delta(L_1-L_2)}{f_1^2/f_2^2-1},\qquad k\approx\mathrm{RMS}\left(\frac{\Delta I'}{s}\right),
+```
+
+Burada $s$, noktanın aldığı yoldur. Üs işareti, önceden üç şeyin çıkarıldığını gösterir: yükseklik açısıyla gelen değişim, bir düzlem ve bütün tabakanın zamanla değişimi. Bunlar düzgün bir iyonosferden gelir ve
+kısa bir bazı pek bozmaz. Geriye kalan, uydudan uyduya değişir.
+
+Bu bir tahmindir, bazın kendisinin ölçülmesi değildir. Nokta ilerlerken gecikme zamanla da değişir. Birkaç milimetrelik faz gürültüsü de 20 km üzerinde mm/km'nin onda birkaçı gibi görünür. Tahminin ne kadar iyi olduğunu
+üç günde 5 ila 25 km'lik altı baz gösteriyor. Sonradan, çözülmüş tam sayılarla bulunan büyüklük, ortanca değerle tahminin 1.3 katıydı; saatlerin %80'inde 0.4 ile 2.4 katı arasında kaldı. Bu kesin bir değer değildir, ama sakin yeri
+tehlikeli yerden ayırır: Almanya ve İtalya'da tahmin sakin günlerde çoğunlukla 1 mm/km'nin altında, 11 Mayıs 2024'teki jeomanyetik fırtınada 1 ila 3 mm/km idi. İsveç'in kuzeyinde, kutup ışıklarının altındaki Kiruna'da ise fırtınada 5 ila
+20 mm/km çıktı. Sabit bir $k=3$ mm/km birinci durum için fazla büyük, sonuncusu için fazla küçüktür.
+
+Tam sayılar bir kez çözülünce uyduların gecikmeleri milimetre düzeyinde bilinir. O zaman büyüklükleri doğrudan onlardan öğrenilebilir ve $k$ daha da küçültülebilir.
+
 **Troposfer.** Birkaç kilometreden sonra ya da birkaç yüz metrelik yükseklik farkında, bütün baz için bir bağıl zenit ıslak gecikmesi kestirilir. İki
 istasyon uyduları neredeyse aynı yükseklik açılarında gördüğünden, zenit gecikmelerinin yalnızca *farkı* belirlenebilir. Yüzlerce kilometrede yükseklik açıları
 birbirinden ayrılmaya başlar ve iki gecikme ayrı ayrı bulunabilir.
+
+Kestirilen bir bilinmeyenin, "bilinmiyor" sözünün karşılığı olan bir sayıya ihtiyacı vardır. İkisinden de bir model çıkarıldıktan sonra, komşu istasyonların zenit gecikmeleri ne kadar farklıdır? Bunun cevabını IGS analiz
+merkezlerinin ağ çözümleri verir. CODE'un troposferinde, 2024 ve 2025'in sekiz gününde bu fark 1 km'nin altında 3 mm (RMS), 1 ila 5 km'de 5 mm, 5 ila 15 km'de 5 ila 8 mm ve 15 ila 30 km'de 10 ila 21 mm idi.
+
+Sağlamcı davranıp 10 cm ile başlamak akla yakın gelir. Ama fazla serbest bırakılan bir bilinmeyen güvenli değil, zararlıdır. Uydular açısından zenit gecikmesindeki hata ile yükseklik neredeyse aynı görünür (18.4 kısmı) ve float
+ambiguity'ler ikisinin de peşinden gider. Varşova'da, base istasyonundan en çok 14 km uzaklaşan bir sürüşte, başlangıç değeri 10 cm iken epokların %37'si, bu uzaklığın değeri olan 13 mm iken %66'sı fixed oldu. Başka hiçbir şey
+değiştirilmedi.
 
 **Sınır nerede.** Birkaç on kilometreden sonra tek baz hız üstünlüğünü yitirir. Seçenekler, bir referans istasyonu ağı ([21. bölüm](21-network-rtk.md)) ya da
 PPP'dir.
@@ -667,12 +692,66 @@ gerçekten yapıldığı ana aittir. Uydular da hareket etmiştir, ama bunu (18.
 büyük farklarda ise vardır: Yarım saniyelik bir kayma, iki alıcının gerçekten farklı zamanlarda ölçtüğü anlamına gelir. O zaman base ölçülerini *enterpole etmek* gerekir, bu da
 artık kesin değildir. Yaklaşık 50 ms'nin üzerindeki farklar etiket değiştirerek giderilmemelidir.
 
+**Daha seyrek ölçen bir base istasyonu.** Arabadaki alıcı saniyede beş epok kaydeder, base istasyonu bir, hatta 30 saniyede bir epok. Fazın kendisini enterpole etmek boşunadır: saniyede yüzlerce metre
+değişir, üstelik doğrusal da değil. Ama base istasyonu bilinen bir yerde durmaktadır, bu yüzden değişimin büyük bölümü hesaplanabilir. Ölçüsünden uzaklık, uydu saati ve troposfer çıkarıldıktan sonra kalan küçüktür ve yavaş değişir.
+Bu kalan enterpole edilir, sonra istenen anın uzaklığı, saati ve troposferi yeniden eklenir. Bunu, gerçekten her saniye kayıt yapan ve sonradan seyreltilen bir istasyonla sınadık: 5 s'de bir kayıt
+yapıyorsa hesaplanan fazların hatası 1 ila 3 mm, 30 s'de bir kayıt yapıyorsa 4 ila 5 mm'dir. Gerçek zamanda base istasyonunun bir sonraki epoku henüz bilinmez. Son kalanı olduğu gibi kullanmanın bedeli en çok 5 s sonra 3 ila 6 mm,
+en çok 30 s sonra 12 ila 30 mm'dir.
+
+İki tuzak vardır: İki epok arasındaki bütün hesaplar aynı navigasyon mesajını kullanmalıdır, çünkü yeni bir mesaj yörüngeyi ve saati desimetrelerce değiştirir. Base istasyonunun cycle slip'i de enterpolasyondan önce
+bulunmalıdır, yoksa enterpolasyon onu birçok küçük adımın içine gizler.
+
 ## 18.11 Hareket eden rover
 
 **Kodun ağırlığı.** Açık arazide kodun hataları birkaç desimetredir ve çabuk değişir. Şehirde duvarlardan gelen yansımalar daha güçlüdür, saniyelerce sürer
 ve bazen doğrudan sinyal tamamen kaybolur. Filtre hâlâ 0.3 m'lik bağımsız gürültü varsayıyorsa float çözüm kendine gereğinden fazla güvenir ve yanlış tam sayılar ratio
 testini geçer. Bu, [17.10 kısmında](17-integer-ambiguities.md) anlatılan mekanizmadır. pygnsslab ile bir araba sürüşünde ölçülen: 0.3 m ile on dakikalık bir
 dönemdeki 600 epokun 91'i yanlış tam sayılara sabitlendi; 1 m ile bu sayı 4 oldu. Büyük değer ilk fixed çözümü geciktirir. Gerçekçi bir modelin bedeli budur.
+
+**Daha çok epok, daha çok bilgi değildir.** Kalman filtresi, bir epokun hatalarının bir önceki epokun hatalarından haberi olmadığını varsayar. Bir duvardan gelen yansıma ise bir saniyede kaybolmaz. Austin'deki bir sürüşte kod
+hatalarının korelasyonu bir saniye sonra 0.92, beş saniye sonra hâlâ 0.62 idi. Filtre aynı hatayı beş kez sayar ve ona beş kat fazla inanır. Bunun sonucu ilk bakışta tuhaftır: beş epoktan yalnız biri kullanıldığında fixed
+epokların oranı %61'den %67'ye *yükseldi*. Veri atmak yerine, korelasyon süresi $\tau_e$ içindeki bütün epoklara tek bir epokun ağırlığı paylaştırılabilir. Aralık $\Delta t$ bundan kısaysa varyansları $\tau_e/\Delta t$ ile
+çarpılır. Kod ve faz için 5 s alınınca epokların %71'i fixed oldu. Outlier testi ise tek bir epokun varyansıyla çalışmaya devam etmelidir: bir hata, daha uzun sürdüğü için büyümez.
+
+**Araba sıçrayamaz.** Şimdiye kadar konum her epokta yeniden bilinmez sayıldı, sanki rover her yerde olabilirmiş gibi. Araba söz konusuysa bu, eldeki bilgiyi boşa harcamaktır: hızı bir saniyede birkaç metre/saniye değişir,
+daha fazla değil. Filtrede bu bilgi, konumu, hızı ve ivmeyi birlikte taşıyan bir hareket modeli olur. İvme, (18.15)'teki iyonosfer gibi bir Gauss-Markov sürecidir: rastgeledir, ama birkaç saniye içinde yavaş yavaş değişir
+([Singer, 1970][singer-1970]). Model, daha hiçbir uydu gözlenmeden bir sonraki konumu ne kadar iyi bilir?
+
+```python
+def predicted(dt, sigma_a=1.5, tau=3.0, sigma_x=0.01):
+    """Standard deviation [m] of one coordinate at the next epoch, if all positions before are known to sigma_x."""
+    a, e = 1 / tau, np.exp(-dt / tau)
+    Phi = np.array([[1, dt, (a * dt - 1 + e) / a ** 2], [0, 1, (1 - e) / a], [0, 0, e]])
+    s = (np.arange(1000) + 0.5) / 1000 * dt                                  # noise that enters s seconds before the end
+    G = np.stack([(a * s - 1 + np.exp(-a * s)) / a ** 2, (1 - np.exp(-a * s)) / a, np.exp(-a * s)])
+    Q = 2 * a * sigma_a ** 2 * (G @ G.T) * dt / 1000
+    P = np.diag([100.0, 100.0, sigma_a ** 2])
+    for _ in range(300):
+        P = Phi @ P @ Phi.T + Q
+        ahead = np.sqrt(P[0, 0])
+        P = P - np.outer(P[:, 0], P[0]) / (P[0, 0] + sigma_x ** 2)
+    return ahead
+
+
+for dt in (0.1, 0.2, 1.0, 5.0):
+    print(f"next epoch after {dt:.1f} s: position known to {100 * predicted(dt):6.1f} cm")
+```
+
+```text
+next epoch after 0.1 s: position known to    1.8 cm
+next epoch after 0.2 s: position known to    3.4 cm
+next epoch after 1.0 s: position known to   70.1 cm
+next epoch after 5.0 s: position known to 2288.1 cm
+```
+
+Her şeyi aralık belirler. Saniyede beş epokta tahmin, 19 cm'lik dalga boyundan çok daha iyidir. Bir köprü bütün sinyalleri kısa süre keserse tam sayılar köprünün ardındaki ilk epokta yeniden bulunur; bir cycle slip ya da yansımış bir
+kod da kendini ele verir. Saniyede bir epokta tahmin, açık alandaki iyi bir alıcının kodundan kötüdür, ama yüksek binaların arasında yine de işe yarar. 30 s'de ise hiçbir değeri yoktur. Bir ataletsel algılayıcı
+([25. bölüm](25-inertial-sensors.md)) aynı işi bu sınır olmadan yapar, çünkü ivmeyi varsaymaz, ölçer.
+
+**Tam sayılarla devam etmek.** Bir epokun tam sayıları yalnız o epok için kullanılabilir; filtre float ambiguity'lerini korur. Ya da filtre onları devralır ve o andan sonra ambiguity'leri birkaç milimetreyle bilir ("fix and hold"). O zaman
+tek tek kötü epoklar zarar vermez: geriye kalan fazlar hemen kesin uzaklıklardır. Tehlikesi açıktır. Yanlış tam sayılar da devralınır ve filtre onlara inanır. İki önlem işe yarar: Tam sayılar bir süre kesintisiz kabul edilmiş olmalıdır; ayrıca her
+epokta üzerlerine biraz gürültü eklenir, böylece filtre onlardan yeniden ayrılabilir. Austin'deki sürüşte 5 s'lik bekleme süresi yanlış epokların sayısını 496'da 3'ten 16'ya çıkardı. 30 s ile bu sayı yine 3 kaldı ve epokların
+%73 yerine %76'sı fixed oldu.
 
 **Smoothing.** Sürüş bittikten sonra veri geriye doğru da işlenebilir ([5. bölüm](05-kalman-filter.md)). İleri yönlü filtrede iki dakika sonra çözülen bir
 ambiguity ancak o andan sonra işe yarar. Smoothing uygulanmış durumlarda ise arkın başından beri bilinir ve önceki epoklar da çözülebilir. Bu yüzden tam sayılar, her
@@ -1000,6 +1079,10 @@ bazıyla uyuşuyor (farkların medyanı 0.04 mm, en büyüğü 8.5 mm). İstasyo
 * İkili farklar ile saatleri kestirilen tekli farklar eşdeğerdir. Referans uydu ne konumu ne tam sayıları ne de ratio değerini etkiler.
 * Kısa bazlarda iki frekanslı ve sekiz uydulu tek bir epok yeter. Gerçek veriyle yapılan örnek epok başına 1.5, 1.8 ve 4 mm veriyor.
 * Ağırlıklı iyonosfer, $\sigma_I=kb$, kısa baz ($\sigma_L/\sqrt2$) ile ionosphere-free çözümü ($2.98\sigma_L$) tek modelde birleştirir.
+* Tam sayıların ne kadar çabuk bulunacağını, atmosfer hakkında varsayılan şey belirler. Base istasyonu iyonosferin büyüklüğünü kendi fazlarından tahmin edebilir; troposfer modelleri ise birbirinden 5 ila 15 km uzaktaki
+  istasyonlar arasında zenit gecikmesinin 10 mm'den azını açıkta bırakır.
+* Komşu epokların hataları birbiriyle ilişkilidir. Bunu bilmeyen bir filtre yansımalara fazla güvenir.
+* Bir hareket modeli arabanın bir sonraki konumunu 0.2 s sonrası için 3 cm, 1 s sonrası için ancak 70 cm doğrulukla tahmin eder. Bir süre kabul edilmiş tam sayılar filtrede tutulabilir; bunun riski yanlışlarının da tutulmasıdır.
 * Tek frekansta tam sayılar için ikinci bir uydu sistemi gerekir ve "fixed" iyonosfer hakkında hiçbir şey söylemez: $kb$ hatası konumda kalır.
 * Bir araçtaki iki anten, aralarında bir metre varken heading ve pitch açılarını 0.1 ile 0.2 derece arası doğrulukla verir; mesafe uzadıkça doğruluk aynı oranda artar. Aracın
   konumunun bilinmesi gerekmez, ama iki ölçü arasındaki süre ile hız bilinmelidir. Antenler arasındaki uzaklığın bilinmesi tam sayıları bulmaya yardım eder.
@@ -1041,18 +1124,23 @@ olurdu?
 * `positioning/relative.py`: 18.8 kısmındaki filtreyle birlikte `relative` fonksiyonu. Uydu sistemi ve frekans başına bir saatle, tekli farklar üzerinde çalışır.
   `_Station.geometry` her alıcının uzaklıklarını, uyduların o alıcıya ait gönderilme anındaki konumlarıyla hesaplar. `ion_sigma`, `iono_sigma_ppm` = 3 (mm/km) ile
   (18.11) formülüdür; (18.15) Gauss-Markov sürecinde `iono_correlation_time` = 300 s kullanılır. İyonosfer 500 m'den uzun bazlarda, bağıl zenit gecikmesi 5 km'den ya da 200 m
-  yükseklik farkından sonra kestirilir. `code_sigma` statik rover için 0.3 m, hareketli rover için 1 m'dir; `smoothing_fix_sigma` = 0.10 m, 18.11 kısmındaki sınırdır.
+  yükseklik farkından sonra kestirilir. `iono_sigma_ppm="auto"`, $k$'yı `atmosphere/gradients.py` (`delay_gradient`) ile ölçer ve tahminin iki katını alır; `iono_adaptive` onu fixed epoklardan öğrenir;
+  `zwd_sigma=None` zenit gecikmesinin başlangıç değerini uzaklıktan alır (`zenith_delay_sigma`). Varsayılan ayarda bunlar kapalıdır: 3 mm/km ve 10 cm. `code_sigma` statik rover için 0.3 m, hareketli rover için 1 m'dir; `smoothing_fix_sigma` = 0.10 m, 18.11 kısmındaki sınırdır.
 * `positioning/ambiguity.py`: `Resolver.fix_direct` (18.10) farklarını oluşturur. Referans, varyansı en küçük olan uydudur; en iyisi kadar iyi sayılabildiği sürece değiştirilmez,
   böylece önceki epokun tam sayılarıyla karşılaştırma yapılabilir.
 * `io/rinex_obs.py`: `ObsData.align_epochs`, 50 ms ile sınırlanmış (18.19) işlemidir. `RelativeConfig(align_epochs=True)` bunu iki alıcıya da uygular. Hareketli rover'ın konumu
   o zaman da yeni zaman etiketine değil, ölçünün yapıldığı ana aittir (18.10 kısmı).
-* Basitleştirmeler: Yalnızca iki dosyada da bulunan epoklar kullanılır, hiçbir şey enterpole edilmez. Phase wind-up modellenmez. İyonosfer gecikmesinin varyansı yükseklik açısına
+* `positioning/base_epochs.py`: base istasyonunun rover epokları için hesaplanan ölçüleri (18.10 kısmı), `RelativeConfig(base_epochs="interpolate")` ya da `"last"`. Varsayılan ayarda yalnızca iki dosyada da bulunan
+  epoklar kullanılır. `error_correlation_time`, 18.11 kısmındaki $\tau_e$'dir ve varsayılan değeri 0'dır.
+* `positioning/motion.py`: 18.11 kısmındaki hareket modeli, `RelativeConfig(smooth_motion=True)`; seçenekleri `MotionConfig` içindedir. `hold_time`, filtrenin tam sayılarla devam etmeye başlayacağı süredir. Varsayılan ayarda ikisi de
+  kapalıdır.
+* Basitleştirmeler: Phase wind-up modellenmez. İyonosfer gecikmesinin varyansı yükseklik açısına
   bağlı değildir.
 * `RelativeConfig.single` tek frekans için ayarları içerir (18.14 kısmı): GPS ve Galileo, $k$ = 1.5 mm/km ve `ionex` olarak verilen iyonosfer haritası. Slip'leri
   `preprocess/cycle_slip.py` içindeki `time_difference_slips` bulur.
 * `positioning/attitude.py`: `direction`, (18.23) yerine tam kovaryans matrisini kullanan (18.22) hesabıdır; `way_between` (18.24)'ün son terimi, `length_search` ise en yakın 60
   adayla (18.25) aramasıdır. Bunları `RelativeConfig(moving_base=True, baseline_length=...)` kullanır.
-* Seçenekler ve ölçülen sayıların geldiği testler `docs/guide.md`, 7. kısımda, `studies/baselines`, `studies/single_frequency_baselines` ve `studies/moving_base` klasörlerindedir.
+* Seçenekler ve ölçülen sayıların geldiği testler `docs/guide.md`, 7. kısımda, `studies/baselines`, `studies/single_frequency_baselines`, `studies/moving_base`, `studies/high_rate` ve `studies/city_integers` klasörlerindedir.
 
 ## Okuma önerileri
 
@@ -1069,6 +1157,7 @@ olurdu?
 [odijk-teunissen-2008]: appendix-e-bibliography.md#odijk-teunissen-2008
 [odolinski-teunissen-2017]: appendix-e-bibliography.md#odolinski-teunissen-2017
 [schaffrin-bock-1988]: appendix-e-bibliography.md#schaffrin-bock-1988
+[singer-1970]: appendix-e-bibliography.md#singer-1970
 [takasu-yasuda-2009]: appendix-e-bibliography.md#takasu-yasuda-2009
 [teunissen-1995]: appendix-e-bibliography.md#teunissen-1995
 [teunissen-2006]: appendix-e-bibliography.md#teunissen-2006

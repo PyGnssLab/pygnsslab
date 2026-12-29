@@ -1,0 +1,14 @@
+Nagoya, first drive, five constellations, forward, one epoch per second, errors shared by 5 s: 3D error below 10 cm / 50 cm / 1 m
+
+as before                               4.1 / 54.9 / 81.4 %   fixed  8.6 %   fixed but more than 20 cm wrong  10   way 41.5 %
+zenith delay                           17.8 / 59.6 / 80.7 %   fixed 28.3 %   fixed but more than 20 cm wrong   2   way 45.2 %
+zenith delay, 2 ppm                    25.0 / 62.0 / 82.9 %   fixed 36.6 %   fixed but more than 20 cm wrong   1   way 52.5 %
+zenith delay, 1 ppm                    47.9 / 71.2 / 89.1 %   fixed 63.7 %   fixed but more than 20 cm wrong   2   way 53.2 %
+zenith delay, 0.5 ppm                  43.6 / 84.5 / 89.3 %   fixed 61.6 %   fixed but more than 20 cm wrong   6   way 60.5 %
+zenith delay, learned up and down      19.6 / 59.8 / 81.8 %   fixed 29.8 %   fixed but more than 20 cm wrong   1   way 47.3 %
+zenith delay, learned                  19.6 / 59.8 / 81.8 %   fixed 29.8 %   fixed but more than 20 cm wrong   1   way 47.3 %
+zenith delay, measured x 1             44.2 / 65.1 / 88.6 %   fixed 58.6 %   fixed but more than 20 cm wrong   4   way 51.5 %
+zenith delay, measured x 1.5           25.3 / 60.9 / 82.4 %   fixed 37.4 %   fixed but more than 20 cm wrong   1   way 51.5 %
+zenith delay, measured x 2             19.5 / 60.4 / 81.9 %   fixed 30.0 %   fixed but more than 20 cm wrong   2   way 48.1 %
+zenith delay, measured x 1.5, learned  37.2 / 66.6 / 86.5 %   fixed 50.0 %   fixed but more than 20 cm wrong   4   way 53.5 %
+zenith delay, measured x 2, learned    23.4 / 58.3 / 82.6 %   fixed 33.4 %   fixed but more than 20 cm wrong   1   way 49.5 %

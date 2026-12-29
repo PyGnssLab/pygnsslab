@@ -30,6 +30,7 @@ from typing import Iterator, List, Optional, Tuple
 import numpy as np
 
 from ..io.imu import ImuData
+from ..positioning.motion import Motion
 from ..positioning.solution import PositionSolution
 from .coupled import InsConfig, _first_attitude, _gnss, start_covariance
 from .alignment import standing
@@ -38,7 +39,7 @@ from .sensors import imu_noise
 from .strapdown import increments, matrix_to_euler, ned_rotation, rotation, skew
 
 
-class InertialMotion:
+class InertialMotion(Motion):
     """Motion model of the rover from an IMU.
 
     Parameters
@@ -50,7 +51,9 @@ class InertialMotion:
     """
 
     def __init__(self, imu: ImuData, first: PositionSolution, config: InsConfig):
+        super().__init__()
         cfg = self.config = config
+        self.screen_sigma, self.hold_time, self.hold_sigma = cfg.screen_sigma, cfg.hold_time, cfg.hold_sigma
         self.imu, self.noise = imu, imu_noise(cfg.noise)
         self.t0 = imu.epochs[0]
         self.imu_t = (imu.epochs - self.t0).astype(np.int64) / 1e9
@@ -79,10 +82,8 @@ class InertialMotion:
         self._still, self._limits = (fine, still), limits
         self._velocity = {int(e): (vel[i], vsig[i]) for i, e in enumerate(first.epochs.astype("datetime64[ns]").astype(np.int64))
                           if own and cfg.use_velocity and np.isfinite(vel[i]).all()}
-        self.now: Optional[float] = None
-        self._fixed_since: Optional[float] = None
         self.track: List[tuple] = []
-        self.count = dict(velocity=0, standing=0, vehicle=0)
+        self.count.update(velocity=0, standing=0, vehicle=0)
 
     # ---- time ---------------------------------------------------------------
     def _seconds(self, epoch) -> float:
@@ -90,10 +91,6 @@ class InertialMotion:
         e = self._first.epochs
         i = min(int(np.searchsorted(e, epoch)), e.size - 1)
         return float((epoch.astype("datetime64[ns]") - self.t0).astype(np.int64)) / 1e9 + float(self._offset[i])
-
-    @property
-    def running(self) -> bool:
-        return self.now is not None
 
     def covers(self, epoch) -> bool:
         """Whether the IMU data reach the epoch."""
@@ -111,7 +108,7 @@ class InertialMotion:
         p[np.ix_(ride, ride)] += q
         return link
 
-    def _hand_over(self, x, ride) -> np.ndarray:
+    def hand_over(self, x, ride) -> np.ndarray:
         found = x[ride[3:]].copy()
         self.correct(x[:3], found)
         x[ride[3:]] = 0.0
@@ -120,13 +117,13 @@ class InertialMotion:
     def settle(self, epoch, x, p, ride):
         """After the observations: take over the estimated errors and use what else is known at the epoch.
         Returns state, covariance and the sum of the errors."""
-        total = self._hand_over(x, ride)
+        total = self.hand_over(x, ride)
         for z, hm, r, limit in self.equations(epoch):
             h = np.zeros((z.size, x.size))
             h[:, ride] = hm
             dx, p, _ = kalman_update(p, z, h, r, limit)
             x = x + dx
-            total += self._hand_over(x, ride)
+            total += self.hand_over(x, ride)
         return x, p, total
 
     def board(self, epoch, x, p, p_pred, ride) -> np.ndarray:
@@ -139,26 +136,6 @@ class InertialMotion:
         x[extra] = 0.0
         self._fixed_since = None
         return np.zeros(extra.size)
-
-    def keep_integers(self, epoch, x, p, ride, result, ambiguities, total):
-        """Go on with the integers of ``result`` once the ambiguities have been fixed for some time; a little noise lets the
-        filter leave them again."""
-        if result is None:
-            self._fixed_since = None
-            return x, p, total
-        if self._fixed_since is None:
-            self._fixed_since = self.now
-        if not self.config.hold_time or self.now - self._fixed_since < self.config.hold_time:
-            return x, p, total
-        x, p = result.x.copy(), result.cov(np.arange(x.size))
-        p = 0.5 * (p + p.T)
-        p[ambiguities, ambiguities] += self.config.hold_sigma ** 2
-        return x, p, total + self._hand_over(x, ride)
-
-    def doubt(self, p) -> None:
-        """The prediction was wrong: the position is no longer known well (in place)."""
-        p[np.arange(3), np.arange(3)] += 1.0
-        self._fixed_since = None
 
     @property
     def size(self) -> int:
@@ -197,51 +174,6 @@ class InertialMotion:
         self.now = end
         o = np.ix_(self.order, self.order)
         return self.nav.antenna, f[o], q[o]
-
-    def screen(self, h, z, r, p, clocks: slice, n_code: int) -> Optional[np.ndarray]:
-        """Observations that contradict the prediction and the other observations.
-
-        ``h``, ``z``, ``r``: design matrix, misclosures and variances (first ``n_code`` codes, then phases), ``p``:
-        predicted covariance, ``clocks``: columns of the receiver clocks, about which nothing is known.
-        Returns a mask, or ``None`` if most phases contradict the prediction.  Each value is compared with what the prediction and all others say about it, in units of the
-        standard deviation of this difference (w-test); the worst one is taken away until all are within the limit."""
-        limit = self.config.screen_sigma
-        out = np.zeros(z.size, dtype=bool)
-        if not limit:
-            return out
-        hc = h[:, clocks]
-        hc = hc[:, np.abs(hc).any(axis=0)]
-        others = h.copy()
-        others[:, clocks] = 0.0
-        s = others @ p @ others.T
-        s[np.diag_indices_from(s)] += r
-        try:
-            w = np.linalg.inv(s)
-            wc = w @ hc
-            q = w - wc @ np.linalg.solve(hc.T @ wc, wc.T)
-        except np.linalg.LinAlgError:
-            return out
-        t = q @ z
-        left = np.maximum(np.diag(q).copy(), 1e-12)
-        redundant = left * np.diag(s) > 1e-3                # values that nothing else controls cannot be judged
-        for _ in range(z.size):
-            size = np.where(out | ~redundant, 0.0, np.abs(t) / np.sqrt(left))
-            i = int(np.argmax(size))
-            if size[i] <= limit:
-                break
-            out[i] = True
-            c = q[:, i] / q[i, i]
-            t = t - c * t[i]
-            q = q - np.outer(c, q[i])
-            left = np.maximum(np.diag(q).copy(), 1e-12)
-            redundant &= left * np.diag(s) > 1e-3
-        phases = out[n_code:]
-        if phases.mean() > 0.5:                             # not all of them can be wrong: it is the prediction
-            self.count["distrusted"] = self.count.get("distrusted", 0) + 1
-            return None
-        self.count["screened_code"] = self.count.get("screened_code", 0) + int(out[:n_code].sum())
-        self.count["screened_phase"] = self.count.get("screened_phase", 0) + int(phases.sum())
-        return out
 
     def equations(self, epoch) -> Iterator[tuple]:
         """What is known at the epoch besides the observations: misclosure, design matrix, covariance, limit.

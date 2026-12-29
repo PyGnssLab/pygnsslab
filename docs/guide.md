@@ -759,10 +759,44 @@ centimetre level.
 | longer | the between-receiver ionospheric delay of every satellite is estimated as a Gauss-Markov process (correlation time `iono_correlation_time`, 300 s) whose sigma is `iono_sigma_ppm` (3 ppm) of the *current* baseline length: tight on a few kilometres, loose on tens of kilometres, where the ambiguities then need some minutes to be fixed; a rover driving towards the base gets the tighter constraint as it approaches |
 | above 5 km, or more than 200 m height difference | a relative zenith wet delay is estimated as well |
 
-`estimate_ionosphere` and `estimate_troposphere` override these choices. In
-quiet ionospheric conditions `iono_sigma_ppm=1` fixes baselines of 5 to 15 km
-noticeably faster; the default of 3 ppm is the safer one near the solar
-maximum.
+`estimate_ionosphere` and `estimate_troposphere` override these choices.
+
+**More fixed epochs with a base station 5 to 25 km away.** How soon the integers are found depends on how large the atmosphere is assumed to be. The default values are cautious, in particular that of the
+troposphere: its difference starts with 10 cm, while the models leave 5 to 8 mm between stations 5 to 15 km apart. Three options take the values from the data instead:
+
+| option | default | what it does |
+|---|---|---|
+| `zwd_sigma=None` | 0.10 m | start value of the zenith delay difference from the distance and the height difference, 10 mm at 10 km |
+| `iono_sigma_ppm="auto"` | 3 | size of the ionosphere measured with the phases of the base station, before any ambiguity is known: small on a quiet day, large in a storm. `iono_auto_factor` (2) times the measured value, not outside `iono_auto_range` (0.3 to 9) |
+| `iono_adaptive=True` | `False` | the size is reduced further when the epochs with fixed ambiguities show that it is smaller |
+
+```
+pygnsslab relative rover.rnx base.rnx --mode kinematic --set zwd_sigma=none --set iono_sigma_ppm=auto --set iono_adaptive=true
+```
+
+`sol.info["ionosphere_ppm_start"]` and `["ionosphere_ppm"]` tell what was used. `pygnsslab.atmosphere.delay_gradient(obs, ephemeris)` gives the measured size for any station.
+A small fixed value such as `iono_sigma_ppm=0.5` finds integers even sooner on a quiet day, but in the tests it gave twenty times as many wrong ones.
+
+**Epochs of one second and less.** A reflection lasts for many seconds, and a filter that takes every epoch as new information trusts it too much. With `error_correlation_time=5` all epochs within 5 s
+share the weight of one. On the drives through Austin, Warsaw and Tokyo this gave more fixed epochs and fewer wrong ones. If the rover records more often than the base station, `base_epochs="interpolate"` (or `"last"`, which
+uses only earlier epochs, as in real time) computes the missing observations of the base station: 1 to 3 mm of error if it records every 5 s, 4 to 5 mm if every 30 s. By default only the common epochs are used.
+
+**A car in a city.** Two more options help where buildings and bridges interrupt the signals:
+
+* `smooth_motion=True`: the position is predicted from epoch to epoch, because the acceleration of a vehicle changes gradually (`RelativeConfig.motion`, a `MotionConfig`: 1.5 m/s² horizontal, 0.3 m/s² vertical, 3 s). The velocities from Doppler
+  observations are used as well. The prediction is good to some centimetres after 0.2 s and to less than a metre after 1 s; with epochs more than `max_gap` (10 s) apart it is not used. Epochs with too few satellites still have no position: without a sensor the prediction alone is
+  no result. `sol.extra["velocity"]` contains the velocities.
+* `hold_time=30`: once all epochs of 30 s had fixed ambiguities, the filter goes on with the integers ("fix and hold"). Wrong integers survive as well then: with 5 s instead of 30 s there were five times as many on the drive through Austin.
+
+All options together, with the command line:
+
+```
+pygnsslab relative rover.obs base.obs --nav base.nav --mode kinematic --systems GRECJ --set zwd_sigma=none iono_sigma_ppm=auto iono_adaptive=true error_correlation_time=5 smooth_motion=true hold_time=30 base_epochs=last
+```
+
+They are off by default. On five independent drives through Tokyo and Nagoya the options about the atmosphere brought most of the gain. The motion model and held integers gave more fixed epochs, but hardly more positions below 50 cm, and together with the smoother
+clearly more wrong integers: do not combine `hold_time` with `--smooth`. What they do on drives with a known trajectory is in the studies [city_integers](../studies/city_integers/README.md) and [high_rate](../studies/high_rate/README.md).
+With an IMU ([section 10](#10-gnss-with-an-imu)) the motion model and the holding are part of the tight coupling; the options about the atmosphere and the correlation time can be used there too.
 
 The code observations are weighted with `code_sigma` = 0.3 m in static and
 1 m in kinematic mode: the code errors of a moving antenna (multipath,

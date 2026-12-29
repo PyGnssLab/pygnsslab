@@ -72,9 +72,10 @@ from ..preprocess.cycle_slip import (
     FullRate, SlipConfig, detect_arcs_single, detect_clock_jumps, detect_cycle_slips, effective_max_gap, repair_clock_jumps,
     time_difference_slips,
 )
-from . import attitude
+from . import attitude, base_epochs
 from . import glonass as glo
 from .ambiguity import ARConfig, Resolver
+from .motion import MotionConfig, SmoothMotion
 from .observables import SystemSignals, select_signals
 from .ppp import _append_copy, _code_position_sigma, _reset, _rts_smooth, _thin
 from .solution import PositionSolution
@@ -108,6 +109,18 @@ class RelativeConfig:
     #: sampling interval) if they are up to 50 ms off, see
     #: :meth:`~pygnsslab.io.rinex_obs.ObsData.align_epochs`
     align_epochs: bool = False
+    #: epochs of the rover at which the base station did not measure (a rover with five epochs per second and a base
+    #: station with one, or receivers that measure at different moments), see :mod:`.base_epochs`:
+    #:
+    #: * ``"common"``: only the epochs that both have are used
+    #: * ``"interpolate"``: the observations of the base station are interpolated between its two neighbouring epochs
+    #: * ``"last"``: those of its last epoch are used, as in real time
+    base_epochs: str = "common"
+    #: ``"interpolate"``: largest step between two epochs of the base station that is bridged, ``"last"``: largest age of
+    #: its observations [s]; ``None`` = 1.5 sampling intervals of the base station
+    base_max_age: Optional[float] = None
+    #: growth of the error of a phase at the zenith with the age of the observations of the base station [m/s]
+    base_age_noise: float = 1e-3
     #: number of frequencies: 2, or 1 for receivers that observe L1 and E1
     #: only (see :meth:`single` for suitable settings)
     frequencies: int = 2
@@ -122,6 +135,11 @@ class RelativeConfig:
     #: 0.3 m the float solution becomes over-optimistic and wrong integers
     #: are accepted)
     code_sigma: Optional[float] = None
+    #: the errors of code and phase (reflected and diffracted signals) stay nearly the same from one epoch to the next, but the filter
+    #: takes them as independent.  With a car in a city the correlation of the code was 0.9 after one second and 0.4 after five.
+    #: Epochs that follow each other faster than this time [s] therefore share the weight of one epoch per
+    #: ``error_correlation_time``: the variances grow by its ratio to the sampling interval.  0: every epoch has the full weight
+    error_correlation_time: float = 0.0
     phase_sigma: float = 0.003
     #: additional factors per constellation
     code_factor: Dict[str, float] = field(default_factory=lambda: {"R": 3.0})
@@ -139,7 +157,9 @@ class RelativeConfig:
     #: estimate a relative zenith wet delay; ``None`` = for baselines longer
     #: than 5 km or with more than 200 m height difference
     estimate_troposphere: Optional[bool] = None
-    zwd_sigma: float = 0.10
+    #: its standard deviation at the beginning [m]; ``None``: from the distance and the height difference
+    #: (:func:`zenith_delay_sigma`).  Between stations 5 to 15 km apart the difference that the models leave is 5 to 8 mm (RMS)
+    zwd_sigma: Optional[float] = 0.10
     zwd_noise: float = 1e-4          # m/sqrt(s)
     #: estimate the between-receiver ionospheric delay of each satellite;
     #: ``None`` = if the baseline is longer than 500 m at some time
@@ -147,8 +167,32 @@ class RelativeConfig:
     #: standard deviation of that delay (on the first frequency) in parts
     #: per million of the current baseline length, and its correlation
     #: time [s] (first-order Gauss-Markov process)
-    iono_sigma_ppm: float = 3.0
+    #: ``"auto"``: measured with the phases of the base station
+    #: (:func:`~pygnsslab.atmosphere.gradients.delay_gradient`) times ``iono_auto_factor``, not outside ``iono_auto_range``;
+    #: 3 where that is not possible (one frequency, moving base station, short data)
+    iono_sigma_ppm: Union[float, str] = 3.0
+    iono_auto_factor: float = 2.0
+    iono_auto_range: Sequence[float] = (0.3, 9.0)
     iono_correlation_time: float = 300.0
+    #: kinematic mode: once all epochs of this time [s] (and at least ``hold_epochs``) had fixed ambiguities, the filter goes
+    #: on with the integers instead of the float values ("fix and hold").  ``None``: never.  Integers survive better where the
+    #: data are bad for a moment, but wrong ones survive as well.  With an IMU: ``InsConfig.hold_time``
+    hold_time: Optional[float] = None
+    hold_epochs: int = 5
+    #: standard deviation added to the ambiguities at every epoch then [m]: lets the filter leave the integers again
+    hold_sigma: float = 0.003
+    #: kinematic mode without an IMU: the acceleration of the rover changes gradually, so that every position is predicted from the
+    #: one before (:class:`~pygnsslab.positioning.motion.SmoothMotion`; options in ``motion``).  Off: the rover may be anywhere at every epoch
+    smooth_motion: bool = False
+    motion: MotionConfig = field(default_factory=MotionConfig)
+    #: learn the size of that delay from the epochs with fixed ambiguities, starting with ``iono_sigma_ppm``: it becomes
+    #: smaller in a quiet ionosphere
+    iono_adaptive: bool = False
+    #: limits of what is learned, multiples of ``iono_sigma_ppm``.  With an upper limit above 1 the reflections in a city
+    #: are taken for ionosphere: fewer integers on the drive through Austin (``studies/city_integers``)
+    iono_adaptive_range: Sequence[float] = (0.1, 1.0)
+    #: time over which it is learned [s]
+    iono_learning_time: float = 120.0
     #: lower limit of that standard deviation [m]; with corrections of a
     #: reference station network (:mod:`.network`) the remaining delay does
     #: not depend on the distance to the (virtual) base, so a value of a few
@@ -343,6 +387,28 @@ class _Station:
         return rho, d / rho[:, None], az, el, (lat, lon, hgt)
 
 
+def _smooth_motion(rover, ephemeris, position, cfg) -> SmoothMotion:
+    """The motion model, with the velocities if the rover has Doppler observations."""
+    velocity = None
+    if cfg.motion.use_velocity and any(c.startswith("D") for s in cfg.systems if s in rover.systems for c in rover.systems[s].codes):
+        from .velocity import VelocityConfig, doppler_velocity
+
+        velocity = spp(rover, ephemeris, config=SPPConfig(systems=cfg.systems))
+        channels = glo.channel_table(rover.header, None, ephemeris) if "R" in cfg.systems else None
+        doppler_velocity(rover, ephemeris, velocity, VelocityConfig(systems=cfg.systems), channels)
+    return SmoothMotion(rover.epochs, position, cfg.motion, velocity, cfg.hold_time, cfg.hold_sigma)
+
+
+def zenith_delay_sigma(length: float, height: float = 0.0) -> float:
+    """Standard deviation [m] of the difference of the zenith delays of two stations that the troposphere models leave.
+
+    ``length``, ``height``: distance and height difference [m].  Measured with the final troposphere of CODE on eight days of 2024 and 2025
+    (``studies/city_integers``): 3 mm below 1 km, 5 mm at 1 to 5 km, 5 to 8 mm at 5 to 15 km, 10 to 21 mm at 15 to 30 km, 17 to 23 mm at 60 to 100 km.
+    The function gives 3, 5, 10, 19 and 59 mm in the middle of these ranges: about the measured values, and more for
+    long baselines, where there is time to estimate it."""
+    return min(0.10, 0.003 + 0.7e-6 * length + 0.03e-3 * abs(height))
+
+
 def _troposphere(gpt, t, llh, el, az=None):
     """Slant delay of the troposphere model and the wet mapping function.
 
@@ -414,12 +480,19 @@ def relative(
     if cfg.mode not in ("static", "kinematic"):
         raise ValueError("mode must be 'static' or 'kinematic'")
     moving = bool(cfg.moving_base)
-    if motion is not None and (cfg.mode != "kinematic" or moving or cfg.kinematic_noise is not None):
+    if (motion is not None or cfg.smooth_motion) and (cfg.mode != "kinematic" or moving or cfg.kinematic_noise is not None):
         raise ValueError("a motion model needs mode='kinematic', a fixed base and no kinematic_noise")
     if moving and cfg.mode != "kinematic":
         raise ValueError("a moving base needs mode='kinematic'")
     if cfg.frequencies not in (1, 2):
         raise ValueError("frequencies must be 1 or 2")
+    if cfg.base_epochs not in base_epochs.METHODS:
+        raise ValueError(f"base_epochs must be one of {', '.join(base_epochs.METHODS)}")
+    if isinstance(cfg.iono_sigma_ppm, str) and cfg.iono_sigma_ppm != "auto":
+        raise ValueError("iono_sigma_ppm must be a number or 'auto'")
+    carried = cfg.base_epochs != "common"
+    if carried and moving:
+        raise ValueError("base_epochs is for a base station at rest, not for a moving base")
     nb = cfg.frequencies
     single = nb == 1
     all_bands = tuple(range(nb))
@@ -430,16 +503,20 @@ def relative(
     if cfg.interval:
         rover = rover.select(interval=cfg.interval)
         base = base.select(interval=cfg.interval)
-    # common epochs
-    problem = _epoch_mismatch(rover.epochs, base.epochs, cfg.align_epochs)
-    if problem:
-        warnings.warn(problem, stacklevel=2)
-    common, ir, ib = np.intersect1d(rover.epochs, base.epochs, return_indices=True)
-    keep_r = np.zeros(rover.n_epochs, dtype=bool)
-    keep_r[ir] = True
-    keep_b = np.zeros(base.n_epochs, dtype=bool)
-    keep_b[ib] = True
-    rover, base = _thin(rover, keep_r), _thin(base, keep_b)
+    if carried:                                          # the base station keeps its own epochs for now
+        max_age = cfg.base_max_age or 1.5 * base_epochs.sampling_step(base.epochs)
+        rover = _thin(rover, base_epochs.covered(rover.epochs, base.epochs, cfg.base_epochs, max_age))
+        common = rover.epochs
+    else:                                                # common epochs
+        problem = _epoch_mismatch(rover.epochs, base.epochs, cfg.align_epochs)
+        if problem:
+            warnings.warn(problem, stacklevel=2)
+        common, ir, ib = np.intersect1d(rover.epochs, base.epochs, return_indices=True)
+        keep_r = np.zeros(rover.n_epochs, dtype=bool)
+        keep_r[ir] = True
+        keep_b = np.zeros(base.n_epochs, dtype=bool)
+        keep_b[ib] = True
+        rover, base = _thin(rover, keep_r), _thin(base, keep_b)
     n_ep = common.size
     sol = PositionSolution(common, "relative-" + cfg.mode)
     sol.info.update({"mode": cfg.mode, "base_station": base.header.station, "station": rover.header.station,
@@ -471,10 +548,11 @@ def relative(
                               "--frequencies 1 computes the baseline with it", stacklevel=2)
         return sol
     n_jumps = 0
+    own_epochs = {"rov": common, "bas": base.epochs}
     if cfg.repair_clock_jumps:
         for which in ("rov", "bas"):
             jumps = detect_clock_jumps(
-                common,
+                own_epochs[which],
                 np.concatenate([getattr(p, which).code[:, :, 0] for p in pairs], axis=1),
                 np.concatenate([getattr(p, which).phase[:, :, 0] for p in pairs], axis=1),
             )
@@ -483,22 +561,20 @@ def relative(
                 for p in pairs:
                     getattr(p, which).phase = repair_clock_jumps(getattr(p, which).phase, jumps)
     sol.info["clock_jumps"] = n_jumps
-    full = [FullRate(o, [getattr(p, which) for p in pairs], common, cfg.repair_clock_jumps)
-            if cfg.slip.full_rate and o.n_epochs > n_ep else None for o, which in zip(every, ("rov", "bas"))]
+    full = [FullRate(o, [getattr(p, which) for p in pairs], own_epochs[which], cfg.repair_clock_jumps)
+            if cfg.slip.full_rate and o.n_epochs > own_epochs[which].size else None for o, which in zip(every, ("rov", "bas"))]
+    found = {}
     for i, p in enumerate(pairs):
-        if any(full):
-            (s1, u1), (s2, u2) = (
-                f.detect(i, all_bands, cfg.slip) if f is not None
-                else detect_arcs_single(common, o.code[:, :, 0], o.phase[:, :, 0], o.lli[:, :, 0], cfg.slip) if single
-                else detect_cycle_slips(common, o.code, o.phase, o.lli, p.freq, cfg.slip)
-                for f, o in zip(full, (p.rov, p.bas)))
-        elif single:                              # small slips are found in the loop over the epochs
-            (s1, u1), (s2, u2) = (detect_arcs_single(common, o.code[:, :, 0], o.phase[:, :, 0], o.lli[:, :, 0], cfg.slip)
-                                  for o in (p.rov, p.bas))
-        else:
-            s1, u1 = detect_cycle_slips(common, p.rov.code, p.rov.phase, p.rov.lli, p.freq, cfg.slip)
-            s2, u2 = detect_cycle_slips(common, p.bas.code, p.bas.phase, p.bas.lli, p.freq, cfg.slip)
-        p.slip, p.usable = s1 | s2, u1 & u2
+        for f, which in zip(full, ("rov", "bas")):
+            o, at = getattr(p, which), own_epochs[which]
+            if f is not None:
+                found[which] = f.detect(i, all_bands, cfg.slip)
+            elif single:                          # small slips are found in the loop over the epochs
+                found[which] = detect_arcs_single(at, o.code[:, :, 0], o.phase[:, :, 0], o.lli[:, :, 0], cfg.slip)
+            else:
+                found[which] = detect_cycle_slips(at, o.code, o.phase, o.lli, p.freq, cfg.slip)
+        p.slip_rov, p.usable_rov = found["rov"]
+        p.slip_bas, p.usable_bas = found["bas"]
     all_sats = np.concatenate([p.sats for p in pairs])
     sol.info["satellites"] = all_sats
 
@@ -531,6 +607,19 @@ def relative(
     if np.linalg.norm(xb) < 1e6:
         raise ValueError("no coordinates of the base station (give base_position)")
     sol.info["base_position"] = xb
+    if carried:
+        def seen_from_base(spos, t):
+            rho, _, az, el, llh = st_bas.geometry(xb, spos, np.zeros(3))
+            return rho + _troposphere(gpt, t, llh, el, az)[0] if cfg.troposphere else rho
+
+        moved = base_epochs.carry(base.epochs, [p.bas for p in pairs], [(p.slip_bas, p.usable_bas) for p in pairs], common, ephemeris,
+                                  seen_from_base, cfg.base_epochs, max_age)
+        for p, new in zip(pairs, moved):
+            p.bas, p.slip_bas, p.usable_bas = new
+        carried_sigma = base_epochs.carry_noise(common, base.epochs, cfg.base_epochs, cfg.base_age_noise)
+        sol.info["base_epochs"] = {"method": cfg.base_epochs, "computed": int((~np.isin(common, base.epochs)).sum()), "max_age": max_age}
+    for p in pairs:
+        p.slip, p.usable = p.slip_rov | p.slip_bas, p.usable_rov & p.usable_bas
     farthest: Optional[np.ndarray] = None            # kinematic: rover position farthest from the base
     if moving:
         track_r, clock_r = attitude.track(rover, ephemeris, "".join(p.system for p in pairs))
@@ -581,11 +670,35 @@ def relative(
     if est_ion is None:
         est_ion = length0 > 500.0 or cfg.iono_sigma_floor > 1e-3
 
+    ion_start = np.full(n_ep, 3.0 if cfg.iono_sigma_ppm == "auto" else float(cfg.iono_sigma_ppm))
+    if cfg.iono_sigma_ppm == "auto" and est_ion and not moving and not single:
+        from ..atmosphere.gradients import delay_gradient          # not above: the analysis of the atmosphere uses this package
+
+        measured = delay_gradient(every[1], ephemeris, xb, cfg.systems.replace("R", ""),
+                                  {p.system: p.bands[:2] for p in pairs}).at(common)
+        ion_start = np.where(np.isfinite(measured), np.clip(cfg.iono_auto_factor * measured, *cfg.iono_auto_range), ion_start)
+        sol.info["ionosphere_ppm_start"] = ion_start
+    ion_scale, ion_ppm = 1.0, float(ion_start[0])
+
     def ion_sigma(length: float) -> float:
         """Standard deviation of the relative ionospheric delay [m]."""
-        return max(cfg.iono_sigma_ppm * 1e-6 * length, cfg.iono_sigma_floor)
+        return max(ion_ppm * 1e-6 * length, cfg.iono_sigma_floor)
+
+    def learn_ionosphere(res, used, length: float, seconds: float) -> None:
+        """Size of the delays from the states of a fixed epoch: expected square, the estimate and what it leaves open."""
+        nonlocal ion_scale
+        at = i_ion + used
+        square = float(np.mean(res.x[at] ** 2 + np.maximum(np.diag(res.cov(at)), 0.0))) / max(1e-6 * length, 1e-9) ** 2
+        gain, square = min(1.0, seconds / cfg.iono_learning_time), square * (ion_scale / ion_ppm) ** 2
+        ion_scale = float(np.clip(np.sqrt(ion_scale ** 2 + gain * (square - ion_scale ** 2)), *cfg.iono_adaptive_range))
 
     code_sigma = cfg.code_sigma if cfg.code_sigma is not None else (1.0 if cfg.mode == "kinematic" else 0.3)
+    sampling = base_epochs.sampling_step(common)
+    # not in the tests of the residuals: the errors of one epoch do not become larger
+    shared = max(1.0, cfg.error_correlation_time / sampling) if sampling > 0.0 else 1.0
+
+    if cfg.smooth_motion and motion is None and sampling <= cfg.motion.max_gap:
+        motion = _smooth_motion(rover, ephemeris, x0, cfg)
 
     # ---- state vector -------------------------------------------------------
     nsys = len(pairs)
@@ -608,7 +721,7 @@ def relative(
     p[0, 0] = p[1, 1] = p[2, 2] = cfg.position_sigma ** 2
     sol.info["apriori"] = np.array(x0, dtype=float), cfg.position_sigma
     if est_zwd:
-        p[i_zwd, i_zwd] = cfg.zwd_sigma ** 2
+        p[i_zwd, i_zwd] = (cfg.zwd_sigma if cfg.zwd_sigma is not None else zenith_delay_sigma(length0, dh0)) ** 2
     amb_init = np.zeros(nb * n_sat_total, dtype=bool)
     pending = np.ones(n_sat_total, dtype=bool)
     arc = np.zeros(nb * n_sat_total, dtype=np.int64)
@@ -834,6 +947,9 @@ def relative(
         if cfg.record_ambiguities:
             _record(k, x, res.x, slots)
         last_result = res
+        if learn and cfg.iono_adaptive and est_ion:
+            learn_ionosphere(res, np.asarray(used), float(np.linalg.norm(res.x[:3] - xb)), sampling)
+            sol.info.setdefault("ionosphere_ppm", np.full(n_ep, np.nan))[k] = ion_scale * ion_start[k]
         return res.x[:3].copy(), res.cov_position.copy()
 
     def keep_epoch(k, x, p, x_pred, p_pred, total=None) -> None:
@@ -870,6 +986,7 @@ def relative(
         sol.xyz[k], sol.cov[k] = x[:3], p[:3, :3]
         sol.sigma[k] = np.sqrt(np.maximum(np.diag(p[:3, :3]), 0.0))
         motion.remember(k, p[np.ix_(ride, ride)], total)
+        unseen[k] = True
         if smoothing:
             keep_epoch(k, x, p, x_pred, p_pred, total)
         reset_now.clear()
@@ -891,9 +1008,17 @@ def relative(
                 if good_:
                     rec_amb[k, sl // nb, sl % nb] = x_fix[n_fixed + sl]
 
-    riding, link, last_result = False, None, None
+    riding, link, last_result, fixed_run = False, None, None, []
+    unseen = np.zeros(n_ep, dtype=bool)                 # positions of the motion model with too few satellites
+
+    def leave_out_unseen() -> None:
+        """Without a sensor the prediction alone is no result."""
+        if motion is not None and not motion.bridges:
+            for a in (sol.xyz, sol.cov, sol.sigma, fix_xyz, fix_cov):
+                a[unseen] = np.nan
     for k in range(n_ep):
         t = common[k]
+        ion_ppm = ion_scale * float(ion_start[k])
         # ---- motion of the rover since the last epoch ------------------------
         began, riding = riding, motion is not None and motion.running and motion.covers(t)
         link = None
@@ -1026,6 +1151,8 @@ def relative(
         fac_p = np.array([cfg.phase_factor.get(pairs[i].system, 1.0) for i in isys_a])
         code_sig = code_sigma * fac_c * sig_scale
         phase_sig = cfg.phase_sigma * fac_p * sig_scale
+        if carried and carried_sigma[k] > 0.0:             # sig_scale is 2 at the zenith
+            code_sig, phase_sig = (np.hypot(s, 0.5 * carried_sigma[k] * sig_scale) for s in (code_sig, phase_sig))
         if cfg.mode == "kinematic" and cfg.kinematic_noise is None and not riding \
                 and not _code_position_sigma(e, idx, isys_a, code_sig / np.sqrt(nb)) <= cfg.position_sigma:
             continue
@@ -1165,15 +1292,15 @@ def relative(
             ck = x[i_clk + nb * isys_a[rows] + bands]
             z[:nc] = pc[idx[rc_i], rc_b] - ck[:nc]
             z[nc:] = pl[idx[rp_i], rp_b] - ck[nc:] - x[amb_cols]
-            r[:nc] = code_sig[idx[rc_i]] ** 2
-            r[nc:] = phase_sig[idx[rp_i]] ** 2
+            r[:nc] = shared * code_sig[idx[rc_i]] ** 2
+            r[nc:] = shared * phase_sig[idx[rp_i]] ** 2
             return h, z, r, rc_i, rc_b, rp_i, rp_b
 
         if riding:
             # the motion model knows the position: observations that disagree are found before they do harm
             h, z, r, rc_i, rc_b, rp_i, rp_b = equations(x, use_code)
             nc = rc_i.size
-            wrong = motion.screen(h, z, r, p, slice(i_clk, i_clk + nb * nsys), nc)
+            wrong = motion.screen(h, z, r / shared, p, slice(i_clk, i_clk + nb * nsys), nc)
             if wrong is None:
                 # most phases contradict the prediction: it is wrong, perhaps because of wrong integers that were held
                 wrong = np.zeros(z.size, dtype=bool)
@@ -1210,7 +1337,7 @@ def relative(
             p = 0.5 * (p + p.T)
             post = z - h @ dx
             updated = True
-            norm = np.abs(post) / np.sqrt(r)
+            norm = np.abs(post) / np.sqrt(r / shared)
             floor = np.concatenate([np.full(nc, cfg.code_floor), np.full(npb, cfg.phase_floor)])
             bad = (norm > cfg.outlier_sigma) & (np.abs(post) > floor)
             if not bad.any() or attempt == cfg.max_rejections:
@@ -1247,6 +1374,7 @@ def relative(
         sol.cov[k] = p[:3, :3]
         sol.sigma[k] = np.sqrt(np.maximum(np.diag(p[:3, :3]), 0.0))
         sol.n_sat[k] = m_sat
+        unseen[k] = m_sat < cfg.min_sats
         sol.rms[k] = float(np.sqrt(np.mean(post[nc:] ** 2)))
         used = g_idx[idx]
         last_epoch[used] = k
@@ -1269,12 +1397,21 @@ def relative(
             sol.pdop[k] = np.sqrt(dop) if dop >= 0.0 else np.nan
         except np.linalg.LinAlgError:
             pass
-        if smoothing:
-            keep_epoch(k, x, p, x_pred, p_pred, total)
         if ar_on and not riding:
             fix_last = resolve_epoch(k, x, p, used, arc, amb_n0, resolver, resolver_all, True)
+            if cfg.hold_time is not None and cfg.mode == "kinematic":
+                fixed_run = fixed_run + [int(common_ns[k])] if last_result is not None else []
+                if len(fixed_run) >= cfg.hold_epochs and fixed_run[-1] - fixed_run[0] >= cfg.hold_time * 1e9:
+                    x, p = last_result.x.copy(), last_result.cov(np.arange(x.size))
+                    p = 0.5 * (p + p.T)
+                    held = n_fixed + ambiguity_slots(used)
+                    p[held, held] += cfg.hold_sigma ** 2
+                    sol.info["held_epochs"] = sol.info.get("held_epochs", 0) + 1
+        if smoothing:
+            keep_epoch(k, x, p, x_pred, p_pred, total)
         reset_now.clear()
 
+    leave_out_unseen()
     valid = sol.valid
     if smoothing and len(store) > 1:
         sol.info["forward_xyz"] = sol.xyz.copy()
@@ -1301,6 +1438,7 @@ def relative(
         sol.info["smoothed"] = True
         if motion is not None:
             motion.smoothed(ridden)
+        leave_out_unseen()
     if motion is not None:
         motion.fill(sol)
     float_final = (x[:3].copy(), p[:3, :3].copy()) if valid.any() else None

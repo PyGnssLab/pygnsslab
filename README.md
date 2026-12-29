@@ -892,8 +892,10 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   corrections are not written as RTCM messages.
 * The standard deviations of static PPP positions are too small: over 24 hours the errors are about nine times as large, because the filter treats the
   errors of the epochs as independent ([study](studies/other_software/README.md)).
-* With a base station only the epochs that both receivers have are used. A receiver with five epochs per second gains nothing if the base station
-  records one per second.
+* With a base station only the epochs that both receivers have are used by default. `base_epochs="last"` or `"interpolate"` uses the others as well, together with
+  `error_correlation_time` ([study](studies/high_rate/README.md)).
+* In a city few ambiguities are resolved if the base station is several kilometres away. Options for the atmosphere, the motion of the car and held integers raise
+  the fixed share in Tokyo from 56 to 73 %, but two of three drives through Nagoya remain poor, and RTKLIB-EX is still clearly better there ([study](studies/city_integers/README.md)).
 * In static mode the epoch-wise fixed series uses the current arcs only; the
   final position uses all arcs of the session.
 * The smoother keeps the filter states of all epochs in memory (about 20 MB

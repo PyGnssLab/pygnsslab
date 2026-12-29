@@ -1,0 +1,12 @@
+GPS+GLONASS+Galileo, forward, errors shared by 5 s, every tenth second.  Austin (base station at most 3 km away): 3D error below 10 cm / 50 cm / 1 m
+
+atmosphere                             Austin 71.4 / 76.8 / 83.5 %   fixed 72.8 %   fixed but more than 20 cm wrong   3   Warsaw fixed 71.3 %
+held after 5 s                         Austin 70.4 / 76.2 / 77.8 %   fixed 74.4 %   fixed but more than 20 cm wrong  16   Warsaw fixed 81.3 %
+held after 10 s                        Austin 76.4 / 82.5 / 85.3 %   fixed 79.0 %   fixed but more than 20 cm wrong   9   Warsaw fixed 81.3 %
+held after 30 s                        Austin 75.0 / 80.4 / 85.9 %   fixed 76.2 %   fixed but more than 20 cm wrong   3   Warsaw fixed 79.7 %
+motion                                 Austin 72.0 / 79.8 / 85.3 %   fixed 74.2 %   fixed but more than 20 cm wrong   7   Warsaw fixed 75.7 %
+motion, Doppler 0.05 m/s               Austin 60.9 / 61.5 / 70.6 %   fixed 61.7 %   fixed but more than 20 cm wrong   3   Warsaw fixed 66.3 %
+motion, no Doppler                     Austin 71.4 / 77.0 / 83.1 %   fixed 73.4 %   fixed but more than 20 cm wrong   5   Warsaw fixed 75.7 %
+motion, held after 10 s                Austin 76.2 / 82.9 / 87.9 %   fixed 78.4 %   fixed but more than 20 cm wrong   9   Warsaw fixed 88.3 %
+motion, held after 30 s                Austin 78.2 / 84.9 / 89.1 %   fixed 79.6 %   fixed but more than 20 cm wrong   5   Warsaw fixed 81.0 %
+motion, held after 30 s, no Doppler    Austin 77.0 / 84.5 / 88.1 %   fixed 78.6 %   fixed but more than 20 cm wrong   4   Warsaw fixed 81.0 %

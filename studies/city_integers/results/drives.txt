@@ -1,0 +1,14 @@
+GPS+GLONASS+Galileo, forward, errors shared by 5 s, every tenth second.  Austin (base station at most 3 km away): 3D error below 10 cm / 50 cm / 1 m
+
+as before                              Austin 70.2 / 75.2 / 82.7 %   fixed 71.4 %   fixed but more than 20 cm wrong   1   Warsaw fixed 37.0 %
+zenith delay                           Austin 70.2 / 75.2 / 82.7 %   fixed 71.4 %   fixed but more than 20 cm wrong   1   Warsaw fixed 65.7 %
+zenith delay, 2 ppm                    Austin 72.0 / 77.0 / 83.5 %   fixed 73.6 %   fixed but more than 20 cm wrong   3   Warsaw fixed 71.0 %
+zenith delay, 1 ppm                    Austin 71.0 / 76.0 / 83.1 %   fixed 72.4 %   fixed but more than 20 cm wrong   3   Warsaw fixed 76.3 %
+zenith delay, 0.5 ppm                  Austin 69.2 / 74.4 / 83.3 %   fixed 70.2 %   fixed but more than 20 cm wrong   1   Warsaw fixed 86.0 %
+zenith delay, learned up and down      Austin 67.3 / 74.8 / 82.9 %   fixed 68.3 %   fixed but more than 20 cm wrong   3   Warsaw fixed 69.3 %
+zenith delay, learned                  Austin 71.4 / 76.8 / 83.5 %   fixed 73.2 %   fixed but more than 20 cm wrong   3   Warsaw fixed 70.3 %
+zenith delay, measured x 1             Austin 69.4 / 74.4 / 83.3 %   fixed 70.4 %   fixed but more than 20 cm wrong   1   Warsaw fixed 74.0 %
+zenith delay, measured x 1.5           Austin 70.8 / 75.6 / 83.5 %   fixed 72.0 %   fixed but more than 20 cm wrong   2   Warsaw fixed 72.0 %
+zenith delay, measured x 2             Austin 71.4 / 76.8 / 83.5 %   fixed 72.8 %   fixed but more than 20 cm wrong   3   Warsaw fixed 67.7 %
+zenith delay, measured x 1.5, learned  Austin 70.8 / 75.6 / 83.5 %   fixed 72.0 %   fixed but more than 20 cm wrong   2   Warsaw fixed 72.7 %
+zenith delay, measured x 2, learned    Austin 71.4 / 76.8 / 83.5 %   fixed 72.8 %   fixed but more than 20 cm wrong   3   Warsaw fixed 71.3 %

@@ -1,0 +1,132 @@
+Sessions of one hour, GPS+Galileo, every epoch as if the rover moved.  Fixed epochs [%], epochs with wrong integers
+(more than 5 cm horizontal error / more than 10 cm 3D), median time to the first fix [min]
+
+2024-04-09 as before                              sessions  36  fixed  72.1 %  wrong    0 /    6  first fix  9.5 min
+2024-04-09 zenith delay                           sessions  36  fixed  77.3 %  wrong    0 /    2  first fix  6.0 min
+2024-04-09 zenith delay, 2 ppm                    sessions  36  fixed  73.5 %  wrong    0 /    2  first fix  2.8 min
+2024-04-09 zenith delay, 1 ppm                    sessions  36  fixed  72.8 %  wrong    0 /   46  first fix  0.5 min
+2024-04-09 zenith delay, 0.5 ppm                  sessions  36  fixed  77.8 %  wrong  152 /  167  first fix  0.5 min
+2024-04-09 zenith delay, learned up and down      sessions  36  fixed  76.3 %  wrong    0 /    3  first fix  6.0 min
+2024-04-09 zenith delay, learned                  sessions  36  fixed  76.3 %  wrong    0 /    3  first fix  6.0 min
+2024-04-09 zenith delay, measured x 1             sessions  36  fixed  73.7 %  wrong    0 /   43  first fix  0.5 min
+2024-04-09 zenith delay, measured x 1.5           sessions  36  fixed  75.6 %  wrong    0 /   38  first fix  0.8 min
+2024-04-09 zenith delay, measured x 2             sessions  36  fixed  76.6 %  wrong    1 /   30  first fix  2.5 min
+2024-04-09 zenith delay, measured x 1.5, learned  sessions  36  fixed  75.0 %  wrong    0 /   38  first fix  0.8 min
+2024-04-09 zenith delay, measured x 2, learned    sessions  36  fixed  76.6 %  wrong    0 /   30  first fix  2.5 min
+
+2025-11-27 as before                              sessions  36  fixed  75.0 %  wrong    0 /    1  first fix  7.8 min
+2025-11-27 zenith delay                           sessions  36  fixed  81.2 %  wrong    0 /    1  first fix  3.5 min
+2025-11-27 zenith delay, 2 ppm                    sessions  36  fixed  80.3 %  wrong    3 /    0  first fix  2.0 min
+2025-11-27 zenith delay, 1 ppm                    sessions  36  fixed  80.9 %  wrong    3 /    4  first fix  0.5 min
+2025-11-27 zenith delay, 0.5 ppm                  sessions  36  fixed  84.7 %  wrong   95 /   98  first fix  0.5 min
+2025-11-27 zenith delay, learned up and down      sessions  36  fixed  80.9 %  wrong    0 /    0  first fix  3.5 min
+2025-11-27 zenith delay, learned                  sessions  36  fixed  80.7 %  wrong    0 /    1  first fix  3.5 min
+2025-11-27 zenith delay, measured x 1             sessions  36  fixed  85.6 %  wrong    0 /    0  first fix  0.5 min
+2025-11-27 zenith delay, measured x 1.5           sessions  36  fixed  87.5 %  wrong    0 /    0  first fix  1.5 min
+2025-11-27 zenith delay, measured x 2             sessions  36  fixed  85.5 %  wrong    0 /    0  first fix  2.2 min
+2025-11-27 zenith delay, measured x 1.5, learned  sessions  36  fixed  87.3 %  wrong    0 /    0  first fix  1.5 min
+2025-11-27 zenith delay, measured x 2, learned    sessions  36  fixed  85.7 %  wrong    0 /    0  first fix  2.2 min
+
+2024-05-11 as before                              sessions  36  fixed  74.8 %  wrong   17 /   14  first fix  7.8 min
+2024-05-11 zenith delay                           sessions  36  fixed  78.9 %  wrong   15 /   13  first fix  5.5 min
+2024-05-11 zenith delay, 2 ppm                    sessions  36  fixed  77.5 %  wrong   16 /   11  first fix  4.0 min
+2024-05-11 zenith delay, 1 ppm                    sessions  36  fixed  74.4 %  wrong   22 /   39  first fix  1.5 min
+2024-05-11 zenith delay, 0.5 ppm                  sessions  36  fixed  77.3 %  wrong  105 /  124  first fix  0.5 min
+2024-05-11 zenith delay, learned up and down      sessions  36  fixed  79.2 %  wrong    8 /   12  first fix  5.5 min
+2024-05-11 zenith delay, learned                  sessions  36  fixed  78.8 %  wrong   12 /   12  first fix  5.5 min
+2024-05-11 zenith delay, measured x 1             sessions  36  fixed  76.2 %  wrong    3 /   10  first fix  4.2 min
+2024-05-11 zenith delay, measured x 1.5           sessions  36  fixed  77.5 %  wrong   11 /    3  first fix  6.0 min
+2024-05-11 zenith delay, measured x 2             sessions  36  fixed  76.8 %  wrong    6 /    3  first fix  8.0 min
+2024-05-11 zenith delay, measured x 1.5, learned  sessions  36  fixed  77.4 %  wrong   11 /    8  first fix  6.0 min
+2024-05-11 zenith delay, measured x 2, learned    sessions  36  fixed  77.7 %  wrong    6 /    8  first fix  8.0 min
+
+KIR0-KIRU  as before                              sessions  18  fixed  88.8 %  wrong    4 /    8  first fix  0.5 min
+KIR0-KIRU  zenith delay                           sessions  18  fixed  88.8 %  wrong    4 /    8  first fix  0.5 min
+KIR0-KIRU  zenith delay, 2 ppm                    sessions  18  fixed  87.8 %  wrong    6 /    7  first fix  0.5 min
+KIR0-KIRU  zenith delay, 1 ppm                    sessions  18  fixed  87.4 %  wrong    5 /    8  first fix  0.5 min
+KIR0-KIRU  zenith delay, 0.5 ppm                  sessions  18  fixed  86.1 %  wrong    6 /   10  first fix  0.2 min
+KIR0-KIRU  zenith delay, learned up and down      sessions  18  fixed  89.9 %  wrong    1 /    7  first fix  0.5 min
+KIR0-KIRU  zenith delay, learned                  sessions  18  fixed  88.9 %  wrong    3 /    8  first fix  0.5 min
+KIR0-KIRU  zenith delay, measured x 1             sessions  18  fixed  88.2 %  wrong    1 /    3  first fix  1.2 min
+KIR0-KIRU  zenith delay, measured x 1.5           sessions  18  fixed  87.1 %  wrong    1 /    3  first fix  2.5 min
+KIR0-KIRU  zenith delay, measured x 2             sessions  18  fixed  86.6 %  wrong    1 /    3  first fix  3.5 min
+KIR0-KIRU  zenith delay, measured x 1.5, learned  sessions  18  fixed  87.5 %  wrong    1 /    8  first fix  2.5 min
+KIR0-KIRU  zenith delay, measured x 2, learned    sessions  18  fixed  87.1 %  wrong    1 /    8  first fix  3.5 min
+
+BADH-KLOP  as before                              sessions  18  fixed  93.7 %  wrong    0 /    0  first fix  3.0 min
+BADH-KLOP  zenith delay                           sessions  18  fixed  97.5 %  wrong    0 /    0  first fix  1.5 min
+BADH-KLOP  zenith delay, 2 ppm                    sessions  18  fixed  98.4 %  wrong    0 /    0  first fix  0.5 min
+BADH-KLOP  zenith delay, 1 ppm                    sessions  18  fixed  98.3 %  wrong    0 /    0  first fix  0.5 min
+BADH-KLOP  zenith delay, 0.5 ppm                  sessions  18  fixed  98.9 %  wrong    0 /    0  first fix  0.0 min
+BADH-KLOP  zenith delay, learned up and down      sessions  18  fixed  97.0 %  wrong    0 /    0  first fix  1.5 min
+BADH-KLOP  zenith delay, learned                  sessions  18  fixed  97.0 %  wrong    0 /    0  first fix  1.5 min
+BADH-KLOP  zenith delay, measured x 1             sessions  18  fixed  98.2 %  wrong    0 /    0  first fix  0.5 min
+BADH-KLOP  zenith delay, measured x 1.5           sessions  18  fixed  97.5 %  wrong    0 /    0  first fix  0.5 min
+BADH-KLOP  zenith delay, measured x 2             sessions  18  fixed  97.1 %  wrong    0 /    0  first fix  0.5 min
+BADH-KLOP  zenith delay, measured x 1.5, learned  sessions  18  fixed  97.2 %  wrong    0 /    0  first fix  0.5 min
+BADH-KLOP  zenith delay, measured x 2, learned    sessions  18  fixed  96.5 %  wrong    0 /    0  first fix  0.5 min
+
+CEBR-MADR  as before                              sessions  18  fixed  60.1 %  wrong    5 /    1  first fix 23.2 min
+CEBR-MADR  zenith delay                           sessions  18  fixed  69.5 %  wrong    2 /    0  first fix  7.5 min
+CEBR-MADR  zenith delay, 2 ppm                    sessions  18  fixed  78.0 %  wrong    0 /    0  first fix  1.5 min
+CEBR-MADR  zenith delay, 1 ppm                    sessions  18  fixed  90.0 %  wrong    0 /    0  first fix  0.5 min
+CEBR-MADR  zenith delay, 0.5 ppm                  sessions  18  fixed  93.6 %  wrong    0 /    0  first fix  0.0 min
+CEBR-MADR  zenith delay, learned up and down      sessions  18  fixed  69.0 %  wrong    0 /    0  first fix  7.5 min
+CEBR-MADR  zenith delay, learned                  sessions  18  fixed  69.0 %  wrong    0 /    0  first fix  7.5 min
+CEBR-MADR  zenith delay, measured x 1             sessions  18  fixed  90.2 %  wrong    0 /    0  first fix  0.5 min
+CEBR-MADR  zenith delay, measured x 1.5           sessions  18  fixed  84.6 %  wrong    0 /    0  first fix  0.5 min
+CEBR-MADR  zenith delay, measured x 2             sessions  18  fixed  77.4 %  wrong    0 /    0  first fix  1.2 min
+CEBR-MADR  zenith delay, measured x 1.5, learned  sessions  18  fixed  85.1 %  wrong    0 /    0  first fix  0.5 min
+CEBR-MADR  zenith delay, measured x 2, learned    sessions  18  fixed  79.8 %  wrong    0 /    0  first fix  1.2 min
+
+IGMI-PRAT  as before                              sessions  18  fixed  74.4 %  wrong    4 /    0  first fix  8.8 min
+IGMI-PRAT  zenith delay                           sessions  18  fixed  87.3 %  wrong    5 /    0  first fix  4.5 min
+IGMI-PRAT  zenith delay, 2 ppm                    sessions  18  fixed  78.8 %  wrong   12 /    0  first fix  4.8 min
+IGMI-PRAT  zenith delay, 1 ppm                    sessions  18  fixed  69.8 %  wrong   18 /   69  first fix  1.2 min
+IGMI-PRAT  zenith delay, 0.5 ppm                  sessions  18  fixed  78.1 %  wrong  110 /  178  first fix  0.5 min
+IGMI-PRAT  zenith delay, learned up and down      sessions  18  fixed  86.0 %  wrong    4 /    0  first fix  4.5 min
+IGMI-PRAT  zenith delay, learned                  sessions  18  fixed  85.8 %  wrong    5 /    0  first fix  4.5 min
+IGMI-PRAT  zenith delay, measured x 1             sessions  18  fixed  73.8 %  wrong    2 /   40  first fix  2.0 min
+IGMI-PRAT  zenith delay, measured x 1.5           sessions  18  fixed  79.2 %  wrong   10 /   35  first fix  3.8 min
+IGMI-PRAT  zenith delay, measured x 2             sessions  18  fixed  81.9 %  wrong    5 /   13  first fix  5.2 min
+IGMI-PRAT  zenith delay, measured x 1.5, learned  sessions  18  fixed  78.7 %  wrong   10 /   35  first fix  3.8 min
+IGMI-PRAT  zenith delay, measured x 2, learned    sessions  18  fixed  80.9 %  wrong    5 /   13  first fix  5.2 min
+
+BOLG-MEDI  as before                              sessions  18  fixed  81.9 %  wrong    0 /    6  first fix  9.0 min
+BOLG-MEDI  zenith delay                           sessions  18  fixed  86.0 %  wrong    0 /    2  first fix  7.8 min
+BOLG-MEDI  zenith delay, 2 ppm                    sessions  18  fixed  88.5 %  wrong    0 /    2  first fix  5.0 min
+BOLG-MEDI  zenith delay, 1 ppm                    sessions  18  fixed  87.4 %  wrong    0 /    3  first fix  2.0 min
+BOLG-MEDI  zenith delay, 0.5 ppm                  sessions  18  fixed  83.9 %  wrong    0 /    9  first fix  0.8 min
+BOLG-MEDI  zenith delay, learned up and down      sessions  18  fixed  86.0 %  wrong    0 /    3  first fix  7.8 min
+BOLG-MEDI  zenith delay, learned                  sessions  18  fixed  86.0 %  wrong    0 /    3  first fix  7.8 min
+BOLG-MEDI  zenith delay, measured x 1             sessions  18  fixed  88.6 %  wrong    0 /    6  first fix  4.0 min
+BOLG-MEDI  zenith delay, measured x 1.5           sessions  18  fixed  88.2 %  wrong    0 /    3  first fix  6.2 min
+BOLG-MEDI  zenith delay, measured x 2             sessions  18  fixed  86.5 %  wrong    0 /    3  first fix  9.8 min
+BOLG-MEDI  zenith delay, measured x 1.5, learned  sessions  18  fixed  88.3 %  wrong    0 /    3  first fix  6.2 min
+BOLG-MEDI  zenith delay, measured x 2, learned    sessions  18  fixed  86.5 %  wrong    0 /    3  first fix  9.8 min
+
+KOUG-KOUR  as before                              sessions  18  fixed  44.8 %  wrong    4 /    6  first fix 31.0 min
+KOUG-KOUR  zenith delay                           sessions  18  fixed  45.6 %  wrong    4 /    6  first fix 30.0 min
+KOUG-KOUR  zenith delay, 2 ppm                    sessions  18  fixed  31.2 %  wrong    1 /    4  first fix 50.2 min
+KOUG-KOUR  zenith delay, 1 ppm                    sessions  18  fixed  23.4 %  wrong    2 /    9  first fix 59.0 min
+KOUG-KOUR  zenith delay, 0.5 ppm                  sessions  18  fixed  39.0 %  wrong  236 /  192  first fix 39.0 min
+KOUG-KOUR  zenith delay, learned up and down      sessions  18  fixed  44.7 %  wrong    3 /    5  first fix 30.0 min
+KOUG-KOUR  zenith delay, learned                  sessions  18  fixed  44.7 %  wrong    4 /    5  first fix 30.0 min
+KOUG-KOUR  zenith delay, measured x 1             sessions  18  fixed  31.9 %  wrong    0 /    4  first fix 57.5 min
+KOUG-KOUR  zenith delay, measured x 1.5           sessions  18  fixed  45.0 %  wrong    0 /    0  first fix 25.8 min
+KOUG-KOUR  zenith delay, measured x 2             sessions  18  fixed  48.2 %  wrong    1 /   14  first fix 23.0 min
+KOUG-KOUR  zenith delay, measured x 1.5, learned  sessions  18  fixed  42.4 %  wrong    0 /    0  first fix 25.8 min
+KOUG-KOUR  zenith delay, measured x 2, learned    sessions  18  fixed  49.0 %  wrong    0 /   14  first fix 23.0 min
+
+all        as before                              sessions 108  fixed  74.0 %  wrong   17 /   21  first fix  8.0 min
+all        zenith delay                           sessions 108  fixed  79.1 %  wrong   15 /   16  first fix  4.8 min
+all        zenith delay, 2 ppm                    sessions 108  fixed  77.1 %  wrong   19 /   13  first fix  2.8 min
+all        zenith delay, 1 ppm                    sessions 108  fixed  76.0 %  wrong   25 /   89  first fix  1.0 min
+all        zenith delay, 0.5 ppm                  sessions 108  fixed  79.9 %  wrong  352 /  389  first fix  0.5 min
+all        zenith delay, learned up and down      sessions 108  fixed  78.8 %  wrong    8 /   15  first fix  4.8 min
+all        zenith delay, learned                  sessions 108  fixed  78.6 %  wrong   12 /   16  first fix  4.8 min
+all        zenith delay, measured x 1             sessions 108  fixed  78.5 %  wrong    3 /   53  first fix  1.0 min
+all        zenith delay, measured x 1.5           sessions 108  fixed  80.2 %  wrong   11 /   41  first fix  3.0 min
+all        zenith delay, measured x 2             sessions 108  fixed  79.6 %  wrong    7 /   33  first fix  3.8 min
+all        zenith delay, measured x 1.5, learned  sessions 108  fixed  79.9 %  wrong   11 /   46  first fix  3.0 min
+all        zenith delay, measured x 2, learned    sessions 108  fixed  80.0 %  wrong    6 /   38  first fix  3.8 min
