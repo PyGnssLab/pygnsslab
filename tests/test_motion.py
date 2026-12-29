@@ -65,7 +65,7 @@ def test_gap_and_velocity():
     m, ride = SmoothMotion(t, PLACE, MotionConfig(max_gap=5.0), sol), np.arange(9)
     x, p = np.concatenate([PLACE, np.zeros(6)]), np.eye(9)
     m.board(t[0], x, p, p.copy(), ride)
-    assert np.allclose(x[3:6], [1.0, 2.0, 3.0]) and p[3, 3] == pytest.approx(0.01 ** 2 + 0.05 ** 2)
+    assert np.allclose(x[3:6], [1.0, 2.0, 3.0]) and p[3, 3] == pytest.approx(0.01 ** 2 + 0.5 ** 2)
     m.advance(t[1], x, p, ride)
     assert np.allclose(x[:3] - PLACE, [1.0, 2.0, 3.0])
     assert m.covers(t[6]) and not m.covers(t[7]) and not m.running
@@ -109,6 +109,12 @@ def test_epochs_with_too_few_satellites_have_no_position(inputs):
     sol = _run((rover, *inputs[1:]), n=60, smooth_motion=True, motion=MotionConfig(max_gap=300.0), hold_time=120.0)
     assert not sol.valid[20:24].any() and sol.valid[24:].all() and sol.valid[:20].all()
     assert sol.extra["fixed"][24:].mean() > 0.9
+
+
+def test_not_with_epochs_far_apart(inputs):
+    """Thirty seconds after the last epoch a car can be anywhere."""
+    sol = _run(inputs, n=30, smooth_motion=True, hold_time=60.0)
+    assert "velocity" not in sol.extra and sol.info["held_epochs"] > 10 and sol.valid.all()
 
 
 def test_only_for_a_moving_rover(inputs):

@@ -697,7 +697,7 @@ def relative(
     # not in the tests of the residuals: the errors of one epoch do not become larger
     shared = max(1.0, cfg.error_correlation_time / sampling) if sampling > 0.0 else 1.0
 
-    if cfg.smooth_motion and motion is None:
+    if cfg.smooth_motion and motion is None and sampling <= cfg.motion.max_gap:
         motion = _smooth_motion(rover, ephemeris, x0, cfg)
 
     # ---- state vector -------------------------------------------------------

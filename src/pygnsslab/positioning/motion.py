@@ -37,14 +37,15 @@ class MotionConfig:
     #: standard deviation of the acceleration, horizontal and vertical [m/s^2], and time over which it changes [s]
     acceleration: Sequence[float] = (1.5, 0.3)
     acceleration_time: float = 3.0
-    #: use the velocities from Doppler observations; their standard deviations are not taken smaller than the floor [m/s]
+    #: use the velocities from Doppler observations; their standard deviations are not taken smaller than the floor [m/s].  Typical
+    #: errors are 0.1 m/s in a city, but reflections make some of them much larger: 0.05 m/s was too much trust and gave fewer integers
     use_velocity: bool = True
-    velocity_floor: float = 0.05
+    velocity_floor: float = 0.5
     #: velocities that differ from the prediction by more than this many standard deviations get a smaller weight
     outlier_sigma: float = 3.0
     #: observations that differ from the prediction by more than this many standard deviations are left out (0: none)
     screen_sigma: float = 4.5
-    #: the motion begins anew after a longer gap [s]
+    #: the motion begins anew after a longer gap [s]; the model is not used if the epochs are farther apart than this
     max_gap: float = 10.0
 
 
