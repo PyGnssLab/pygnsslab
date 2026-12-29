@@ -1,0 +1,32 @@
+Sessions of one hour, GPS+Galileo, every epoch as if the rover moved.  Fixed epochs [%], epochs with wrong integers
+(more than 5 cm horizontal error / more than 10 cm 3D), median time to the first fix [min]
+
+2024-04-09 atmosphere                             sessions  36  fixed  76.6 %  wrong    0 /   30  first fix  2.5 min
+2024-04-09 held after 30 s                        sessions  36  fixed  79.5 %  wrong    1 /   11  first fix  2.5 min
+
+2025-11-27 atmosphere                             sessions  36  fixed  85.7 %  wrong    0 /    0  first fix  2.2 min
+2025-11-27 held after 30 s                        sessions  36  fixed  86.1 %  wrong    0 /    3  first fix  2.2 min
+
+2024-05-11 atmosphere                             sessions  36  fixed  77.7 %  wrong    6 /    8  first fix  8.0 min
+2024-05-11 held after 30 s                        sessions  36  fixed  77.6 %  wrong    6 /   12  first fix  8.0 min
+
+KIR0-KIRU  atmosphere                             sessions  18  fixed  87.1 %  wrong    1 /    8  first fix  3.5 min
+KIR0-KIRU  held after 30 s                        sessions  18  fixed  85.4 %  wrong    1 /   12  first fix  3.5 min
+
+BADH-KLOP  atmosphere                             sessions  18  fixed  96.5 %  wrong    0 /    0  first fix  0.5 min
+BADH-KLOP  held after 30 s                        sessions  18  fixed  97.3 %  wrong    0 /    0  first fix  0.5 min
+
+CEBR-MADR  atmosphere                             sessions  18  fixed  79.8 %  wrong    0 /    0  first fix  1.2 min
+CEBR-MADR  held after 30 s                        sessions  18  fixed  82.4 %  wrong    5 /    0  first fix  1.2 min
+
+IGMI-PRAT  atmosphere                             sessions  18  fixed  80.9 %  wrong    5 /   13  first fix  5.2 min
+IGMI-PRAT  held after 30 s                        sessions  18  fixed  84.3 %  wrong    0 /    3  first fix  5.2 min
+
+BOLG-MEDI  atmosphere                             sessions  18  fixed  86.5 %  wrong    0 /    3  first fix  9.8 min
+BOLG-MEDI  held after 30 s                        sessions  18  fixed  86.5 %  wrong    0 /    0  first fix  9.8 min
+
+KOUG-KOUR  atmosphere                             sessions  18  fixed  49.0 %  wrong    0 /   14  first fix 23.0 min
+KOUG-KOUR  held after 30 s                        sessions  18  fixed  50.4 %  wrong    1 /   11  first fix 23.0 min
+
+all        atmosphere                             sessions 108  fixed  80.0 %  wrong    6 /   38  first fix  3.8 min
+all        held after 30 s                        sessions 108  fixed  81.1 %  wrong    7 /   26  first fix  3.8 min
