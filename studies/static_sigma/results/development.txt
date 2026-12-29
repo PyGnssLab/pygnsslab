@@ -22,4 +22,4 @@ every 300 s  integers 24 h  n   39   RMS   1.0 /   2.1 /   5.2   formal  1.3 /  
 every 300 s  float     4 h  n  117   RMS   4.6 /   3.3 /  10.0   formal  0.8 /  1.1 /  1.0   realistic 0.73 / 0.78 / 0.89   within  99 /  98 /  98 %  (formal  98 /  92 /  97 %)
 every 300 s  float    24 h  n   39   RMS   1.9 /   2.1 /   5.5   formal  1.2 /  2.4 /  1.5   realistic 0.95 / 1.00 / 1.06   within  97 /  97 /  95 %  (formal  87 /  62 /  77 %)
 
-MNKW 2026-06-15: ValueError: not in the reference solution
+MNKW 2026-06-15: ValueError: no daily solution

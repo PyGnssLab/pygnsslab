@@ -83,6 +83,7 @@ How this list is kept:
 | `positioning.spp` | single point positioning, with a global ionosphere map | IS-GPS-200, Øvstedal (2002) |
 | `positioning.ppp` | precise point positioning | Zumberge et al. (1997), Kouba and Héroux (2001) |
 |  | Kalman filter and smoother | Kalman (1960), Rauch et al. (1965) |
+| `positioning.realistic` | standard deviation of a static position with errors that last; the model and its numbers are our own (below) | Schön and Brunner (2008) |
 | `positioning.ambiguity` | integer ambiguities in PPP | Ge et al. (2008), Laurichesse et al. (2009), Collins et al. (2010), Schaer et al. (2021) |
 |  | wide-lane ambiguities | Melbourne (1985), Wübbena (1985) |
 | `positioning.lambda_ar` | integer least squares | Teunissen (1995), Chang et al. (2005), Teunissen (1999) |
@@ -180,6 +181,7 @@ the table says so, confirmed on others.
 | rejection of integers far from the float solution, `ARConfig.max_misfit` | 200 in PPP | the same study |
 | noise of the slant ionospheric delay, `UCPPPConfig.iono_noise` | 0.02 m/√s | height and north component of static solutions, [changelog](../CHANGELOG.md) of version 0.4.0 |
 | ionosphere of single-frequency PPP, `map_correlation_time`, `map_offset_sigma`, `map_offset_noise`; slip threshold `SlipConfig.single_threshold` | 3600 s, 3 TECU, 0.5 TECU/√h; 0.07 m | six stations on two days, confirmed on eight others, [single_frequency](../studies/single_frequency/README.md) |
+| realistic standard deviation of static PPP, `positioning.realistic.ErrorModel`: `correlation_time`, `slow`, `slow_time`, `longest` | 150 s; 2.1, 3.4 and 6.4 mm; 11 h; 24 h | 39 station-days, confirmed on 45 others, not for the uncombined engine, [static_sigma](../studies/static_sigma/README.md) |
 | slip detector "ionosphere-free": `SlipConfig.level_min`, `level_max`, `level_sigma`, `wide_lane_min`, `wide_lane_sigma`, `wide_lane_window` | 0.07 m, 0.15 m, 5; 0.6 cycles, 5, 450 s | 25 station-days with a disturbed ionosphere, confirmed on 26 others, [cycle_slips](../studies/cycle_slips/README.md#geomagnetic-storms) |
 | scale of the hydrostatic delay for water vapour with VMF3 | 1.0011 | 20 stations, [atmosphere](../studies/atmosphere/README.md); equal to the ratio of the constants of Rüeger (2002) and Thayer (1974) |
 | weight of the code of a moving antenna, `RelativeConfig` in kinematic mode | 1 m | one vehicle drive, README, "Moving receivers" |
@@ -315,6 +317,7 @@ the table says so, confirmed on others.
 * Schaffrin B, Bock Y (1988) A unified scheme for processing GPS dual-band phase observations. Bulletin Géodésique 62(2):142-160. [doi:10.1007/BF02519222](https://doi.org/10.1007/BF02519222)
 * Schenewerk M (2003) A brief review of basic GPS orbit interpolation strategies. GPS Solutions 6(4):265-267. [doi:10.1007/s10291-002-0036-0](https://doi.org/10.1007/s10291-002-0036-0)
 * Scherneck HG (1991) A parametrized solid earth tide model and ocean tide loading effects for global geodetic baseline measurements. Geophys J Int 106(3):677-694. [doi:10.1111/j.1365-246X.1991.tb06339.x](https://doi.org/10.1111/j.1365-246X.1991.tb06339.x)
+* Schön S, Brunner FK (2008) A proposal for modelling physical correlations of GPS phase observations. J Geod 82(10):601-612. [doi:10.1007/s00190-008-0211-3](https://doi.org/10.1007/s00190-008-0211-3)
 * Schönemann E, Becker M, Springer T (2011) A new approach for GNSS analysis in a multi-GNSS and multi-signal environment. J Geod Sci 1(3):204-214. [doi:10.2478/v10156-010-0023-2](https://doi.org/10.2478/v10156-010-0023-2)
 * Shi C, Gu S, Lou Y, Ge M (2012) An improved approach to model ionospheric delays for single-frequency Precise Point Positioning. Adv Space Res 49(12):1698-1708. [doi:10.1016/j.asr.2012.03.016](https://doi.org/10.1016/j.asr.2012.03.016)
 * Singer RA (1970) Estimating optimal tracking filter performance for manned maneuvering targets. IEEE Trans Aerosp Electron Syst AES-6(4):473-483. [doi:10.1109/TAES.1970.310128](https://doi.org/10.1109/TAES.1970.310128)

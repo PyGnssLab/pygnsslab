@@ -1,0 +1,4 @@
+1559 sessions with three components.  BIC: smaller is better
+constant errors              parameters 4   BIC  19867.9   correlation time  173 s   slow 1.58 / 2.76 / 4.56 mm
+errors that become smaller   parameters 5   BIC  19831.6   correlation time  151 s   slow 2.07 / 3.41 / 6.44 mm   half variance after 11.3 h
+both                         parameters 8   BIC  19855.2   correlation time  149 s   slow 2.19 / 3.12 / 6.80 mm   half variance after 8.0 h   constant 0.00 / 1.40 / 0.84 mm

@@ -418,6 +418,19 @@ mean variance factor      : 0.96
 
 Belirsizlik bir büyüklük mertebesi yanlış olduğu hâlde varyans faktörü 1'e yakın kalıyor. Bunu ancak bağımsız bir tekrar, örneğin başka bir günde yapılan ölçü, ya da başka bazlarla yapılan bir kontrol ([22. bölüm](22-network-adjustment.md)) ortaya çıkarır.
 
+**İşe yarayan bir standart sapma.** Konumu bilinen çok sayıda oturum varsa eksik kalan kısım ölçülebilir. pygnsslab ile yapılan statik PPP'de 36 istasyonun hataları, hesaplanan standart sapmalarla karşılaştırıldı. Bir saatlik oturumlarda hatalar
+bunların iki ile dört katı, bütün bir günde dört ile dokuz katı çıktı. Demek ki kovaryans matrisi, her oturum uzunluğu için aynı olan tek bir çarpanla düzeltilemez: bazı hatalar dakikalarca, bazıları saatlerce sürer. İki terim ikisini de anlatır:
+
+```math
+\sigma^2_{\text{gerçekçi}}=\frac{\tau}{\Delta t}\,\sigma^2_{\text{formal}}+\frac{s^2}{1+T/T_0},\qquad \tau=150\ \text{s},\quad T_0=11\ \text{h} .
+```
+
+Birinci terim (4.26) eşitliğinin basit bir biçimidir: epok aralığı $\Delta t$ ise $\tau$ süresi içindeki $\tau/\Delta t$ ölçünün hepsi bir tek ölçü sayılır. İkinci terim troposferin, yörüngelerin ve saatlerin yavaş hatalarını içerir; doğu, kuzey ve yükseklikte $s=2.1$, 3.4 ve
+6.4 mm'dir. Oturumun uzunluğu $T$ arttıkça küçülür, ama yavaş. Bir gün için $s$ yerine $s/\sqrt{1+24/11}=0.56\,s$, yani 1.2, 1.9 ve 3.6 mm gelir; formal değerler ise 0.2 ile 1 mm arasındadır.
+
+Bu beş sayı bazı istasyon ve günlerle seçildi, başkalarıyla sınandı. Sınamada 1 ile 24 saat arasındaki oturumların hataları $\sigma_{\text{gerçekçi}}$ değerinin 0.6 ile 1.2 katıydı (RMS) ve %89 ile %99'u iki standart sapmanın içinde kaldı; normal dağılımda %95 bekleriz. Formül,
+duran iyi antenleri ve yalnızca bu programı anlatır. Aynı formül [16. bölümdeki](16-uncombined-ppp.md) uncombined hesap motorunda tutmadı. Böyle bir model sayılara dökülmüş deneyimdir, doğa yasası değil: programı, anteni ya da yeri değiştiren onu yeniden sınamalıdır.
+
 ## 4.9 Doğrusal olmayan problemler
 
 Alıcı ile uydu arasındaki uzaklık bir kareköktür, koordinatların doğrusal bir fonksiyonu değildir. Modelin yerine teğetini koyuyoruz. $\mathbf y=\mathbf f(\mathbf x)+\mathbf e$ ve $\mathbf x_0$ bir yaklaşık değer olsun. Taylor serisi
@@ -894,7 +907,7 @@ Bütün pseudorange'ler 3 m büyüklüğünde ortak bir ek hata taşırsa ne de�
 * `positioning/weighting.py`: `elevation_scale`, bütün filtrelerin kullandığı $\sqrt{1+1/\sin^2E}$ fonksiyonudur; `CodeWeights` sınıfının `"signal"`, `"snr"` (4.41) ve `"adaptive"` seçenekleri kodların ağırlıklarını daha ayrıntılı belirler.
 * `positioning/ppp.py`, `ppp_uc.py`, `relative.py`: 4.12 kısmındaki güncelleme biçimi; alıcı saatinin ilk değeri olarak medyan.
 * `positioning/adjustment.py`: datum, varyans faktörü ve testler ([22. bölüm](22-network-adjustment.md)). `spp.py` içinde olduğu gibi kovaryanslar yalnız yukarı doğru ölçeklenir.
-* Zaman korelasyonları hesap motorlarının hiçbirinde modellenmez. Bu yüzden konumların standart sapmaları genel olarak fazla küçüktür.
+* Zaman korelasyonları hesap motorlarının içinde modellenmez. Bu yüzden konumların standart sapmaları genel olarak fazla küçüktür. Statik PPP için `positioning/realistic.py`, 4.8 kısmındaki iki terimi sonradan ekler (`solution.realistic_sigma()`); konum değişmez.
 
 ## Okuma önerileri
 

@@ -126,7 +126,7 @@ stations, horizontal / up. All rows, the second reference and the single station
 * The static positions of the two programs agree to 1.3 / 1.3 / 3.0 mm (RMS east / north / up).
 * At BBYS both are 8 to 9 mm away from the reference, in the same direction. This is a matter of the station or of its reference, not of the programs.
 * **The standard deviations of pygnsslab for static positions are far too small**: the errors are 9 times as large, those of CSRS-PPP twice. The filter treats the errors of the epochs as independent, which they are not. As if moving, both
-  state realistic values (0.8 and 0.7).
+  state realistic values (0.8 and 0.7). Since then static positions have a second, realistic standard deviation ([static_sigma](../static_sigma/README.md)).
 * RTKLIB-EX: single epochs of the smoothed solution are wrong by metres and more, with both versions. At the station that was looked at (ALIC), the forward and the backward solution of these epochs are both right, and some of their standard deviations are zero; the
   error arises when the two are combined. Both kinds of combination do this (tried at two stations). The program was built with its own makefile.
 

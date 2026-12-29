@@ -23,6 +23,8 @@ sys.path.insert(0, str(HERE.parent / "accuracy_matrix"))
 import matrix  # noqa: E402
 import numpy as np  # noqa: E402
 from pygnsslab.coords import ecef_to_enu, ecef_to_geodetic, enu_rotation  # noqa: E402
+from pygnsslab.download import DownloadError  # noqa: E402
+from pygnsslab.io.sinex import read_sinex  # noqa: E402
 from pygnsslab.positioning.realistic import ErrorModel  # noqa: E402
 
 GROUPS = {
@@ -48,6 +50,22 @@ SHORT = {1: (1, 13), 4: (0, 12), 24: (0,)}
 SESSIONS = {1: range(1, 24, 3), 2: range(1, 24, 4), 4: range(0, 24, 4), 8: range(0, 24, 8), 24: (0,)}
 
 
+def reference(station: str, date: str):
+    """Position of the station in the daily solution of CODE, else in that of the European network, else None.
+
+    Not ``pipeline.reference_position``: that one falls back to the reference frame IGS20, extrapolated for years, which is wrong by
+    6 cm for ISTA."""
+    dl = matrix._once("dl", matrix.Downloader)
+    for source in (dl.sinex, dl.euref_sinex):
+        try:
+            xyz = read_sinex(source(date)).coordinates(station)
+        except (DownloadError, ValueError):
+            continue
+        if xyz is not None:
+            return xyz
+    return None
+
+
 def measure(task) -> str:
     """All sessions of one station and day: errors and covariances (east, north, up) in millimetres."""
     station, date, out, special = task
@@ -57,9 +75,9 @@ def measure(task) -> str:
     matrix._DATA.clear()
     rows = []
     try:
-        truth = matrix.reference(station, date)
+        truth = reference(station, date)
         if truth is None:
-            raise ValueError("not in the reference solution")
+            raise ValueError("no daily solution")
         lat, lon, _ = (float(v) for v in ecef_to_geodetic(truth))
         r = enu_rotation(lat, lon)
         for hours, starts in (THINNED[special] if special in THINNED else SHORT if special in OTHER else SESSIONS).items():

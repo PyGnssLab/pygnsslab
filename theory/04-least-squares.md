@@ -436,6 +436,19 @@ mean variance factor      : 0.96
 
 The variance factor stays near 1 although the uncertainty is wrong by an order of magnitude. Only an independent repetition, for example on another day, or a control by other baselines ([chapter 22](22-network-adjustment.md)) reveals it.
 
+**A standard deviation that one can use.** If many sessions with known positions exist, the missing part can be measured. For static PPP with pygnsslab the errors at 36 stations were compared with the computed standard deviations. The errors
+of one hour were two to four times as large, those of a whole day four to nine times. One factor for all lengths can therefore not repair the covariance matrix: some errors last for minutes, others for hours. Two terms describe both,
+
+```math
+\sigma^2_{\text{real}}=\frac{\tau}{\Delta t}\,\sigma^2_{\text{formal}}+\frac{s^2}{1+T/T_0},\qquad \tau=150\ \text{s},\quad T_0=11\ \text{h} .
+```
+
+The first term is (4.26) in a simple form: with the interval $\Delta t$ of the epochs, all $\tau/\Delta t$ observations within the time $\tau$ count as one. The second term contains the slow errors of the troposphere, the orbits and the clocks, with $s=2.1$, 3.4 and
+6.4 mm in east, north and height. It falls with the length $T$ of the session, but slowly. For a day $s$ becomes $s/\sqrt{1+24/11}=0.56\,s$, that is 1.2, 1.9 and 3.6 mm, while the formal values are 0.2 to 1 mm.
+
+The five numbers were chosen with some stations and days and tested with others. There the errors of sessions of 1 to 24 hours were 0.6 to 1.2 times as large as $\sigma_{\text{real}}$ (RMS), and 89 to 99 % of them lay within two standard deviations; for a normal distribution we expect 95 %. The
+formula describes good antennas at rest and this one program. The same formula failed for the uncombined engine of [chapter 16](16-uncombined-ppp.md). Such a model is an experience in numbers and no law of nature: whoever changes the program, the antenna or the place has to test it again.
+
 ## 4.9 Nonlinear problems
 
 The distance between receiver and satellite is a square root and not a linear function of the coordinates. We replace the model by its tangent. Let $\mathbf y=\mathbf f(\mathbf x)+\mathbf e$ and let $\mathbf x_0$ be an approximate value. The
@@ -889,7 +902,7 @@ clock in seconds: condition of A 1.3e+09, of the normal matrix 1.6e+18
 * `positioning/weighting.py`: `elevation_scale` is $\sqrt{1+1/\sin^2E}$, used by all filters; the options `"signal"`, `"snr"` (4.41) and `"adaptive"` of `CodeWeights` refine the weights of the codes.
 * `positioning/ppp.py`, `ppp_uc.py`, `relative.py`: the update form of section 4.12; the median as first value of the receiver clock.
 * `positioning/adjustment.py`: datum, variance factor and tests ([chapter 22](22-network-adjustment.md)). As in `spp.py`, covariances are scaled only upwards.
-* Time correlations are not modelled anywhere in the engines. Standard deviations of positions are therefore too small in general.
+* Time correlations are not modelled inside the engines. The standard deviations of positions are therefore too small in general. For static PPP `positioning/realistic.py` adds the two terms of section 4.8 afterwards (`solution.realistic_sigma()`); the position does not change.
 
 ## Further reading
 
