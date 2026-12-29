@@ -181,6 +181,9 @@ the table says so, confirmed on others.
 | scale of the hydrostatic delay for water vapour with VMF3 | 1.0011 | 20 stations, [atmosphere](../studies/atmosphere/README.md); equal to the ratio of the constants of Rüeger (2002) and Thayer (1974) |
 | weight of the code of a moving antenna, `RelativeConfig` in kinematic mode | 1 m | one vehicle drive, README, "Moving receivers" |
 | ionosphere of baselines, `RelativeConfig.iono_sigma_ppm` | 3 ppm | baselines of two active days, README, "Baselines" |
+| the same measured with the base station, `iono_sigma_ppm="auto"`: `iono_auto_factor`, `iono_auto_range` | 2; 0.3 to 9 ppm | six baselines of stations on three days, one with a geomagnetic storm, and two drives, [city_integers](../studies/city_integers/README.md) |
+| zenith delay difference, `zwd_sigma=None`, `zenith_delay_sigma` | 3 mm + 0.7 mm/km + 0.03 mm per metre of height difference | troposphere of CODE at neighbouring stations on eight days, the same study |
+| epochs with common errors, `error_correlation_time` (default 0) | 5 s | drives through Austin and Warsaw, confirmed in Tokyo, not in Nagoya, [high_rate](../studies/high_rate/README.md) |
 | the same with one frequency and ionosphere maps, `RelativeConfig.single` | 1.5 ppm | nine baselines on two days and eight low-cost receivers, `studies/single_frequency_baselines` |
 | test of the observations against the prediction of an IMU, `InsConfig.screen_sigma` | 4.5 standard deviations | one drive through Austin, `studies/gnss_ins` |
 | integers that the filter goes on with, `InsConfig.hold_time`, `hold_sigma` | 10 s, 3 mm | the same drive |
