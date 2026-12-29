@@ -4,6 +4,7 @@
     python city_integers.py stations                                 baselines of 5 to 25 km, 30 to 60 minutes with four processes
     python city_integers.py drives --austin DIR --raw raw            the drives through Austin and Warsaw, 10 minutes
     python city_integers.py diagnosis --japan DIR --raw raw          the first drive through Nagoya, 10 minutes
+    python city_integers.py properties --japan DIR --raw raw --ex PROGRAM --config FILE     the same drive with RTKLIB-EX, 15 minutes
     python city_integers.py validation --japan DIR --raw raw         the other drives through Nagoya and Tokyo, 1 hour
 
 ``--second``: the second round, with held integers and the motion model.
@@ -22,7 +23,7 @@ from pathlib import Path
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_v, "1")
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / "high_rate"), str(HERE.parent / "gnss_ins"), str(HERE.parent / "single_frequency_baselines")]
+sys.path[:0] = [str(HERE.parent / "high_rate"), str(HERE.parent / "gnss_ins"), str(HERE.parent / "single_frequency_baselines"), str(HERE.parent / "other_software")]
 
 import high_rate as hr  # noqa: E402
 import numpy as np  # noqa: E402
@@ -226,6 +227,44 @@ def diagnosis_table(folder: Path, raw: Path, jobs: int, second: bool) -> str:
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------------------
+# which property of RTKLIB-EX gives the integers?
+# ---------------------------------------------------------------------------
+_TWO, _LOOSE = {"pos1-frequency": "l1+l2"}, {"pos2-armode": "continuous"}
+#: name -> interval (None: all epochs), changed options
+PROPERTIES = {
+    "settings of its authors": (None, {}), "one epoch per second": (1, {}), "L1, L2, L5": (None, {"pos1-frequency": "l1+l2+l5"}), "L1, L2": (None, _TWO),
+    "integers not held": (None, _LOOSE), "not held, ratio 3": (None, {**_LOOSE, "pos2-arthresmin": "3", "pos2-arthresmax": "3"}),
+    "L1, L2, not held": (None, {**_TWO, **_LOOSE}), "L1, L2, not held, one epoch per second": (1, {**_TWO, **_LOOSE}),
+    "weak signals not left out": (None, {"pos1-snrmask_r": "off"}), "no motion model": (None, {"pos1-dynamics": "off"}),
+    "new satellites fixed at once": (None, {"pos2-arfilter": "off"}), "atmosphere estimated": (None, {"pos1-ionoopt": "est-stec", "pos1-tropopt": "est-ztd"}),
+    "BeiDou not fixed": (None, {"pos2-bdsarmode": "off"}), "no BeiDou": (None, {"pos1-navsys": "29"}), "elevation mask 10 deg": (None, {"pos1-elmask": "10"}),
+}
+
+
+def with_property(task) -> str:
+    name, folder, raw, program, config = task
+    import drives
+    import rtklib
+
+    interval, options = PROPERTIES[name]
+    files, common = drives.prepare(("nagoya", 1), None, folder, raw)
+    sol = rtklib.solve(files, {**common, **rtklib.configuration(config), **options}, interval=interval, program=program)
+    ref = truth(folder, "nagoya1")
+    e, flag = drives.errors(ref, sol.epochs, sol.xyz, sol.quality > 0, sol.quality == 1)
+    size = np.linalg.norm(np.nan_to_num(e, nan=np.inf), axis=1)
+    return f"{name:40s} {hr.share(size, flag)}   way {way(ref, size):4.1f} %"
+
+
+def properties_table(folder: Path, raw: Path, jobs: int, program: str, config: Path) -> str:
+    import drives
+
+    drives.prepare(("nagoya", 1), None, folder, raw)
+    with mp.get_context("fork").Pool(jobs, maxtasksperchild=1) as pool:
+        lines = pool.map(with_property, [(n, folder, raw, program, config) for n in PROPERTIES], chunksize=1)
+    return "\n".join(["RTKLIB-EX on the first drive through Nagoya, one property changed at a time: 3D error below 10 cm / 50 cm / 1 m", "", *lines])
+
+
 def validation_table(folder: Path, raw: Path, jobs: int, second: bool) -> str:
     names = ["as before", "zenith delay", FIRST]
     rows = [("GRECJ", 1, False, n) for n in names] + [("GRECJ", 1, True, n) for n in names] + [("GRECJ", 0, False, n) for n in names[::2]] + [("GRE", 1, False, n) for n in names[::2]]
@@ -246,7 +285,9 @@ def validation_table(folder: Path, raw: Path, jobs: int, second: bool) -> str:
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("step", choices=("troposphere", "stations", "drives", "diagnosis", "validation"))
+    a.add_argument("step", choices=("troposphere", "stations", "drives", "diagnosis", "properties", "validation"))
+    a.add_argument("--ex", default="rnx2rtkp-ex", help="properties: the program of RTKLIB-EX")
+    a.add_argument("--config", type=Path, help="properties: its data/config/septentrio_urban.conf")
     a.add_argument("--second", action="store_true", help="second round: held integers and motion model")
     a.add_argument("--austin", type=Path)
     a.add_argument("--japan", type=Path)
@@ -262,6 +303,8 @@ if __name__ == "__main__":
         text = drives_table(args.austin, args.raw, args.jobs, SECOND if args.second else VARIANTS)
     elif args.step == "diagnosis":
         text = diagnosis_table(args.japan, args.raw, args.jobs, args.second)
+    elif args.step == "properties":
+        text = properties_table(args.japan, args.raw, args.jobs, args.ex, args.config)
     else:
         text = validation_table(args.japan, args.raw, args.jobs, args.second)
     (HERE / "results").mkdir(exist_ok=True)
