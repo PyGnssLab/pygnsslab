@@ -134,11 +134,11 @@ class RelativeConfig:
     #: 0.3 m the float solution becomes over-optimistic and wrong integers
     #: are accepted)
     code_sigma: Optional[float] = None
-    #: the errors of the code (reflected signals) stay nearly the same from one epoch to the next: with a car in a city the
-    #: correlation was 0.9 after one second and 0.4 after five.  Epochs that follow each other faster than this time [s]
-    #: therefore share the weight of one epoch per ``code_correlation_time``; without it (0) five epochs per second count as five
-    #: times the information of one
-    code_correlation_time: float = 0.0
+    #: the errors of code and phase (reflected and diffracted signals) stay nearly the same from one epoch to the next, but the filter
+    #: takes them as independent.  With a car in a city the correlation of the code was 0.9 after one second and 0.4 after five.
+    #: Epochs that follow each other faster than this time [s] therefore share the weight of one epoch per
+    #: ``error_correlation_time``: the variances grow by its ratio to the sampling interval.  0: every epoch has the full weight
+    error_correlation_time: float = 0.0
     phase_sigma: float = 0.003
     #: additional factors per constellation
     code_factor: Dict[str, float] = field(default_factory=lambda: {"R": 3.0})
@@ -625,8 +625,8 @@ def relative(
 
     code_sigma = cfg.code_sigma if cfg.code_sigma is not None else (1.0 if cfg.mode == "kinematic" else 0.3)
     step = base_epochs.sampling_step(common)
-    if 0.0 < step < cfg.code_correlation_time:
-        code_sigma *= float(np.sqrt(cfg.code_correlation_time / step))
+    # not in the tests of the residuals: the errors of one epoch do not become larger
+    shared = max(1.0, cfg.error_correlation_time / step) if step > 0.0 else 1.0
 
     # ---- state vector -------------------------------------------------------
     nsys = len(pairs)
@@ -1208,15 +1208,15 @@ def relative(
             ck = x[i_clk + nb * isys_a[rows] + bands]
             z[:nc] = pc[idx[rc_i], rc_b] - ck[:nc]
             z[nc:] = pl[idx[rp_i], rp_b] - ck[nc:] - x[amb_cols]
-            r[:nc] = code_sig[idx[rc_i]] ** 2
-            r[nc:] = phase_sig[idx[rp_i]] ** 2
+            r[:nc] = shared * code_sig[idx[rc_i]] ** 2
+            r[nc:] = shared * phase_sig[idx[rp_i]] ** 2
             return h, z, r, rc_i, rc_b, rp_i, rp_b
 
         if riding:
             # the motion model knows the position: observations that disagree are found before they do harm
             h, z, r, rc_i, rc_b, rp_i, rp_b = equations(x, use_code)
             nc = rc_i.size
-            wrong = motion.screen(h, z, r, p, slice(i_clk, i_clk + nb * nsys), nc)
+            wrong = motion.screen(h, z, r / shared, p, slice(i_clk, i_clk + nb * nsys), nc)
             if wrong is None:
                 # most phases contradict the prediction: it is wrong, perhaps because of wrong integers that were held
                 wrong = np.zeros(z.size, dtype=bool)
@@ -1253,7 +1253,7 @@ def relative(
             p = 0.5 * (p + p.T)
             post = z - h @ dx
             updated = True
-            norm = np.abs(post) / np.sqrt(r)
+            norm = np.abs(post) / np.sqrt(r / shared)
             floor = np.concatenate([np.full(nc, cfg.code_floor), np.full(npb, cfg.phase_floor)])
             bad = (norm > cfg.outlier_sigma) & (np.abs(post) > floor)
             if not bad.any() or attempt == cfg.max_rejections:
