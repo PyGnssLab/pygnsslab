@@ -42,7 +42,7 @@ def at_antenna(ref: Reference, city: str) -> Reference:
     left of it: they are replaced by the differences of the positions."""
     if city == "nagoya":
         ref = Reference(ref.epochs, ref.xyz, ref.roll, ref.pitch, ref.heading, np.einsum("nij,nj->ni", ref.to_ned, differences(ref)))
-    return ref.moved(ned=SHIFT[city])
+    return ref.moved(ned=SHIFT[city], body=BODY[city])
 
 
 def imu(folder: Path):
@@ -102,9 +102,12 @@ def check(folder: Path, jobs: int) -> None:
 #: Tokyo: as described in the README of the data set, the motion agrees.  Nagoya: the motion (Doppler velocities of the antenna, and
 #: the reference) contradicts the description (0.593, -0.670); horizontal components from the motion, the vertical one as described.
 LEVER = {"tokyo": (0.31, 0.0, -0.55), "nagoya": (1.46, 0.31, -1.216)}
-#: fixed epochs of RTK without IMU minus reference: north, east, down [m], the same in the three drives of Tokyo (``check``); in Nagoya
-#: there are too few fixed epochs
-SHIFT = {"tokyo": (0.002, 0.002, 0.063), "nagoya": (0.0, 0.0, 0.0)}
+#: fixed epochs of RTK without IMU minus reference: north, east, down [m], the same in the three drives of Tokyo (``check``).  In Nagoya
+#: pygnsslab has too few fixed epochs; the values are the medians of the three drives from RTKLIB-EX with the settings of its authors, which
+#: fixes 81 to 93 % of the epochs there (../other_software, 2026-12-29; before, no offset was removed).  A part of it moves with the car.
+SHIFT = {"tokyo": (0.002, 0.002, 0.063), "nagoya": (0.046, 0.033, 0.062)}
+#: the same, forward, right, down [m]
+BODY = {"tokyo": (0.0, 0.0, 0.0), "nagoya": (0.028, -0.042, 0.0)}
 METHODS = [("RTK", c, s) for c in ("", "loose", "tight") for s in (False, True)] + [("PPP", c, True) for c in ("", "tight")]
 #: not the default, tried after the results were known: a tighter ionosphere, as the guide recommends for baselines of 5 to 15 km, and all
 #: constellations

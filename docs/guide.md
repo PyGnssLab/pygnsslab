@@ -1664,10 +1664,10 @@ method, the six others were not.
 | **Tokyo**, base station at most 5.7 km away, three drives, 2 h: RTK without IMU | 45 % | 63 % | 72 % |
 | with an industrial IMU, tight | 74 % | 92 % | 97 % |
 | PPP with an industrial IMU, tight | 0 % | 42 % | 94 % |
-| **Nagoya**, base station 7 to 10 km away, three drives, 1.2 h: RTK without IMU | 1 % | 31 % | 60 % |
-| with an industrial IMU, tight | 2 % | 21 % | 70 % |
+| **Nagoya**, base station 7 to 10 km away, three drives, 1.2 h: RTK without IMU | 3 % | 28 % | 58 % |
+| with an industrial IMU, tight | 6 % | 18 % | 65 % |
 
-* **The IMU removes the gaps and the large errors.** The largest horizontal error of the six drives in Japan falls from 41 to 2.1 m.
+* **The IMU removes the gaps and the large errors.** The largest horizontal error of the six drives in Japan falls from 41 to 2.0 m.
 * **It does not replace the integers.** Where the ambiguities are not fixed, the errors stay at some decimetres, and reflected signals make the height wrong by metres, as in Nagoya. The stated
   standard deviations are then too small. Look at `extra["fixed"]`.
 * The attitude is good to 0.03° in roll and pitch and to 0.1 to 0.4° in heading (one standard deviation, about the constant angle between the sensor and the vehicle), 0.07° and 0.3° with the consumer IMU.
@@ -1677,8 +1677,8 @@ method, the six others were not.
 
 **What to try in a city** (found after the test above, so these gains are not confirmed with other data):
 
-* Use all constellations that both receivers observe: `--systems GRECJ` adds BeiDou and QZSS. In Tokyo 80 instead of 74 % of the positions were within 10 cm, in Nagoya 44 instead of 21 % within 50 cm.
-* With a base station 5 to 15 km away and a quiet ionosphere: `--set iono_sigma_ppm=1`. Both together gave 87 % within 10 cm in Tokyo and 63 % within 50 cm in Nagoya.
+* Use all constellations that both receivers observe: `--systems GRECJ` adds BeiDou and QZSS. In Tokyo 80 instead of 74 % of the positions were within 10 cm, in Nagoya 40 instead of 18 % within 50 cm.
+* With a base station 5 to 15 km away and a quiet ionosphere: `--set iono_sigma_ppm=1`. Both together gave 87 % within 10 cm in Tokyo and 62 % within 50 cm in Nagoya.
 * A base station nearby helps more than any setting.
 
 ## 11. Quality check, editing, plots

@@ -230,6 +230,7 @@ def statistics(runs: dict, static: bool) -> dict:
                fixed=float(np.mean([r["fixed"] for r in good])), size=float(np.median(np.linalg.norm(e, axis=1))))
     if not static:
         out.update(typical=tuple(np.median([r["median"] for r in good], axis=0)), p95=tuple(np.median([r["p95"] for r in good], axis=0)), epochs=float(np.mean([r["epochs"] for r in good])))
+        out["size"] = float(np.hypot(*out["typical"]))         # what "the best" means: a few wrong epochs do not decide
     return out
 
 

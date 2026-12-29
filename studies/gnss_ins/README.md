@@ -8,7 +8,7 @@ What does an IMU add to RTK and PPP on a vehicle, how much better is the tight t
 |---|---:|---:|
 | Austin (development), base station at most 3 km away | 64 / 75 / 82 % | 92 / 100 / 100 % |
 | Tokyo (validation), at most 5.7 km | 45 / 63 / 72 % | 74 / 92 / 97 % |
-| Nagoya (validation), 7 to 10 km | 1 / 31 / 60 % | 2 / 21 / 70 % |
+| Nagoya (validation), 7 to 10 km | 3 / 28 / 58 % | 6 / 18 / 65 % |
 
 The IMU closes the gaps and removes the large errors. It does not replace the integers: where they are not found, the errors stay at decimetres, and the stated accuracy is too good.
 
@@ -79,6 +79,10 @@ Checked with `ppc.py check` before anything with the IMU was computed (`results/
 * The lever arm of Nagoya in the description (0.593, −0.670 m) contradicts the motion, which gives 1.46 m forward and 0.31 m to the right; these were used, with the height of the description (1.216 m above the IMU).
   In Tokyo the motion agrees with the first of the two values in the description (0.31, 0.00, −0.55 m).
 * In Tokyo the fixed positions of RTK without IMU lie 6.3 cm below the reference in all three drives; this constant was removed.
+* **In Nagoya the reference is off by a similar amount. This was found only on 2026-12-29**, with RTKLIB-EX, which fixes 81 to 93 % of the epochs there ([comparison](../other_software/README.md)); pygnsslab has too few fixed epochs to
+  see it. The fixed positions lie 4.6 cm north, 3.3 cm east and 6.2 cm below the reference, and another 2.8 cm forward and 4.2 cm to the left in the frame of the car. These constants are removed now, and the numbers for Nagoya were computed
+  again from the same solutions. Before, 1.5 instead of 6.1 % of the positions with IMU were within 10 cm, 21.0 instead of 18.1 % within 50 cm and 70.3 instead of 65.4 % within 1 m. Some centimetres of scatter remain in the reference, so the
+  share below 10 cm says little in Nagoya.
 
 The method (`common.lever_arm`) was tested with the Austin data. It finds the component across the vehicle to 1 cm, the two others only to about 10 cm.
 
@@ -94,12 +98,12 @@ Smoothed solutions, except where "forward" is written; a solution in real time w
 | RTK + IMU, tight, forward | 0 | 64.0 % | 79.7 % | 85.2 % | 0.03 m | 1.8 m | 19.1 m | 70 % |
 | PPP alone | 704 | 0.0 % | 29.6 % | 64.6 % | 0.37 m | 2.0 m | 42.9 m | 0 % |
 | PPP + IMU, tight | 0 | 0.0 % | 41.6 % | 94.2 % | 0.26 m | 0.60 m | 0.8 m | 1 % |
-| **Nagoya**, 4463 s: RTK alone | 469 | 1.1 % | 30.7 % | 59.7 % | 0.33 m | 4.9 m | 27.7 m | 5 % |
-| RTK + IMU, loose | 2 | 0.9 % | 19.3 % | 37.4 % | 0.48 m | 4.3 m | 5.4 m | |
-| **RTK + IMU, tight** | 0 | **1.5 %** | **21.0 %** | **70.3 %** | 0.32 m | 1.0 m | 2.1 m | 11 % |
-| RTK + IMU, tight, forward | 0 | 0.9 % | 24.4 % | 51.5 % | 0.46 m | 1.7 m | 8.2 m | 1 % |
-| PPP alone | 470 | 0.0 % | 0.1 % | 22.2 % | 0.79 m | 1.9 m | 23.8 m | 0 % |
-| PPP + IMU, tight | 0 | 0.0 % | 16.0 % | 33.7 % | 0.50 m | 1.6 m | 2.6 m | 0 % |
+| **Nagoya**, 4463 s: RTK alone | 469 | 3.0 % | 27.5 % | 57.9 % | 0.39 m | 4.8 m | 27.7 m | 5 % |
+| RTK + IMU, loose | 2 | 0.9 % | 18.6 % | 36.1 % | 0.47 m | 4.4 m | 5.4 m | |
+| **RTK + IMU, tight** | 0 | **6.1 %** | **18.1 %** | **65.4 %** | 0.37 m | 1.0 m | 2.0 m | 11 % |
+| RTK + IMU, tight, forward | 0 | 0.9 % | 23.4 % | 49.2 % | 0.48 m | 1.7 m | 8.3 m | 1 % |
+| PPP alone | 470 | 0.0 % | 0.1 % | 23.2 % | 0.82 m | 1.9 m | 23.7 m | 0 % |
+| PPP + IMU, tight | 0 | 0.0 % | 12.9 % | 29.8 % | 0.48 m | 1.6 m | 2.6 m | 0 % |
 
 Attitude (tight, smoothed, RMS after removal of a constant): roll and pitch 0.02 to 0.03°, heading 0.3 to 0.4° in Tokyo and 0.1° in Nagoya. Every drive is listed in `results/ppc.txt`.
 PPP was compared after subtracting the difference between its frame and that of the base station, determined with static PPP of the base station (0.1 m in Tokyo, 0.5 m in Nagoya).
@@ -111,9 +115,9 @@ PPP was compared after subtracting the difference between its frame and that of 
   7 to 10 km. With 1 ppm, recommended in the guide for 5 to 15 km, 32 % are fixed. This was tried after the result was known.
 * **The stated accuracy is too good where the ambiguities are not fixed.** In run 2 of Nagoya the height is 3 to 4 m wrong for five minutes, with a stated standard deviation of 0.2 m. It begins while three to seven satellites are visible: the vertical velocity becomes wrong by
   0.13 m/s, twenty times its stated standard deviation. Position and velocity agree with each other, and the reference has no jump, so the filter believed wrong observations. Reflected signals are the most likely reason.
-* **Wrong integers.** 269 of 6237 fixed epochs (4.3 %) are more than 20 cm from the reference, nearly all in Tokyo.
+* **Wrong integers.** 273 of 6237 fixed epochs (4.4 %) are more than 20 cm from the reference, nearly all in Tokyo.
 * **PPP** resolves no ambiguities in these drives, apart from 58 epochs that are wrong. There is no time for it between the interruptions.
-* In Nagoya fewer positions are within 50 cm with the IMU than without it after smoothing (21 against 31 %), but more within 1 m (70 against 60 %).
+* In Nagoya fewer positions are within 50 cm with the IMU than without it after smoothing (18 against 28 %), but more within 1 m (65 against 58 %).
 
 ### Tried afterwards
 
@@ -121,10 +125,10 @@ These settings were tried *after* the results above were known, so they are no v
 
 | tight coupling, smoothed | Tokyo: < 10 cm / < 50 cm / < 1 m | fixed | Nagoya: < 10 cm / < 50 cm / < 1 m | fixed |
 |---|---:|---:|---:|---:|
-| default: GPS, GLONASS, Galileo, `iono_sigma_ppm=3` | 74 / 92 / 97 % | 79 % | 2 / 21 / 70 % | 11 % |
-| `iono_sigma_ppm=1` | 76 / 94 / 97 % | 84 % | 5 / 35 / 67 % | 32 % |
-| with BeiDou and QZSS | 80 / 94 / 100 % | 87 % | 2 / 44 / 73 % | 13 % |
-| both | 87 / 97 / 100 % | 93 % | 13 / 63 / 71 % | 33 % |
+| default: GPS, GLONASS, Galileo, `iono_sigma_ppm=3` | 74 / 92 / 97 % | 79 % | 6 / 18 / 65 % | 11 % |
+| `iono_sigma_ppm=1` | 76 / 94 / 97 % | 84 % | 22 / 35 / 64 % | 32 % |
+| with BeiDou and QZSS | 80 / 94 / 100 % | 87 % | 8 / 40 / 75 % | 13 % |
+| both | 87 / 97 / 100 % | 93 % | 18 / 62 / 70 % | 33 % |
 
 BeiDou and QZSS add six satellites (median of the third drive through Nagoya: 16 instead of 10). To use all constellations that both receivers observe is good advice in every city: `--systems GRECJ`. The computation then takes 1.7 times as long.
 
@@ -136,9 +140,9 @@ are the same is likely but not stated.
 
 | the same measure, mean of the six drives | forward | smoothed |
 |---|---:|---:|
-| RTK without IMU | 33 % | 46 % |
-| RTK + IMU, tight, default | 50 % | 58 % |
-| tried afterwards: BeiDou and QZSS, `iono_sigma_ppm=1` | 65 % | 80 % |
+| RTK without IMU | 34 % | 45 % |
+| RTK + IMU, tight, default | 49 % | 55 % |
+| tried afterwards: BeiDou and QZSS, `iono_sigma_ppm=1` | 64 % | 80 % |
 
 For the Austin data Yoder and Humphreys (2023, [doi:10.33012/navi.561](https://doi.org/10.33012/navi.561)) report a horizontal error (95 %) of 10.1 cm with an industrial and 12.0 cm with a consumer IMU, with several GNSS antennas on the vehicle.
 Here, with one antenna, it is 10.7 and 19.3 cm after smoothing, and 49 and 89 cm without.

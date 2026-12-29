@@ -17,7 +17,7 @@ Written on 2026-12-28, before the first result with the data of the comparison w
 * **Settings of RTKLIB**: chosen in its favour, on a day and with stations that are not part of the comparison (WTZR, WTZZ, 2024-04-09).
   * PPP: zenith delay and gradients estimated, phase wind-up, antenna calibrations, tides with ocean loading; P1-C1 biases of the satellites from the CODE product. Other options changed little there.
   * Baselines: all four combinations of two models (ionosphere from the broadcast model and standard troposphere; both estimated) and two ways to treat the integers (`continuous`, `fix-and-hold`) are computed.
-    **For every row the best of the four counts**, chosen with the results, which pygnsslab is not allowed to do.
+    **For every row the best of the four counts**: the one with the smallest median error, chosen with the results, which pygnsslab is not allowed to do.
   * With GLONASS or BeiDou no ambiguity was fixed on the test day as long as the integers of GLONASS were wanted, and in 2.4.3 also those of BeiDou. These are switched off (`pos2-gloarmode=off`; `pos2-bdsarmode=off` in 2.4.3).
   * RTKLIB-EX: PPP with `l1+l2` and `combined-nophasereset`, which gave the smallest errors on the test day.
   * **Corrected on 2026-12-28, after the first results were known**: the biases P1-C1 were given to both versions as a file in the old format (`.DCB`). RTKLIB-EX uses the values of such a file with the opposite sign when it computes positions

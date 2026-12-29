@@ -741,11 +741,11 @@ position count as misses:
 |---|---:|---:|---:|---:|---:|
 | Austin, 83 min, base station at most 3 km away | 64 / 75 / 82 % | 76 / 90 / 92 % | **92 / 100 / 100 %** | 11 / 58 / 72 % | 41 / 94 / 100 % |
 | Tokyo, three drives, 2 h, at most 5.7 km | 45 / 63 / 72 % | 56 / 76 / 84 % | **74 / 92 / 97 %** | 0 / 30 / 65 % | 0 / 42 / 94 % |
-| Nagoya, three drives, 1.2 h, 7 to 10 km | 1 / 31 / 60 % | 1 / 19 / 37 % | 2 / 21 / 70 % | 0 / 0 / 22 % | 0 / 16 / 34 % |
+| Nagoya, three drives, 1.2 h, 7 to 10 km | 3 / 28 / 58 % | 1 / 19 / 36 % | 6 / 18 / 65 % | 0 / 0 / 23 % | 0 / 13 / 30 % |
 
 The IMU closes the gaps and removes the large errors, but where the ambiguities are not fixed, as in Nagoya, reflected signals still make the position wrong by decimetres and the height by metres.
-In the competition for which the Japanese data were made, the best three programs reached 78 to 86 % of the way within 50 cm in real time; pygnsslab reaches 50 % in this way (without smoothing) with its default settings,
-and 65 % with BeiDou, QZSS and `iono_sigma_ppm=1`, which was tried after the results were known.
+In the competition for which the Japanese data were made, the best three programs reached 78 to 86 % of the way within 50 cm in real time; pygnsslab reaches 49 % in this way (without smoothing) with its default settings,
+and 64 % with BeiDou, QZSS and `iono_sigma_ppm=1`, which was tried after the results were known.
 
 **A second day, worldwide.** 2025-07-15, 14 stations on all continents
 (ALIC, BAKO, DGAR, HRAO, ISTA, KIRU, KOUR, MAS1, MCM4, MKEA, REYK, SUTH, THTG,
