@@ -1,0 +1,16 @@
+All at every tenth second, the epochs that all solutions have.  Austin: 3D error below 10 cm / 50 cm / 1 m
+
+rover every  1 s, base station every second              correlation time  0.0 s:   Austin 58.9 / 66.9 / 76.8 %   fixed 61.3 %   fixed but more than 20 cm wrong   4   Warsaw fixed 32.7 %
+rover every  1 s, base station every second              correlation time  2.0 s:   Austin 68.8 / 74.0 / 81.9 %   fixed 70.8 %   fixed but more than 20 cm wrong   2   Warsaw fixed 37.0 %
+rover every  1 s, base station every second              correlation time  3.0 s:   Austin 69.0 / 74.6 / 82.1 %   fixed 71.0 %   fixed but more than 20 cm wrong   2   Warsaw fixed 39.0 %
+rover every  1 s, base station every second              correlation time  5.0 s:   Austin 70.2 / 75.2 / 82.7 %   fixed 71.4 %   fixed but more than 20 cm wrong   1   Warsaw fixed 37.0 %
+rover every  1 s, base station every second              correlation time  8.0 s:   Austin 67.9 / 73.6 / 82.3 %   fixed 69.2 %   fixed but more than 20 cm wrong   3   Warsaw fixed 37.3 %
+rover every  1 s, base station every second              correlation time 15.0 s:   Austin 61.7 / 67.9 / 79.2 %   fixed 62.3 %   fixed but more than 20 cm wrong   1   Warsaw fixed 41.7 %
+rover every  2 s, base station every second              correlation time  0.0 s:   Austin 62.5 / 67.7 / 72.0 %   fixed 64.3 %   fixed but more than 20 cm wrong   2   Warsaw fixed 34.7 %
+rover every  5 s, base station every second              correlation time  0.0 s:   Austin 66.3 / 70.4 / 74.0 %   fixed 67.1 %   fixed but more than 20 cm wrong   0   Warsaw fixed 38.7 %
+rover every 10 s, base station every second              correlation time  0.0 s:   Austin 60.5 / 65.9 / 72.6 %   fixed 61.9 %   fixed but more than 20 cm wrong   1   Warsaw fixed 32.7 %
+rover every  2 s, base station every second              correlation time  5.0 s:   Austin 66.3 / 71.0 / 74.8 %   fixed 66.9 %   fixed but more than 20 cm wrong   1   Warsaw fixed 41.3 %
+rover every  1 s, base station every 5 s, interpolate    correlation time  0.0 s:   Austin 59.5 / 66.7 / 76.4 %   fixed 61.3 %   fixed but more than 20 cm wrong   4   Warsaw fixed 32.7 %
+rover every  1 s, base station every 5 s, last           correlation time  0.0 s:   Austin 62.3 / 68.1 / 77.2 %   fixed 63.5 %   fixed but more than 20 cm wrong   3   Warsaw fixed 32.3 %
+rover every  1 s, base station every 30 s, interpolate   correlation time  0.0 s:   Austin 59.3 / 63.7 / 72.2 %   fixed 60.5 %   fixed but more than 20 cm wrong   3   Warsaw fixed 34.0 %
+rover every  1 s, base station every 30 s, last          correlation time  0.0 s:   Austin 56.7 / 62.3 / 71.0 %   fixed 58.7 %   fixed but more than 20 cm wrong   3   Warsaw fixed 30.0 %

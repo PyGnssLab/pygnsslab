@@ -650,9 +650,9 @@ def relative(
         ion_ppm = float(np.clip(np.sqrt(ion_ppm ** 2 + gain * (square - ion_ppm ** 2)), 0.1 * cfg.iono_sigma_ppm, 3.0 * cfg.iono_sigma_ppm))
 
     code_sigma = cfg.code_sigma if cfg.code_sigma is not None else (1.0 if cfg.mode == "kinematic" else 0.3)
-    step = base_epochs.sampling_step(common)
+    sampling = base_epochs.sampling_step(common)
     # not in the tests of the residuals: the errors of one epoch do not become larger
-    shared = max(1.0, cfg.error_correlation_time / step) if step > 0.0 else 1.0
+    shared = max(1.0, cfg.error_correlation_time / sampling) if sampling > 0.0 else 1.0
 
     # ---- state vector -------------------------------------------------------
     nsys = len(pairs)
@@ -1343,7 +1343,7 @@ def relative(
         if ar_on and not riding:
             fix_last = resolve_epoch(k, x, p, used, arc, amb_n0, resolver, resolver_all, True)
             if cfg.iono_adaptive and est_ion and last_result is not None:
-                learn_ionosphere(last_result, used, float(np.linalg.norm(last_result.x[:3] - xb)), step)
+                learn_ionosphere(last_result, used, float(np.linalg.norm(last_result.x[:3] - xb)), sampling)
                 sol.info.setdefault("ionosphere_ppm", np.full(n_ep, np.nan))[k] = ion_ppm
         reset_now.clear()
 
