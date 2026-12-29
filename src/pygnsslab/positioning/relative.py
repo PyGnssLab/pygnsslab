@@ -75,6 +75,7 @@ from ..preprocess.cycle_slip import (
 from . import attitude, base_epochs
 from . import glonass as glo
 from .ambiguity import ARConfig, Resolver
+from .motion import MotionConfig, SmoothMotion
 from .observables import SystemSignals, select_signals
 from .ppp import _append_copy, _code_position_sigma, _reset, _rts_smooth, _thin
 from .solution import PositionSolution
@@ -173,6 +174,17 @@ class RelativeConfig:
     iono_auto_factor: float = 2.0
     iono_auto_range: Sequence[float] = (0.3, 9.0)
     iono_correlation_time: float = 300.0
+    #: kinematic mode: once all epochs of this time [s] (and at least ``hold_epochs``) had fixed ambiguities, the filter goes
+    #: on with the integers instead of the float values ("fix and hold").  ``None``: never.  Integers survive better where the
+    #: data are bad for a moment, but wrong ones survive as well.  With an IMU: ``InsConfig.hold_time``
+    hold_time: Optional[float] = None
+    hold_epochs: int = 5
+    #: standard deviation added to the ambiguities at every epoch then [m]: lets the filter leave the integers again
+    hold_sigma: float = 0.003
+    #: kinematic mode without an IMU: the acceleration of the rover changes gradually, so that every position is predicted from the
+    #: one before (:class:`~pygnsslab.positioning.motion.SmoothMotion`; options in ``motion``).  Off: the rover may be anywhere at every epoch
+    smooth_motion: bool = False
+    motion: MotionConfig = field(default_factory=MotionConfig)
     #: learn the size of that delay from the epochs with fixed ambiguities, starting with ``iono_sigma_ppm``: it becomes
     #: smaller in a quiet ionosphere
     iono_adaptive: bool = False
@@ -375,6 +387,18 @@ class _Station:
         return rho, d / rho[:, None], az, el, (lat, lon, hgt)
 
 
+def _smooth_motion(rover, ephemeris, position, cfg) -> SmoothMotion:
+    """The motion model, with the velocities if the rover has Doppler observations."""
+    velocity = None
+    if cfg.motion.use_velocity and any(c.startswith("D") for s in cfg.systems if s in rover.systems for c in rover.systems[s].codes):
+        from .velocity import VelocityConfig, doppler_velocity
+
+        velocity = spp(rover, ephemeris, config=SPPConfig(systems=cfg.systems))
+        channels = glo.channel_table(rover.header, None, ephemeris) if "R" in cfg.systems else None
+        doppler_velocity(rover, ephemeris, velocity, VelocityConfig(systems=cfg.systems), channels)
+    return SmoothMotion(rover.epochs, position, cfg.motion, velocity, cfg.hold_time, cfg.hold_sigma)
+
+
 def zenith_delay_sigma(length: float, height: float = 0.0) -> float:
     """Standard deviation [m] of the difference of the zenith delays of two stations that the troposphere models leave.
 
@@ -456,7 +480,7 @@ def relative(
     if cfg.mode not in ("static", "kinematic"):
         raise ValueError("mode must be 'static' or 'kinematic'")
     moving = bool(cfg.moving_base)
-    if motion is not None and (cfg.mode != "kinematic" or moving or cfg.kinematic_noise is not None):
+    if (motion is not None or cfg.smooth_motion) and (cfg.mode != "kinematic" or moving or cfg.kinematic_noise is not None):
         raise ValueError("a motion model needs mode='kinematic', a fixed base and no kinematic_noise")
     if moving and cfg.mode != "kinematic":
         raise ValueError("a moving base needs mode='kinematic'")
@@ -672,6 +696,9 @@ def relative(
     sampling = base_epochs.sampling_step(common)
     # not in the tests of the residuals: the errors of one epoch do not become larger
     shared = max(1.0, cfg.error_correlation_time / sampling) if sampling > 0.0 else 1.0
+
+    if cfg.smooth_motion and motion is None:
+        motion = _smooth_motion(rover, ephemeris, x0, cfg)
 
     # ---- state vector -------------------------------------------------------
     nsys = len(pairs)
@@ -959,6 +986,7 @@ def relative(
         sol.xyz[k], sol.cov[k] = x[:3], p[:3, :3]
         sol.sigma[k] = np.sqrt(np.maximum(np.diag(p[:3, :3]), 0.0))
         motion.remember(k, p[np.ix_(ride, ride)], total)
+        unseen[k] = True
         if smoothing:
             keep_epoch(k, x, p, x_pred, p_pred, total)
         reset_now.clear()
@@ -980,7 +1008,14 @@ def relative(
                 if good_:
                     rec_amb[k, sl // nb, sl % nb] = x_fix[n_fixed + sl]
 
-    riding, link, last_result = False, None, None
+    riding, link, last_result, fixed_run = False, None, None, []
+    unseen = np.zeros(n_ep, dtype=bool)                 # positions of the motion model with too few satellites
+
+    def leave_out_unseen() -> None:
+        """Without a sensor the prediction alone is no result."""
+        if motion is not None and not motion.bridges:
+            for a in (sol.xyz, sol.cov, sol.sigma, fix_xyz, fix_cov):
+                a[unseen] = np.nan
     for k in range(n_ep):
         t = common[k]
         ion_ppm = ion_scale * float(ion_start[k])
@@ -1339,6 +1374,7 @@ def relative(
         sol.cov[k] = p[:3, :3]
         sol.sigma[k] = np.sqrt(np.maximum(np.diag(p[:3, :3]), 0.0))
         sol.n_sat[k] = m_sat
+        unseen[k] = m_sat < cfg.min_sats
         sol.rms[k] = float(np.sqrt(np.mean(post[nc:] ** 2)))
         used = g_idx[idx]
         last_epoch[used] = k
@@ -1361,12 +1397,21 @@ def relative(
             sol.pdop[k] = np.sqrt(dop) if dop >= 0.0 else np.nan
         except np.linalg.LinAlgError:
             pass
-        if smoothing:
-            keep_epoch(k, x, p, x_pred, p_pred, total)
         if ar_on and not riding:
             fix_last = resolve_epoch(k, x, p, used, arc, amb_n0, resolver, resolver_all, True)
+            if cfg.hold_time is not None and cfg.mode == "kinematic":
+                fixed_run = fixed_run + [int(common_ns[k])] if last_result is not None else []
+                if len(fixed_run) >= cfg.hold_epochs and fixed_run[-1] - fixed_run[0] >= cfg.hold_time * 1e9:
+                    x, p = last_result.x.copy(), last_result.cov(np.arange(x.size))
+                    p = 0.5 * (p + p.T)
+                    held = n_fixed + ambiguity_slots(used)
+                    p[held, held] += cfg.hold_sigma ** 2
+                    sol.info["held_epochs"] = sol.info.get("held_epochs", 0) + 1
+        if smoothing:
+            keep_epoch(k, x, p, x_pred, p_pred, total)
         reset_now.clear()
 
+    leave_out_unseen()
     valid = sol.valid
     if smoothing and len(store) > 1:
         sol.info["forward_xyz"] = sol.xyz.copy()
@@ -1393,6 +1438,7 @@ def relative(
         sol.info["smoothed"] = True
         if motion is not None:
             motion.smoothed(ridden)
+        leave_out_unseen()
     if motion is not None:
         motion.fill(sol)
     float_final = (x[:3].copy(), p[:3, :3].copy()) if valid.any() else None
