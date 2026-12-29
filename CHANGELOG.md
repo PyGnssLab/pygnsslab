@@ -22,6 +22,9 @@ change between minor versions).
   fixed; Nagoya is better but not solved. Held integers give more wrong ones together with the smoother. Studies: `studies/city_integers`, `studies/high_rate`; theory: sections 18.9 to 18.11; guide: section 7.
 - **A rover with more epochs than the base station**: `base_epochs="interpolate"` or `"last"` computes the missing observations of the base station (1 to 3 mm of error if it records every 5 s). `error_correlation_time` tells the filter how long errors last; with 5 s the
   drives through Austin, Warsaw and Tokyo have more fixed epochs and fewer wrong ones. Without the options nothing changes.
+- **Realistic standard deviation of static PPP positions**: `sol.realistic_sigma()` (east, north, up), `sol.realistic_cov`, and a line in `summary()`. The filter takes the errors of all epochs as independent, so that the errors of whole
+  days are three to nine times as large as the formal standard deviation. The realistic one adds errors that last for minutes and hours. At 45 station-days that were not used to find it, the errors are 0.6 to 1.2 times as large as it says (RMS), and
+  89 to 99 % are within two standard deviations. Positions and `final_cov` do not change. Not for the uncombined engine, where the model did not fit. Study: `studies/static_sigma`; guide: section 6; theory: section 4.8.
 - **Comparison with RTKLIB and CSRS-PPP** on the same observations (`studies/other_software`): PPP is more accurate than with RTKLIB and less accurate than CSRS-PPP, baselines have about the same typical error as with RTKLIB and more
   fixed epochs, and on drives through cities RTKLIB-EX is clearly better with the settings that its authors made for them. The study names the reasons that were found.
 - Study of the troposphere in kinematic PPP (`studies/kinematic_troposphere`): with gradients and a slower zenith delay the smoothed positions of whole days are 8 % better, on a short drive they are worse. The defaults are unchanged.
@@ -30,6 +33,7 @@ change between minor versions).
 
 ### Changed
 
+- `pipeline.reference_position`, `--compare` and `relative_auto` warn if a station is in no daily solution and its coordinates are extrapolated with the reference frame IGS20. For ISTA these are wrong by 6 cm.
 - **PPP finds cycle slips with a new method, which also works in a disturbed ionosphere. Results of PPP change.** So far the difference of the two phases was tested, as in the other engines. It contains the ionosphere:
   in geomagnetic storms small slips stayed unseen, and the ionosphere was taken for slips. The new detector `ionosphere-free` looks for jumps of the ionosphere-free phase after the orbits and clocks of PPP
   have removed the distance. On 26 station-days with storms or near the equator it found 597 of 602 slips with one false alarm; the former one found 472 with 11315 false alarms.

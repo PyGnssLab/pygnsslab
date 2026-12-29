@@ -1,0 +1,35 @@
+validation: 45 station-days.  RMS of the errors [mm], errors divided by the formal and by the realistic standard deviation (RMS), and the share
+within two realistic standard deviations; east / north / up
+
+GPS+Galileo  integers  1 h  n  356   RMS   3.0 /   3.5 /  12.1   formal  2.6 /  2.8 /  2.4   realistic 0.91 / 0.80 / 0.91   within  96 /  98 /  97 %  (formal  55 /  60 /  65 %)
+GPS+Galileo  integers  2 h  n  267   RMS   2.7 /   3.0 /   9.9   formal  3.4 /  3.4 /  2.9   realistic 1.01 / 0.80 / 1.00   within  94 /  98 /  96 %  (formal  49 /  51 /  55 %)
+GPS+Galileo  integers  4 h  n  268   RMS   2.2 /   2.3 /   7.1   formal  4.0 /  3.9 /  3.2   realistic 1.01 / 0.72 / 0.94   within  94 /  99 /  96 %  (formal  43 /  47 /  54 %)
+GPS+Galileo  integers  8 h  n  134   RMS   1.7 /   1.9 /   4.9   formal  4.7 /  4.7 /  3.0   realistic 0.97 / 0.70 / 0.80   within  96 /  99 /  99 %  (formal  37 /  42 /  43 %)
+GPS+Galileo  integers 24 h  n   45   RMS   1.2 /   1.5 /   3.0   formal  5.6 /  6.3 /  3.2   realistic 0.95 / 0.74 / 0.72   within  98 /  98 /  96 %  (formal  42 /  29 /  56 %)
+GPS+Galileo  float     1 h  n  356   RMS  22.2 /   8.7 /  20.6   formal  1.7 /  1.5 /  1.6   realistic 0.77 / 0.64 / 0.71   within  98 /  99 /  98 %  (formal  83 /  89 /  83 %)
+GPS+Galileo  float     2 h  n  267   RMS  11.6 /   5.2 /  11.6   formal  2.2 /  2.4 /  2.1   realistic 0.95 / 0.89 / 0.83   within  96 /  97 /  97 %  (formal  74 /  70 /  72 %)
+GPS+Galileo  float     4 h  n  268   RMS   5.1 /   2.7 /   7.4   formal  2.4 /  3.1 /  2.5   realistic 1.01 / 0.75 / 0.84   within  94 /  98 /  97 %  (formal  63 /  54 /  65 %)
+GPS+Galileo  float     8 h  n  134   RMS   3.0 /   1.9 /   5.4   formal  2.9 /  3.8 /  2.7   realistic 1.05 / 0.67 / 0.80   within  95 /  99 /  96 %  (formal  51 /  52 /  59 %)
+GPS+Galileo  float    24 h  n   45   RMS   1.9 /   1.4 /   3.1   formal  3.7 /  5.4 /  3.0   realistic 1.17 / 0.70 / 0.73   within  89 /  98 /  98 %  (formal  33 /  36 /  67 %)
+
+G            integers  1 h  n   45   RMS  14.4 /  12.0 /  13.0   formal  2.0 /  2.2 /  1.1   realistic 0.82 / 0.81 / 0.46   within  98 /  98 / 100 %  (formal  67 /  64 /  91 %)
+G            integers  4 h  n   46   RMS   2.9 /   2.7 /   7.0   formal  3.5 /  2.8 /  2.0   realistic 1.11 / 0.73 / 0.71   within  96 / 100 / 100 %  (formal  59 /  54 /  63 %)
+G            integers 24 h  n   23   RMS   1.4 /   1.6 /   3.6   formal  4.2 /  4.5 /  2.5   realistic 1.01 / 0.77 / 0.75   within  91 /  96 /  96 %  (formal  35 /  35 /  57 %)
+G            float     1 h  n   46   RMS  50.0 /  21.6 /  33.4   formal  1.8 /  1.3 /  1.3   realistic 0.82 / 0.59 / 0.59   within  98 / 100 /  98 %  (formal  85 /  87 /  91 %)
+G            float     4 h  n   46   RMS   6.9 /   3.0 /  11.3   formal  2.3 /  2.1 /  2.2   realistic 0.99 / 0.69 / 0.88   within  96 /  98 /  96 %  (formal  59 /  74 /  63 %)
+G            float    24 h  n   23   RMS   3.4 /   1.5 /   2.6   formal  3.9 /  3.8 /  1.7   realistic 1.49 / 0.72 / 0.52   within  78 /  96 / 100 %  (formal  57 /  43 /  83 %)
+
+GREC         integers  1 h  n   46   RMS   3.1 /   3.3 /  12.2   formal  3.0 /  2.7 /  2.4   realistic 1.01 / 0.77 / 0.93   within  98 / 100 /  96 %  (formal  37 /  57 /  61 %)
+GREC         integers  4 h  n   46   RMS   2.6 /   2.1 /   6.8   formal  5.2 /  3.8 /  3.3   realistic 1.24 / 0.67 / 0.92   within  87 / 100 / 100 %  (formal  37 /  39 /  43 %)
+GREC         integers 24 h  n   23   RMS   2.0 /   1.4 /   4.5   formal  9.7 /  6.0 /  5.0   realistic 1.56 / 0.70 / 1.07   within  74 / 100 /  96 %  (formal  26 /  22 /  26 %)
+GREC         float     1 h  n   46   RMS  13.5 /   5.5 /  22.5   formal  1.4 /  1.2 /  1.8   realistic 0.62 / 0.52 / 0.78   within 100 / 100 / 100 %  (formal  85 /  89 /  74 %)
+GREC         float     4 h  n   46   RMS   4.8 /   2.6 /   7.8   formal  2.8 /  3.1 /  2.8   realistic 1.11 / 0.73 / 0.91   within  91 / 100 / 100 %  (formal  61 /  54 /  52 %)
+GREC         float    24 h  n   23   RMS   2.5 /   1.4 /   4.0   formal  5.6 /  5.2 /  4.0   realistic 1.62 / 0.68 / 0.93   within  74 / 100 /  96 %  (formal  30 /  22 /  22 %)
+
+uncombined   integers  1 h  n   45   RMS   2.8 /   3.8 /  17.9   formal  3.5 /  4.4 /  2.5   realistic 1.03 / 0.98 / 1.00   within  96 /  93 /  93 %  (formal  56 /  44 /  62 %)
+uncombined   integers  4 h  n   46   RMS   3.3 /   6.0 /  12.8   formal  7.7 / 12.4 /  5.5   realistic 1.59 / 1.90 / 1.66   within  76 /  70 /  78 %  (formal  33 /  20 /  22 %)
+uncombined   integers 24 h  n   23   RMS   2.7 /   2.3 /   4.0   formal 13.3 / 13.4 /  4.7   realistic 2.13 / 1.20 / 0.98   within  65 /  87 / 100 %  (formal   4 /  13 /  22 %)
+
+BIK0 2026-10-13: ValueError: no daily solution
+BIK0 2026-11-20: ValueError: no daily solution
+ISTA 2026-11-20: ValueError: no daily solution

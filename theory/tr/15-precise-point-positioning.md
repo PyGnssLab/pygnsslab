@@ -680,7 +680,7 @@ Uygulama için üç kural:
 
 ## 15.15 Sık yapılan hatalar
 
-* **Formal hatalara güvenmek.** Bir gün sonra filtre bir milimetreden küçük bir hata bildirir. Gerçek hata bunun birkaç katıdır.
+* **Formal hatalara güvenmek.** Bir gün sonra filtre bir milimetreden küçük bir hata bildirir. Gerçek hata bunun birkaç katıdır ([4. bölüm](04-least-squares.md), 4.8 kısmı; orada ölçümlere uyan bir formül de var).
 * **Anteni unutmak.** Anten tipi bilinmiyorsa yükseklik 10 cm kayabilir. Alıcının kendisi hangi antenin bağlı olduğunu bilmez; bunu başlığa biri yazmıştır.
 * **Yakınsamaya saçılıma bakarak karar vermek.** Float çözüm çok düzgün görünüp yine de gerçek değerden 5 cm uzakta olabilir. Ambiguity'ler yavaş değişir, hata da öyle.
 * **Ürün serilerini karıştırmak**, yukarıya bakın.

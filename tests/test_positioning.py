@@ -116,6 +116,11 @@ def test_ppp_static(data, zimm_ref):
     assert np.sqrt(np.nanmean(res ** 2)) < 0.02
     assert sol.info["receiver_antenna"].startswith("TRM29659.00")
     assert "position" in sol.summary(zimm_ref)
+    # realistic standard deviations: larger than the formal ones, and the errors are not much larger
+    s = sol.realistic_sigma()
+    assert (np.linalg.eigvalsh(sol.realistic_cov - sol.final_cov) > 0).all() and (s > 0.0015).all()
+    assert (np.abs(d) < 3.0 * s).all()
+    assert f"realistic sigma  east {s[0]:.4f}" in sol.summary()
 
 
 def test_ppp_static_against_tropo_product(data, zimm_ref):
@@ -130,6 +135,7 @@ def test_ppp_kinematic(data, zimm_ref):
     cfg = PPPConfig(mode="kinematic")
     sol = pipeline.ppp_files(data / OBS, config=cfg, **{k: data / v for k, v in PRODUCTS.items()})
     assert sol.final_xyz is None and sol.valid.all()
+    assert sol.realistic_sigma() is None and "realistic" not in sol.summary()
     st = sol.statistics(zimm_ref, skip=120)       # after one hour of convergence
     assert st["rms"][0] < 0.20 and st["rms"][1] < 0.10 and st["rms"][2] < 0.20
 

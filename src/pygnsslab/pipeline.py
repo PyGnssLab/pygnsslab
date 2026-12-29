@@ -1025,6 +1025,9 @@ def reference_position(station: str, date, downloader: Optional[Downloader] = No
     :meth:`Downloader.euref_sinex`), and falls back to the IGS20 reference
     frame propagated to the date.  Returns ``None`` if the station is in
     none of them.
+
+    The frame is the weakest source, and a warning says when it is used: a station whose position has changed
+    since the frame was made is wrong there by the whole change (ISTA: 6 cm).
     """
     from .io.sinex import read_sinex
 
@@ -1043,9 +1046,13 @@ def reference_position(station: str, date, downloader: Optional[Downloader] = No
     except (DownloadError, ValueError):
         pass
     try:
-        return read_sinex(dl.reference_frame()).coordinates(sta, date)
+        xyz = read_sinex(dl.reference_frame()).coordinates(sta, date)
     except (DownloadError, ValueError):
         return None
+    if xyz is not None:
+        warnings.warn(f"{sta} is in no daily solution of {np.datetime64(date, 'D')}: its coordinates come from the reference frame IGS20, "
+                      "extrapolated to the date, and can be wrong by centimetres", stacklevel=2)
+    return xyz
 
 
 # ---------------------------------------------------------------------------

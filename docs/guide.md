@@ -401,6 +401,35 @@ The fields of `PPPConfig` with their defaults:
 | `ambiguity_resolution` | False | resolve the integer ambiguities (next section) |
 | `ar` | `ARConfig()` | thresholds of the ambiguity resolution |
 
+### How accurate is a static position?
+
+The filter takes the errors of all epochs as independent. In reality reflections stay for minutes, and the errors of the troposphere, the orbits and the clocks for hours. Therefore
+the formal standard deviation (`final_cov`) of a day is several times too small. Static solutions have a second, realistic value:
+
+```python
+sol.realistic_sigma()          # standard deviations in east, north and up [m]
+sol.realistic_cov              # covariance matrix, Earth-fixed [m^2]
+```
+
+`summary()` prints both. The realistic covariance is that of the filter, multiplied by the number of epochs in 150 s, plus slow errors of 2.1, 3.4 and 6.4 mm (east, north, up) that lose half of
+their variance in 11 hours (`positioning.realistic.ErrorModel`). With GPS and Galileo, at 45 station-days that were not used to find these numbers, the errors were:
+
+| session | errors, RMS E / N / U [mm] | errors / formal sigma | errors / realistic sigma | within 2 realistic sigma |
+|---|---:|---:|---:|---:|
+| 1 h, integers | 3.0 / 3.5 / 12.1 | 2.6 / 2.8 / 2.4 | 0.91 / 0.80 / 0.91 | 96 / 98 / 97 % |
+| 4 h, integers | 2.2 / 2.3 / 7.1 | 4.0 / 3.9 / 3.2 | 1.01 / 0.72 / 0.94 | 94 / 99 / 96 % |
+| 24 h, integers | 1.2 / 1.5 / 3.0 | 5.6 / 6.3 / 3.2 | 0.95 / 0.74 / 0.72 | 98 / 98 / 96 % |
+| 1 h, float | 22.2 / 8.7 / 20.6 | 1.7 / 1.5 / 1.6 | 0.77 / 0.64 / 0.71 | 98 / 99 / 98 % |
+| 24 h, float | 1.9 / 1.4 / 3.1 | 3.7 / 5.4 / 3.0 | 1.17 / 0.70 / 0.73 | 89 / 98 / 98 % |
+
+* The position is the same as before. Only the statement about its accuracy is new.
+* The numbers hold for the engine `ppp` with precise products, sessions of 1 to 24 hours and permanent stations with good antennas. A simple antenna or a place between houses has larger errors.
+* With four constellations and the products of Wuhan the east component of whole days is too optimistic: only 74 % of the errors are within two standard deviations.
+* The uncombined engine gives no realistic value. The same model was tried and did not fit: the errors of 4 hours were 1.6 to 1.9 times as large as it said.
+* A part of the north error is not random: static positions are on average 0.6 to 1.6 mm too far north. A good part of it is the second-order effect of the ionosphere, which is not corrected by default (`--second-order`, see above).
+
+Study: [static_sigma](../studies/static_sigma/README.md). Theory: [section 4.8](../theory/04-least-squares.md).
+
 ### Cycle slips in a disturbed ionosphere
 
 The difference of the two phases of a satellite shows a slip as long as the ionosphere is calmer than a cycle. During geomagnetic storms and in
@@ -1888,8 +1917,8 @@ pygnsslab adjust baselines.csv --fix ZIMM X Y Z --out network.snx --epoch 2024-0
 * Fixed stations have standard deviations of zero and constraint code 0. A free network has code 1 and the inner constraints of its datum as translations in SOLUTION/APRIORI.
 * The epochs are in GPS time, as in the files of the IGS, although the format description says UTC.
 * The covariance matrix is that of the solution, and the formal errors of GNSS solutions are too small: in the first example of the
-  [README](../README.md) the position is 3.8 mm off, with a formal standard deviation of 1.2 mm (3D). Whoever combines the file with others
-  should scale the matrix.
+  [README](../README.md) the position is 2.5 mm off, with a formal standard deviation of 1.2 mm (3D). Whoever combines the file with others
+  should scale the matrix, or set `sol.final_cov = sol.realistic_cov` before writing a static PPP solution.
 * Station names have four characters.
 
 ## 13. Extending the library

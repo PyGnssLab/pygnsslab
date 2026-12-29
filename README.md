@@ -34,11 +34,13 @@ PPP-STATIC solution: 2880 of 2880 epochs solved
   position  X   4075580.2389  Y    931854.1273  Z   4801568.3231 m
             lat 49.144201143 deg  lon 12.878915130 deg  h 666.0173 m
   formal sigma  0.0007 0.0006 0.0008 m
+  realistic sigma  east 0.0017  north 0.0020  up 0.0042 m
   satellites per epoch: mean 17.0, min 13
 ```
 
 That position is 2.5 mm (3D) from the CODE daily SINEX coordinates of the
-station. With `ambiguity_resolution=True` the integer ambiguities are
+station (1.7 mm in east, 1.4 in north, 1.3 in height). The realistic standard deviation knows that errors last
+for minutes and hours; the formal one does not ([study](studies/static_sigma/README.md)). With `ambiguity_resolution=True` the integer ambiguities are
 resolved, which brings a 30-minute session to the 5 mm level horizontally;
 see [Validation](#validation).
 
@@ -382,6 +384,7 @@ PPP-STATIC solution: 2880 of 2880 epochs solved
   position  X   4075580.2399  Y    931854.1260  Z   4801568.3240 m
             lat 49.144201143 deg  lon 12.878915110 deg  h 666.0184 m
   formal sigma  0.0006 0.0002 0.0007 m
+  realistic sigma  east 0.0013  north 0.0020  up 0.0041 m
   satellites per epoch: mean 17.0, min 13
   ambiguity resolution: 2852 epochs fixed (99.0 %), final position fixed
   difference to reference: E      0.3  N      1.4  U     -0.2 mm  (3D 1.4 mm)
@@ -890,8 +893,9 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   the ionosphere is active (around midday); the network processing is a
   post-processing of daily files, not a real-time service, and the
   corrections are not written as RTCM messages.
-* The standard deviations of static PPP positions are too small: over 24 hours the errors are about nine times as large, because the filter treats the
-  errors of the epochs as independent ([study](studies/other_software/README.md)).
+* The formal standard deviations of static PPP positions are too small, because the filter treats the errors of the epochs as independent: over 24 hours the errors are three to
+  nine times as large. `realistic_sigma()` gives values that fit ([study](studies/static_sigma/README.md)), but only for the engine `ppp` with two frequencies, final or rapid products and a good antenna at rest. For the
+  uncombined engine and for static baselines there is only the formal value.
 * With a base station only the epochs that both receivers have are used by default. `base_epochs="last"` or `"interpolate"` uses the others as well, together with
   `error_correlation_time` ([study](studies/high_rate/README.md)).
 * In a city few ambiguities are resolved if the base station is several kilometres away. Options for the atmosphere, the motion of the car and held integers raise

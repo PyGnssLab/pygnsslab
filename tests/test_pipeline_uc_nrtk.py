@@ -2,6 +2,8 @@
 (``pipeline.ppp_uc_*``, ``pipeline.network_*``, ``pygnsslab ppp-uc`` and
 ``pygnsslab nrtk``)."""
 
+import warnings
+
 import numpy as np
 import pytest
 
@@ -215,3 +217,30 @@ def test_live_network_rtk(tmp_path):
     assert fixed.mean() > 0.5
     assert np.percentile(np.linalg.norm(sol.xyz[fixed] - ref, axis=1), 95) < 0.10
     assert sol.info["coordinate_sources"]["BOLG"] == "EPN daily"
+
+
+def test_reference_position_says_when_it_is_extrapolated(monkeypatch, tmp_path):
+    """The frame is years old for some stations: its coordinates are used, but not silently."""
+    from pygnsslab.io import sinex
+
+    place = np.array([4208829.9, 2334850.7, 4171267.4])
+
+    class Solution:
+        def __init__(self, stations):
+            self.stations = stations
+
+        def coordinates(self, station, epoch=None):
+            return self.stations.get(station)
+
+    class Archive:
+        sinex = euref_sinex = lambda self, date: "daily"
+        reference_frame = lambda self: "frame"  # noqa: E731
+
+    files = {"daily": Solution({"WTZR": place}), "frame": Solution({"WTZR": place + 1.0, "ISTA": place + 2.0})}
+    monkeypatch.setattr(sinex, "read_sinex", files.__getitem__)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert np.array_equal(pipeline.reference_position("WTZR", "2026-11-20", Archive()), place)
+        assert pipeline.reference_position("NONE", "2026-11-20", Archive()) is None
+    with pytest.warns(UserWarning, match="ISTA is in no daily solution of 2026-11-20"):
+        assert np.array_equal(pipeline.reference_position("ista", "2026-11-20", Archive()), place + 2.0)

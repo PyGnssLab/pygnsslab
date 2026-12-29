@@ -680,7 +680,7 @@ Three practical rules:
 
 ## 15.15 Common mistakes
 
-* **Trusting the formal errors.** After a day the filter reports less than a millimetre. The real error is several times larger.
+* **Trusting the formal errors.** After a day the filter reports less than a millimetre. The real error is several times larger ([chapter 4](04-least-squares.md), section 4.8, with a formula that fits).
 * **Forgetting the antenna.** With an unknown antenna type the height can be off by 10 cm. The receiver itself does not know which antenna is connected; somebody has written it into the header.
 * **Judging the convergence by the scatter.** A float solution can be very smooth and still be 5 cm away from the truth. The ambiguities change slowly, and so does the error.
 * **Mixing product lines**, see above.
