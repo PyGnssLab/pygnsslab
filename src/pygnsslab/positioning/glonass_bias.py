@@ -262,10 +262,10 @@ class GlonassBiases:
         if path.suffix == ".gz":
             import gzip
 
-            with gzip.open(path, "wt") as f:
+            with gzip.open(path, "wt", encoding="utf-8") as f:
                 f.write(text)
         else:
-            path.write_text(text)
+            path.write_text(text, encoding="utf-8")
         return path
 
     def summary(self) -> str:

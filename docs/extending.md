@@ -81,7 +81,7 @@ A name that exists already is protected; `register(name, ..., replace=True)` tak
 | `formats` of the content `inertial` | tables of an IMU with a layout of their own | `ins_files`, `pygnsslab ins` |
 | `writers` | output files | `sol.write("track.xyz")`, `--out` |
 | `archives` | where data are downloaded | `Downloader(archive=)`, `--archive` |
-| `troposphere` | a priori troposphere | `troposphere=`, `gpt=`, `--troposphere` |
+| `troposphere` | a priori troposphere | `troposphere=`, `--troposphere` |
 | `ionosphere` | single-frequency positioning | `SPPConfig.ionosphere`, `--ionosphere` |
 | `corrections` | any correction of code and phase | `corrections` of all configurations |
 | `displacements` | any movement of the station | `displacements` of the PPP and baseline configurations |
@@ -294,7 +294,7 @@ class Simple:
         return TroposphereDelay(2.3 * np.exp(-height / 8400.0), 0.1, m, m)
 
 extensions.troposphere.register("simple", lambda date, downloader, start, end, **options: Simple())
-print(ppp(obs, products.ephemeris, products.antex, products.bias, gpt=pipeline.troposphere_model("simple")).info["troposphere"])
+print(ppp(obs, products.ephemeris, products.antex, products.bias, troposphere=pipeline.troposphere_model("simple")).info["troposphere"])
 ```
 
 **An ionosphere model** for single-frequency positioning has `delay(t, lat, lon, azimuth, elevation, frequency)`:

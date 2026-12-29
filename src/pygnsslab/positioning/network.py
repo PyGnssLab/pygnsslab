@@ -57,6 +57,7 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 
 from .. import extensions, gtime
+from .._renamed import renamed_arguments
 from ..constants import C
 from ..coords import ecef_to_enu, ecef_to_geodetic
 from ..io.rinex_obs import ObsData, ObsHeader, SystemObs
@@ -399,13 +400,14 @@ def _baseline_config(cfg: NetworkConfig) -> RelativeConfig:
     )
 
 
+@renamed_arguments(gpt="troposphere")
 def network_corrections(
     master: ObsData,
     auxiliaries: Dict[str, ObsData],
     coordinates: Dict[str, np.ndarray],
     ephemeris,
     antex=None,
-    gpt=None,
+    troposphere=None,
     config: Optional[NetworkConfig] = None,
 ) -> NetworkCorrections:
     """Fix the ambiguities between the master and each auxiliary station
@@ -435,7 +437,7 @@ def network_corrections(
         xa = np.asarray(coordinates[key], dtype=float)
         if cfg.interval:
             obs = obs.select(interval=cfg.interval)
-        sol = relative(obs, master, ephemeris, base_position=xm, antex=antex, config=bcfg, gpt=gpt, initial_position=xa)
+        sol = relative(obs, master, ephemeris, base_position=xm, antex=antex, config=bcfg, troposphere=troposphere, initial_position=xa)
         if "ambiguities" not in sol.extra:
             continue
         sats = [str(s) for s in sol.info["satellites"]]
@@ -650,13 +652,14 @@ def corrected_master(master: ObsData, net: NetworkCorrections, rover_xyz, method
     return _add(_copy_obs(master), net, ph, net.code_corrections(ph))
 
 
+@renamed_arguments(gpt="troposphere")
 def virtual_station(
     master: ObsData,
     net: NetworkCorrections,
     virtual_xyz,
     ephemeris,
     antex=None,
-    gpt=None,
+    troposphere=None,
     method: str = "vrs",
     name: str = "VRS0",
 ) -> ObsData:
@@ -671,12 +674,12 @@ def virtual_station(
     hdr = dataclasses.replace(master.header, approx_position=xv.copy(), marker_name=name)
     out = _copy_obs(master, hdr)
     ph = net.at(xv, method)
-    shift = _geometric_shift(master, net, xv, ephemeris, antex, gpt)
+    shift = _geometric_shift(master, net, xv, ephemeris, antex, troposphere)
     code = net.code_corrections(ph) + shift
     return _add(out, net, ph + shift, code)
 
 
-def _geometric_shift(master: ObsData, net: NetworkCorrections, xv, ephemeris, antex, gpt) -> np.ndarray:
+def _geometric_shift(master: ObsData, net: NetworkCorrections, xv, ephemeris, antex, troposphere) -> np.ndarray:
     """Computed observation at the virtual position minus that at the master
     per network epoch, satellite and band [m]."""
     cfg = RelativeConfig()
@@ -726,7 +729,7 @@ def _geometric_shift(master: ObsData, net: NetworkCorrections, xv, ephemeris, an
             _, c0 = ephemeris.state(sk, t, -c / C)
             spos, sclk = ephemeris.state(sk, t, -c / C - np.nan_to_num(c0))
             rho, e, az, el, llh = st.geometry(x, spos, disp)
-            tr, _ = _troposphere(gpt, t, llh, el, az)
+            tr, _ = _troposphere(troposphere, t, llh, el, az)
             model = np.repeat((rho - C * sclk + tr)[:, None], 2, axis=1)
             if st.antenna is not None:
                 e_enu = np.stack([np.cos(el) * np.sin(az), np.cos(el) * np.cos(az), np.sin(el)], axis=1)

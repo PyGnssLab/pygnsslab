@@ -49,8 +49,14 @@ of them are up to date:
 - [ ] **Website** ([pygnsslab.github.io](https://github.com/PyGnssLab/pygnsslab.github.io)): the overview, the limits, their Turkish texts
       (`tools/start_tr.json`), and the pages of the theory book (`tools/build_book.mjs`).
 
+## The public interface
+
+[docs/interface.md](docs/interface.md) lists the names that others can rely on. `tests/test_interface.py` fails if a name, an argument or a default value changes. If the change is
+intended, `python tests/test_interface.py --write` records it; a name that disappears gets an entry in `src/pygnsslab/_renamed.py` or a decorator from there, and the changelog says so.
+
 ## Before a release
 
+- [ ] The version in `pyproject.toml`, `src/pygnsslab/__init__.py` and `CITATION.cff` (there also the date) and the heading in the changelog.
 - [ ] The complete test suite, the examples of the guide (`python docs/check_guide.py`) and of the book (`python theory/check_examples.py`) run.
 - [ ] The accuracy table is computed again (`studies/accuracy_matrix`, some hours) and compared with the one of the release before
       (`python matrix.py compare`). Every row that changed is explained in the changelog, or the change is a mistake.

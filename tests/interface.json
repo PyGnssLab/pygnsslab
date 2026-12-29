@@ -1,0 +1,2640 @@
+{
+ "python": {
+  "pipeline.spp_auto": {
+   "station": "(required)",
+   "date": "(required)",
+   "config": "None",
+   "downloader": "None",
+   "velocity": "False",
+   "nav_version": "None"
+  },
+  "pipeline.ppp_auto": {
+   "station": "(required)",
+   "date": "(required)",
+   "systems": "'G'",
+   "mode": "'static'",
+   "ac": "None",
+   "campaign": "None",
+   "solution": "None",
+   "config": "None",
+   "downloader": "None",
+   "obs": "None",
+   "blq": "None",
+   "troposphere": "'vmf3'",
+   "ambiguity_resolution": "None",
+   "glonass_biases": "None",
+   "second_order": "False"
+  },
+  "pipeline.ppp_uc_auto": {
+   "station": "(required)",
+   "date": "(required)",
+   "systems": "'GE'",
+   "mode": "'static'",
+   "frequencies": "3",
+   "ac": "None",
+   "campaign": "None",
+   "solution": "None",
+   "config": "None",
+   "downloader": "None",
+   "obs": "None",
+   "ionosphere_map": "None",
+   "troposphere": "'vmf3'",
+   "ambiguity_resolution": "None",
+   "uniform_signals": "True",
+   "blq": "None",
+   "second_order": "False"
+  },
+  "pipeline.relative_auto": {
+   "rover": "(required)",
+   "base": "(required)",
+   "date": "(required)",
+   "systems": "'G'",
+   "mode": "'static'",
+   "config": "None",
+   "downloader": "None",
+   "base_position": "None",
+   "orbits": "'broadcast'",
+   "troposphere": "'vmf3'",
+   "velocity": "False",
+   "frequencies": "2",
+   "ionosphere_map": "None"
+  },
+  "pipeline.network_rtk_auto": {
+   "rover": "(required)",
+   "master": "(required)",
+   "auxiliaries": "(required)",
+   "date": "(required)",
+   "method": "'vrs'",
+   "systems": "'GE'",
+   "mode": "'kinematic'",
+   "config": "None",
+   "rover_config": "None",
+   "downloader": "None",
+   "coordinates": "None",
+   "orbits": "'broadcast'",
+   "troposphere": "'vmf3'",
+   "rover_obs": "None",
+   "start": "None",
+   "end": "None",
+   "rover_position": "None"
+  },
+  "pipeline.spp_files": {
+   "obs": "(required)",
+   "nav": "(required)",
+   "config": "None",
+   "ionex": "None",
+   "velocity": "False"
+  },
+  "pipeline.ppp_files": {
+   "obs": "(required)",
+   "sp3": "(required)",
+   "clk": "None",
+   "antex": "None",
+   "bias": "None",
+   "erp": "None",
+   "blq": "None",
+   "config": "None",
+   "initial_position": "None",
+   "troposphere": "None",
+   "attitude": "None",
+   "satellite_antex": "None",
+   "second_order": "None"
+  },
+  "pipeline.ppp_uc_files": {
+   "obs": "(required)",
+   "sp3": "(required)",
+   "clk": "None",
+   "antex": "None",
+   "bias": "None",
+   "erp": "None",
+   "config": "None",
+   "troposphere": "None",
+   "attitude": "None",
+   "satellite_antex": "None",
+   "ionex": "None",
+   "initial_position": "None",
+   "uniform_signals": "True",
+   "blq": "None",
+   "second_order": "None"
+  },
+  "pipeline.relative_files": {
+   "rover": "(required)",
+   "base": "(required)",
+   "nav": "None",
+   "sp3": "None",
+   "clk": "None",
+   "base_position": "None",
+   "antex": "None",
+   "config": "None",
+   "troposphere": "None",
+   "velocity": "False",
+   "ionex": "None"
+  },
+  "pipeline.ins_files": {
+   "rover": "(required)",
+   "imu": "(required)",
+   "base": "None",
+   "nav": "None",
+   "sp3": "None",
+   "clk": "None",
+   "base_position": "None",
+   "antex": "None",
+   "bias": "None",
+   "erp": "None",
+   "attitude": "None",
+   "satellite_antex": "None",
+   "config": "None",
+   "ins": "None",
+   "coupling": "'tight'",
+   "troposphere": "None"
+  },
+  "pipeline.network_files": {
+   "master": "(required)",
+   "auxiliaries": "(required)",
+   "coordinates": "(required)",
+   "nav": "None",
+   "sp3": "None",
+   "clk": "None",
+   "antex": "None",
+   "troposphere": "None",
+   "config": "None",
+   "uniform_signals": "True",
+   "start": "None",
+   "end": "None",
+   "extra_observations": "()"
+  },
+  "pipeline.network_rtk_files": {
+   "rover": "(required)",
+   "master": "(required)",
+   "auxiliaries": "(required)",
+   "coordinates": "(required)",
+   "method": "'vrs'",
+   "nav": "None",
+   "sp3": "None",
+   "clk": "None",
+   "antex": "None",
+   "troposphere": "None",
+   "config": "None",
+   "rover_config": "None",
+   "rover_position": "None",
+   "corrections": "None",
+   "uniform_signals": "True",
+   "start": "None",
+   "end": "None"
+  },
+  "pipeline.water_vapour_auto": {
+   "station": "(required)",
+   "date": "(required)",
+   "systems": "'GE'",
+   "config": "None",
+   "downloader": "None",
+   "obs": "None",
+   "troposphere": "'vmf3'",
+   "met": "False",
+   "**kwargs": "(required)"
+  },
+  "pipeline.ionosphere_auto": {
+   "station": "(required)",
+   "date": "(required)",
+   "systems": "'GE'",
+   "calibration": "'map'",
+   "config": "None",
+   "downloader": "None",
+   "obs": "None",
+   "elevation_mask": "20.0",
+   "**kwargs": "(required)"
+  },
+  "pipeline.coordinate_series": {
+   "stations": "(required)",
+   "dates": "(required)",
+   "directory": "None",
+   "systems": "'GE'",
+   "config": "None",
+   "ac": "'COD'",
+   "campaign": "None",
+   "solution": "None",
+   "troposphere": "'vmf3'",
+   "blq": "True",
+   "second_order": "False",
+   "min_hours": "12.0",
+   "jobs": "1",
+   "downloader": "None",
+   "progress": "None",
+   "engine": "None"
+  },
+  "pipeline.series_dates": {
+   "start": "(required)",
+   "end": "(required)",
+   "every": "1"
+  },
+  "pipeline.glonass_biases": {
+   "stations": "(required)",
+   "date": "(required)",
+   "ac": "'WUM'",
+   "campaign": "'MGX'",
+   "solution": "'RAP'",
+   "step": "3600.0",
+   "jobs": "1",
+   "output": "None",
+   "window": "300.0",
+   "downloader": "None",
+   "troposphere": "'vmf3'",
+   "progress": "None"
+  },
+  "pipeline.load_products": {
+   "sp3": "(required)",
+   "clk": "None",
+   "antex": "None",
+   "bias": "None",
+   "erp": "None",
+   "attitude": "None",
+   "satellite_antex": "None",
+   "check_attitude": "True"
+  },
+  "pipeline.resolve_products": {
+   "date": "(required)",
+   "systems": "'G'",
+   "ambiguity_resolution": "False",
+   "ac": "None",
+   "campaign": "None",
+   "solution": "None",
+   "downloader": "None"
+  },
+  "pipeline.troposphere_model": {
+   "kind": "'vmf3'",
+   "date": "None",
+   "downloader": "None",
+   "start": "None",
+   "end": "None",
+   "resolution": "None",
+   "version": "'OP'",
+   "gradients": "True"
+  },
+  "pipeline.reference_position": {
+   "station": "(required)",
+   "date": "(required)",
+   "downloader": "None"
+  },
+  "pipeline.station_coordinates": {
+   "stations": "(required)",
+   "date": "(required)",
+   "downloader": "None",
+   "sinex": "None"
+  },
+  "positioning.spp.spp": {
+   "obs": "(required)",
+   "ephemeris": "(required)",
+   "nav": "None",
+   "config": "None",
+   "initial_position": "None",
+   "ionex": "None",
+   "bias": "None"
+  },
+  "positioning.spp.SPPConfig": {
+   "systems": "'GREC'",
+   "elevation_mask": "10.0",
+   "ionosphere": "'auto'",
+   "troposphere": "'saastamoinen'",
+   "code_sigma": "0.5",
+   "system_weight": "{'R': 2.0, 'C': 1.5}",
+   "max_iterations": "12",
+   "outlier_sigma": "5.0",
+   "outlier_floor": "8.0",
+   "min_sats": "4",
+   "max_pdop": "20.0",
+   "bands": "{}",
+   "corrections": "()"
+  },
+  "positioning.ppp.ppp": {
+   "obs": "(required)",
+   "ephemeris": "(required)",
+   "antex": "None",
+   "bias": "None",
+   "erp": "None",
+   "blq": "None",
+   "config": "None",
+   "initial_position": "None",
+   "troposphere": "None",
+   "attitude": "None",
+   "second_order": "None",
+   "motion": "None"
+  },
+  "positioning.ppp.PPPConfig": {
+   "systems": "'G'",
+   "mode": "'static'",
+   "elevation_mask": "7.0",
+   "interval": "None",
+   "bands": "{}",
+   "exclude_satellites": "()",
+   "beidou2": "False",
+   "beidou2_isb": "True",
+   "beidou2_code_correction": "True",
+   "beidou2_ar": "False",
+   "exclude_geo": "False",
+   "code_sigma": "0.3",
+   "phase_sigma": "0.003",
+   "code_factor": "{'R': 5.0, 'C': 1.5}",
+   "phase_factor": "{'R': 1.5, 'C': 1.5}",
+   "code_weighting": "'elevation'",
+   "elevation_weighting": "'sine'",
+   "position_sigma": "100.0",
+   "kinematic_noise": "None",
+   "clock_sigma": "100.0",
+   "isb_sigma": "100.0",
+   "isb_noise": "0.001",
+   "zwd_sigma": "0.3",
+   "zwd_noise": "0.0001",
+   "estimate_gradients": "None",
+   "gradient_noise": "1e-05",
+   "ambiguity_sigma": "60.0",
+   "solid_tides": "True",
+   "pole_tide": "True",
+   "ocean_loading": "True",
+   "windup": "True",
+   "satellite_antenna": "True",
+   "receiver_antenna": "True",
+   "corrections": "()",
+   "displacements": "()",
+   "exclude_eclipsed": "False",
+   "smoothing": "None",
+   "smoothing_memory_limit": "2000000000.0",
+   "ambiguity_resolution": "False",
+   "ar": "ARConfig",
+   "record_arcs": "False",
+   "glonass_ar": "True",
+   "glonass_wl_rate": "None",
+   "glonass_ifb_rate": "None",
+   "glonass_calibration_sigma": "0.02",
+   "glonass_consistency": "4.0",
+   "osb_matching": "'lenient'",
+   "repair_clock_jumps": "True",
+   "slip": "SlipConfig",
+   "outlier_sigma": "4.0",
+   "phase_floor": "0.03",
+   "code_floor": "3.0",
+   "max_rejections": "8",
+   "min_sats": "4"
+  },
+  "positioning.ppp_uc.ppp_uc": {
+   "obs": "(required)",
+   "ephemeris": "(required)",
+   "antex": "None",
+   "bias": "None",
+   "erp": "None",
+   "config": "None",
+   "initial_position": "None",
+   "troposphere": "None",
+   "attitude": "None",
+   "ionex": "None",
+   "blq": "None",
+   "second_order": "None"
+  },
+  "positioning.ppp_uc.UCPPPConfig": {
+   "systems": "'GE'",
+   "mode": "'kinematic'",
+   "elevation_mask": "7.0",
+   "interval": "None",
+   "bands": "{}",
+   "frequencies": "3",
+   "exclude_satellites": "()",
+   "beidou2": "False",
+   "beidou2_isb": "True",
+   "beidou2_code_correction": "True",
+   "exclude_geo": "False",
+   "code_sigma": "0.3",
+   "phase_sigma": "0.003",
+   "code_factor": "{'C': 1.5}",
+   "phase_factor": "{'C': 1.5}",
+   "code_weighting": "'elevation'",
+   "elevation_weighting": "'sine'",
+   "position_sigma": "100.0",
+   "kinematic_noise": "None",
+   "clock_sigma": "100.0",
+   "isb_sigma": "100.0",
+   "isb_noise": "0.001",
+   "zwd_sigma": "0.3",
+   "zwd_noise": "0.0001",
+   "estimate_gradients": "False",
+   "gradient_noise": "1e-05",
+   "gradient_sigma": "0.0005",
+   "ambiguity_sigma": "60.0",
+   "iono_sigma": "30.0",
+   "iono_noise": "0.02",
+   "iono_noise_mapping": "False",
+   "ifcb": "'ignore'",
+   "ifcb_noise": "0.0003",
+   "rcv_bias_sigma": "30.0",
+   "map_sigma_tecu": "3.0",
+   "use_map_rms": "True",
+   "map_every_epoch": "False",
+   "map_correlation_time": "3600.0",
+   "map_offset_sigma": "3.0",
+   "map_offset_noise": "0.5",
+   "solid_tides": "True",
+   "pole_tide": "True",
+   "ocean_loading": "True",
+   "windup": "True",
+   "satellite_antenna": "True",
+   "receiver_antenna": "True",
+   "corrections": "()",
+   "displacements": "()",
+   "ambiguity_resolution": "True",
+   "ar": "ARConfig(ratio=3.0, search='lambda', ratio_success=0.9, ratio_floor=1.5, sigma_scale=1.0, success_rate=0.99, min_fixed=4, round_probability=0.9999, round_max_fraction=0.25, round_sigma_scale=3.0, wl_tolerance=0.25, wl_margin=0.0, wl_max_sigma=0.1, min_arc_time=120.0, max_sigma_factor=None, max_misfit=None, weak_sigma=0.03, weak_ratio=3.0, max_finished_arcs=400, max_candidates=250, reuse_tolerance=0.15, reuse_limit=30, hold=False, hold_tolerance=0.35, max_exclusions=0, exclusion_sigma=3.0, mw_noise_floor=0.15, mw_correlation_time=30.0, mw_elevation_weighting=False)",
+   "fix_final": "False",
+   "osb_matching": "'lenient'",
+   "repair_clock_jumps": "True",
+   "slip": "SlipConfig",
+   "outlier_sigma": "4.0",
+   "phase_floor": "0.03",
+   "code_floor": "3.0",
+   "max_rejections": "8",
+   "min_sats": "4",
+   ".fast": {
+    "**changes": "(required)"
+   },
+   ".single": {
+    "**changes": "(required)"
+   }
+  },
+  "positioning.relative.relative": {
+   "rover": "(required)",
+   "base": "(required)",
+   "ephemeris": "(required)",
+   "base_position": "None",
+   "antex": "None",
+   "config": "None",
+   "troposphere": "None",
+   "initial_position": "None",
+   "ionex": "None",
+   "motion": "None"
+  },
+  "positioning.relative.RelativeConfig": {
+   "systems": "'G'",
+   "mode": "'static'",
+   "moving_base": "False",
+   "baseline_length": "None",
+   "baseline_length_sigma": "0.01",
+   "elevation_mask": "10.0",
+   "interval": "None",
+   "align_epochs": "False",
+   "base_epochs": "'common'",
+   "base_max_age": "None",
+   "base_age_noise": "0.001",
+   "frequencies": "2",
+   "bands": "{}",
+   "code_sigma": "None",
+   "error_correlation_time": "0.0",
+   "phase_sigma": "0.003",
+   "code_factor": "{'R': 3.0}",
+   "phase_factor": "{}",
+   "elevation_weighting": "'sine'",
+   "position_sigma": "100.0",
+   "kinematic_noise": "None",
+   "clock_sigma": "1000.0",
+   "ambiguity_sigma": "60.0",
+   "estimate_troposphere": "None",
+   "zwd_sigma": "0.1",
+   "zwd_noise": "0.0001",
+   "estimate_ionosphere": "None",
+   "iono_sigma_ppm": "3.0",
+   "iono_auto_factor": "2.0",
+   "iono_auto_range": "(0.3, 9.0)",
+   "iono_correlation_time": "300.0",
+   "hold_time": "None",
+   "hold_epochs": "5",
+   "hold_sigma": "0.003",
+   "smooth_motion": "False",
+   "motion": "MotionConfig",
+   "iono_adaptive": "False",
+   "iono_adaptive_range": "(0.1, 1.0)",
+   "iono_learning_time": "120.0",
+   "iono_sigma_floor": "0.0001",
+   "smoothing": "False",
+   "smoothing_memory_limit": "2000000000.0",
+   "smoothing_fix_sigma": "0.1",
+   "correct_troposphere": "True",
+   "solid_tides": "True",
+   "receiver_antenna": "True",
+   "corrections": "()",
+   "displacements": "()",
+   "ambiguity_resolution": "True",
+   "ar": "ARConfig",
+   "glonass_ar": "True",
+   "glonass_ifb": "'auto'",
+   "glonass_ifb_rate": "None",
+   "glonass_calibration_sigma": "0.02",
+   "glonass_consistency": "4.0",
+   "record_ambiguities": "False",
+   "repair_clock_jumps": "True",
+   "slip": "SlipConfig",
+   "outlier_sigma": "4.0",
+   "phase_floor": "0.02",
+   "code_floor": "3.0",
+   "max_rejections": "8",
+   "min_sats": "4",
+   ".single": {
+    "**changes": "(required)"
+   }
+  },
+  "positioning.network.network_corrections": {
+   "master": "(required)",
+   "auxiliaries": "(required)",
+   "coordinates": "(required)",
+   "ephemeris": "(required)",
+   "antex": "None",
+   "troposphere": "None",
+   "config": "None"
+  },
+  "positioning.network.corrected_master": {
+   "master": "(required)",
+   "net": "(required)",
+   "rover_xyz": "(required)",
+   "method": "(required)"
+  },
+  "positioning.network.virtual_station": {
+   "master": "(required)",
+   "net": "(required)",
+   "virtual_xyz": "(required)",
+   "ephemeris": "(required)",
+   "antex": "None",
+   "troposphere": "None",
+   "method": "'vrs'",
+   "name": "'VRS0'"
+  },
+  "positioning.network.restrict_signals": {
+   "obs": "(required)",
+   "codes": "(required)",
+   "strength": "False"
+  },
+  "positioning.network.rover_config": {
+   "systems": "'GE'",
+   "mode": "'kinematic'",
+   "elevation_mask": "10.0",
+   "bands": "None",
+   "iono_sigma": "0.02",
+   "**kwargs": "(required)"
+  },
+  "positioning.network.NetworkConfig": {
+   "systems": "'GE'",
+   "bands": "{'G': ('1', '2'), 'E': ('1', '5')}",
+   "elevation_mask": "10.0",
+   "interval": "None",
+   "baseline": "None"
+  },
+  "positioning.solution.PositionSolution": {
+   "()": {
+    "epochs": "(required)",
+    "kind": "'spp'"
+   },
+   ".enu": {
+    "reference": "None"
+   },
+   ".geodetic": {},
+   ".interpolate": {
+    "times": "(required)",
+    "correct_clock": "True",
+    "max_gap": "None"
+   },
+   ".map_positions": {
+    "projection": "'utm'",
+    "geoid": "None"
+   },
+   ".mean_position": {},
+   ".position": "attribute",
+   ".realistic_sigma": {},
+   ".reception_epochs": {
+    "system": "None"
+   },
+   ".statistics": {
+    "reference": "None",
+    "skip": "0"
+   },
+   ".summary": {
+    "reference": "None",
+    "projection": "None",
+    "geoid": "None"
+   },
+   ".to_dataframe": {
+    "reference": "None",
+    "projection": "None",
+    "geoid": "None"
+   },
+   ".valid": "attribute",
+   ".write": {
+    "path": "(required)",
+    "reference": "None",
+    "projection": "None",
+    "geoid": "None"
+   },
+   ".write_csv": {
+    "path": "(required)",
+    "reference": "None",
+    "projection": "None",
+    "geoid": "None"
+   }
+  },
+  "positioning.ambiguity.ARConfig": {
+   "ratio": "3.0",
+   "search": "'lambda'",
+   "ratio_success": "0.9",
+   "ratio_floor": "1.5",
+   "sigma_scale": "1.0",
+   "success_rate": "0.99",
+   "min_fixed": "4",
+   "round_probability": "0.9999",
+   "round_max_fraction": "0.25",
+   "round_sigma_scale": "3.0",
+   "wl_tolerance": "0.25",
+   "wl_margin": "0.0",
+   "wl_max_sigma": "0.1",
+   "min_arc_time": "600.0",
+   "max_sigma_factor": "None",
+   "max_misfit": "None",
+   "weak_sigma": "0.03",
+   "weak_ratio": "3.0",
+   "max_finished_arcs": "400",
+   "max_candidates": "250",
+   "reuse_tolerance": "0.15",
+   "reuse_limit": "30",
+   "hold": "False",
+   "hold_tolerance": "0.35",
+   "max_exclusions": "0",
+   "exclusion_sigma": "3.0",
+   "mw_noise_floor": "0.15",
+   "mw_correlation_time": "30.0",
+   "mw_elevation_weighting": "False",
+   ".fast": {
+    "**changes": "(required)"
+   }
+  },
+  "positioning.lambda_ar.lambda_search": {
+   "a": "(required)",
+   "q": "(required)",
+   "n_candidates": "2"
+  },
+  "positioning.motion.MotionConfig": {
+   "acceleration": "(1.5, 0.3)",
+   "acceleration_time": "3.0",
+   "use_velocity": "True",
+   "velocity_floor": "0.5",
+   "outlier_sigma": "3.0",
+   "screen_sigma": "4.5",
+   "max_gap": "10.0"
+  },
+  "positioning.velocity.doppler_velocity": {
+   "obs": "(required)",
+   "ephemeris": "(required)",
+   "positions": "(required)",
+   "config": "None",
+   "glonass_channels": "None"
+  },
+  "positioning.velocity.VelocityConfig": {
+   "systems": "'GEC'",
+   "elevation_mask": "10.0",
+   "sigma": "0.03",
+   "outlier_sigma": "4.0",
+   "outlier_floor": "0.1",
+   "min_sats": "5"
+  },
+  "positioning.realistic.realistic_covariance": {
+   "cov": "(required)",
+   "position": "(required)",
+   "duration": "(required)",
+   "interval": "(required)",
+   "model": "ErrorModel(correlation_time=150.0, slow=(0.0021, 0.0034, 0.0064), slow_time=39600.0, longest=86400.0)"
+  },
+  "positioning.realistic.ErrorModel": {
+   "correlation_time": "150.0",
+   "slow": "(0.0021, 0.0034, 0.0064)",
+   "slow_time": "39600.0",
+   "longest": "86400.0"
+  },
+  "positioning.adjustment.adjust_network": {
+   "baselines": "(required)",
+   "fixed": "None",
+   "approximate": "None",
+   "remove_outliers": "False",
+   "limit": "3.29",
+   "relative_error": "0.0",
+   "constant_error": "0.0"
+  },
+  "positioning.adjustment.loop_misclosures": {
+   "baselines": "(required)"
+  },
+  "positioning.adjustment.read_baselines": {
+   "path": "(required)"
+  },
+  "positioning.adjustment.write_baselines": {
+   "baselines": "(required)",
+   "path": "(required)",
+   "append": "True"
+  },
+  "positioning.adjustment.Baseline": {
+   "start": "(required)",
+   "end": "(required)",
+   "vector": "(required)",
+   "cov": "(required)",
+   "label": "''",
+   ".from_solution": {
+    "solution": "(required)",
+    "start": "None",
+    "end": "None",
+    "label": "''"
+   },
+   ".length": "attribute"
+  },
+  "positioning.adjustment.NetworkAdjustment": {
+   "stations": "(required)",
+   "xyz": "(required)",
+   "cov": "(required)",
+   "fixed": "(required)",
+   "baselines": "(required)",
+   "variance_factor": "(required)",
+   "dof": "(required)",
+   "limits": "(required)",
+   "info": "{}",
+   ".coordinates": {
+    "station": "(required)"
+   },
+   ".ellipse": {
+    "station": "(required)",
+    "confidence": "0.95"
+   },
+   ".sigma": {
+    "station": "(required)"
+   },
+   ".summary": {},
+   ".write_csv": {
+    "path": "(required)",
+    "projection": "None",
+    "geoid": "None"
+   }
+  },
+  "positioning.glonass_bias.estimate_glonass_biases": {
+   "arcs": "(required)",
+   "step": "3600.0",
+   "reference": "'SEPT'",
+   "products": "''",
+   "outlier": "0.25",
+   "wl_outlier": "0.2",
+   "smoothing": "0.3",
+   "min_stations": "3",
+   "iterations": "8",
+   "min_reference_arcs": "10"
+  },
+  "positioning.glonass_bias.GlonassBiases": {
+   "satellites": "(required)",
+   "channel": "(required)",
+   "f1": "(required)",
+   "f2": "(required)",
+   "wide_lane": "(required)",
+   "knots": "(required)",
+   "narrow_lane": "(required)",
+   "products": "''",
+   "stations": "{}",
+   "info": "{}",
+   "arcs": "[]",
+   ".index": {
+    "sat": "(required)"
+   },
+   ".narrow_lane_at": {
+    "sat": "(required)",
+    "t": "(required)"
+   },
+   ".phase_biases": {
+    "sat": "(required)",
+    "t": "(required)"
+   },
+   ".sinex_lines": {
+    "window": "300.0",
+    "signals": "('L1C', 'L1P', 'L2C', 'L2P')",
+    "agency": "'PGL'"
+   },
+   ".summary": {},
+   ".write_sinex_bias": {
+    "path": "(required)",
+    "window": "300.0",
+    "signals": "('L1C', 'L1P', 'L2C', 'L2P')"
+   }
+  },
+  "preprocess.cycle_slip.SlipConfig": {
+   "detector": "'auto'",
+   "full_rate": "False",
+   "max_gap": "180.0",
+   "use_lli": "True",
+   "gf_threshold": "0.04",
+   "gf_rate": "0.0001",
+   "gf_sigma": "4.0",
+   "gf_look_ahead": "45.0",
+   "mw_sigma": "4.0",
+   "mw_min": "1.8",
+   "level_min": "0.07",
+   "level_max": "0.15",
+   "level_sigma": "5.0",
+   "wide_lane_min": "0.6",
+   "wide_lane_sigma": "5.0",
+   "wide_lane_window": "450.0",
+   "single_threshold": "0.07",
+   "single_rate": "0.0005",
+   "single_sigma": "4.0",
+   "min_arc": "3"
+  },
+  "preprocess.cycle_slip.geometry_free_detector": {
+   "epochs": "(required)",
+   "code": "(required)",
+   "phase": "(required)",
+   "lli": "(required)",
+   "freq": "(required)",
+   "cfg": "(required)"
+  },
+  "preprocess.quality.quality_check": {
+   "obs": "(required)",
+   "systems": "None",
+   "slip_config": "None"
+  },
+  "inertial.gnss_ins": {
+   "imu": "(required)",
+   "gnss": "(required)",
+   "config": "None"
+  },
+  "inertial.InsConfig": {
+   "noise": "'industrial'",
+   "lever_arm": "(0.0, 0.0, 0.0)",
+   "smoothing": "True",
+   "vehicle": "False",
+   "rear_axle": "(0.0, 0.0, 0.0)",
+   "vehicle_sigma": "0.1",
+   "vehicle_interval": "1.0",
+   "zero_velocity": "True",
+   "zero_velocity_sigma": "0.02",
+   "position_scale": "1.0",
+   "float_scale": "3.0",
+   "position_floor": "0.01",
+   "velocity_scale": "1.0",
+   "velocity_floor": "0.03",
+   "use_velocity": "True",
+   "outlier_sigma": "3.0",
+   "screen_sigma": "4.5",
+   "hold_time": "10.0",
+   "hold_sigma": "0.003",
+   "step": "0.1",
+   "heading": "None",
+   "heading_sigma": "2.0",
+   "output_rate": "None"
+  },
+  "inertial.InertialMotion": {
+   "()": {
+    "imu": "(required)",
+    "first": "(required)",
+    "config": "(required)"
+   },
+   ".advance": {
+    "epoch": "(required)",
+    "x": "(required)",
+    "p": "(required)",
+    "ride": "(required)"
+   },
+   ".board": {
+    "epoch": "(required)",
+    "x": "(required)",
+    "p": "(required)",
+    "p_pred": "(required)",
+    "ride": "(required)"
+   },
+   ".correct": {
+    "xyz": "(required)",
+    "others": "(required)"
+   },
+   ".covers": {
+    "epoch": "(required)"
+   },
+   ".equations": {
+    "epoch": "(required)"
+   },
+   ".fill": {
+    "sol": "(required)"
+   },
+   ".hand_over": {
+    "x": "(required)",
+    "ride": "(required)"
+   },
+   ".predict": {
+    "epoch": "(required)"
+   },
+   ".remember": {
+    "k": "(required)",
+    "p": "(required)",
+    "total": "(required)"
+   },
+   ".settle": {
+    "epoch": "(required)",
+    "x": "(required)",
+    "p": "(required)",
+    "ride": "(required)"
+   },
+   ".size": "attribute",
+   ".smoothed": {
+    "states": "(required)"
+   },
+   ".start": {
+    "epoch": "(required)",
+    "xyz": "(required)"
+   }
+  },
+  "inertial.ImuNoise": {
+   "angle_random_walk": "(required)",
+   "velocity_random_walk": "(required)",
+   "gyro_bias": "(required)",
+   "accel_bias": "(required)",
+   "gyro_start": "(required)",
+   "accel_start": "(required)",
+   "correlation_time": "1000.0",
+   ".si": {}
+  },
+  "inertial.allan_deviation": {
+   "imu": "(required)",
+   "times": "None"
+  },
+  "inertial.simulate_imu": {
+   "epochs": "(required)",
+   "xyz": "(required)",
+   "roll": "(required)",
+   "pitch": "(required)",
+   "heading": "(required)",
+   "noise": "None",
+   "seed": "None"
+  },
+  "atmosphere.water_vapour": {
+   "solution": "(required)",
+   "troposphere": "None",
+   "temperature": "None",
+   "met": "None",
+   "ztd_sigma": "0.006",
+   "pressure_sigma": "None",
+   "tm_sigma": "4.0"
+  },
+  "atmosphere.total_electron_content": {
+   "solution": "(required)",
+   "calibration": "'local'",
+   "elevation_mask": "20.0",
+   "max_sigma": "1.0",
+   "node_interval": "1800.0",
+   "mapping": "None"
+  },
+  "atmosphere.roti": {
+   "obs": "(required)",
+   "ephemeris": "None",
+   "position": "None",
+   "systems": "'GE'",
+   "window": "300.0",
+   "elevation_mask": "30.0",
+   "bands": "None",
+   "max_rate": "10.0"
+  },
+  "atmosphere.delay_gradient": {
+   "obs": "(required)",
+   "ephemeris": "(required)",
+   "position": "None",
+   "systems": "'GE'",
+   "bands": "None",
+   "distance": "20000.0",
+   "window": "1800.0",
+   "interval": "30.0",
+   "elevation_mask": "20.0",
+   "max_lag": "1500.0",
+   "min_pairs": "25"
+  },
+  "timeseries.CoordinateSeries": {
+   "station": "(required)",
+   "epochs": "(required)",
+   "xyz": "(required)",
+   "sigma": "(required)",
+   "fixed": "(required)",
+   "antenna": "(required)",
+   "receiver": "(required)",
+   "reference": "None",
+   "failed": "{}",
+   ".enu": "attribute",
+   ".enu_sigma": "attribute",
+   ".equipment_changes": {},
+   ".fit": {
+    "steps": "None",
+    "periods": "(1.0, 0.5)",
+    "**kwargs": "(required)"
+   },
+   ".read_csv": {
+    "path": "(required)"
+   },
+   ".suggest_step": {
+    "steps": "None",
+    "periods": "(1.0, 0.5)",
+    "ratio": "1.5"
+   },
+   ".write_csv": {
+    "path": "(required)"
+   }
+  },
+  "timeseries.fit_component": {
+   "t": "(required)",
+   "y": "(required)",
+   "steps": "()",
+   "periods": "(1.0, 0.5)",
+   "outlier_sigma": "5.0",
+   "flicker": "None",
+   "noise": "'flicker'",
+   "terms": "()"
+  },
+  "timeseries.robust_velocity": {
+   "t": "(required)",
+   "y": "(required)",
+   "tolerance": "0.05"
+  },
+  "io.read": {
+   "path": "(required)"
+  },
+  "io.read_as": {
+   "content": "(required)",
+   "*paths": "(required)"
+  },
+  "io.detect_format": {
+   "path": "(required)"
+  },
+  "io.read_rinex_obs": {
+   "path": "(required)",
+   "*more": "(required)"
+  },
+  "io.write_rinex_obs": {
+   "obs": "(required)",
+   "path": "(required)",
+   "version": "3.04",
+   "program": "'pygnsslab'",
+   "run_by": "''"
+  },
+  "io.merge_obs": {
+   "parts": "(required)"
+  },
+  "io.read_rinex_nav": {
+   "*paths": "(required)"
+  },
+  "io.read_rinex_clk": {
+   "*paths": "(required)",
+   "stations": "False"
+  },
+  "io.read_rinex_met": {
+   "path": "(required)"
+  },
+  "io.read_sp3": {
+   "*paths": "(required)"
+  },
+  "io.read_antex": {
+   "path": "(required)"
+  },
+  "io.read_bias": {
+   "*paths": "(required)"
+  },
+  "io.read_blq": {
+   "path": "(required)"
+  },
+  "io.read_erp": {
+   "*paths": "(required)"
+  },
+  "io.read_ionex": {
+   "path": "(required)"
+  },
+  "io.read_orbex": {
+   "path": "(required)",
+   "*more": "(required)"
+  },
+  "io.read_sinex": {
+   "path": "(required)"
+  },
+  "io.read_sinex_covariance": {
+   "path": "(required)"
+  },
+  "io.read_sinex_tro": {
+   "path": "(required)"
+  },
+  "io.write_sinex": {
+   "solution": "(required)",
+   "path": "(required)",
+   "epoch": "None",
+   "agency": "'---'",
+   "organization": "''",
+   "description": "''",
+   "contact": "''",
+   "headers": "None",
+   "antex": "None",
+   "**_": "(required)"
+  },
+  "io.read_imu": {
+   "path": "(required)",
+   "columns": "None",
+   "axes": "'x y z'",
+   "accel_unit": "None",
+   "gyro_unit": "None",
+   "time_system": "'GPS'",
+   "week": "None",
+   "start": "None",
+   "name": "''"
+  },
+  "io.write_imu": {
+   "imu": "(required)",
+   "path": "(required)"
+  },
+  "io.crx_to_rnx": {
+   "source": "(required)",
+   "target": "None"
+  },
+  "io.ObsData": {
+   "()": {
+    "header": "(required)",
+    "epochs": "(required)",
+    "epoch_flags": "(required)",
+    "clock_offsets": "(required)",
+    "systems": "(required)",
+    "events": "None",
+    "path": "None"
+   },
+   ".align_epochs": {
+    "step": "None",
+    "max_shift": "0.05",
+    "glonass_channels": "None"
+   },
+   ".codes": {
+    "system": "(required)"
+   },
+   ".from_records": {
+    "epochs": "(required)",
+    "satellites": "(required)",
+    "values": "(required)",
+    "lli": "None",
+    "**header": "(required)"
+   },
+   ".grid": {
+    "system": "(required)",
+    "code": "(required)",
+    "what": "'values'"
+   },
+   ".interval": "attribute",
+   ".n_epochs": "attribute",
+   ".satellites": "attribute",
+   ".select": {
+    "systems": "None",
+    "start": "None",
+    "end": "None",
+    "interval": "None",
+    "satellites": "None"
+   },
+   ".series": {
+    "sat": "(required)",
+    "code": "(required)"
+   },
+   ".summary": {},
+   ".to_dataframe": {
+    "system": "None"
+   },
+   ".with_epochs": {
+    "epochs": "(required)"
+   }
+  },
+  "io.NavData": {
+   "()": {
+    "header": "(required)",
+    "tables": "(required)",
+    "extra": "None",
+    "path": "None"
+   },
+   ".glonass_channels": {},
+   ".klobuchar": {
+    "system": "'G'"
+   },
+   ".merge": {
+    "other": "(required)"
+   },
+   ".satellites": "attribute",
+   ".summary": {},
+   ".systems": "attribute"
+  },
+  "io.SP3": {
+   "()": {
+    "header": "(required)",
+    "epochs": "(required)",
+    "sats": "(required)",
+    "pos": "(required)",
+    "clk": "(required)",
+    "vel": "None",
+    "clk_rate": "None",
+    "flags": "None",
+    "path": "None"
+   },
+   ".has": {
+    "sat": "(required)"
+   },
+   ".interval": "attribute",
+   ".merge": {
+    "other": "(required)"
+   },
+   ".n_epochs": "attribute",
+   ".sat_index": {
+    "sat": "(required)"
+   },
+   ".to_dataframe": {}
+  },
+  "io.Antex": {
+   "()": {
+    "lines": "(required)",
+    "path": "None"
+   },
+   ".receiver": {
+    "antenna_type": "(required)",
+    "radome": "None"
+   },
+   ".receiver_types": "attribute",
+   ".satellite": {
+    "sat": "(required)",
+    "epoch": "(required)"
+   },
+   ".satellites": "attribute"
+  },
+  "io.CombinedAntex": {
+   "()": {
+    "receivers": "(required)",
+    "satellites": "(required)"
+   },
+   ".receiver": {
+    "antenna_type": "(required)",
+    "radome": "None"
+   },
+   ".receiver_types": "attribute",
+   ".satellite": {
+    "sat": "(required)",
+    "epoch": "(required)"
+   },
+   ".satellites": "attribute"
+  },
+  "io.BiasData": {
+   "()": {
+    "path": "None"
+   },
+   ".code_attributes": {
+    "system": "(required)",
+    "band": "(required)"
+   },
+   ".code_dsb": {
+    "sat": "(required)",
+    "obs1": "(required)",
+    "obs2": "(required)",
+    "t": "None"
+   },
+   ".code_osb": {
+    "sat": "(required)",
+    "obs": "(required)",
+    "t": "None",
+    "matching": "'strict'"
+   },
+   ".find_code_osb": {
+    "sat": "(required)",
+    "obs": "(required)",
+    "t": "None",
+    "matching": "'strict'"
+   },
+   ".find_phase_osb": {
+    "sat": "(required)",
+    "obs": "(required)",
+    "t": "None",
+    "matching": "'strict'"
+   },
+   ".has_osb": {},
+   ".merge": {
+    "other": "(required)"
+   },
+   ".phase_osb": {
+    "sat": "(required)",
+    "obs": "(required)",
+    "t": "None",
+    "matching": "'strict'"
+   },
+   ".phase_osb_series": {
+    "sat": "(required)",
+    "obs": "(required)",
+    "epochs": "(required)"
+   },
+   ".satellites": {},
+   ".signal_priority": {
+    "system": "(required)",
+    "bands": "(required)",
+    "matching": "'lenient'"
+   }
+  },
+  "io.ERP": {
+   "()": {
+    "mjd": "(required)",
+    "xp": "(required)",
+    "yp": "(required)",
+    "ut1_utc": "(required)",
+    "lod": "None",
+    "xp_rate": "None",
+    "yp_rate": "None",
+    "path": "None"
+   },
+   ".at": {
+    "t_gpst": "(required)"
+   },
+   ".merge": {
+    "other": "(required)"
+   }
+  },
+  "io.Ionex": {
+   "()": {
+    "epochs": "(required)",
+    "lats": "(required)",
+    "lons": "(required)",
+    "tec": "(required)",
+    "rms": "None",
+    "height": "450000.0",
+    "base_radius": "6371000.0",
+    "path": "None"
+   },
+   ".slant_delay": {
+    "t": "(required)",
+    "lat": "(required)",
+    "lon": "(required)",
+    "azimuth": "(required)",
+    "elevation": "(required)",
+    "frequency": "(required)"
+   },
+   ".vtec": {
+    "t": "(required)",
+    "lat": "(required)",
+    "lon": "(required)"
+   }
+  },
+  "io.Orbex": {
+   "()": {
+    "epochs": "(required)",
+    "sats": "(required)",
+    "quat": "(required)",
+    "header": "None",
+    "path": "None"
+   },
+   ".axes": {
+    "sats": "(required)",
+    "t": "(required)"
+   },
+   ".has": {
+    "sat": "(required)"
+   },
+   ".nadir_misalignment": {
+    "orbit": "(required)",
+    "n_epochs": "24"
+   },
+   ".quaternions": {
+    "sats": "(required)",
+    "t": "(required)",
+    "max_gap": "900.0"
+   }
+  },
+  "io.SinexSolution": {
+   "()": {
+    "path": "None"
+   },
+   ".coordinates": {
+    "station": "(required)",
+    "epoch": "None"
+   },
+   ".solutions": {
+    "station": "(required)"
+   },
+   ".stations": "attribute"
+  },
+  "io.ImuData": {
+   "()": {
+    "epochs": "(required)",
+    "accel": "(required)",
+    "gyro": "(required)",
+    "name": "''",
+    "axes": "'x y z'"
+   },
+   ".n_epochs": "attribute",
+   ".rate": "attribute",
+   ".select": {
+    "start": "None",
+    "end": "None"
+   },
+   ".shifted": {
+    "seconds": "(required)"
+   },
+   ".summary": {}
+  },
+  "io.bias.code_substitutes": {
+   "system": "(required)",
+   "obs": "(required)"
+  },
+  "io.bias.phase_substitutes": {
+   "system": "(required)",
+   "obs": "(required)"
+  },
+  "io.orbex.frame_type": {
+   "header": "(required)"
+  },
+  "io.geo.write_kml": {
+   "solution": "(required)",
+   "path": "(required)",
+   "name": "None",
+   "geoid": "None"
+  },
+  "io.geo.write_gpx": {
+   "solution": "(required)",
+   "path": "(required)",
+   "name": "None",
+   "geoid": "None"
+  },
+  "io.geo.write_geojson": {
+   "solution": "(required)",
+   "path": "(required)",
+   "name": "None"
+  },
+  "download.Downloader": {
+   "()": {
+    "cache_dir": "None",
+    "verbose": "False",
+    "offline": "False",
+    "timeout": "180.0",
+    "archive": "'bkg'"
+   },
+   ".antex": {
+    "date": "None",
+    "name": "None",
+    "archived": "False"
+   },
+   ".attitude": {
+    "date": "(required)",
+    "ac": "'COD'",
+    "campaign": "'OPS'",
+    "solution": "'FIN'"
+   },
+   ".bias": {
+    "date": "(required)",
+    "ac": "'COD'",
+    "campaign": "'OPS'",
+    "solution": "'FIN'"
+   },
+   ".clk": {
+    "date": "(required)",
+    "ac": "'COD'",
+    "campaign": "'OPS'",
+    "solution": "'FIN'"
+   },
+   ".erp": {
+    "date": "(required)",
+    "ac": "'COD'",
+    "campaign": "'OPS'",
+    "solution": "'FIN'"
+   },
+   ".euref_sinex": {
+    "date": "(required)"
+   },
+   ".fetch": {
+    "url": "(required)",
+    "subdir": "'misc'",
+    "name": "None"
+   },
+   ".geoid": {
+    "model": "'egm2008-5'"
+   },
+   ".glonass_nav": {
+    "date": "(required)",
+    "source": "None"
+   },
+   ".gpt_grid": {
+    "resolution": "5",
+    "model": "'gpt2w'"
+   },
+   ".iers_finals": {},
+   ".ionex": {
+    "date": "(required)",
+    "ac": "'COD'"
+   },
+   ".leap_seconds": {},
+   ".met": {
+    "station": "(required)",
+    "date": "(required)",
+    "source": "None"
+   },
+   ".nav": {
+    "date": "(required)",
+    "version": "3",
+    "source": "None"
+   },
+   ".obs": {
+    "station": "(required)",
+    "date": "(required)",
+    "rate": "'30S'",
+    "source": "None"
+   },
+   ".ocean_loading": {},
+   ".ppp_products": {
+    "date": "(required)",
+    "ac": "'COD'",
+    "campaign": "'OPS'",
+    "solution": "'FIN'",
+    "ambiguity_resolution": "False"
+   },
+   ".product": {
+    "kind": "(required)",
+    "date": "(required)",
+    "ac": "'COD'",
+    "campaign": "'OPS'",
+    "solution": "'FIN'",
+    "source": "None"
+   },
+   ".reference_frame": {
+    "name": "'IGS20'"
+   },
+   ".sinex": {
+    "date": "(required)",
+    "ac": "'COD'"
+   },
+   ".sp3": {
+    "date": "(required)",
+    "ac": "'COD'",
+    "campaign": "'OPS'",
+    "solution": "'FIN'",
+    "neighbours": "False"
+   },
+   ".stations": {
+    "date": "(required)",
+    "source": "None"
+   },
+   ".tropo": {
+    "date": "(required)",
+    "ac": "'COD'"
+   },
+   ".vmf3_grid": {
+    "epoch": "(required)",
+    "resolution": "1",
+    "product": "'V3GR'",
+    "version": "'OP'"
+   },
+   ".vmf3_grids": {
+    "start": "(required)",
+    "end": "None",
+    "resolution": "1",
+    "product": "'V3GR'",
+    "version": "'OP'"
+   },
+   ".vmf3_orography": {
+    "resolution": "1"
+   },
+   ".vmf3_sites": {
+    "date": "(required)",
+    "product": "'V3GR'",
+    "version": "'OP'"
+   },
+   ".vmf3_stations": {},
+   ".zenodo": {
+    "record": "(required)",
+    "names": "None"
+   }
+  },
+  "download.Archive": {
+   "observations": "None",
+   "navigation": "None",
+   "products": "None",
+   "centres": "()",
+   "locate": "None",
+   ".directories": {
+    "what": "(required)",
+    "name": "(required)",
+    "*args": "(required)"
+   },
+   ".folder": {
+    "path": "(required)"
+   }
+  },
+  "download.DownloadError": {},
+  "download.default_cache_dir": {},
+  "orbits.broadcast.BroadcastEphemeris": {
+   "()": {
+    "nav": "(required)",
+    "healthy_only": "True",
+    "galileo_msg": "('INAV', 'FNAV')"
+   },
+   ".group_delays": {
+    "sats": "(required)",
+    "t0": "(required)",
+    "freqs": "(required)",
+    "bands": "(required)"
+   },
+   ".has": {
+    "sat": "(required)"
+   },
+   ".name": "attribute",
+   ".reference_point": "attribute",
+   ".state": {
+    "sats": "(required)",
+    "t0": "(required)",
+    "dt": "0.0",
+    "velocity": "False"
+   }
+  },
+  "orbits.precise.PreciseEphemeris": {
+   "()": {
+    "sp3": "(required)",
+    "clk": "None",
+    "degree": "10",
+    "max_clock_gap": "None"
+   },
+   ".has": {
+    "sat": "(required)"
+   },
+   ".name": "attribute",
+   ".reference_point": "attribute",
+   ".state": {
+    "sats": "(required)",
+    "t0": "(required)",
+    "dt": "0.0",
+    "velocity": "False"
+   }
+  },
+  "models.troposphere.model_delay": {
+   "model": "(required)",
+   "t": "(required)",
+   "lat": "(required)",
+   "lon": "(required)",
+   "h_ell": "(required)",
+   "elevation": "(required)",
+   "azimuth": "None"
+  },
+  "models.troposphere.TroposphereDelay": {
+   "zhd": "(required)",
+   "zwd": "(required)",
+   "mh": "(required)",
+   "mw": "(required)",
+   "gradient": "0.0",
+   ".a_priori": "attribute",
+   ".total": "attribute"
+  },
+  "models.beidou.classify": {
+   "sat": "(required)",
+   "antex": "None",
+   "epoch": "None"
+  },
+  "models.gpt.GPT2w": {
+   "()": {
+    "table": "(required)",
+    "path": "None"
+   },
+   ".at": {
+    "t_gpst": "(required)",
+    "lat": "(required)",
+    "lon": "(required)",
+    "h_ell": "(required)",
+    "time_variation": "True"
+   },
+   ".delay": {
+    "t": "(required)",
+    "lat": "(required)",
+    "lon": "(required)",
+    "h_ell": "(required)",
+    "elevation": "(required)",
+    "azimuth": "None"
+   },
+   ".name": "attribute",
+   ".read": {
+    "path": "(required)"
+   },
+   ".zwd_is_informative": "attribute"
+  },
+  "models.gpt.GPT3": {
+   "()": {
+    "table": "(required)",
+    "path": "None",
+    "apply_gradients": "True"
+   },
+   ".delay": {
+    "t": "(required)",
+    "lat": "(required)",
+    "lon": "(required)",
+    "h_ell": "(required)",
+    "elevation": "(required)",
+    "azimuth": "None"
+   },
+   ".name": "attribute",
+   ".read": {
+    "path": "(required)",
+    "apply_gradients": "True"
+   }
+  },
+  "models.vmf3.VMF3Grid": {
+   "()": {
+    "epochs": "(required)",
+    "orography": "(required)",
+    "gradients": "None",
+    "apply_gradients": "True"
+   },
+   ".delay": {
+    "t": "(required)",
+    "lat": "(required)",
+    "lon": "(required)",
+    "h_ell": "(required)",
+    "elevation": "(required)",
+    "azimuth": "None"
+   },
+   ".end": "attribute",
+   ".gradients": {
+    "t": "(required)",
+    "lat": "(required)",
+    "lon": "(required)"
+   },
+   ".read": {
+    "paths": "(required)",
+    "orography": "(required)",
+    "gradient_paths": "None",
+    "apply_gradients": "True"
+   },
+   ".start": "attribute",
+   ".zenith": {
+    "t": "(required)",
+    "lat": "(required)",
+    "lon": "(required)",
+    "h_ell": "(required)"
+   },
+   ".zwd_is_informative": "attribute"
+  },
+  "models.vmf3.VMF3Sites": {
+   "()": {
+    "records": "(required)",
+    "coordinates": "(required)",
+    "fallback": "None",
+    "max_distance": "2000.0",
+    "apply_gradients": "True"
+   },
+   ".delay": {
+    "t": "(required)",
+    "lat": "(required)",
+    "lon": "(required)",
+    "h_ell": "(required)",
+    "elevation": "(required)",
+    "azimuth": "None"
+   },
+   ".read": {
+    "paths": "(required)",
+    "coordinates": "(required)",
+    "stations": "None",
+    "fallback": "None",
+    "max_distance": "2000.0",
+    "apply_gradients": "True"
+   },
+   ".station_for": {
+    "lat": "(required)",
+    "lon": "(required)"
+   },
+   ".values": {
+    "station": "(required)",
+    "t": "(required)"
+   },
+   ".zwd_is_informative": "attribute"
+  },
+  "coords.geodetic_to_ecef": {
+   "lat": "(required)",
+   "lon": "(required)",
+   "h": "(required)",
+   "a": "6378137.0",
+   "f": "0.0033528106647474805"
+  },
+  "coords.ecef_to_geodetic": {
+   "xyz": "(required)",
+   "a": "6378137.0",
+   "f": "0.0033528106647474805"
+  },
+  "coords.ecef_to_enu": {
+   "d_xyz": "(required)",
+   "lat": "(required)",
+   "lon": "(required)"
+  },
+  "coords.enu_to_ecef": {
+   "enu": "(required)",
+   "lat": "(required)",
+   "lon": "(required)"
+  },
+  "coords.enu_rotation": {
+   "lat": "(required)",
+   "lon": "(required)"
+  },
+  "coords.azimuth_elevation": {
+   "receiver_xyz": "(required)",
+   "sat_xyz": "(required)"
+  },
+  "frames.transform": {
+   "xyz": "(required)",
+   "source": "(required)",
+   "target": "(required)",
+   "epoch": "(required)",
+   "velocity": "None",
+   "plate": "None",
+   "target_epoch": "None"
+  },
+  "frames.Similarity": {
+   "()": {
+    "parameters": "(required)",
+    "rates": "(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)",
+    "epoch": "2015.0",
+    "base": "'ITRF2020'",
+    "convention": "'position_vector'"
+   },
+   ".from_itrf2020": {
+    "xyz": "(required)",
+    "year": "(required)",
+    "velocity": "None"
+   },
+   ".to_itrf2020": {
+    "xyz": "(required)",
+    "year": "(required)",
+    "velocity": "None"
+   }
+  },
+  "frames.plate_velocity": {
+   "xyz": "(required)",
+   "plate": "(required)"
+  },
+  "frames.decimal_year": {
+   "epoch": "(required)"
+  },
+  "projection.utm": {
+   "zone": "(required)",
+   "south": "False"
+  },
+  "projection.tm": {
+   "central_meridian": "(required)"
+  },
+  "projection.utm_zone": {
+   "lat": "(required)",
+   "lon": "(required)"
+  },
+  "projection.get_projection": {
+   "name": "(required)",
+   "lat": "None",
+   "lon": "None"
+  },
+  "projection.map_positions": {
+   "xyz": "(required)",
+   "projection": "None",
+   "geoid": "None"
+  },
+  "projection.TransverseMercator": {
+   "central_meridian": "(required)",
+   "scale": "1.0",
+   "false_easting": "500000.0",
+   "false_northing": "0.0",
+   "name": "'Transverse Mercator'",
+   "a": "6378137.0",
+   "f": "0.0033528106647474805",
+   "_coefficients": "(required)",
+   ".factors": {
+    "lat": "(required)",
+    "lon": "(required)"
+   },
+   ".forward": {
+    "lat": "(required)",
+    "lon": "(required)"
+   },
+   ".inverse": {
+    "easting": "(required)",
+    "northing": "(required)"
+   }
+  },
+  "geoid.load_geoid": {
+   "model": "'egm2008-5'",
+   "downloader": "None"
+  },
+  "geoid.read_geoid": {
+   "path": "(required)",
+   "name": "None"
+  },
+  "geoid.geoid_height": {
+   "model": "(required)",
+   "lat": "(required)",
+   "lon": "(required)"
+  },
+  "geoid.Geoid": {
+   "name": "(required)",
+   "lat": "(required)",
+   "lon": "(required)",
+   "dlat": "(required)",
+   "dlon": "(required)",
+   "values": "(required)",
+   ".height": {
+    "lat": "(required)",
+    "lon": "(required)",
+    "method": "'cubic'"
+   },
+   ".orthometric": {
+    "lat": "(required)",
+    "lon": "(required)",
+    "h": "(required)",
+    "method": "'cubic'"
+   }
+  },
+  "gtime.to_datetime64": {
+   "t": "(required)"
+  },
+  "gtime.from_calendar": {
+   "year": "(required)",
+   "month": "(required)",
+   "day": "(required)",
+   "hour": "0",
+   "minute": "0",
+   "second": "0.0"
+  },
+  "gtime.from_gps_week": {
+   "week": "(required)",
+   "sow": "0.0"
+  },
+  "gtime.from_year_doy": {
+   "year": "(required)",
+   "doy": "(required)",
+   "seconds": "0.0"
+  },
+  "gtime.from_mjd": {
+   "mjd": "(required)"
+  },
+  "gtime.gps_week_sow": {
+   "t": "(required)"
+  },
+  "gtime.calendar": {
+   "t": "(required)"
+  },
+  "gtime.year_doy": {
+   "t": "(required)"
+  },
+  "gtime.mjd": {
+   "t": "(required)"
+  },
+  "gtime.gpst_to_utc": {
+   "t_gpst": "(required)"
+  },
+  "gtime.utc_to_gpst": {
+   "t_utc": "(required)"
+  },
+  "gtime.convert": {
+   "t": "(required)",
+   "source": "(required)",
+   "target": "(required)"
+  },
+  "gnss.frequency": {
+   "system": "(required)",
+   "band": "(required)",
+   "glo_channel": "None"
+  },
+  "gnss.wavelength": {
+   "system": "(required)",
+   "band": "(required)",
+   "glo_channel": "None"
+  },
+  "gnss.add_system": {
+   "letter": "(required)",
+   "name": "(required)"
+  },
+  "gnss.add_band": {
+   "system": "(required)",
+   "band": "(required)",
+   "frequency_hz": "(required)",
+   "name": "''",
+   "attributes": "''",
+   "pair_with": "''"
+  },
+  "plot.position_series": {
+   "sol": "(required)",
+   "reference": "None",
+   "path": "None",
+   "theme": "'light'"
+  },
+  "plot.residuals": {
+   "sol": "(required)",
+   "kind": "'phase'",
+   "path": "None",
+   "theme": "'light'"
+  },
+  "plot.skyplot": {
+   "sol": "(required)",
+   "path": "None",
+   "theme": "'light'"
+  },
+  "plot.troposphere": {
+   "sol": "(required)",
+   "path": "None",
+   "theme": "'light'"
+  },
+  "plot.water_vapour": {
+   "wv": "(required)",
+   "path": "None",
+   "theme": "'light'"
+  },
+  "plot.electron_content": {
+   "tec": "(required)",
+   "path": "None",
+   "theme": "'light'"
+  },
+  "plot.roti": {
+   "result": "(required)",
+   "path": "None",
+   "theme": "'light'"
+  },
+  "plot.coordinate_series": {
+   "series": "(required)",
+   "motion": "None",
+   "path": "None",
+   "theme": "'light'"
+  },
+  "plot.report": {
+   "sol": "(required)",
+   "reference": "None",
+   "path": "None",
+   "theme": "'light'"
+  },
+  "extensions.Registry": {
+   "()": {
+    "title": "(required)",
+    "interface": "(required)",
+    "methods": "()",
+    "builtin": "None"
+   },
+   ".description": {
+    "name": "(required)"
+   },
+   ".get": {
+    "name": "(required)"
+   },
+   ".names": {},
+   ".own": {},
+   ".register": {
+    "name": "(required)",
+    "item": "None",
+    "description": "''",
+    "replace": "False"
+   },
+   ".resolve": {
+    "value": "(required)"
+   },
+   ".unregister": {
+    "name": "(required)"
+   }
+  },
+  "extensions.Format": {
+   "()": {
+    "detect": "(required)",
+    "read": "(required)",
+    "content": "''"
+   }
+  },
+  "extensions.load": {
+   "source": "(required)"
+  },
+  "extensions.apply_settings": {
+   "config": "(required)",
+   "settings": "(required)"
+  },
+  "extensions.describe": {
+   "own_only": "False"
+  },
+  "cli.main": {
+   "argv": "None"
+  }
+ },
+ "solution": {
+  "attributes": [
+   "clock",
+   "cov",
+   "epochs",
+   "extra",
+   "final_cov",
+   "final_xyz",
+   "info",
+   "kind",
+   "n_sat",
+   "pdop",
+   "realistic_cov",
+   "residuals",
+   "rms",
+   "sigma",
+   "xyz"
+  ],
+  "columns": [
+   "epoch",
+   "x",
+   "y",
+   "z",
+   "lat",
+   "lon",
+   "height",
+   "sx",
+   "sy",
+   "sz",
+   "n_sat",
+   "pdop",
+   "rms",
+   "east",
+   "north",
+   "up",
+   "easting",
+   "northing"
+  ]
+ },
+ "commands": {
+  "download": {
+   "what": "what",
+   "date": "date",
+   "-s --station": "None",
+   "--systems": "'G'",
+   "--nav-version": "3",
+   "--ar": "False",
+   "--archived": "False",
+   "--ac": "None",
+   "--campaign": "None",
+   "--solution": "None",
+   "--cache": "None",
+   "-q --quiet": "False",
+   "--archive": "None"
+  },
+  "info": {
+   "files": "files"
+  },
+  "qc": {
+   "files": "files",
+   "--systems": "None",
+   "--satellites": "False"
+  },
+  "convert": {
+   "file": "file",
+   "-o --output --out": "None",
+   "--systems": "None",
+   "--satellites": "None",
+   "--start": "None",
+   "--end": "None",
+   "--interval": "None"
+  },
+  "crx2rnx": {
+   "files": "files",
+   "-o --output --out": "None"
+  },
+  "spp": {
+   "target": "target",
+   "--date": "None",
+   "--nav": "None",
+   "--nav-version": "None",
+   "--systems": "'GREC'",
+   "--elevation": "10.0",
+   "--ionosphere": "'auto'",
+   "--ionex": "None",
+   "--velocity": "False",
+   "--map": "None",
+   "--geoid": "None",
+   "--set": "None",
+   "-o --out --output": "None",
+   "--plot": "None",
+   "--ref": "None",
+   "--ref-sinex": "None",
+   "--compare": "False",
+   "--cache": "None",
+   "-q --quiet": "False",
+   "--archive": "None"
+  },
+  "ppp": {
+   "target": "target",
+   "--date": "None",
+   "--systems": "None",
+   "--mode": "'static'",
+   "--elevation": "7.0",
+   "--interval": "None",
+   "--gradients": "None",
+   "--no-gradients": "gradients",
+   "--smoothing --smooth": "None",
+   "--no-smoothing": "smoothing",
+   "--sp3": "None",
+   "--clk": "None",
+   "--antex": "None",
+   "--bias": "None",
+   "--erp": "None",
+   "--ar": "False",
+   "--float": "ar",
+   "--fast-ar": "False",
+   "--osb-matching": "'lenient'",
+   "--attitude": "None",
+   "--sat-antex": "None",
+   "--blq": "None",
+   "--second-order": "False",
+   "--glonass-biases": "None",
+   "--no-glonass-ar": "False",
+   "--glonass-wl-rate": "None",
+   "--glonass-ifb-rate": "None",
+   "--nav": "None",
+   "--troposphere": "'vmf3'",
+   "--gpt": "None",
+   "--vmf3": "None",
+   "--orography": "None",
+   "--vmf3-stations": "None",
+   "--no-tropo-gradients": "False",
+   "--ac": "None",
+   "--campaign": "None",
+   "--solution": "None",
+   "--map": "None",
+   "--geoid": "None",
+   "--set": "None",
+   "-o --out --output": "None",
+   "--plot": "None",
+   "--ref": "None",
+   "--ref-sinex": "None",
+   "--compare": "False",
+   "--cache": "None",
+   "-q --quiet": "False",
+   "--archive": "None"
+  },
+  "pwv": {
+   "target": "target",
+   "--date": "None",
+   "--systems": "'GE'",
+   "-o --out --output": "None",
+   "--plot": "None",
+   "--ac": "None",
+   "--campaign": "None",
+   "--solution": "None",
+   "--cache": "None",
+   "-q --quiet": "False",
+   "--archive": "None",
+   "--met": "None",
+   "--troposphere": "'vmf3'",
+   "--average": "None",
+   "--blq": "None"
+  },
+  "tec": {
+   "target": "target",
+   "--date": "None",
+   "--systems": "'GE'",
+   "-o --out --output": "None",
+   "--plot": "None",
+   "--ac": "None",
+   "--campaign": "None",
+   "--solution": "None",
+   "--cache": "None",
+   "-q --quiet": "False",
+   "--archive": "None",
+   "--calibration": "'map'",
+   "--elevation": "20.0"
+  },
+  "roti": {
+   "target": "target",
+   "--date": "None",
+   "--systems": "'GE'",
+   "-o --out --output": "None",
+   "--plot": "None",
+   "--cache": "None",
+   "-q --quiet": "False",
+   "--archive": "None",
+   "--window": "5.0",
+   "--elevation": "30.0",
+   "--nav": "None"
+  },
+  "series": {
+   "targets": "targets",
+   "--start": "None",
+   "--end": "None",
+   "--every": "'month'",
+   "--dir": "'.'",
+   "--systems": "'GE'",
+   "--second-order": "False",
+   "--jobs": "1",
+   "--steps": "None",
+   "--plot": "None",
+   "--ac": "None",
+   "--campaign": "None",
+   "--solution": "None",
+   "--cache": "None",
+   "-q --quiet": "False",
+   "--archive": "None"
+  },
+  "transform": {
+   "coordinates": "coordinates",
+   "--geodetic": "False",
+   "--from": "None",
+   "--to": "None",
+   "--epoch": "None",
+   "--to-epoch": "None",
+   "--velocity": "None",
+   "--plate": "None",
+   "--map": "None",
+   "--geoid": "None",
+   "--cache": "None",
+   "-q --quiet": "False",
+   "--archive": "None"
+  },
+  "coords": {
+   "coordinates": "coordinates",
+   "--geodetic": "False",
+   "--from-map": "None",
+   "--orthometric": "False",
+   "--map": "None",
+   "--geoid": "None",
+   "--cache": "None",
+   "-q --quiet": "False",
+   "--archive": "None"
+  },
+  "glonass-biases": {
+   "date": "date",
+   "stations": "stations",
+   "--station-file": "None",
+   "-o --output --out": "None",
+   "--ac": "'WUM'",
+   "--campaign": "'MGX'",
+   "--solution": "'RAP'",
+   "--step": "3600.0",
+   "--window": "300.0",
+   "--jobs": "1",
+   "--troposphere": "'vmf3'",
+   "--cache": "None",
+   "-q --quiet": "False",
+   "--archive": "None"
+  },
+  "ppp-uc": {
+   "target": "target",
+   "--date": "None",
+   "--systems": "None",
+   "--mode": "'static'",
+   "--frequencies": "3",
+   "--bands": "None",
+   "--elevation": "7.0",
+   "--interval": "None",
+   "--start": "None",
+   "--end": "None",
+   "--float": "False",
+   "--ar": "float",
+   "--fast-ar": "False",
+   "--min-arc": "None",
+   "--gim": "False",
+   "--ionex": "None",
+   "--map-sigma": "3.0",
+   "--map-every-epoch": "False",
+   "--any-signal": "False",
+   "--sp3": "None",
+   "--clk": "None",
+   "--antex": "None",
+   "--bias": "None",
+   "--erp": "None",
+   "--attitude": "None",
+   "--sat-antex": "None",
+   "--gradients": "False",
+   "--no-gradients": "gradients",
+   "--blq": "None",
+   "--second-order": "False",
+   "--troposphere": "'vmf3'",
+   "--gpt": "None",
+   "--vmf3": "None",
+   "--orography": "None",
+   "--vmf3-stations": "None",
+   "--no-tropo-gradients": "False",
+   "--ac": "None",
+   "--campaign": "None",
+   "--solution": "None",
+   "--map": "None",
+   "--geoid": "None",
+   "--set": "None",
+   "-o --out --output": "None",
+   "--plot": "None",
+   "--ref": "None",
+   "--ref-sinex": "None",
+   "--compare": "False",
+   "--cache": "None",
+   "-q --quiet": "False",
+   "--archive": "None"
+  },
+  "relative": {
+   "rover": "rover",
+   "base": "base",
+   "--date": "None",
+   "--systems": "None",
+   "--mode": "'static'",
+   "--frequencies": "2",
+   "--moving-base": "False",
+   "--length": "None",
+   "--gim --no-gim": "None",
+   "--ionex": "None",
+   "--elevation": "10.0",
+   "--interval": "None",
+   "--align-epochs": "False",
+   "--save-baseline": "None",
+   "--smoothing --smooth": "False",
+   "--no-smoothing": "smoothing",
+   "--velocity": "False",
+   "--base-position": "None",
+   "--float": "False",
+   "--ar": "float",
+   "--no-glonass-ar": "False",
+   "--glonass-ifb": "'auto'",
+   "--glonass-ifb-rate": "None",
+   "--nav": "None",
+   "--sp3": "None",
+   "--clk": "None",
+   "--precise": "False",
+   "--antex": "None",
+   "--troposphere": "'vmf3'",
+   "--gpt": "None",
+   "--vmf3": "None",
+   "--orography": "None",
+   "--vmf3-stations": "None",
+   "--no-tropo-gradients": "False",
+   "--map": "None",
+   "--geoid": "None",
+   "--set": "None",
+   "-o --out --output": "None",
+   "--plot": "None",
+   "--ref": "None",
+   "--ref-sinex": "None",
+   "--compare": "False",
+   "--cache": "None",
+   "-q --quiet": "False",
+   "--archive": "None"
+  },
+  "ins": {
+   "rover": "rover",
+   "imu": "imu",
+   "base": "base",
+   "--imu-columns": "None",
+   "--imu-axes": "'x y z'",
+   "--accel-unit": "None",
+   "--gyro-unit": "None",
+   "--imu-time": "'GPS'",
+   "--imu-week": "None",
+   "--imu-class": "'industrial'",
+   "--lever-arm": "None",
+   "--vehicle": "False",
+   "--rear-axle": "None",
+   "--heading": "None",
+   "--loose": "False",
+   "--no-smoothing --forward": "smoothing",
+   "--smoothing --smooth": "False",
+   "--output-rate": "None",
+   "--systems": "'GRE'",
+   "--elevation": "10.0",
+   "--align-epochs": "False",
+   "--float": "False",
+   "--ar": "float",
+   "--base-position": "None",
+   "--nav": "None",
+   "--sp3": "None",
+   "--clk": "None",
+   "--bias": "None",
+   "--erp": "None",
+   "--antex": "None",
+   "--troposphere": "'vmf3'",
+   "--gpt": "None",
+   "--vmf3": "None",
+   "--orography": "None",
+   "--vmf3-stations": "None",
+   "--no-tropo-gradients": "False",
+   "--map": "None",
+   "--geoid": "None",
+   "--set": "None",
+   "-o --out --output": "None",
+   "--plot": "None",
+   "--ref": "None",
+   "--ref-sinex": "None",
+   "--compare": "False",
+   "--cache": "None",
+   "-q --quiet": "False",
+   "--archive": "None"
+  },
+  "adjust": {
+   "baselines": "baselines",
+   "--fix": "None",
+   "--approximate": "None",
+   "--remove-outliers": "False",
+   "--limit": "3.29",
+   "--relative-error": "0.0",
+   "--constant-error": "0.0",
+   "--loops": "False",
+   "-o --out --output": "None",
+   "--epoch": "None",
+   "--observations": "None",
+   "--antex": "None",
+   "--map": "None",
+   "--geoid": "None",
+   "--cache": "None",
+   "-q --quiet": "False",
+   "--archive": "None"
+  },
+  "nrtk": {
+   "rover": "rover",
+   "--master": "None",
+   "--aux": "None",
+   "--date": "None",
+   "--method": "'vrs'",
+   "--systems": "'GE'",
+   "--bands": "None",
+   "--mode": "'kinematic'",
+   "--elevation": "10.0",
+   "--interval": "None",
+   "--align-epochs": "False",
+   "--start": "None",
+   "--end": "None",
+   "--coordinates": "None",
+   "--rover-position": "None",
+   "--iono-sigma": "0.02",
+   "--float": "False",
+   "--ar": "float",
+   "--nav": "None",
+   "--sp3": "None",
+   "--clk": "None",
+   "--precise": "False",
+   "--antex": "None",
+   "--troposphere": "'vmf3'",
+   "--gpt": "None",
+   "--vmf3": "None",
+   "--orography": "None",
+   "--vmf3-stations": "None",
+   "--no-tropo-gradients": "False",
+   "--map": "None",
+   "--geoid": "None",
+   "--set": "None",
+   "-o --out --output": "None",
+   "--plot": "None",
+   "--ref": "None",
+   "--ref-sinex": "None",
+   "--compare": "False",
+   "--cache": "None",
+   "-q --quiet": "False",
+   "--archive": "None"
+  },
+  "extensions": {
+   "--own": "False"
+  }
+ },
+ "extensions": {
+  "geoids": [
+   "egm2008",
+   "egm96",
+   "egm84"
+  ],
+  "geoid_formats": [],
+  "projections": [
+   "utm",
+   "tm"
+  ],
+  "frames": [],
+  "velocity_fields": [],
+  "troposphere": [
+   "vmf3",
+   "vmf3-site",
+   "gpt3",
+   "gpt2w",
+   "niell"
+  ],
+  "ionosphere": [],
+  "code_weights": [
+   "elevation",
+   "signal",
+   "snr",
+   "adaptive"
+  ],
+  "elevation_weights": [
+   "sine"
+  ],
+  "slip_detectors": [
+   "geometry-free",
+   "ionosphere-free"
+  ],
+  "integer_search": [
+   "lambda"
+  ],
+  "ratio_thresholds": [
+   "ffrt"
+  ],
+  "network_methods": [
+   "vrs",
+   "fkp",
+   "mac"
+  ],
+  "noise_models": [
+   "flicker"
+  ],
+  "displacements": [],
+  "corrections": [],
+  "formats": [],
+  "writers": [
+   ".kml",
+   ".gpx",
+   ".geojson",
+   ".snx"
+  ],
+  "archives": [
+   "bkg",
+   "cddis",
+   "code"
+  ],
+  "engines": [
+   "spp",
+   "ppp",
+   "ppp-uc"
+  ],
+  "commands": []
+ }
+}

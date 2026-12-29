@@ -242,5 +242,5 @@ def test_reference_position_says_when_it_is_extrapolated(monkeypatch, tmp_path):
         warnings.simplefilter("error")
         assert np.array_equal(pipeline.reference_position("WTZR", "2026-11-20", Archive()), place)
         assert pipeline.reference_position("NONE", "2026-11-20", Archive()) is None
-    with pytest.warns(UserWarning, match="ISTA is in no daily solution of 2026-11-20"):
+    with pytest.warns(UserWarning, match="ISTA: in no daily solution of 2026-11-20"):
         assert np.array_equal(pipeline.reference_position("ista", "2026-11-20", Archive()), place + 2.0)

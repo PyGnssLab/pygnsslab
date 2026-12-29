@@ -44,3 +44,4 @@ where = ["src"]
 testpaths = ["tests"]
 markers = ["network: test needs internet access to GNSS archives (deselected by default)"]
 addopts = "-m 'not network'"
+filterwarnings = ["error:.*is now called:FutureWarning"]   # the library itself uses the new names

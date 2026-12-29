@@ -286,7 +286,7 @@ def test_ppp_with_vmf3_grid_and_sites(grid, sites, zimm_ref):
     lat, lon, _ = ecef_to_geodetic(zimm_ref)
     sols = {}
     for name, model in (("grid", grid), ("site", sites), ("niell", None)):
-        sol = pipeline.ppp_files(DATA / OBS, gpt=model, **{k: DATA / v for k, v in PRODUCTS.items()})
+        sol = pipeline.ppp_files(DATA / OBS, troposphere=model, **{k: DATA / v for k, v in PRODUCTS.items()})
         assert sol.valid.all()
         d = ecef_to_enu(sol.final_xyz - zimm_ref, float(lat), float(lon))
         assert np.linalg.norm(d) < 0.05, (name, d)

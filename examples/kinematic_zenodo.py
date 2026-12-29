@@ -383,7 +383,7 @@ def main() -> None:
         )
         rover_ppp = keep_signals(io.read_rinex_obs(files[ROVER]), PPP_SIGNALS)
         cfg = PPPConfig(systems=args.ppp_systems, mode="kinematic", ambiguity_resolution=True, ar=PPP_AR)
-        kin = ppp(rover_ppp, prod.ephemeris, prod.antex, prod.bias, prod.erp, config=cfg, gpt=gpt,
+        kin = ppp(rover_ppp, prod.ephemeris, prod.antex, prod.bias, prod.erp, config=cfg, troposphere=gpt,
                   attitude=prod.attitude)
         kin_fixed = kin.extra["fixed"].astype(bool)
         print(f"kinematic PPP ({time.time() - t0:.0f} s): {kin.valid.sum()} epochs, "
@@ -409,7 +409,7 @@ def main() -> None:
         # one signal per band and constellation is chosen by the pipeline
         uc = pipeline.ppp_uc_files(
             io.read_rinex_obs(files[ROVER]), prod_files["sp3"], prod_files["clk"], prod_files["antex"],
-            prod_files["bias"], prod_files["erp"], cfg, gpt=gpt, attitude=prod_files.get("attitude"),
+            prod_files["bias"], prod_files["erp"], cfg, troposphere=gpt, attitude=prod_files.get("attitude"),
             satellite_antex=prod_files.get("satellite_antex"), ionex=dl.ionex(DATE) if args.uc_gim else None,
         )
         uc_fixed = uc.extra.get("fixed", np.zeros(uc.epochs.size, bool)).astype(bool)

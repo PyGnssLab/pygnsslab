@@ -41,7 +41,7 @@ def main():
         ref = pipeline.reference_position(station, args.day, dl)
         lat, lon, _ = (float(v) for v in ecef_to_geodetic(ref))
         for name, bias in (("first value of the day", first), ("value of every epoch", prod.bias)):
-            sol = ppp(obs, prod.ephemeris, prod.antex, bias, prod.erp, config=cfg, gpt=tropo, attitude=prod.attitude)
+            sol = ppp(obs, prod.ephemeris, prod.antex, bias, prod.erp, config=cfg, troposphere=tropo, attitude=prod.attitude)
             fixed = sol.extra["fixed"][sol.valid].astype(bool)
             line = []
             for xyz in (sol.info["float_xyz"][sol.valid], sol.xyz[sol.valid][fixed]):

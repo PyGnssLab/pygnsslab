@@ -111,7 +111,7 @@ def main() -> None:
     curves = {}
     for name, kw in RUNS.items():
         cfg = PPPConfig(systems="C", mode="kinematic", smoothing=False, **kw)
-        sol = ppp(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, config=cfg, gpt=gpt, attitude=prod.attitude)
+        sol = ppp(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, config=cfg, troposphere=gpt, attitude=prod.attitude)
         hours, err, conv, med, p95, mx = statistics(sol, ref)
         curves[name] = (hours, err)
         print(f"{name:32s} {len(sol.info['satellites']):4d} {conv:8.2f}h | {med:16.1f} {p95:6.1f} {mx:6.1f}")

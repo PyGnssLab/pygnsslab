@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: If you use pygnsslab in your work, please cite it, and the publications behind the methods you use (docs/references.md).
+type: software
+title: "pygnsslab: a modular GNSS toolkit in Python"
+abstract: >-
+  Download of GNSS data and products, readers for the usual file formats, single point positioning, precise point positioning with
+  integer ambiguities, baselines, network RTK, GNSS with an inertial sensor, water vapour, electron content and coordinate time series.
+authors:
+  - name: PyGnssLab
+version: 0.9.0
+date-released: 2026-12-30
+license: MIT
+repository-code: https://github.com/PyGnssLab/pygnsslab
+url: https://pygnsslab.github.io
+keywords: [GNSS, GPS, Galileo, PPP, PPP-AR, RTK, RINEX, geodesy, positioning]

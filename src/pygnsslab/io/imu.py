@@ -226,7 +226,7 @@ def read_imu(
 
 def write_imu(imu: ImuData, path) -> None:
     """Write IMU measurements as a table that :func:`read_imu` understands without further arguments."""
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         fh.write("epoch,ax (m/s2),ay (m/s2),az (m/s2),gx (rad/s),gy (rad/s),gz (rad/s)\n")
         stamp = np.datetime_as_string(imu.epochs, unit="ns")
         for s, a, g in zip(stamp, imu.accel, imu.gyro):

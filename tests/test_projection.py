@@ -219,7 +219,7 @@ def test_network_in_map_coordinates(data, tmp_path, capsys):
     assert rows[0][-3:] == ["easting", "northing", "orthometric_height"]
     i = [r[0] for r in rows].index("B")
     assert float(rows[i][-3]) == pytest.approx(e, abs=1e-3) and float(rows[i][-2]) == pytest.approx(n, abs=1e-3)
-    write_baselines(tmp_path / "b.csv", lines)
+    write_baselines(lines, tmp_path / "b.csv")
     assert main(["adjust", str(tmp_path / "b.csv"), "--fix", "A", *(f"{v:.4f}" for v in a), "--map", "utm", "--geoid", str(data / GEOID)]) == 0
     assert "UTM zone 32N, egm2008_alps_sample [m]" in capsys.readouterr().out
 

@@ -49,7 +49,7 @@ formula and ends with everything this software computes, with examples and exerc
 ([on the website](https://pygnsslab.github.io/theory/) as well). In Turkish: [Temelden GNSS](theory/tr/README.md)
 ([web sitesinde](https://pygnsslab.github.io/tr/theory/)).
 
-The [references](docs/references.md) name the publication behind every method.
+The [references](docs/references.md) name the publication behind every method, and [the public interface](docs/interface.md) says what your programs can rely on.
 The [user guide](docs/guide.md) goes through every part with runnable
 examples; [uncombined PPP](docs/guide.md#8-uncombined-ppp) and
 [network RTK](docs/guide.md#9-network-rtk) and [GNSS with an IMU](docs/guide.md#10-gnss-with-an-imu) have their own sections, water
@@ -945,9 +945,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   Base stations 7 to 10 km away gave few fixed epochs in a city with the default settings ([study](studies/gnss_ins/README.md)).
 * PPP ambiguity resolution needs long arcs (10 minutes by default); in the
   city drive, with 2-minute arcs, it fixed 34 % of the epochs with the Wuhan
-  products (GPS+Galileo+BeiDou-3), 5 % with the CODE ones (GPS). With the
-  CODE products of 2025-11-27 the Galileo ambiguities are fixed to wrong
-  integers (13 cm in height at JOZE); with the Wuhan products they are not.
+  products (GPS+Galileo+BeiDou-3), 5 % with the CODE ones (GPS).
 * Lenient signal matching assumes, as the analysis centres' conventions
   do, that all tracking modes of a band share the phase bias and that the
   data, pilot and combined channels of a signal share the code bias; a

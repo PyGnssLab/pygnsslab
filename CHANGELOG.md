@@ -6,8 +6,31 @@ change between minor versions).
 
 ## Unreleased
 
+**The public interface is fixed with this version** ([docs/interface.md](docs/interface.md)): what stays, what may change, and how long an old name works. `tests/interface.json` holds all names, arguments and default
+values, and a test fails if one of them changes. Until 1.0.0 only corrections are planned.
+
+### Renamed
+
+The old names still work, with a `FutureWarning`, until version 2.0. No default value has changed.
+
+| old | new |
+|---|---|
+| argument `gpt=` of the engines (`ppp`, `ppp_uc`, `relative`, network RTK) and of the `*_files` functions | `troposphere=`, as in the `*_auto` functions. The `*_files` functions also accept the name of a model, `troposphere="vmf3"` |
+| `RelativeConfig.troposphere` (on or off) | `correct_troposphere` |
+| `PPPConfig.beidou2_ambiguity_resolution` | `beidou2_ar`, like `glonass_ar` |
+| `write_baselines(path, baselines)` | `write_baselines(baselines, path)`, like the other writers |
+| `pipeline.glonass_biases(date, stations)` | `glonass_biases(stations, date)`, like the other functions |
+
+- `info["apriori"]` (position and standard deviation) is now `info["a_priori"]` and `info["a_priori_sigma"]`; here the old name is gone.
+- Command line: options have to be written in full (`--systems`, not `--sys`), because every new option could change the meaning of an abbreviation. `-o`, `--out` and `--output` name the output file in every command, `--ar` and
+  `--float` switch the integer ambiguities in every command that resolves them, and `--smoothing` and `--no-smoothing` work in `ppp`, `relative` and `ins` (`--smooth` and `--forward` remain).
+
 ### Added
 
+- Automatic tests on Windows and macOS.
+- `CITATION.cff`: how to cite the software.
+- The uncombined engine says in `summary()` and `info["final_fixed"]` that the final position of a static solution is the float one, unless `fix_final` is set.
+- `station_coordinates` (network RTK) warns like `reference_position` if coordinates are extrapolated with the frame IGS20.
 - **GNSS with an inertial measurement unit (IMU)**: position, velocity and attitude of a vehicle, also while no satellite is visible. `pygnsslab ins ROVER IMU [BASE]`, `pipeline.ins_files`, module
   `pygnsslab.inertial`. In the tight coupling (default) the IMU is part of the filter that resolves the ambiguities, with a base station (RTK) or without (PPP); the loose coupling combines the
   positions of any engine with the IMU. `io.read_imu` reads tables with any columns, units and axes. First attitude from the motion, zero velocity updates, motion constraint for cars, smoother, four classes of

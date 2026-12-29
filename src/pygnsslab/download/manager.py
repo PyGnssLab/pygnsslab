@@ -641,7 +641,7 @@ class Downloader:
             if self.offline:
                 raise DownloadError(f"Zenodo record {record} is not in the cache (offline mode)")
             self.http.fetch(f"{ZENODO}/api/records/{int(record)}", index)
-        meta = json.loads(index.read_text())
+        meta = json.loads(index.read_text(encoding="utf-8"))
         files = {f["key"]: f["links"]["self"] for f in meta.get("files", [])}
         wanted = list(names) if names is not None else list(files)
         missing = [n for n in wanted if n not in files]

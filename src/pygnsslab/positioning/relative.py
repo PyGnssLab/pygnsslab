@@ -59,13 +59,13 @@ from typing import Callable, Dict, List, Optional, Sequence, Union
 import numpy as np
 
 from .. import extensions, gtime
+from .._renamed import renamed_arguments, renamed_fields
 from ..constants import C
 from ..coords import azimuth_elevation, ecef_to_geodetic, enu_to_ecef
 from ..gnss import DEFAULT_BAND_PAIRS
 from ..io.rinex_obs import ObsData
 from ..models import tides
 from ..models import troposphere as tropo
-from ..models.gpt import GPT2w
 from ..models.satellite import sagnac_rotate
 from ..orbits.sunmoon import sun_moon_ecef
 from ..preprocess.cycle_slip import (
@@ -83,6 +83,7 @@ from .user_models import corrections, displacement, functions
 from .spp import SPPConfig, spp
 
 
+@renamed_fields(troposphere="correct_troposphere")
 @dataclass
 class RelativeConfig:
     """Options of the baseline engine."""
@@ -213,7 +214,7 @@ class RelativeConfig:
     smoothing_fix_sigma: float = 0.10
 
     # ---- models -----------------------------------------------------------
-    troposphere: bool = True
+    correct_troposphere: bool = True
     solid_tides: bool = True
     receiver_antenna: bool = True
     #: own corrections of the observations and own displacements of the
@@ -409,18 +410,19 @@ def zenith_delay_sigma(length: float, height: float = 0.0) -> float:
     return min(0.10, 0.003 + 0.7e-6 * length + 0.03e-3 * abs(height))
 
 
-def _troposphere(gpt, t, llh, el, az=None):
+def _troposphere(model, t, llh, el, az=None):
     """Slant delay of the troposphere model and the wet mapping function.
 
-    ``gpt`` is any troposphere model of :mod:`pygnsslab.models.troposphere`
+    ``model`` is any troposphere model of :mod:`pygnsslab.models.troposphere`
     (GPT2w, GPT3, VMF3Grid, VMF3Sites) or ``None`` (standard atmosphere +
     Niell); the azimuth is needed for a priori gradients only.
     """
     lat, lon, hgt = llh
-    trop = tropo.model_delay(gpt, t, lat, lon, hgt, el, az)
+    trop = tropo.model_delay(model, t, lat, lon, hgt, el, az)
     return trop.total, trop.mw
 
 
+@renamed_arguments(gpt="troposphere")
 def relative(
     rover: ObsData,
     base: ObsData,
@@ -428,7 +430,7 @@ def relative(
     base_position: Optional[np.ndarray] = None,
     antex=None,
     config: Optional[RelativeConfig] = None,
-    gpt: Optional[GPT2w] = None,
+    troposphere=None,
     initial_position: Optional[np.ndarray] = None,
     ionex=None,
     motion=None,
@@ -453,7 +455,7 @@ def relative(
     config : processing options
     motion : :class:`~pygnsslab.inertial.tight.InertialMotion`: the position is predicted from epoch to epoch with an
         inertial measurement unit (kinematic mode); :func:`pygnsslab.pipeline.ins_files` prepares it
-    gpt : troposphere model (GPT2w, GPT3, VMF3Grid, VMF3Sites, see
+    troposphere : model (GPT2w, GPT3, VMF3Grid, VMF3Sites, see
         :mod:`pygnsslab.models.troposphere`); default: standard atmosphere
         and Niell mapping
     initial_position : a priori rover position (default: single point
@@ -610,7 +612,7 @@ def relative(
     if carried:
         def seen_from_base(spos, t):
             rho, _, az, el, llh = st_bas.geometry(xb, spos, np.zeros(3))
-            return rho + _troposphere(gpt, t, llh, el, az)[0] if cfg.troposphere else rho
+            return rho + _troposphere(troposphere, t, llh, el, az)[0] if cfg.correct_troposphere else rho
 
         moved = base_epochs.carry(base.epochs, [p.bas for p in pairs], [(p.slip_bas, p.usable_bas) for p in pairs], common, ephemeris,
                                   seen_from_base, cfg.base_epochs, max_age)
@@ -665,7 +667,7 @@ def relative(
     dh0 = abs(float(ecef_to_geodetic(ends[0])[2]) - float(ecef_to_geodetic(ends[1])[2]))
     est_zwd = cfg.estimate_troposphere
     if est_zwd is None:
-        est_zwd = cfg.troposphere and (length0 > 5000.0 or dh0 > 200.0)
+        est_zwd = cfg.correct_troposphere and (length0 > 5000.0 or dh0 > 200.0)
     est_ion = cfg.estimate_ionosphere
     if est_ion is None:
         est_ion = length0 > 500.0 or cfg.iono_sigma_floor > 1e-3
@@ -719,7 +721,7 @@ def relative(
     p = np.zeros((n_state, n_state))
     x[:3] = x0
     p[0, 0] = p[1, 1] = p[2, 2] = cfg.position_sigma ** 2
-    sol.info["apriori"] = np.array(x0, dtype=float), cfg.position_sigma
+    sol.info["a_priori_sigma"] = cfg.position_sigma
     if est_zwd:
         p[i_zwd, i_zwd] = (cfg.zwd_sigma if cfg.zwd_sigma is not None else zenith_delay_sigma(length0, dh0)) ** 2
     amb_init = np.zeros(nb * n_sat_total, dtype=bool)
@@ -1112,9 +1114,9 @@ def relative(
             rho_r, e_r, az_r, el_r, llh_r = st_rov.geometry(xm, spos_r, disp_r)
             base_part = (rho_r - C * sclk_r) - (rho_b - C * sclk_b)
             mw = np.zeros(n)
-            if cfg.troposphere:
-                tr, mw = _troposphere(gpt, t, llh_r, el_r, az_r)
-                tb, _ = _troposphere(gpt, t, llh_b, el_b, az_b)
+            if cfg.correct_troposphere:
+                tr, mw = _troposphere(troposphere, t, llh_r, el_r, az_r)
+                tb, _ = _troposphere(troposphere, t, llh_b, el_b, az_b)
                 base_part = base_part + tr - tb
             if ionex is not None:
                 q = np.where(good)[0]              # not for satellites without orbit
@@ -1201,11 +1203,11 @@ def relative(
             for i in range(3):
                 _reset(x, p, i, xr[i], cfg.position_sigma ** 2)
                 reset_now.add(i)
-            if cfg.troposphere:
+            if cfg.correct_troposphere:
                 # the height from the code is wrong by metres, the troposphere calculated there by
                 # 0.3 mm per metre at the zenith: its change with the height belongs to the equations
                 llh = tuple(float(v) for v in ecef_to_geodetic(xr))
-                low, high = (_troposphere(gpt, t, (llh[0], llh[1], llh[2] + d), el, az)[0] for d in (-10.0, 10.0))
+                low, high = (_troposphere(troposphere, t, (llh[0], llh[1], llh[2] + d), el, az)[0] for d in (-10.0, 10.0))
                 slope = ((high - low) / 20.0)[:, None] * enu_to_ecef(np.array([0.0, 0.0, 1.0]), llh[0], llh[1])
             clk = clocks(pc)
         if est_ion:
@@ -1467,7 +1469,7 @@ def relative(
         sol.extra["arcs"] = rec_arc
         sol.extra["frequencies"] = np.concatenate([pr.freq for pr in pairs])
     sol.info["estimate_troposphere"] = bool(est_zwd)
-    sol.info["troposphere"] = tropo.model_name(gpt) if cfg.troposphere else "off"
+    sol.info["troposphere"] = tropo.model_name(troposphere) if cfg.correct_troposphere else "off"
     sol.info["estimate_ionosphere"] = bool(est_ion)
     sol.info["ionosphere_map"] = ionex is not None
     sol.info["rejected_observations"] = n_reject

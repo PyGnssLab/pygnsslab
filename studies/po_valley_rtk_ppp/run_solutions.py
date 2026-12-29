@@ -83,10 +83,10 @@ def solve(method, rover, doy, t0, t1, net, crd):
         return relative(rover, base, S.broadcast(doy), crd[S.MASTER], S.antex(), NRTK, S.gpt())
     P = S.precise(doy)
     if method == "PPP float":
-        return ppp(rover, P.ephemeris, P.antex, P.bias, P.erp, config=PPPConfig(**PPP_KW), gpt=S.gpt(), attitude=P.attitude)
+        return ppp(rover, P.ephemeris, P.antex, P.bias, P.erp, config=PPPConfig(**PPP_KW), troposphere=S.gpt(), attitude=P.attitude)
     if method == "PPP-AR":
         cfg = PPPConfig(**PPP_KW, ambiguity_resolution=True, ar=AR)
-        return ppp(rover, P.ephemeris, P.antex, P.bias, P.erp, config=cfg, gpt=S.gpt(), attitude=P.attitude)
+        return ppp(rover, P.ephemeris, P.antex, P.bias, P.erp, config=cfg, troposphere=S.gpt(), attitude=P.attitude)
     ionex = S.ionosphere_map(doy) if "GIM" in method else None
     if "2f" in method:
         cfg = UCPPPConfig(**UC_KW, frequencies=2, bands=dict(S.DUAL_BANDS))
@@ -94,7 +94,7 @@ def solve(method, rover, doy, t0, t1, net, crd):
         cfg = UCPPPConfig(**UC_KW, frequencies=3, bands=dict(TRIPLE_E))
     else:
         cfg = UCPPPConfig(**UC_KW, frequencies=3, bands=dict(TRIPLE))
-    return ppp_uc(rover, P.ephemeris, P.antex, P.bias, P.erp, config=cfg, gpt=S.gpt(), attitude=P.attitude, ionex=ionex)
+    return ppp_uc(rover, P.ephemeris, P.antex, P.bias, P.erp, config=cfg, troposphere=S.gpt(), attitude=P.attitude, ionex=ionex)
 
 
 def main(doy: int, group: str) -> None:

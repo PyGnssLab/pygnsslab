@@ -190,7 +190,7 @@ def test_ppp_with_gpt_and_options(data, zimm_ref):
     from test_orbits_models import _synthetic_gpt_grid
 
     files = {k: data / v for k, v in PRODUCTS.items()}
-    sol = pipeline.ppp_files(data / OBS, gpt=_synthetic_gpt_grid(), **files)
+    sol = pipeline.ppp_files(data / OBS, troposphere=_synthetic_gpt_grid(), **files)
     assert sol.info["troposphere"].startswith("GPT2w") and sol.info["gradients"] is True
     assert np.linalg.norm(_enu(sol.final_xyz, zimm_ref)) < 0.05
     plain = pipeline.ppp_files(data / OBS, config=PPPConfig(estimate_gradients=False), **files)

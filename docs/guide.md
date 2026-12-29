@@ -243,7 +243,7 @@ from pygnsslab.models.gpt import GPT2w
 from pygnsslab.positioning.ppp import ppp
 
 cfg = PPPConfig(systems="GE", mode="kinematic", elevation_mask=10.0)
-kin = ppp(obs, pre, antex=atx, bias=bias, erp=erp, config=cfg, gpt=GPT2w.read(gpt_file))
+kin = ppp(obs, pre, antex=atx, bias=bias, erp=erp, config=cfg, troposphere=GPT2w.read(gpt_file))
 enu = kin.enu(snx.coordinates("WTZR"))         # east, north, up per epoch [m]
 kin.extra["ztd"]                               # zenith total delay per epoch [m]
 kin.residuals["phase"]                         # (n_epochs, n_sats) post-fit residuals [m]
@@ -291,7 +291,7 @@ default is `"vmf3"` (GPT3 when the files of the day are not published yet;
 priori gradients, from the ECMWF weather model every six hours) is the most
 accurate choice for data older than about a day; GPT3 is its empirical
 counterpart without daily files. `pipeline.troposphere_model` returns the
-model object for the low-level engines (`gpt=` argument):
+model object for the low-level engines (argument `troposphere`):
 
 ```python
 sol_vmf3 = pipeline.ppp_auto("WTZR", day, systems="GE", troposphere="vmf3", downloader=dl)
@@ -384,7 +384,7 @@ The fields of `PPPConfig` with their defaults:
 | `beidou2` | False | also use BeiDou-2; only BeiDou-3 by default (see [BeiDou-2 in PPP](beidou.md)) |
 | `beidou2_isb` | True | with `beidou2`: own inter-system bias for BeiDou-2 (clock group `"C2"`) |
 | `beidou2_code_correction` | True | with `beidou2`: Wanninger & Beer correction of the BeiDou-2 IGSO/MEO code |
-| `beidou2_ambiguity_resolution` | False | with `beidou2`: also fix the BeiDou-2 ambiguities |
+| `beidou2_ar` | False | with `beidou2`: also fix the BeiDou-2 ambiguities |
 | `exclude_geo` | False | leave out the geostationary satellites (BeiDou-2 and BeiDou-3) |
 | `code_sigma`, `phase_sigma` | 0.30, 0.003 | metres, per frequency; multiplied by √(1 + 1/sin²E) for the elevation E |
 | `code_factor`, `phase_factor` | R: 5 / 1.5, C: 1.5 / 1.5 | extra factors per constellation |
@@ -508,7 +508,7 @@ products, line = pipeline.resolve_products("2024-04-09", "GE", ambiguity_resolut
 cfg = PPPConfig(systems="GE", mode="kinematic", ambiguity_resolution=True, ar=ARConfig(ratio=3.0))
 kin_fix = pipeline.ppp_files(
     obs, products["sp3"], products["clk"], products["antex"], products["bias"], products["erp"],
-    config=cfg, gpt=gpt_file, attitude=products["attitude"], satellite_antex=products["satellite_antex"],
+    config=cfg, troposphere=gpt_file, attitude=products["attitude"], satellite_antex=products["satellite_antex"],
 )
 enu_fixed = kin_fix.enu(snx.coordinates("WTZR"))
 float_xyz = kin_fix.info["float_xyz"]          # the float solution of the same run
@@ -1150,7 +1150,7 @@ from pygnsslab.positioning.ppp_uc import UCPPPConfig, ppp_uc
 cfg = UCPPPConfig(systems="GE", mode="kinematic", frequencies=3)
 uc_files = pipeline.ppp_uc_files(
     window, products["sp3"], products["clk"], products["antex"], products["bias"], products["erp"], cfg,
-    gpt=gpt_file, attitude=products["attitude"], satellite_antex=products["satellite_antex"], ionex=ionex_file,
+    troposphere=gpt_file, attitude=products["attitude"], satellite_antex=products["satellite_antex"], ionex=ionex_file,
 )
 ```
 
@@ -1359,7 +1359,7 @@ products: WUM MGX RAP   constellations: GE   bands: G:125 E:157   ionosphere map
 ambiguity groups: G:L1C G:L2W G:L5Q E:L1C E:L5Q E:L7Q
 PPP-UC-STATIC solution: 2880 of 2880 epochs solved
   ...
-  ambiguity resolution: 2843 epochs fixed (98.7 %)
+  ambiguity resolution: 2843 epochs fixed (98.7 %), final position float
   difference to reference: E      2.4  N     -1.6  U      1.8 mm  (3D 3.4 mm)
 ```
 
@@ -1475,13 +1475,13 @@ po_nav, po_atx = dl.nav(nday), dl.antex(nday)
 hour = dict(start="2025-11-27T00:00:00", end="2025-11-27T00:59:30")
 
 net = pipeline.network_files(po_files["BOLG"], {s: po_files[s] for s in aux_names}, crd,
-                             nav=po_nav, antex=po_atx, gpt=gpt_file, **hour)
+                             nav=po_nav, antex=po_atx, troposphere=gpt_file, **hour)
 net.info["signals"]                            # signals used at each station
 net.info["baselines"]["MSEL"]                  # length_km, fixed_fraction, position_error_m
 
 for method in ("vrs", "fkp", "mac"):
     s = pipeline.network_rtk_files(po_files["MOPS"], po_files["BOLG"], None, crd, method, nav=po_nav,
-                                   antex=po_atx, gpt=gpt_file, corrections=net, **hour)
+                                   antex=po_atx, troposphere=gpt_file, corrections=net, **hour)
     print(method, f"{s.extra['fixed'].mean():.0%} fixed",
           np.round(s.statistics(crd["MOPS"])["rms"] * 100, 1), "cm RMS (E, N, U)")
 ```
