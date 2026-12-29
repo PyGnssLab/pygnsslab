@@ -52,6 +52,7 @@ def one_second(folder: Path):
     name = folder / "GOP7.tar.gz"
     if not name.exists():
         urllib.request.urlretrieve(ARCHIVE, name)
+    if not (folder / "GOP7").exists():
         with tarfile.open(name) as tar:
             tar.extractall(folder / "GOP7", filter="data")
     files = sorted(p for p in (folder / "GOP7").rglob("*.crx") if 8 <= int(p.name.split("_")[2][7:9]) < 10)
@@ -66,6 +67,7 @@ def carry(task) -> str:
     station, position = _Station(full, None, RelativeConfig()), full.header.approx_position
     gpt = pipeline.troposphere_model("vmf3", DAY, dl)
     pairs = [(select_signals(thin, s, b, require_phase=True), select_signals(full, s, b, require_phase=True)) for s, b in BANDS.items()]
+    pairs = [(a, b) for a, b in pairs if a is not None]
     slips = [detect_cycle_slips(thin.epochs, a.code, a.phase, a.lli, a.freq) for a, _ in pairs]
 
     def delay(spos, t):
