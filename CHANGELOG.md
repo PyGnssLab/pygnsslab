@@ -15,6 +15,9 @@ change between minor versions).
   Study: `studies/gnss_ins`; theory: chapter 25; guide: section 10 (the later sections have new numbers).
 - `ObsData.with_epochs` adds epochs without observations.
 - PPP says which constellation was asked for but not used, and why (no orbits or clocks, no frequency channels of GLONASS).
+- **Comparison with RTKLIB and CSRS-PPP** on the same observations (`studies/other_software`): PPP is more accurate than with RTKLIB and less accurate than CSRS-PPP, baselines have about the same typical error as with RTKLIB and more
+  fixed epochs, and on drives through cities RTKLIB-EX is clearly better with the settings that its authors made for them. The study names the reasons that were found.
+- Study of the troposphere in kinematic PPP (`studies/kinematic_troposphere`): with gradients and a slower zenith delay the smoothed positions of whole days are 8 % better, on a short drive they are worse. The defaults are unchanged.
 - **Accuracy table**: every engine with every constellation and signal, at rest and as if moving, on the same 24 station-days and 7 baselines
   (`studies/accuracy_matrix`). It is made again before every release and compared with the one before.
 
@@ -50,6 +53,7 @@ change between minor versions).
 
 ### Documentation
 
+- Study with an IMU: the reference trajectory of the drives through Nagoya is off by some centimetres. The offset is removed now, and all numbers for Nagoya were computed again from the same solutions (within 10 cm: 6 instead of 2 %, within 1 m: 65 instead of 70 %).
 - **Theory book in Turkish** (`theory/tr`, [on the website](https://pygnsslab.github.io/tr/theory/)): all chapters, appendices and figures. Programs, formulas and numbers come from the English chapters, and a test
   fails if an English paragraph changes and its translation does not (`theory/translation.py`).
 - **Theory book: citations in the text.** Methods, formulas and numbers that the book does not derive or measure name their source where they are used,

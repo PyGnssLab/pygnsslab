@@ -434,6 +434,22 @@ fix.extra["fixed"], fix.info["float_xyz"]  # which epochs are fixed; the float s
 | baselines of 15 m to 92 km, four constellations | 2.4 / 3.7 | 4.6 / 8.6 | 9.2 / 17.3 |
 | code alone, two frequencies, GPS + Galileo | | | 541 / 1153 |
 
+**Compared with other software.** The same observations and the same reference; median error, horizontal / up, in millimetres. For every row RTKLIB counts with the version (2.4.3 b34, RTKLIB-EX 2.5.1 or its development
+version) and the settings that did best, chosen with the results. All rows, the rules and what went wrong: [studies/other_software](studies/other_software/README.md).
+
+| | pygnsslab | RTKLIB | CSRS-PPP |
+|---|---:|---:|---:|
+| PPP, one day at rest, 12 stations | 2.2 / 2.0 | 3.4 / 10.3 | **1.3 / 2.0** |
+| PPP, as if moving, typical epoch of the same days | 5.6 / 8.5 | 14.8 / 16.7 | **3.7 / 6.7** |
+| PPP, one hour at rest, GPS + Galileo, 72 sessions | **3.6 / 7.9** | 15.0 / 19.1 | |
+| the same without integers, which RTKLIB cannot resolve in PPP | 14.6 / 11.4 | 15.0 / 19.1 | |
+| baselines of 15 m to 92 km, as if moving, four constellations, typical epoch | 5.6 / 10.2 (98 % fixed) | 4.7 / 12.9 (65 % fixed) | |
+| code alone, two frequencies, GPS + Galileo, typical epoch | 468 / 800 | 473 / 868 | |
+| six drives through Tokyo and Nagoya, forward, no IMU: share of the way with a 3D error below 50 cm | 45 % | **86 %** | |
+
+**In cities RTKLIB-EX is clearly better**, with the settings that its authors made for these drives. It uses all five epochs per second of the receiver in the car, pygnsslab only those that the base station has too, one per second; with one
+epoch per second it reaches 54 %. pygnsslab has 34 % with its default constellations, and 64 % with an IMU and the best settings known. The online service CSRS-PPP is the most accurate in PPP.
+
 The following results come from separate studies with other stations and days.
 
 Results of `examples/validate_ppp.py` for 2024-04-09 (30 s data, 24 h, CODE
@@ -874,6 +890,10 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
   the ionosphere is active (around midday); the network processing is a
   post-processing of daily files, not a real-time service, and the
   corrections are not written as RTCM messages.
+* The standard deviations of static PPP positions are too small: over 24 hours the errors are about nine times as large, because the filter treats the
+  errors of the epochs as independent ([study](studies/other_software/README.md)).
+* With a base station only the epochs that both receivers have are used. A receiver with five epochs per second gains nothing if the base station
+  records one per second.
 * In static mode the epoch-wise fixed series uses the current arcs only; the
   final position uses all arcs of the session.
 * The smoother keeps the filter states of all epochs in memory (about 20 MB

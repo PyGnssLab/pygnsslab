@@ -36,6 +36,9 @@ EX = ("EX", "EX 2.5.1")
 MODES = {"static 24 h": (True, False, False), "static 1 h": (True, False, True), "forward": (False, False, False), "smoothed": (False, True, False)}
 #: RTKLIB-EX reads the code biases from the file of CODE itself (.BIA); it does not use the older format (.DCB) in the way of 2.4.3.  Both are computed.
 BIA = "; BIA file"
+#: baselines with the file data/config/f9p_ppk.conf of RTKLIB-EX, which its authors recommend for post-processing under normal conditions
+AUTHORS = "settings of its authors"
+CONFIG = Path(os.environ.get("RTKLIB_EX_CONFIG", "f9p_ppk.conf"))
 PPP_ROWS = {"G": "G", "GE": "GE"}
 BASELINE_ROWS = ("G", "GE", "GREC")
 SPP_ROWS = {f"{s} {n}": (s, n) for s in ("G", "GE") for n in ("one frequency", "two frequencies")}
@@ -101,6 +104,10 @@ def rtklib_row(kind: str, systems: str, mode: str, variant: str, version: str, f
         return [*files["obs"][:1], files["nav"], *files["products"]], o
     if kind == "spp":
         return [*files["obs"][:1], files["nav"]], {**rtklib.SINGLE[variant], **o, "pos1-posmode": "single", "pos1-frequency": "l1+2+3" if version not in EX else "l1+2"}
+    if variant == AUTHORS:
+        special = rtklib.configuration(CONFIG)
+        return [*files["obs"], files["nav"]], {**o, **special, "pos1-navsys": o["pos1-navsys"], "pos1-soltype": o["pos1-soltype"], "pos1-posmode": "static" if static else "kinematic",
+                                               "ant2-postype": "xyz", **{f"ant2-pos{i + 1}": f"{x:.4f}" for i, x in enumerate(base)}}
     o = {**rtklib.BASELINE[variant], **o, "pos1-posmode": "static" if static else "kinematic", "pos1-frequency": "l1+2", "pos2-gloarmode": "off",
          "pos2-bdsarmode": "on" if version in EX else "off", "ant2-postype": "xyz", **{f"ant2-pos{i + 1}": f"{x:.4f}" for i, x in enumerate(base)}}
     return [*files["obs"], files["nav"]], o
@@ -136,6 +143,8 @@ def rows(kind: str) -> list:
         out = [(s, n, p) for s, n in SPP_ROWS.values() for p in ("pygnsslab", *PROGRAMS)] + [(s, n + BIA, p) for s, n in SPP_ROWS.values() for p in EX]
     else:
         out = [(s, "", "pygnsslab") for s in BASELINE_ROWS] + [(s, v, p) for s in BASELINE_ROWS for v in rtklib.BASELINE for p in PROGRAMS]
+        if CONFIG.exists():
+            out += [(s, AUTHORS, p) for s in BASELINE_ROWS for p in EX]
     return out
 
 
