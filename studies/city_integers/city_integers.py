@@ -6,6 +6,8 @@
     python city_integers.py diagnosis --japan DIR --raw raw          the first drive through Nagoya, 10 minutes
     python city_integers.py validation --japan DIR --raw raw         the other drives through Nagoya and Tokyo, 1 hour
 
+``--second``: the second round, with held integers and the motion model.
+
 The folders of the drives are those of ../gnss_ins.  See the rules in README.md.
 """
 
@@ -33,6 +35,7 @@ from pygnsslab.coords import ecef_to_enu, ecef_to_geodetic  # noqa: E402
 from pygnsslab.download import Downloader  # noqa: E402
 from pygnsslab.io.sinex import read_sinex  # noqa: E402
 from pygnsslab.models import troposphere  # noqa: E402
+from pygnsslab.positioning.motion import MotionConfig  # noqa: E402
 from pygnsslab.positioning.relative import RelativeConfig, relative  # noqa: E402
 
 TROPOSPHERE_DAYS = [f"{y}-{m}-20" for y in (2024, 2025) for m in ("01", "04", "07", "10")]
@@ -54,6 +57,22 @@ VARIANTS = {
     "zenith delay, measured x 1.5, learned": dict(ZWD, iono_sigma_ppm="auto", iono_auto_factor=1.5, iono_adaptive=True),
     "zenith delay, measured x 2, learned": dict(ZWD, iono_sigma_ppm="auto", iono_auto_factor=2.0, iono_adaptive=True),
 }
+#: second round: the integers go on in the filter, and the car does not jump
+FIRST = "zenith delay, measured x 2, learned"
+_A = VARIANTS[FIRST]
+SECOND = {
+    "atmosphere": _A,
+    "held after 5 s": dict(_A, hold_time=5.0),
+    "held after 10 s": dict(_A, hold_time=10.0),
+    "held after 30 s": dict(_A, hold_time=30.0),
+    "motion": dict(_A, smooth_motion=True),
+    "motion, Doppler 0.05 m/s": dict(_A, smooth_motion=True, motion=MotionConfig(velocity_floor=0.05)),
+    "motion, no Doppler": dict(_A, smooth_motion=True, motion=MotionConfig(use_velocity=False)),
+    "motion, held after 10 s": dict(_A, smooth_motion=True, hold_time=10.0),
+    "motion, held after 30 s": dict(_A, smooth_motion=True, hold_time=30.0),
+    "motion, held after 30 s, no Doppler": dict(_A, smooth_motion=True, hold_time=30.0, motion=MotionConfig(use_velocity=False)),
+}
+CHOSEN = "motion, held after 30 s"
 TAU = dict(error_correlation_time=hr.TAU)
 
 
@@ -101,7 +120,7 @@ def troposphere_table(jobs: int) -> str:
 
 def stations(task) -> list:
     """Sessions of one hour every four hours, the rover treated as moving."""
-    pair, day = task
+    pair, day, variants = task
     warnings.simplefilter("ignore")
     a, b = pair.split("-")
     eph, atx, gpt, _ = archive.day_inputs(day)
@@ -118,7 +137,7 @@ def stations(task) -> list:
         r, s = (o.select(start=start, end=start + np.timedelta64(3570, "s")) for o in (rover, base))
         if min(r.n_epochs, s.n_epochs) < 100:
             continue
-        for name, options in VARIANTS.items():
+        for name, options in variants.items():
             sol = relative(r, s, eph, xb, atx, RelativeConfig(systems="GE", mode="kinematic", smoothing=False, **options), gpt)
             f = sol.extra["fixed"].astype(bool) & sol.valid
             e = ecef_to_enu(sol.xyz - xr, lat, lon)
@@ -127,16 +146,16 @@ def stations(task) -> list:
     return out
 
 
-def stations_table(jobs: int) -> str:
+def stations_table(jobs: int, variants: dict) -> str:
     rows = []
     with mp.get_context("fork").Pool(jobs, maxtasksperchild=1) as pool:
-        for k, r in enumerate(pool.imap_unordered(stations, [(p, d) for d in DAYS for p in PAIRS], chunksize=1), 1):
+        for k, r in enumerate(pool.imap_unordered(stations, [(p, d, variants) for d in DAYS for p in PAIRS], chunksize=1), 1):
             rows += r
             print(f"{k}/{len(DAYS) * len(PAIRS)} {r[0][1]} {r[0][2]}", flush=True)
     lines = ["Sessions of one hour, GPS+Galileo, every epoch as if the rover moved.  Fixed epochs [%], epochs with wrong integers",
              "(more than 5 cm horizontal error / more than 10 cm 3D), median time to the first fix [min]", ""]
     for title, pick in [(d, lambda x, d=d: x[2] == d) for d in DAYS] + [(p, lambda x, p=p: x[1] == p) for p in PAIRS] + [("all", lambda x: True)]:
-        for name in VARIANTS:
+        for name in variants:
             x = [r for r in rows if r[0] == name and pick(r)]
             if x:
                 lines.append(f"{title:10s} {name:38s} sessions {len(x):3d}  fixed {100 * sum(r[4] for r in x) / sum(r[3] for r in x):5.1f} %  "
@@ -171,13 +190,13 @@ def stored(raw: Path, drive: str, systems: str, step: int, smoothing: bool, name
     return raw / f"city_{drive}_{systems}_{step}_{'smoothed' if smoothing else 'forward'}_{name.replace(' ', '_').replace(',', '')}.pkl"
 
 
-def drives_table(folder: Path, raw: Path, jobs: int) -> str:
+def drives_table(folder: Path, raw: Path, jobs: int, variants: dict) -> str:
     where = lambda d, n: stored(raw, d, "GRE", 1, False, n)  # noqa: E731
-    compute([(d, folder, "GRE", 1, False, o, where(d, n)) for n, o in VARIANTS.items() for d in ("austin", "warsaw")], jobs)
+    compute([(d, folder, "GRE", 1, False, o, where(d, n)) for n, o in variants.items() for d in ("austin", "warsaw")], jobs)
     ref = texcup.reference(folder)
     tenth = ref.epochs.astype("datetime64[s]").astype(np.int64) % 10 == 0
     lines = ["GPS+GLONASS+Galileo, forward, errors shared by 5 s, every tenth second.  Austin (base station at most 3 km away): 3D error below 10 cm / 50 cm / 1 m", ""]
-    for n in VARIANTS:
+    for n in variants:
         t, _, valid, fixed = pickle.load(open(where("warsaw", n), "rb"))
         w = np.sum(fixed & valid & (t.astype("datetime64[s]").astype(np.int64) % 10 == 0)) / 300
         lines.append(f"{n:38s} Austin {hr.share(*hr.judge(ref, where('austin', n), tenth))}   Warsaw fixed {100 * w:4.1f} %")
@@ -196,21 +215,24 @@ def way(ref: Reference, size: np.ndarray) -> float:
     return 100 * np.sum(speed[size <= 0.5]) / np.sum(speed)
 
 
-def diagnosis_table(folder: Path, raw: Path, jobs: int) -> str:
-    where = lambda n: stored(raw, "nagoya1", "GRECJ", 1, False, n)  # noqa: E731
-    compute([("nagoya1", folder, "GRECJ", 1, False, o, where(n)) for n, o in VARIANTS.items()], jobs)
-    ref, lines = truth(folder, "nagoya1"), ["Nagoya, first drive, five constellations, forward, one epoch per second, errors shared by 5 s: 3D error below 10 cm / 50 cm / 1 m", ""]
-    for n in VARIANTS:
-        size, flag = hr.judge(ref, where(n))
-        lines.append(f"{n:38s} {hr.share(size, flag)}   way {way(ref, size):4.1f} %")
+def diagnosis_table(folder: Path, raw: Path, jobs: int, second: bool) -> str:
+    rows = [(step, n) for step in (1, 0) for n in ("atmosphere", "held after 30 s", CHOSEN)] if second else [(1, n) for n in VARIANTS]
+    where = lambda s, n: stored(raw, "nagoya1", "GRECJ", s, False, n)  # noqa: E731
+    compute([("nagoya1", folder, "GRECJ", s, False, {**VARIANTS, **SECOND}[n], where(s, n)) for s, n in rows], jobs)
+    ref, lines = truth(folder, "nagoya1"), ["Nagoya, first drive, five constellations, forward, errors shared by 5 s: 3D error below 10 cm / 50 cm / 1 m", ""]
+    for s, n in rows:
+        size, flag = hr.judge(ref, where(s, n))
+        lines.append(f"{'one ' if s else 'five'} per second, {n:38s} {hr.share(size, flag)}   way {way(ref, size):4.1f} %")
     return "\n".join(lines)
 
 
-def validation_table(folder: Path, raw: Path, jobs: int, chosen: str) -> str:
-    names = ["as before", "zenith delay", chosen]
+def validation_table(folder: Path, raw: Path, jobs: int, second: bool) -> str:
+    names = ["as before", "zenith delay", FIRST]
     rows = [("GRECJ", 1, False, n) for n in names] + [("GRECJ", 1, True, n) for n in names] + [("GRECJ", 0, False, n) for n in names[::2]] + [("GRE", 1, False, n) for n in names[::2]]
+    if second:
+        rows = [("GRECJ", 1, False, n) for n in ("held after 30 s", CHOSEN)] + [("GRECJ", 1, True, CHOSEN), ("GRECJ", 0, False, CHOSEN), ("GRECJ", 0, True, CHOSEN), ("GRE", 1, False, CHOSEN)]
     drives = [f"{c}{r}" for c in ("tokyo", "nagoya") for r in (1, 2, 3)]
-    compute([(d, folder, s, step, m, VARIANTS[n], stored(raw, d, s, step, m, n)) for s, step, m, n in rows for d in drives], jobs)
+    compute([(d, folder, s, step, m, {**VARIANTS, **SECOND}[n], stored(raw, d, s, step, m, n)) for s, step, m, n in rows for d in drives], jobs)
     refs = {d: truth(folder, d) for d in drives}
     lines = ["3D error below 10 cm / 50 cm / 1 m; errors shared by 5 s.  way: share of the way below 50 cm, Tokyo 1 to 3 | Nagoya 1 (diagnosis) | Nagoya 2 and 3", ""]
     for s, step, m, n in rows:
@@ -225,23 +247,23 @@ def validation_table(folder: Path, raw: Path, jobs: int, chosen: str) -> str:
 if __name__ == "__main__":
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("step", choices=("troposphere", "stations", "drives", "diagnosis", "validation"))
+    a.add_argument("--second", action="store_true", help="second round: held integers and motion model")
     a.add_argument("--austin", type=Path)
     a.add_argument("--japan", type=Path)
     a.add_argument("--raw", type=Path, default=Path("raw"))
     a.add_argument("--jobs", type=int, default=4)
-    a.add_argument("--chosen", default="zenith delay, measured x 2, learned", choices=list(VARIANTS))
     args = a.parse_args()
     args.raw.mkdir(parents=True, exist_ok=True)
     if args.step == "troposphere":
         text = troposphere_table(args.jobs)
     elif args.step == "stations":
-        text = stations_table(args.jobs)
+        text = stations_table(args.jobs, {n: SECOND[n] for n in ("atmosphere", "held after 30 s")} if args.second else VARIANTS)
     elif args.step == "drives":
-        text = drives_table(args.austin, args.raw, args.jobs)
+        text = drives_table(args.austin, args.raw, args.jobs, SECOND if args.second else VARIANTS)
     elif args.step == "diagnosis":
-        text = diagnosis_table(args.japan, args.raw, args.jobs)
+        text = diagnosis_table(args.japan, args.raw, args.jobs, args.second)
     else:
-        text = validation_table(args.japan, args.raw, args.jobs, args.chosen)
+        text = validation_table(args.japan, args.raw, args.jobs, args.second)
     (HERE / "results").mkdir(exist_ok=True)
-    (HERE / "results" / f"{args.step}.txt").write_text(text + "\n")
+    (HERE / "results" / f"{args.step}{'-2' if args.second else ''}.txt").write_text(text + "\n")
     print(text)
