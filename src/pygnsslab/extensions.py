@@ -317,9 +317,12 @@ def apply_settings(config, settings):
 
     ``settings`` is a dictionary, or a list of texts ``"name=value"`` as given
     with ``--set`` on the command line.  A dot leads to a configuration inside
-    another one: ``{"slip.detector": "mine", "ar.min_fixed": 5}``.
+    another one: ``{"slip.detector": "mine", "ar.min_fixed": 5}``.  In texts ``true``,
+    ``false`` and ``none`` may be written with small or capital letters.
     """
     import ast
+
+    words = {"true": True, "false": False, "none": None}
 
     if not isinstance(settings, dict):
         pairs = [str(s).partition("=") for s in settings or ()]
@@ -328,6 +331,9 @@ def apply_settings(config, settings):
             raise ValueError(f"{bad[0]!r}: a setting is written NAME=VALUE")
         settings = {}
         for name, _, text in pairs:
+            if text.strip().lower() in words:
+                settings[name.strip()] = words[text.strip().lower()]
+                continue
             try:
                 settings[name.strip()] = ast.literal_eval(text.strip())
             except (ValueError, SyntaxError):

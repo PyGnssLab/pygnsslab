@@ -84,6 +84,14 @@ def test_registry():
         extensions.Format(len, len, "nonsense")
 
 
+def test_words_in_settings():
+    """``--set smoothing=false`` was a text before, and a text counts as true."""
+    from pygnsslab.positioning.relative import RelativeConfig
+
+    c = extensions.apply_settings(RelativeConfig(), ["smoothing=true", "zwd_sigma=none", "estimate_ionosphere=FALSE", "hold_time=None", "iono_sigma_ppm=auto"])
+    assert c.smoothing is True and c.zwd_sigma is None and c.estimate_ionosphere is False and c.hold_time is None and c.iono_sigma_ppm == "auto"
+
+
 def test_settings():
     from pygnsslab.positioning.ppp import PPPConfig
 

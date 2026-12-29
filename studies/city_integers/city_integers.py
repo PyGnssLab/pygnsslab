@@ -187,7 +187,7 @@ def compute(tasks, jobs: int) -> None:
 
 
 def stored(raw: Path, drive: str, systems: str, step: int, smoothing: bool, name: str) -> Path:
-    return raw / f"city_{drive}_{systems}_{step}_{'smoothed' if smoothing else 'forward'}_{name.replace(' ', '_').replace(',', '')}.pkl"
+    return raw / f"city_{drive}_{systems}_{step}_{'smoothed' if smoothing else 'forward'}_{name.replace(' ', '_').replace(',', '').replace('/', '-')}.pkl"
 
 
 def drives_table(folder: Path, raw: Path, jobs: int, variants: dict) -> str:
@@ -230,7 +230,7 @@ def validation_table(folder: Path, raw: Path, jobs: int, second: bool) -> str:
     names = ["as before", "zenith delay", FIRST]
     rows = [("GRECJ", 1, False, n) for n in names] + [("GRECJ", 1, True, n) for n in names] + [("GRECJ", 0, False, n) for n in names[::2]] + [("GRE", 1, False, n) for n in names[::2]]
     if second:
-        rows = [("GRECJ", 1, False, n) for n in ("held after 30 s", CHOSEN)] + [("GRECJ", 1, True, CHOSEN), ("GRECJ", 0, False, CHOSEN), ("GRECJ", 0, True, CHOSEN), ("GRE", 1, False, CHOSEN)]
+        rows = [("GRECJ", 1, False, n) for n in ("held after 30 s", CHOSEN)] + [("GRECJ", 1, True, CHOSEN), ("GRECJ", 0, False, CHOSEN), ("GRE", 1, False, CHOSEN)]
     drives = [f"{c}{r}" for c in ("tokyo", "nagoya") for r in (1, 2, 3)]
     compute([(d, folder, s, step, m, {**VARIANTS, **SECOND}[n], stored(raw, d, s, step, m, n)) for s, step, m, n in rows for d in drives], jobs)
     refs = {d: truth(folder, d) for d in drives}

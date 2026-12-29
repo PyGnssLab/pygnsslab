@@ -781,6 +781,22 @@ A small fixed value such as `iono_sigma_ppm=0.5` finds integers even sooner on a
 share the weight of one. On the drives through Austin, Warsaw and Tokyo this gave more fixed epochs and fewer wrong ones. If the rover records more often than the base station, `base_epochs="interpolate"` (or `"last"`, which
 uses only earlier epochs, as in real time) computes the missing observations of the base station: 1 to 3 mm of error if it records every 5 s, 4 to 5 mm if every 30 s. By default only the common epochs are used.
 
+**A car in a city.** Two more options help where buildings and bridges interrupt the signals:
+
+* `smooth_motion=True`: the position is predicted from epoch to epoch, because the acceleration of a vehicle changes gradually (`RelativeConfig.motion`, a `MotionConfig`: 1.5 m/s² horizontal, 0.3 m/s² vertical, 3 s). The velocities from Doppler
+  observations are used as well. The prediction is good to some centimetres after 0.2 s and to less than a metre after 1 s; with epochs more than `max_gap` (10 s) apart it is not used. Epochs with too few satellites still have no position: without a sensor the prediction alone is
+  no result. `sol.extra["velocity"]` contains the velocities.
+* `hold_time=30`: once all epochs of 30 s had fixed ambiguities, the filter goes on with the integers ("fix and hold"). Wrong integers survive as well then: with 5 s instead of 30 s there were five times as many on the drive through Austin.
+
+All options together, with the command line:
+
+```
+pygnsslab relative rover.obs base.obs --nav base.nav --mode kinematic --systems GRECJ --set zwd_sigma=none iono_sigma_ppm=auto iono_adaptive=true error_correlation_time=5 smooth_motion=true hold_time=30 base_epochs=last
+```
+
+They are off by default. What they do on drives with a known trajectory is in the studies [city_integers](../studies/city_integers/README.md) and [high_rate](../studies/high_rate/README.md).
+With an IMU ([section 10](#10-gnss-with-an-inertial-measurement-unit-imu)) the motion model and the holding are part of the tight coupling; the options about the atmosphere and the correlation time can be used there too.
+
 The code observations are weighted with `code_sigma` = 0.3 m in static and
 1 m in kinematic mode: the code errors of a moving antenna (multipath,
 diffraction in a city) are large and correlated over many seconds, and with
