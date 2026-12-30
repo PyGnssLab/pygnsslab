@@ -45,7 +45,7 @@ Network RTK is not in the table yet.
 
 ## Result
 
-Version 0.9.0 in development, all numbers in `results/0.9.0-dev.json`: PPP computed on 2026-12-28 (commit d6ea86c, with the new detector for cycle slips), baselines and positions from the code on 2026-12-27 (commit 01239ca). Errors in millimetres:
+Version 0.9.0, all numbers in `results/0.9.0.json`, computed on 2026-12-29 and 30 (commit 84674a7; the changes after it concern only names of arguments and settings). Errors in millimetres:
 the median over the stations and days (horizontal / up) and the RMS over all of them (east / north / up). `G` is GPS, `R` GLONASS, `E` Galileo, `C` BeiDou-3. *Fixed* means integer ambiguities.
 
 ### PPP, station at rest (24 station-days, 72 sessions of one hour)
@@ -181,6 +181,8 @@ the median over the stations and days (horizontal / up) and the RMS over all of 
   error that all satellites share, but the standard deviation treats the errors as independent.
 
 ## Compared with the table before
+
+This is the first table that belongs to a release; there is none for 0.8.0. Two tables were made during the development. The last one, of 2026-12-27 and 28, has the same values as this one in all 4038 solutions. What follows compares it with the one before.
 
 On 2026-12-28 the detector for cycle slips in PPP changed ([study](../cycle_slips/README.md#geomagnetic-storms)); it had been developed with other station-days. The table was computed before (commit 01239ca) and after, with
 no other difference. Of the 3120 solutions of PPP the same 19 have no result.
