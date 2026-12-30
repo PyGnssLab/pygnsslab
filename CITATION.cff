@@ -6,7 +6,8 @@ abstract: >-
   Download of GNSS data and products, readers for the usual file formats, single point positioning, precise point positioning with
   integer ambiguities, baselines, network RTK, GNSS with an inertial sensor, water vapour, electron content and coordinate time series.
 authors:
-  - name: PyGnssLab
+  - family-names: Altuntas
+    given-names: Cemali
 version: 0.9.0
 date-released: 2026-12-30
 license: MIT
