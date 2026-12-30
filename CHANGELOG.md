@@ -4,7 +4,7 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
-## Unreleased
+## 0.9.0 (2026-12-30)
 
 **The public interface is fixed with this version** ([docs/interface.md](docs/interface.md)): what stays, what may change, and how long an old name works. `tests/interface.json` holds all names, arguments and default
 values, and a test fails if one of them changes. Until 1.0.0 only corrections are planned.
@@ -27,10 +27,6 @@ The old names still work, with a `FutureWarning`, until version 2.0. No default 
 
 ### Added
 
-- Automatic tests on Windows and macOS.
-- `CITATION.cff`: how to cite the software.
-- The uncombined engine says in `summary()` and `info["final_fixed"]` that the final position of a static solution is the float one, unless `fix_final` is set.
-- `station_coordinates` (network RTK) warns like `reference_position` if coordinates are extrapolated with the frame IGS20.
 - **GNSS with an inertial measurement unit (IMU)**: position, velocity and attitude of a vehicle, also while no satellite is visible. `pygnsslab ins ROVER IMU [BASE]`, `pipeline.ins_files`, module
   `pygnsslab.inertial`. In the tight coupling (default) the IMU is part of the filter that resolves the ambiguities, with a base station (RTK) or without (PPP); the loose coupling combines the
   positions of any engine with the IMU. `io.read_imu` reads tables with any columns, units and axes. First attitude from the motion, zero velocity updates, motion constraint for cars, smoother, four classes of
@@ -53,6 +49,10 @@ The old names still work, with a `FutureWarning`, until version 2.0. No default 
 - Study of the troposphere in kinematic PPP (`studies/kinematic_troposphere`): with gradients and a slower zenith delay the smoothed positions of whole days are 8 % better, on a short drive they are worse. The defaults are unchanged.
 - **Accuracy table**: every engine with every constellation and signal, at rest and as if moving, on the same 24 station-days and 7 baselines
   (`studies/accuracy_matrix`). It is made again before every release and compared with the one before.
+- Automatic tests on Windows and macOS.
+- `CITATION.cff`: how to cite the software.
+- The uncombined engine says in `summary()` and `info["final_fixed"]` that the final position of a static solution is the float one, unless `fix_final` is set.
+- `station_coordinates` (network RTK) warns like `reference_position` if coordinates are extrapolated with the frame IGS20.
 
 ### Changed
 

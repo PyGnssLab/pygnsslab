@@ -13,6 +13,7 @@ import contextlib
 import io
 import re
 import sys
+import warnings
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -87,6 +88,7 @@ def check(path: Path, write: bool = False) -> int:
 
 
 def main() -> int:
+    warnings.filterwarnings("error", ".*in version 2.0", FutureWarning)  # the book shows the new names
     write = "--write" in sys.argv
     wanted = [a for a in sys.argv[1:] if a != "--write"]
     files = sorted(p for p in HERE.glob("*.md") if p.name != "README.md" and p != SOLUTIONS

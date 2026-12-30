@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pygnsslab"
-version = "0.8.0"
+version = "0.9.0"
 description = "Modular GNSS toolkit: data download, format readers, SPP, PPP(-AR), RTK and network RTK"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -44,4 +44,4 @@ where = ["src"]
 testpaths = ["tests"]
 markers = ["network: test needs internet access to GNSS archives (deselected by default)"]
 addopts = "-m 'not network'"
-filterwarnings = ["error:.*is now called:FutureWarning"]   # the library itself uses the new names
+filterwarnings = ["error:.*in version 2.0:FutureWarning"]   # the library itself uses the new names

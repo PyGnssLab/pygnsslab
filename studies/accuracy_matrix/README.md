@@ -7,7 +7,7 @@ before every release and compared with the one before; a change that nobody inte
 ```bash
 python matrix.py run --out raw --jobs 4                      # some hours; continues where it was stopped
 python matrix.py table raw --json results/0.9.0.json         # the table, and the numbers of all solutions
-python matrix.py compare results/0.8.0.json results/0.9.0.json
+python matrix.py compare results/0.9.0.json results/1.0.0.json   # an earlier table and a later one
 ```
 
 The Wuhan products come from the archive of NASA (Earthdata login).

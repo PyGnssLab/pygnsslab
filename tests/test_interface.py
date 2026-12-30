@@ -249,6 +249,16 @@ def test_old_order_of_arguments(tmp_path):
     assert (tmp_path / "new.csv").read_text() == (tmp_path / "old.csv").read_text() and len(read_baselines(tmp_path / "old.csv")) == 1
 
 
+def test_version_is_the_same_everywhere():
+    root = Path(__file__).resolve().parents[1]
+    first = lambda pattern, name: re.search(pattern, (root / name).read_text(encoding="utf-8"), flags=re.M)  # noqa: E731
+    version = first(r'^__version__ = "(.+)"', "src/pygnsslab/__init__.py")[1]
+    assert first(r'^version = "(.+)"', "pyproject.toml")[1] == version
+    cited = first(r"^version: (.+)\ndate-released: (.+)", "CITATION.cff")
+    released = first(r"^## (\d\S+) \((\d{4}-\d\d-\d\d)\)", "CHANGELOG.md")
+    assert cited.groups() == released.groups() and released[1] == version
+
+
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("--write", action="store_true", required=True)

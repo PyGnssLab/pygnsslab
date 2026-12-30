@@ -606,7 +606,7 @@ from pygnsslab.positioning.ppp import PPPConfig
 
 # 1. network: GLONASS satellite biases on top of the Wuhan rapid products
 stations = ["WTZR", "WTZS", "ONSA", "GOP6", "KIRU", "SPT0", "BRUX", "EIJS"]   # better: 30-60 stations
-gb = pipeline.glonass_biases("2026-10-13", stations, jobs=4, output="GLO_20262860.BIA.gz")
+gb = pipeline.glonass_biases(stations, "2026-10-13", jobs=4, output="GLO_20262860.BIA.gz")
 print(gb.summary())
 
 # 2. PPP with them (same day, same product line)
