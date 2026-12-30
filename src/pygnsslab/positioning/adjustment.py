@@ -42,6 +42,7 @@ from typing import Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
+from .._renamed import old_order
 from ..coords import ecef_to_geodetic, enu_rotation
 
 __all__ = ["Baseline", "BaselineResult", "NetworkAdjustment", "adjust_network", "loop_misclosures", "read_baselines", "write_baselines"]
@@ -80,12 +81,15 @@ class Baseline:
 _COLUMNS = ("start", "end", "label", "dx", "dy", "dz", "cxx", "cyy", "czz", "cxy", "cxz", "cyz")
 
 
-def write_baselines(path: Union[str, Path], baselines: Sequence[Baseline], append: bool = True) -> Path:
+def write_baselines(baselines: Sequence[Baseline], path: Union[str, Path], append: bool = True) -> Path:
     """Write baselines to a CSV file (metres and square metres), by default at
     the end of an existing one."""
+    if isinstance(baselines, (str, Path)):
+        old_order("write_baselines()", "baselines, path")
+        baselines, path = path, baselines
     path = Path(path)
     new = not (append and path.exists() and path.stat().st_size > 0)
-    with open(path, "w" if new else "a", newline="") as f:
+    with open(path, "w" if new else "a", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         if new:
             w.writerow(_COLUMNS)
@@ -99,7 +103,7 @@ def write_baselines(path: Union[str, Path], baselines: Sequence[Baseline], appen
 def read_baselines(path: Union[str, Path]) -> List[Baseline]:
     """Read baselines written by :func:`write_baselines`."""
     out = []
-    with open(path, newline="") as f:
+    with open(path, newline="", encoding="utf-8") as f:
         rows = csv.DictReader(f)
         if rows.fieldnames is None or any(c not in rows.fieldnames for c in _COLUMNS if c != "label"):
             raise ValueError(f"{path}: not a file of baselines (columns {', '.join(_COLUMNS)})")
@@ -176,7 +180,7 @@ class NetworkAdjustment:
 
         path = Path(path)
         maps = map_positions(self.xyz, projection, geoid).columns()
-        with open(path, "w", newline="") as f:
+        with open(path, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["station", "x", "y", "z", "sigma_east", "sigma_north", "sigma_up", "fixed", *maps])
             for i, (s, x) in enumerate(zip(self.stations, self.xyz)):

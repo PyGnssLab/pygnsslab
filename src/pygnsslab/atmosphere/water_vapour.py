@@ -96,7 +96,7 @@ class WaterVapour:
         return WaterVapour(epochs, *(mean(getattr(self, k)) for k in names), info=dict(self.info))
 
     def write_csv(self, path) -> None:
-        with open(path, "w") as fh:
+        with open(path, "w", encoding="utf-8") as fh:
             fh.write("epoch,pwv_mm,sigma_mm,ztd_m,zhd_m,zwd_m,pressure_hpa,tm_k\n")
             for i, t in enumerate(self.epochs):
                 fh.write(f"{gtime.format_epoch(t, 0).replace(' ', 'T')},{self.pwv[i]:.2f},{self.sigma[i]:.2f},{self.ztd[i]:.5f},"

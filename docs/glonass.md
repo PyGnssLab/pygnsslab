@@ -488,7 +488,7 @@ header), and only for its day.
 from pygnsslab import pipeline
 
 # network: ~50 EPN/IGS stations, Septentrio/Leica/Javad receivers preferred
-gb = pipeline.glonass_biases("2026-10-13", stations, jobs=4,
+gb = pipeline.glonass_biases(stations, "2026-10-13", jobs=4,
                              output="GLO_20262860.BIA.gz")
 print(gb.summary())        # residuals, receiver rates per station
 ```

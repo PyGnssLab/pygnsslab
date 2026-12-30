@@ -68,6 +68,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Union
 import numpy as np
 
 from .. import extensions, gtime
+from .._renamed import renamed_arguments
 from ..constants import C
 from ..coords import azimuth_elevation, ecef_to_geodetic, enu_to_ecef
 from ..gnss import SYSTEMS
@@ -75,7 +76,6 @@ from ..io.rinex_obs import ObsData
 from ..models import beidou
 from ..models import tides
 from ..models import troposphere as tropo
-from ..models.gpt import GPT2w
 from ..models.ionosphere import SecondOrderIonosphere, pierce_point, slm_mapping
 from ..models.satellite import nadir_angle, nominal_attitude, phase_windup, sagnac_rotate, shapiro_delay
 from ..orbits.broadcast import BroadcastEphemeris
@@ -307,6 +307,7 @@ def _select(obs: ObsData, system: str, bands: Sequence[str], priority=None) -> O
     return select_signals(obs, system, tuple(use), require_phase=True, priority=priority)
 
 
+@renamed_arguments(gpt="troposphere")
 def ppp_uc(
     obs: ObsData,
     ephemeris,
@@ -315,7 +316,7 @@ def ppp_uc(
     erp=None,
     config: Optional[UCPPPConfig] = None,
     initial_position: Optional[np.ndarray] = None,
-    gpt: Optional[GPT2w] = None,
+    troposphere=None,
     attitude=None,
     ionex=None,
     blq=None,
@@ -420,7 +421,7 @@ def ppp_uc(
         full = FullRate(every, [s.sig for s in systems], obs.epochs, cfg.repair_clock_jumps)
     levels = None
     if not single and needs_levels(cfg.slip) and not (is_auto(cfg.slip) and isinstance(ephemeris, BroadcastEphemeris)):
-        levels = _phase_levels(obs.epochs, [s.sig for s in systems], full, ephemeris, x0, cfg, gpt)
+        levels = _phase_levels(obs.epochs, [s.sig for s in systems], full, ephemeris, x0, cfg, troposphere)
     sol.info["slip_detector"] = "single frequency" if single else _detector_name(cfg.slip, levels)
 
     def slips(i, sg, bands):
@@ -452,7 +453,7 @@ def ppp_uc(
             sy.slip3 = np.zeros_like(slip)
     all_sats = np.concatenate([s.sig.sats for s in systems])
     sol.info["systems"] = "".join(s.system for s in systems)
-    sol.info["troposphere"] = tropo.model_name(gpt)
+    sol.info["troposphere"] = tropo.model_name(troposphere)
     sol.info["satellites"] = all_sats
     sol.info["signals"] = {s.system: sorted({tuple(str(v) for v in row) for row in s.sig.phase_names}) for s in systems}
 
@@ -539,7 +540,7 @@ def ppp_uc(
     p = np.zeros((n_state, n_state))
     x[:3] = x0
     p[0, 0] = p[1, 1] = p[2, 2] = cfg.position_sigma ** 2
-    sol.info["apriori"] = x0.copy(), cfg.position_sigma
+    sol.info["a_priori_sigma"] = cfg.position_sigma
     sol.info["antenna"] = rcv_ant
     x[i_zwd] = 0.10
     loading = None
@@ -807,9 +808,9 @@ def ppp_uc(
             p_if = code[:, 0] - ion_now_map
         else:
             p_if = a_if * code[:, 0] + b_if * code[:, 1]      # with the code corrections
-        trop = tropo.model_delay(gpt, t, lat, lon, hgt, el, az)
+        trop = tropo.model_delay(troposphere, t, lat, lon, hgt, el, az)
         zhd, mw = trop.zhd, trop.mw
-        if not zwd_set and getattr(gpt, "zwd_is_informative", False):
+        if not zwd_set and getattr(troposphere, "zwd_is_informative", False):
             x[i_zwd] = trop.zwd
             zwd_set = True
         corr = corr + trop.a_priori
@@ -1141,6 +1142,8 @@ def ppp_uc(
         }
     if cfg.mode == "static" and valid.any():
         sol.final_xyz, sol.final_cov = x[:3].copy(), p[:3, :3].copy()
+        if ar_on:
+            sol.info["final_fixed"] = False
         if ar_on and cfg.fix_final:
             # the ambiguities of all satellites, also of those that have set,
             # are still in the state vector and are resolved together

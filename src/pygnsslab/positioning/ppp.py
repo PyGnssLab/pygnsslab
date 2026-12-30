@@ -46,6 +46,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Union
 import numpy as np
 
 from .. import extensions, gtime
+from .._renamed import renamed_arguments, renamed_fields
 from ..constants import C
 from ..coords import azimuth_elevation, ecef_to_geodetic, enu_to_ecef
 from ..gnss import SYSTEMS
@@ -56,7 +57,6 @@ from ..io.rinex_obs import ObsData
 from ..models import beidou
 from ..models import tides
 from ..models import troposphere as tropo
-from ..models.gpt import GPT2w
 from ..models.ionosphere import SecondOrderIonosphere
 from ..models.satellite import (
     in_eclipse, nadir_angle, nominal_attitude, phase_windup, sagnac_rotate, shapiro_delay,
@@ -87,6 +87,7 @@ _REFERENCE_CODES = {
 }
 
 
+@renamed_fields(beidou2_ambiguity_resolution="beidou2_ar")
 @dataclass
 class PPPConfig:
     """Options of the PPP engine."""
@@ -121,7 +122,7 @@ class PPPConfig:
     #: with ``beidou2`` and ``ambiguity_resolution``: also fix the BeiDou-2
     #: ambiguities.  Off by default: BeiDou-2 then improves the float
     #: solution only, which on the test data gave the higher fix rate
-    beidou2_ambiguity_resolution: bool = False
+    beidou2_ar: bool = False
     #: do not use geostationary satellites (BeiDou-2 and BeiDou-3 GEO); their
     #: orbits are the least accurate and their multipath does not average
     #: out because the geometry hardly changes
@@ -534,6 +535,7 @@ def _reset(x: np.ndarray, p: np.ndarray, i: int, value: float, var: float) -> No
     p[i, i] = var
 
 
+@renamed_arguments(gpt="troposphere")
 def ppp(
     obs: ObsData,
     ephemeris,
@@ -543,7 +545,7 @@ def ppp(
     blq=None,
     config: Optional[PPPConfig] = None,
     initial_position: Optional[np.ndarray] = None,
-    gpt: Optional[GPT2w] = None,
+    troposphere=None,
     attitude=None,
     second_order=None,
     motion=None,
@@ -567,7 +569,7 @@ def ppp(
     config : processing options
     initial_position : a priori ECEF position of the marker; by default it
         is computed by single point positioning
-    gpt : troposphere model for the a priori delays and mapping functions:
+    troposphere : model for the a priori delays and mapping functions:
         :class:`~pygnsslab.models.vmf3.VMF3Grid`,
         :class:`~pygnsslab.models.vmf3.VMF3Sites`,
         :class:`~pygnsslab.models.gpt.GPT3` or
@@ -604,7 +606,7 @@ def ppp(
     sol.info["header"] = obs.header
     sol.info["mode"] = cfg.mode
     sol.info["systems"] = ""
-    sol.info["troposphere"] = tropo.model_name(gpt)
+    sol.info["troposphere"] = tropo.model_name(troposphere)
     sol.info["attitude"] = "product quaternions" if attitude is not None else "nominal yaw steering"
     sol.info["osb_matching"] = cfg.osb_matching
     if n_ep == 0:
@@ -690,7 +692,7 @@ def ppp(
         full = FullRate(every, [s_.sig for s_ in systems], obs.epochs, cfg.repair_clock_jumps)
     levels = None
     if needs_levels(cfg.slip) and not (is_auto(cfg.slip) and isinstance(ephemeris, BroadcastEphemeris)):
-        levels = _phase_levels(obs.epochs, [s_.sig for s_ in systems], full, ephemeris, x0, cfg, gpt)
+        levels = _phase_levels(obs.epochs, [s_.sig for s_ in systems], full, ephemeris, x0, cfg, troposphere)
     sol.info["slip_detector"] = _detector_name(cfg.slip, levels)
     for i, sy in enumerate(systems):
         sig = sy.sig
@@ -738,7 +740,7 @@ def ppp(
                         if d is not None:
                             sy.code_bias[j, ib] = d
                 # "no phase bias, no ambiguity resolution"
-                sy.ar_ok[j] = n_osb == 4 and (cfg.beidou2_ambiguity_resolution or not sy.bds2[j])
+                sy.ar_ok[j] = n_osb == 4 and (cfg.beidou2_ar or not sy.bds2[j])
         for sy, j, ib, series in varying:
             if sy.phase_bias_t is None:
                 sy.phase_bias_t = np.repeat(sy.phase_bias[None], n_ep, axis=0)
@@ -785,7 +787,7 @@ def ppp(
     p = np.zeros((n_state, n_state))
     x[:3] = x0
     p[0, 0] = p[1, 1] = p[2, 2] = cfg.position_sigma ** 2
-    sol.info["apriori"] = x0.copy(), cfg.position_sigma
+    sol.info["a_priori_sigma"] = cfg.position_sigma
     sol.info["antenna"] = rcv_ant
     x[i_zwd] = 0.10
     zwd_set = False
@@ -1136,9 +1138,9 @@ def ppp(
             windup_prev[g_idx] = phw
         else:
             phw = np.zeros(len(sats))
-        trop = tropo.model_delay(gpt, t, lat, lon, hgt, el, az)
+        trop = tropo.model_delay(troposphere, t, lat, lon, hgt, el, az)
         zhd, mw = trop.zhd, trop.mw
-        if not zwd_set and getattr(gpt, "zwd_is_informative", False):
+        if not zwd_set and getattr(troposphere, "zwd_is_informative", False):
             x[i_zwd] = trop.zwd
             zwd_set = True
         corr = corr + trop.a_priori

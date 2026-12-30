@@ -37,7 +37,7 @@ Contents
      Beer (2015) (`beidou2_code_correction=True`). On JOZE this removes a
      2 m elevation trend from the code residuals of the MEO satellites.
   3. They leave the **BeiDou-2 ambiguities float**
-     (`beidou2_ambiguity_resolution=False`). BeiDou-2 then strengthens the
+     (`beidou2_ar=False`). BeiDou-2 then strengthens the
      float solution only.
 * A new option `exclude_geo=True` leaves out the **geostationary
   satellites** of both generations.
@@ -48,7 +48,7 @@ Contents
   hours on the 95th percentile of the 3D error drops from 22 cm to 4 cm.
   With GPS and Galileo also used, the gain is small (float height RMS
   8.9 → 8.2 cm on the car). On the car drive the fix rate drops from
-  34 % to 29 %, which is why BeiDou-2 stays off by default.
+  43 % to 35 %, which is why BeiDou-2 stays off by default.
 
 ## 2. BeiDou-2 and BeiDou-3
 
@@ -282,7 +282,7 @@ PPP):
 | `beidou2` | `False` | use the BeiDou-2 satellites; only BeiDou-3 by default |
 | `beidou2_isb` | `True` | with `beidou2`: separate inter-system bias for BeiDou-2 (clock group `"C2"`) |
 | `beidou2_code_correction` | `True` | with `beidou2`: Wanninger & Beer correction of the BeiDou-2 IGSO/MEO code |
-| `beidou2_ambiguity_resolution` | `False` | `PPPConfig` only: also fix the BeiDou-2 ambiguities (in groups of their own); `ppp_uc` always treats BeiDou-2 phase biases like the others, in groups of their own |
+| `beidou2_ar` | `False` | `PPPConfig` only: also fix the BeiDou-2 ambiguities (in groups of their own); `ppp_uc` always treats BeiDou-2 phase biases like the others, in groups of their own |
 | `exclude_geo` | `False` | leave out the GEO satellites (BeiDou-2 and BeiDou-3) |
 | `exclude_satellites` | `()` | individual satellites to leave out, e.g. `("C05", "C13")` |
 
@@ -300,7 +300,7 @@ BeiDou-3:
 from pygnsslab.positioning.ppp import PPPConfig, ppp
 
 cfg = PPPConfig(systems="GEC", mode="kinematic", beidou2=True, ambiguity_resolution=True)
-sol = ppp(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, config=cfg, gpt=gpt, attitude=prod.attitude)
+sol = ppp(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, config=cfg, troposphere=gpt, attitude=prod.attitude)
 sol.info["clock_groups"]                       # ['G', 'E', 'C', 'C2']
 isb_bds2 = sol.clock["C2"] - sol.clock["C"]    # BeiDou-2 inter-system bias [m]
 ```
@@ -311,6 +311,9 @@ All runs use 2025-11-27 and the B1I/B3I signals (`C2I/L2I/C6I/L6I`). The
 scripts are `examples/beidou2_comparison.py` (JOZE, 24 hours) and
 `examples/kinematic_zenodo.py` (car drive); the tests in
 `tests/test_beidou.py` repeat the main points on two hours of JOZE.
+
+The tables are from version 0.4.0. With version 0.9.0 the runs with the default setting and with `beidou2=True` were repeated for the Wuhan products: at JOZE the errors after three hours are the same within
+1 mm (median) and the convergence within 2 minutes. On the car drive more epochs are fixed, 43 % with BeiDou-3 only and 35 % with BeiDou-2; the conclusions are the same.
 
 ### JOZE, 24 hours, BeiDou only
 
@@ -375,7 +378,7 @@ Where both the PPP and the baseline solution are fixed (764 epochs with
 WUM), the fixed PPP positions are identical in all WUM settings:
 horizontal median 1.3 cm, up median -3.7 cm. BeiDou-2 makes the float
 solution slightly better, but there are fewer fixed epochs. Fixing the
-BeiDou-2 ambiguities as well (`beidou2_ambiguity_resolution=True`)
+BeiDou-2 ambiguities as well (`beidou2_ar=True`)
 changes nothing here: with WUM only a few BeiDou-2 satellites have phase
 biases, and with CODE no BeiDou satellite has them.
 

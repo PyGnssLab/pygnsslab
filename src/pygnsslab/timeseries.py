@@ -103,7 +103,7 @@ class CoordinateSeries:
         return sorted(out)
 
     def write_csv(self, path) -> None:
-        with open(path, "w") as fh:
+        with open(path, "w", encoding="utf-8") as fh:
             fh.write("station,epoch,x,y,z,sx,sy,sz,fixed,antenna,receiver\n")
             for i in range(len(self)):
                 fh.write(self._row(i))
@@ -116,7 +116,7 @@ class CoordinateSeries:
 
     @classmethod
     def read_csv(cls, path) -> "CoordinateSeries":
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             rows = [line.rstrip("\n").split(",") for line in fh][1:]
         rows = [r for r in rows if len(r) == 11]
         if not rows:

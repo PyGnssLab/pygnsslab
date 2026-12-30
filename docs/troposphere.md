@@ -232,7 +232,7 @@ tropo = pipeline.troposphere_model("vmf3", "2025-11-27")             # whole day
 tropo = pipeline.troposphere_model("vmf3", start="2025-11-27T08:00", end="2025-11-27T09:00")
 tropo = pipeline.troposphere_model("vmf3", "2025-11-27", resolution=5, gradients=False)
 tropo = pipeline.troposphere_model("gpt3")
-kin = ppp(obs, eph, antex, bias, erp, config=cfg, gpt=tropo)
+kin = ppp(obs, eph, antex, bias, erp, config=cfg, troposphere=tropo)
 ```
 
 The model objects may also be given as `troposphere=` to the `*_auto`

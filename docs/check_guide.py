@@ -10,6 +10,7 @@ import re
 import sys
 import tempfile
 import time
+import warnings
 from pathlib import Path
 
 
@@ -19,6 +20,7 @@ GUIDE = Path(__file__).resolve().with_name("guide.md")
 def main() -> int:
     text = GUIDE.read_text()
     blocks = re.findall(r"```python\n(.*?)```", text, flags=re.S)
+    warnings.filterwarnings("error", ".*in version 2.0", FutureWarning)  # the guide shows the new names
     namespace: dict = {}
     for n, code in enumerate(blocks, 1):
         t0 = time.time()

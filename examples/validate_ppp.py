@@ -72,7 +72,7 @@ def main() -> None:
     day = np.datetime64(args.date, "D").astype("datetime64[s]")
 
     def solve(obs):
-        return ppp(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, config=cfg, gpt=gpt, attitude=prod.attitude)
+        return ppp(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, config=cfg, troposphere=gpt, attitude=prod.attitude)
 
     all_float, all_fixed, n_sessions = [], [], 0
     for sta in args.stations:

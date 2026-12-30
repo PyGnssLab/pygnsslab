@@ -226,7 +226,7 @@ class PositionSolution:
         cols += list(maps)
         extra = [k for k, v in self.extra.items() if getattr(v, "ndim", 0) == 1 and v.size == self.epochs.size]
         cols += extra
-        with open(path, "w") as fh:
+        with open(path, "w", encoding="utf-8") as fh:
             fh.write(",".join(cols) + "\n")
             for i in range(self.epochs.size):
                 row = [

@@ -817,20 +817,20 @@ rate = np.sum(u * (vs - np.cross(omega, known)), axis=1) / (1 + np.sum(u * vs, a
 drift = (eph.state(names, t, 0.5)[1] - eph.state(names, t, -0.5)[1]) * C
 print("sat   elevation   range rate   satellite clock   sum        software minus sum [mm/s]")
 for i, s in enumerate(names):
-    print(f"{s}{np.degrees(np.arcsin(sinE[i])):9.1f}{rate[i]:15.4f}{-drift[i]:14.4f}{rate[i] - drift[i]:14.4f}{1e3 * (model[i] - rate[i] + drift[i]):12.3f}")
+    print(f"{s}{np.degrees(np.arcsin(sinE[i])):9.1f}{rate[i]:15.4f}{-drift[i]:14.4f}{rate[i] - drift[i]:14.4f}{1e3 * (model[i] - rate[i] + drift[i]):12.2f}")
 ```
 
 ```text
 sat   elevation   range rate   satellite clock   sum        software minus sum [mm/s]
-G20     66.4        94.9153        0.0005       94.9158      -0.001
-G30     83.1       -40.7259       -0.0023      -40.7282      -0.003
-G11     18.8       617.1745        0.0033      617.1778      -0.001
-G07     54.7       324.2238        0.0010      324.2248      -0.001
-G13     35.7      -494.0505       -0.0002     -494.0506       0.001
-G14     25.9      -607.3207       -0.0033     -607.3240       0.001
-G22     10.2      -674.0042        0.0028     -674.0015      -0.001
-G05     49.8      -356.2697        0.0009     -356.2688       0.002
-G09     22.1       563.7751       -0.0038      563.7712       0.001
+G20     66.4        94.9153        0.0005       94.9158       -0.00
+G30     83.1       -40.7259       -0.0023      -40.7282       -0.00
+G11     18.8       617.1745        0.0033      617.1778       -0.00
+G07     54.7       324.2238        0.0010      324.2248       -0.00
+G13     35.7      -494.0505       -0.0002     -494.0506        0.00
+G14     25.9      -607.3207       -0.0033     -607.3240        0.00
+G22     10.2      -674.0042        0.0028     -674.0015       -0.00
+G05     49.8      -356.2697        0.0009     -356.2688        0.00
+G09     22.1       563.7751       -0.0038      563.7712        0.00
 ```
 
 ### Doğruluk

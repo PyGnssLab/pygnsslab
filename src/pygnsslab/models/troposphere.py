@@ -12,8 +12,8 @@ Every troposphere model of the package (:class:`NiellModel` here,
 that returns the zenith delays, the mapping factors and, where the model
 provides them, the a priori slant delay of the horizontal gradients.  The
 positioning engines only call :func:`model_delay`, so any object with this
-method can be passed where they take a troposphere model (their ``gpt``
-argument).  See ``docs/troposphere.md``.
+method can be passed where they take a troposphere model (their argument
+``troposphere``).  See ``docs/troposphere.md``.
 
 References
 ----------
@@ -223,4 +223,6 @@ def model_name(model) -> str:
     """Human readable name of a troposphere model for the solution info."""
     if model is None:
         return _NIELL.name
+    if isinstance(model, str):
+        raise TypeError(f"the engines need a loaded troposphere model instead of the name {model!r}: pipeline.troposphere_model({model!r}, date)")
     return str(getattr(model, "name", type(model).__name__))

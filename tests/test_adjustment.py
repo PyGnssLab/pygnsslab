@@ -142,8 +142,8 @@ def test_ellipse_and_loops():
 
 def test_file_and_command(tmp_path, capsys):
     b = _network(np.random.default_rng(6))
-    path = write_baselines(tmp_path / "net.csv", b[:4])
-    write_baselines(path, b[4:])                                             # added to the file
+    path = write_baselines(b[:4], tmp_path / "net.csv")
+    write_baselines(b[4:], path)                                             # added to the file
     back = read_baselines(path)
     assert [(o.start, o.end) for o in back] == [(o.start, o.end) for o in b]
     for o, p in zip(b, back):

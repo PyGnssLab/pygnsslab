@@ -176,7 +176,7 @@ prod = pipeline.load_products(cod + "ORB_sample.SP3.gz", cod + "CLK_sample.CLK.g
                               cod + "01D_01D_ERP.ERP.gz", cod + "ATT_sample.OBX.gz", d + "igs20_2309_satellites_sample.atx.gz")
 vmf3 = VMF3Grid.read([d + "V3GR_20240409.H00_sample.gz", d + "V3GR_20240409.H06_sample.gz"], d + "orography_ell_1x1_sample.txt.gz")
 obs = io.read_rinex_obs(d + "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz")
-sol = ppp(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, config=PPPConfig(mode="static", smoothing=True), gpt=vmf3, attitude=prod.attitude)
+sol = ppp(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, config=PPPConfig(mode="static", smoothing=True), troposphere=vmf3, attitude=prod.attitude)
 wv = water_vapour(sol, vmf3)
 code = io.read_sinex_tro(cod + "TRO_sample.TRO.gz")                    # zenith delays of the analysis centre CODE, for comparison
 print("time    ZTD [m]   ZTD of CODE   pressure [hPa]   ZHD [m]   ZWD [mm]   water [mm]   sigma")
@@ -290,7 +290,7 @@ This is a straight line. Plot the slant values against the mapping function $F$.
 from pygnsslab.atmosphere import total_electron_content
 from pygnsslab.positioning.ppp_uc import UCPPPConfig, ppp_uc
 
-uc = ppp_uc(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, attitude=prod.attitude, gpt=vmf3,
+uc = ppp_uc(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, attitude=prod.attitude, troposphere=vmf3,
             config=UCPPPConfig(systems="G", mode="static", frequencies=2, iono_noise=0.05))
 slant = uc.residuals["ionosphere"] * f1**2 / 40.3082e16                # TECU, with the receiver bias
 el = uc.residuals["elevation"]

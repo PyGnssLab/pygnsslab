@@ -277,9 +277,8 @@ def _points_of_solutions(solutions) -> Tuple[List[_Point], np.ndarray]:
             code = str(info.get("base_station") or "BASE")[:4].upper()
             if not any(p.constraint == 0 and p.code == code and np.allclose(p.xyz, base, atol=1e-5) for p in points):
                 add(code, base, np.zeros((3, 3)), sol, header=info["base_header"], antenna=info.get("base_antenna"), constraint=0)
-        apriori, sigma = info.get("apriori", (None, 0.0))
         add(str(info.get("station") or "XXXX")[:4].upper(), sol.final_xyz, sol.final_cov, sol,
-            header=info.get("header"), antenna=info.get("antenna"), apriori=apriori, apriori_sigma=float(sigma))
+            header=info.get("header"), antenna=info.get("antenna"), apriori=info.get("a_priori"), apriori_sigma=float(info.get("a_priori_sigma", 0.0)))
     cov = np.zeros((3 * len(points), 3 * len(points)))
     for k, block in enumerate(blocks):
         cov[3 * k: 3 * k + 3, 3 * k: 3 * k + 3] = block

@@ -129,14 +129,14 @@ def solve(engine: str, settings: dict, centre, mode: str, place: str, date: str,
             obs, cut(_once(("obs", base, date), lambda: _observations(base, date, dl))),
             nav=_once(("nav data", date), lambda: read_as("navigation", dl.nav(date))),
             base_position=reference(base, date), antex=_once(("antex", date), lambda: read_as("antennas", dl.antex(date))),
-            config=cfg, gpt=gpt, ionex=_map(date, dl) if cfg.frequencies == 1 else None)
+            config=cfg, troposphere=gpt, ionex=_map(date, dl) if cfg.frequencies == 1 else None)
     prod = _once(("products", centre, date), lambda: _products(date, centre, dl))
     blq = _once("blq", lambda: read_as("ocean loading", dl.ocean_loading()))
     if engine == "ppp":
-        return pipeline.ppp_files(obs, config=PPPConfig(mode=mode, **settings), gpt=gpt, blq=blq, **prod)
+        return pipeline.ppp_files(obs, config=PPPConfig(mode=mode, **settings), troposphere=gpt, blq=blq, **prod)
     make = UCPPPConfig.single if engine.endswith("single") else UCPPPConfig
     cfg = make(mode=mode, **settings)
-    return pipeline.ppp_uc_files(obs, config=cfg, gpt=gpt, blq=blq, ionex=_map(date, dl) if cfg.frequencies == 1 else None, **prod)
+    return pipeline.ppp_uc_files(obs, config=cfg, troposphere=gpt, blq=blq, ionex=_map(date, dl) if cfg.frequencies == 1 else None, **prod)
 
 
 def _map(date, dl):

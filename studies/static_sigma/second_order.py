@@ -29,7 +29,7 @@ def errors(task) -> tuple:
     files = matrix._products(date, "COD", dl)
     out = []
     for tec in (None, dl.ionex(date)):
-        sol = pipeline.ppp_files(obs, config=PPPConfig(systems="GE", ambiguity_resolution=True, mode="static"), gpt=pipeline.troposphere_model("vmf3", date, dl),
+        sol = pipeline.ppp_files(obs, config=PPPConfig(systems="GE", ambiguity_resolution=True, mode="static"), troposphere=pipeline.troposphere_model("vmf3", date, dl),
                                  blq=matrix.read_as("ocean loading", dl.ocean_loading()), second_order=tec, **files)
         out.append(1e3 * ecef_to_enu(sol.final_xyz - truth, lat, lon))
     return station, date, float(np.degrees(lat)), out

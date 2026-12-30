@@ -4,7 +4,26 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
-## Unreleased
+## 0.9.0 (2026-12-30)
+
+**The public interface is fixed with this version** ([docs/interface.md](docs/interface.md)): what stays, what may change, and how long an old name works. `tests/interface.json` holds all names, arguments and default
+values, and a test fails if one of them changes. Until 1.0.0 only corrections are planned.
+
+### Renamed
+
+The old names still work, with a `FutureWarning`, until version 2.0. No default value has changed.
+
+| old | new |
+|---|---|
+| argument `gpt=` of the engines (`ppp`, `ppp_uc`, `relative`, network RTK) and of the `*_files` functions | `troposphere=`, as in the `*_auto` functions. The `*_files` functions also accept the name of a model, `troposphere="vmf3"` |
+| `RelativeConfig.troposphere` (on or off) | `correct_troposphere` |
+| `PPPConfig.beidou2_ambiguity_resolution` | `beidou2_ar`, like `glonass_ar` |
+| `write_baselines(path, baselines)` | `write_baselines(baselines, path)`, like the other writers |
+| `pipeline.glonass_biases(date, stations)` | `glonass_biases(stations, date)`, like the other functions |
+
+- `info["apriori"]` (position and standard deviation) is now `info["a_priori"]` and `info["a_priori_sigma"]`; here the old name is gone.
+- Command line: options have to be written in full (`--systems`, not `--sys`), because every new option could change the meaning of an abbreviation. `-o`, `--out` and `--output` name the output file in every command, `--ar` and
+  `--float` switch the integer ambiguities in every command that resolves them, and `--smoothing` and `--no-smoothing` work in `ppp`, `relative` and `ins` (`--smooth` and `--forward` remain).
 
 ### Added
 
@@ -30,6 +49,10 @@ change between minor versions).
 - Study of the troposphere in kinematic PPP (`studies/kinematic_troposphere`): with gradients and a slower zenith delay the smoothed positions of whole days are 8 % better, on a short drive they are worse. The defaults are unchanged.
 - **Accuracy table**: every engine with every constellation and signal, at rest and as if moving, on the same 24 station-days and 7 baselines
   (`studies/accuracy_matrix`). It is made again before every release and compared with the one before.
+- Automatic tests on Windows and macOS.
+- `CITATION.cff`: how to cite the software.
+- The uncombined engine says in `summary()` and `info["final_fixed"]` that the final position of a static solution is the float one, unless `fix_final` is set.
+- `station_coordinates` (network RTK) warns like `reference_position` if coordinates are extrapolated with the frame IGS20.
 
 ### Changed
 

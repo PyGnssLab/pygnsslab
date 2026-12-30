@@ -184,7 +184,7 @@ from pygnsslab.positioning.ppp import PPPConfig, ppp
 
 minute = obs.select(interval=60)
 def run(data=minute, **options):
-    return ppp(data, prod.ephemeris, prod.antex, prod.bias, prod.erp, config=PPPConfig(**options), gpt=vmf3, attitude=prod.attitude)
+    return ppp(data, prod.ephemeris, prod.antex, prod.bias, prod.erp, config=PPPConfig(**options), troposphere=vmf3, attitude=prod.attitude)
 
 full = run()
 print("complete model minus known coordinates, E N U [mm]:", np.round(1e3 * full.enu(known)[-1]))

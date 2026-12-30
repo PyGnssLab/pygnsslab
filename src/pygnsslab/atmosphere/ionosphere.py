@@ -96,7 +96,7 @@ class Roti:
         return out
 
     def write_csv(self, path) -> None:
-        with open(path, "w") as fh:
+        with open(path, "w", encoding="utf-8") as fh:
             fh.write("epoch,satellite,roti_tecu_per_min,elevation_deg\n")
             for i, j in zip(*np.where(np.isfinite(self.roti))):
                 fh.write(f"{gtime.format_epoch(self.epochs[i], 0).replace(' ', 'T')},{self.satellites[j]},"
@@ -214,7 +214,7 @@ class TotalElectronContent:
     info: Dict[str, object] = field(default_factory=dict)
 
     def write_csv(self, path) -> None:
-        with open(path, "w") as fh:
+        with open(path, "w", encoding="utf-8") as fh:
             fh.write("epoch,satellite,stec_tecu,vtec_tecu,elevation_deg,ipp_lat_deg,ipp_lon_deg,station_vtec_tecu\n")
             for i, j in zip(*np.where(np.isfinite(self.slant))):
                 fh.write(f"{gtime.format_epoch(self.epochs[i], 0).replace(' ', 'T')},{self.satellites[j]},{self.slant[i, j]:.2f},"

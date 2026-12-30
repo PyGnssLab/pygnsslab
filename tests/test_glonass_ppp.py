@@ -265,7 +265,7 @@ def test_ppp_fixes_glonass_with_network_biases(tmp_path):
     stations = ["WTZR", "WTZS", "ONSA", "GOP6", "KIRU", "SPT0"]
     dl = Downloader(offline=True)
     try:
-        gb = pipeline.glonass_biases("2026-10-12", stations, downloader=dl, output=tmp_path / "GLO.BIA",
+        gb = pipeline.glonass_biases(stations, "2026-10-12", downloader=dl, output=tmp_path / "GLO.BIA",
                                      troposphere="gpt3")
     except Exception as exc:  # pragma: no cover - incomplete cache
         pytest.skip(f"network data not cached: {exc}")

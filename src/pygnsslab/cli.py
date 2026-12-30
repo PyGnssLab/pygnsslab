@@ -19,6 +19,7 @@ Commands
 from __future__ import annotations
 
 import argparse
+import functools
 import sys
 from pathlib import Path
 from typing import List, Optional
@@ -281,7 +282,7 @@ def cmd_ppp(args) -> int:
                 target.header.glonass_slots = channel_table(target.header, _navigation(*args.nav))
             sol = ppp_files(
                 target, args.sp3, args.clk, args.antex, (args.bias or []) + (gbias or []) or None, args.erp, _blq(args),
-                cfg, gpt=gpt, attitude=args.attitude, satellite_antex=args.sat_antex,
+                cfg, troposphere=gpt, attitude=args.attitude, satellite_antex=args.sat_antex,
                 second_order=_second_order(args, target.epochs[0]),
             )
         else:
@@ -484,7 +485,7 @@ def cmd_glonass_biases(args) -> int:
 
     stations = list(args.stations)
     if args.station_file:
-        stations += [w for line in Path(args.station_file).read_text().splitlines()
+        stations += [w for line in Path(args.station_file).read_text(encoding="utf-8").splitlines()
                      for w in line.split("#", 1)[0].split()]
     if len(stations) < 2:
         print("error: give at least two stations", file=sys.stderr)
@@ -495,7 +496,7 @@ def cmd_glonass_biases(args) -> int:
             print(f"  {st:9s} {'ok' if err is None else 'skipped: ' + err}", flush=True)
 
     gb = glonass_biases(
-        args.date, stations, ac=args.ac, campaign=args.campaign, solution=args.solution, step=args.step,
+        stations, args.date, ac=args.ac, campaign=args.campaign, solution=args.solution, step=args.step,
         jobs=args.jobs, output=args.output, window=args.window, downloader=_downloader(args),
         troposphere=args.troposphere, progress=progress,
     )
@@ -524,7 +525,7 @@ def cmd_relative(args) -> int:
         systems=args.systems, mode=args.mode, elevation_mask=args.elevation, interval=args.interval,
         ambiguity_resolution=not args.float, glonass_ar=not args.no_glonass_ar, glonass_ifb=args.glonass_ifb,
         glonass_ifb_rate=tuple(args.glonass_ifb_rate) if args.glonass_ifb_rate else None,
-        align_epochs=args.align_epochs, smoothing=args.smooth, moving_base=args.moving_base, baseline_length=args.length,
+        align_epochs=args.align_epochs, smoothing=args.smoothing, moving_base=args.moving_base, baseline_length=args.length,
     )
     _with_settings(cfg, args)
     base_pos = np.array(args.base_position, dtype=float) if args.base_position else None
@@ -555,7 +556,7 @@ def cmd_relative(args) -> int:
                 ionex = _downloader(args).ionex(date)
             except DownloadError as exc:
                 print(f"no ionosphere map ({exc}); the baseline is computed without it", file=sys.stderr)
-        sol = relative_files(rov, bas, nav, args.sp3, args.clk, base_pos, antex, cfg, gpt=_troposphere(args, date),
+        sol = relative_files(rov, bas, nav, args.sp3, args.clk, base_pos, antex, cfg, troposphere=_troposphere(args, date),
                              velocity=args.velocity, ionex=ionex)
         station = sol.info.get("station")
     else:
@@ -583,7 +584,7 @@ def cmd_relative(args) -> int:
         if sol.final_xyz is None:
             print("error: --save-baseline needs a static solution", file=sys.stderr)
             return 2
-        write_baselines(args.save_baseline, [Baseline.from_solution(sol, label=str(sol.epochs[0])[:16])])
+        write_baselines([Baseline.from_solution(sol, label=str(sol.epochs[0])[:16])], args.save_baseline)
         print(f"baseline added to {args.save_baseline}")
     return _finish(sol, args, station, date)
 
@@ -606,7 +607,7 @@ def cmd_ins(args) -> int:
                    time_system=args.imu_time, week=args.imu_week)
     print(imu.summary())
     ins = InsConfig(noise=args.imu_class, lever_arm=args.lever_arm, vehicle=args.vehicle, rear_axle=args.rear_axle or (0.0, 0.0, 0.0),
-                    smoothing=not args.forward, heading=args.heading, output_rate=args.output_rate)
+                    smoothing=args.smoothing, heading=args.heading, output_rate=args.output_rate)
     # --set reaches the options of the IMU and those of the engine
     mine = [s for s in args.set or [] if hasattr(ins, str(s).partition("=")[0].strip().split(".")[0])]
     extensions.apply_settings(ins, mine)
@@ -639,7 +640,7 @@ def cmd_ins(args) -> int:
             base_pos = reference_position(base.header.station, date, dl)
     extensions.apply_settings(cfg, [s for s in args.set or [] if s not in mine])
     sol = ins_files(rov, imu, base, base_position=base_pos, config=cfg, ins=ins, coupling="loose" if args.loose else "tight",
-                    gpt=_troposphere(args, date), **files)
+                    troposphere=_troposphere(args, date), **files)
     return _finish(sol, args, None, date)
 
 
@@ -740,7 +741,7 @@ def cmd_ppp_uc(args) -> int:
                 first = target.epochs[0] if not isinstance(target, str) else _observations(target).epochs[0]
                 ionex = _downloader(args).ionex(first)
             sol = ppp_uc_files(
-                target, args.sp3, args.clk, args.antex, args.bias, args.erp, cfg, gpt=gpt, attitude=args.attitude,
+                target, args.sp3, args.clk, args.antex, args.bias, args.erp, cfg, troposphere=gpt, attitude=args.attitude,
                 satellite_antex=args.sat_antex, ionex=ionex, uniform_signals=not args.any_signal, blq=_blq(args),
                 second_order=_second_order(args, target.epochs[0]),
             )
@@ -813,7 +814,7 @@ def cmd_nrtk(args) -> int:
         names = [master.header.station] + [a.header.station for a in aux]
         coords = args.coordinates or station_coordinates(names, date, _downloader(args))
         sol = network_rtk_files(
-            rov, master, aux, coords, args.method, nav=nav, sp3=args.sp3, clk=args.clk, antex=antex, gpt=_troposphere(args, date),
+            rov, master, aux, coords, args.method, nav=nav, sp3=args.sp3, clk=args.clk, antex=antex, troposphere=_troposphere(args, date),
             config=cfg, rover_config=rcfg, rover_position=rpos, start=args.start, end=args.end,
         )
         station = sol.info.get("station")
@@ -854,11 +855,12 @@ def cmd_nrtk(args) -> int:
 def build_parser() -> argparse.ArgumentParser:
     from . import __version__
 
-    p = argparse.ArgumentParser(prog="pygnsslab", description="GNSS data handling and positioning toolkit")
+    # abbreviated options would change their meaning with every new option
+    p = argparse.ArgumentParser(prog="pygnsslab", description="GNSS data handling and positioning toolkit", allow_abbrev=False)
     p.add_argument("--version", action="version", version=f"pygnsslab {__version__}")
     p.add_argument("--plugin", metavar="FILE", help="load a Python file or module with own models, formats and methods "
                                                     "(may be repeated; allowed at any place; docs/extending.md)")
-    sub = p.add_subparsers(dest="command", required=True)
+    sub = p.add_subparsers(dest="command", required=True, parser_class=functools.partial(argparse.ArgumentParser, allow_abbrev=False))
 
     def common(sp):
         sp.add_argument("--cache", help="data cache directory (default: $PYGNSSLAB_DATA or ~/.pygnsslab)")
@@ -920,7 +922,7 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--set", nargs="+", metavar="NAME=VALUE", action="extend",
                         help="any other setting of the configuration, e.g. outlier_sigma=5 slip.gf_threshold=0.05 "
                              "(docs/guide.md lists them)")
-        sp.add_argument("--out", help="write the solution to this file: .kml (Google Earth), .gpx, .geojson, .snx (SINEX, static solutions), otherwise CSV")
+        sp.add_argument("-o", "--out", "--output", help="write the solution to this file: .kml (Google Earth), .gpx, .geojson, .snx (SINEX, static solutions), otherwise CSV")
         sp.add_argument("--plot", help="write an overview figure to this file (PNG, PDF or SVG; needs matplotlib)")
         sp.add_argument("--ref", nargs=3, type=float, metavar=("X", "Y", "Z"), help="reference ECEF coordinates [m]")
         sp.add_argument("--ref-sinex", help="SINEX file with reference coordinates")
@@ -953,7 +955,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     v = sub.add_parser("convert", help="write an observation file as RINEX 3, optionally filtered")
     v.add_argument("file", help="observation file (RINEX 2/3/4, Hatanaka, compressed)")
-    v.add_argument("-o", "--output", required=True, help="output file (.gz is compressed)")
+    v.add_argument("-o", "--output", "--out", required=True, help="output file (.gz is compressed)")
     v.add_argument("--systems", default=None, help="keep these constellations, e.g. GE")
     v.add_argument("--satellites", nargs="+", default=None, help="keep these satellites")
     v.add_argument("--start", default=None, help="first epoch, e.g. 2024-04-09T06:00:00")
@@ -963,7 +965,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     c = sub.add_parser("crx2rnx", help="decompress Hatanaka files")
     c.add_argument("files", nargs="+")
-    c.add_argument("-o", "--output", help="output file (single input only)")
+    c.add_argument("-o", "--output", "--out", help="output file (single input only)")
     c.set_defaults(func=cmd_crx2rnx)
 
     s = sub.add_parser("spp", help="single point positioning")
@@ -992,7 +994,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--gradients", dest="gradients", action="store_true", default=None,
                    help="estimate tropospheric gradients (default: in static mode)")
     q.add_argument("--no-gradients", dest="gradients", action="store_false")
-    q.add_argument("--smoothing", dest="smoothing", action="store_true", default=None,
+    q.add_argument("--smoothing", "--smooth", dest="smoothing", action="store_true", default=None,
                    help="apply the backward smoother (default: in kinematic mode)")
     q.add_argument("--no-smoothing", dest="smoothing", action="store_false")
     q.add_argument("--sp3", nargs="+", help="orbit file(s); products are downloaded if omitted")
@@ -1002,6 +1004,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--erp", nargs="+", help="Earth rotation parameter file(s)")
     q.add_argument("--ar", action="store_true",
                    help="resolve the integer ambiguities (needs satellite phase biases, e.g. CODE final products)")
+    q.add_argument("--float", dest="ar", action="store_false", help="do not resolve the integer ambiguities (default)")
     q.add_argument("--fast-ar", action="store_true",
                    help="--ar with other acceptance rules: earlier first fix, tested with little data")
     q.add_argument("--osb-matching", default="lenient", choices=("lenient", "strict"),
@@ -1033,7 +1036,7 @@ def build_parser() -> argparse.ArgumentParser:
         a.add_argument("target", help="RINEX observation file, or a station id (with --date)")
         a.add_argument("--date", help="day to process when a station id is given")
         a.add_argument("--systems", default=systems, help=f"constellations (default {systems})")
-        a.add_argument("--out", help="write the series to this CSV file")
+        a.add_argument("-o", "--out", "--output", help="write the series to this CSV file")
         a.add_argument("--plot", help="write a figure to this file (PNG, PDF or SVG; needs matplotlib)")
         if products:
             product_opts(a)
@@ -1106,7 +1109,7 @@ def build_parser() -> argparse.ArgumentParser:
     gb.add_argument("date", help="day, e.g. 2026-10-12")
     gb.add_argument("stations", nargs="*", help="network station ids (e.g. WTZR VIS0 ONSA ...)")
     gb.add_argument("--station-file", help="text file with station ids (whitespace separated, # comments)")
-    gb.add_argument("-o", "--output", required=True, help="SINEX-BIAS output file (.gz is compressed)")
+    gb.add_argument("-o", "--output", "--out", required=True, help="SINEX-BIAS output file (.gz is compressed)")
     gb.add_argument("--ac", default="WUM", help="analysis centre of the products (default WUM)")
     gb.add_argument("--campaign", default="MGX", help="campaign (default MGX)")
     gb.add_argument("--solution", default="RAP", help="solution type (default RAP)")
@@ -1133,6 +1136,7 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--start", default=None, help="first epoch, e.g. 2024-04-09T06:00:00 (a cold start there)")
     u.add_argument("--end", default=None, help="last epoch")
     u.add_argument("--float", action="store_true", help="do not resolve the integer ambiguities")
+    u.add_argument("--ar", dest="float", action="store_false", help="resolve the integer ambiguities (default)")
     u.add_argument("--fast-ar", action="store_true",
                    help="other acceptance rules, BeiDou-3 added: earlier first fix, tested with little data")
     u.add_argument("--min-arc", type=float, default=None,
@@ -1154,6 +1158,7 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--attitude", nargs="+", help="satellite attitude file(s) (ORBEX)")
     u.add_argument("--sat-antex", help="ANTEX file for the satellite antennas (the version the products refer to)")
     u.add_argument("--gradients", action="store_true", help="estimate horizontal troposphere gradients")
+    u.add_argument("--no-gradients", dest="gradients", action="store_false", help="do not estimate them (default)")
     blq_opt(u)
     second_opt(u)
     tropo_opts(u)
@@ -1180,12 +1185,14 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--interval", type=float, default=None, help="decimate the observations to this interval [s]")
     align_opt(r)
     r.add_argument("--save-baseline", metavar="FILE", help="add the static baseline to a file for the adjustment of a network (command adjust)")
-    r.add_argument("--smooth", action="store_true",
+    r.add_argument("--smoothing", "--smooth", dest="smoothing", action="store_true",
                    help="kinematic mode: smooth forward and backward and fix the ambiguities from the smoothed states")
+    r.add_argument("--no-smoothing", dest="smoothing", action="store_false", help="filter forward only (default)")
     r.add_argument("--velocity", action="store_true", help="also compute the velocity of the rover from its Doppler observations")
     r.add_argument("--base-position", nargs=3, type=float, metavar=("X", "Y", "Z"),
                    help="ECEF coordinates of the base marker [m] (default: reference coordinates or RINEX header)")
     r.add_argument("--float", action="store_true", help="do not resolve the integer ambiguities")
+    r.add_argument("--ar", dest="float", action="store_false", help="resolve the integer ambiguities (default)")
     r.add_argument("--no-glonass-ar", action="store_true", help="keep the GLONASS ambiguities float")
     r.add_argument("--glonass-ifb", default="auto", choices=("auto", "estimate", "header", "zero"),
                    help="GLONASS inter-frequency phase bias rate between the receivers: auto (default: header "
@@ -1222,12 +1229,14 @@ def build_parser() -> argparse.ArgumentParser:
     im.add_argument("--rear-axle", nargs=3, type=float, metavar=("F", "R", "D"), help="middle of the rear axle seen from the IMU [m] (with --vehicle)")
     im.add_argument("--heading", type=float, metavar="DEG", help="heading at the beginning, if the vehicle does not move enough to show it")
     im.add_argument("--loose", action="store_true", help="combine the positions with the IMU instead of the observations")
-    im.add_argument("--forward", action="store_true", help="filter forward only, as in real time (default: smoothed)")
+    im.add_argument("--no-smoothing", "--forward", dest="smoothing", action="store_false", help="filter forward only, as in real time (default: smoothed)")
+    im.add_argument("--smoothing", "--smooth", dest="smoothing", action="store_true", help="smooth forward and backward (default)")
     im.add_argument("--output-rate", type=float, metavar="HZ", help="positions per second (with --loose; default: the GNSS epochs)")
     im.add_argument("--systems", default="GRE", help="constellations (default GRE)")
     im.add_argument("--elevation", type=float, default=10.0, help="elevation mask [deg]")
     align_opt(im)
     im.add_argument("--float", action="store_true", help="do not resolve the integer ambiguities")
+    im.add_argument("--ar", dest="float", action="store_false", help="resolve the integer ambiguities (default)")
     im.add_argument("--base-position", nargs=3, type=float, metavar=("X", "Y", "Z"), help="ECEF coordinates of the base marker [m]")
     im.add_argument("--nav", nargs="+", help="broadcast navigation file(s); downloaded if omitted")
     im.add_argument("--sp3", nargs="+", help="precise orbit file(s); needed without a base station, downloaded if omitted")
@@ -1251,7 +1260,7 @@ def build_parser() -> argparse.ArgumentParser:
     ad.add_argument("--relative-error", type=float, default=0.0, metavar="PPM", help="additional error proportional to the length [mm/km]")
     ad.add_argument("--constant-error", type=float, default=0.0, metavar="MM", help="additional constant error [mm]")
     ad.add_argument("--loops", action="store_true", help="also print the misclosures of the triangles")
-    ad.add_argument("--out", help="write the coordinates to this file: .snx (SINEX, with the covariances), otherwise CSV")
+    ad.add_argument("-o", "--out", "--output", help="write the coordinates to this file: .snx (SINEX, with the covariances), otherwise CSV")
     ad.add_argument("--epoch", help="epoch of the coordinates, needed for .snx, e.g. 2026-06-15T12:00")
     ad.add_argument("--observations", nargs="+", metavar="FILE",
                     help="for .snx: observation files of the stations; receiver, antenna and antenna height are taken from their headers")
@@ -1283,6 +1292,7 @@ def build_parser() -> argparse.ArgumentParser:
     n.add_argument("--iono-sigma", type=float, default=0.02,
                    help="standard deviation of the ionosphere left after the corrections [m] (default 0.02)")
     n.add_argument("--float", action="store_true", help="do not resolve the rover's integer ambiguities")
+    n.add_argument("--ar", dest="float", action="store_false", help="resolve the integer ambiguities (default)")
     n.add_argument("--nav", nargs="+", help="broadcast navigation file(s); downloaded if omitted")
     n.add_argument("--sp3", nargs="+", help="precise orbit file(s) instead of broadcast ephemerides")
     n.add_argument("--clk", nargs="+", help="clock file(s) for --sp3")

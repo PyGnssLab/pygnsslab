@@ -147,7 +147,7 @@ def test_network(tmp_path, capsys):
     assert values["NUMBER OF OBSERVATIONS"] == 18 and values["NUMBER OF UNKNOWNS"] == 9 and values["NUMBER OF DEGREES OF FREEDOM"] == net.dof == 9
     assert values["VARIANCE FACTOR"] == pytest.approx(net.variance_factor)
 
-    write_baselines(tmp_path / "b.csv", baselines)
+    write_baselines(baselines, tmp_path / "b.csv")
     args = ["adjust", str(tmp_path / "b.csv"), "--fix", "AAAA", *(repr(float(v)) for v in xyz["AAAA"]), "--out", str(tmp_path / "cli.snx")]
     assert cli.main([*args, "--epoch", "2026-06-15T11:00"]) == 0
     assert np.allclose(io.read_sinex(tmp_path / "cli.snx").coordinates("DDDD"), net.xyz[net.stations.index("DDDD")], atol=1e-4)
@@ -171,7 +171,7 @@ def test_antennas_and_a_priori_values(ppp_solution, baseline, data, tmp_path):
         north, east, up = antenna.pco(band)
         assert np.allclose([float(line[k: k + 6]) for k in range(start, start + 21, 7)], [up, north, east], atol=6e-5)
     apriori = blocks["SOLUTION/APRIORI"]
-    xyz, sigma = ppp_solution.info["apriori"]
+    xyz, sigma = ppp_solution.info["a_priori"], ppp_solution.info["a_priori_sigma"]
     assert np.allclose([float(x[47:68]) for x in apriori], xyz, atol=2e-8, rtol=0) and np.linalg.norm(xyz - ppp_solution.final_xyz) > 1e-3
     assert [float(x[69:80]) for x in apriori] == [sigma] * 3 == [100.0] * 3
     # the base is held: code 0; without calibrations the offsets are zero and the model is unknown

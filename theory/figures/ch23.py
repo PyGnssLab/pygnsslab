@@ -69,7 +69,7 @@ def calibration():
                                   cod + "01D_01D_ERP.ERP.gz", cod + "ATT_sample.OBX.gz", DATA + "igs20_2309_satellites_sample.atx.gz")
     vmf3 = VMF3Grid.read([DATA + "V3GR_20240409.H00_sample.gz", DATA + "V3GR_20240409.H06_sample.gz"], DATA + "orography_ell_1x1_sample.txt.gz")
     obs = io.read_rinex_obs(DATA + "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz")
-    uc = ppp_uc(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, attitude=prod.attitude, gpt=vmf3,
+    uc = ppp_uc(obs, prod.ephemeris, prod.antex, prod.bias, prod.erp, attitude=prod.attitude, troposphere=vmf3,
                 config=UCPPPConfig(systems="G", mode="static", frequencies=2, iono_noise=0.05))
     s = uc.residuals["ionosphere"][180:240] * 1575.42e6**2 / 40.3082e16
     el = uc.residuals["elevation"][180:240]

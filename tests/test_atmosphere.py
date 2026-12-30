@@ -102,7 +102,7 @@ def test_water_vapour_of_a_ppp_solution(products, zimm, data):
     P = products
     grid = VMF3Grid.read([data / "V3GR_20240409.H00_sample.gz", data / "V3GR_20240409.H06_sample.gz"],
                          data / "orography_ell_1x1_sample.txt.gz")
-    sol = ppp(zimm, P.ephemeris, P.antex, P.bias, P.erp, config=PPPConfig(mode="static", smoothing=True), gpt=grid)
+    sol = ppp(zimm, P.ephemeris, P.antex, P.bias, P.erp, config=PPPConfig(mode="static", smoothing=True), troposphere=grid)
     wv = water_vapour(sol, grid)
     # CODE estimate of the zenith delay at the same time
     tro = io.read_sinex_tro(data / "COD0OPSFIN_20241000000_TRO_sample.TRO.gz")
