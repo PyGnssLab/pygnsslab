@@ -45,7 +45,8 @@ Network RTK is not in the table yet.
 
 ## Result
 
-Version 0.9.0, all numbers in `results/0.9.0.json`, computed on 2026-12-29 and 30 (commit 84674a7; the changes after it concern only names of arguments and settings). Errors in millimetres:
+Version 0.9.0, all numbers in `results/0.9.0.json`, computed on 2026-12-29 and 30 with commit 84674a7. After it only names, messages and documents changed; GUAM and KOUG-KOUR were computed again
+with the version number 0.9.0 (two days each, 374 solutions) and have the same values. Errors in millimetres:
 the median over the stations and days (horizontal / up) and the RMS over all of them (east / north / up). `G` is GPS, `R` GLONASS, `E` Galileo, `C` BeiDou-3. *Fixed* means integer ambiguities.
 
 ### PPP, station at rest (24 station-days, 72 sessions of one hour)
