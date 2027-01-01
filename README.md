@@ -129,7 +129,7 @@ dl.product("sp3", "2010-04-10", ac="IGS")    # legacy name: igs15786.sp3.Z
 **SPP** — epoch-wise weighted least squares on pseudoranges, broadcast or
 precise orbits (with the code biases and antenna offsets of the satellites); ionosphere-free, Klobuchar or a global ionosphere map (IONEX)
 on one frequency; group delays of every signal, also of GPS L5 and BeiDou B1C, B2a, B2b (RINEX 4); Saastamoinen troposphere, one clock per constellation,
-outlier rejection, optionally with the redundancy of every observation ([study](studies/single_point/README.md)), PDOP limit. **Velocity** of the receiver at every epoch from
+outlier rejection with the redundancy of every observation ([study](studies/single_point/README.md)), PDOP limit. **Velocity** of the receiver at every epoch from
 the Doppler observations (`--velocity`).
 
 **PPP** — extended Kalman filter on undifferenced ionosphere-free code and
@@ -962,7 +962,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 525 tests, a few minutes, no network needed
+pytest                 # 526 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 

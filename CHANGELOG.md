@@ -4,29 +4,14 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
-## Unreleased
-
-Three remarks of a user about the position from the code (`spp`), each measured again with own data: `studies/single_point`. Positions computed with the default settings do not change.
-
-### Added
-
-- `SPPConfig(outlier_test="redundancy")`: the residuals are divided by their own standard deviations (Baarda's test) instead of those of the observations. With 60 m added to the code of one of six satellites the right one is removed in 77 instead of 42 % of the cases,
-  a wrong one in 1 instead of 40 %. If two satellites explain the misfit equally well, as always with five satellites and one clock, none is removed and `extra["unresolved_outlier"]` marks the epoch. The default stays `"residual"`.
-- `spp(..., antex=)`: offsets of the satellite antennas with precise orbits. At 29 stations the error (GPS, ionosphere-free, RMS, 3D) falls from 2.01 to 1.55 m; with broadcast ephemerides it is 1.87 m.
-
-### Fixed
-
-- The broadcast model of the ionosphere without coefficients (no `nav`, or a file without them) corrected nothing and said nothing; `info["signals"]` still named it `"klobuchar"`. Now there is a warning, and the name is `"none"`. This also holds for `ionosphere="auto"` with one frequency.
-  The positions are the same as before, 4 to 12 m wrong (RMS at 16 stations).
-
-## 0.9.0 (2026-12-30)
+## 0.9.0 (2027-01-01)
 
 **The public interface is fixed with this version** ([docs/interface.md](docs/interface.md)): what stays, what may change, and how long an old name works. `tests/interface.json` holds all names, arguments and default
 values, and a test fails if one of them changes. Until 1.0.0 only corrections are planned.
 
 ### Renamed
 
-The old names still work, with a `FutureWarning`, until version 2.0. No default value has changed.
+The old names still work, with a `FutureWarning`, until version 2.0. No default value has changed; `spp` has a new test for outliers (below).
 
 | old | new |
 |---|---|
@@ -64,6 +49,7 @@ The old names still work, with a `FutureWarning`, until version 2.0. No default 
 - Study of the troposphere in kinematic PPP (`studies/kinematic_troposphere`): with gradients and a slower zenith delay the smoothed positions of whole days are 8 % better, on a short drive they are worse. The defaults are unchanged.
 - **Accuracy table**: every engine with every constellation and signal, at rest and as if moving, on the same 24 station-days and 7 baselines
   (`studies/accuracy_matrix`). It is made again before every release and compared with the one before.
+- `spp(..., antex=)`: offsets of the satellite antennas with precise orbits. At 29 stations the error (GPS, ionosphere-free, RMS, 3D) falls from 2.01 to 1.55 m; with broadcast ephemerides it is 1.87 m (`studies/single_point`).
 - Automatic tests on Windows and macOS.
 - `CITATION.cff`: how to cite the software.
 - The uncombined engine says in `summary()` and `info["final_fixed"]` that the final position of a static solution is the float one, unless `fix_final` is set.
@@ -71,6 +57,10 @@ The old names still work, with a `FutureWarning`, until version 2.0. No default 
 
 ### Changed
 
+- **Position from the code (`spp`): a better test for wrong observations.** The residuals are divided by their own standard deviations (Baarda's test) instead of those of the observations. With 60 m added to the code of one of six satellites the right one is removed in 77 instead of 42 % of the cases,
+  a wrong one in 1 instead of 40 %. If two satellites explain the misfit equally well and lead to different positions, as with five satellites and one clock, none is removed and `extra["unresolved_outlier"]` marks the epoch. On days without wrong observations the positions stay nearly the same.
+  PPP, baselines and network RTK do not change. With BeiDou alone and products of Wuhan in which the clocks of BeiDou-2 are off by 80 m the new test fails more often than the former one, which fails too.
+  In the accuracy table no row of `spp` changes by more than 1 % (RMS); single days with one frequency by up to 0.43 m, because the ionosphere that the broadcast model leaves can look like an outlier. The former test: `SPPConfig(outlier_test="residual")`. Study: `studies/single_point`; theory: section 13.8.
 - `pipeline.reference_position`, `--compare` and `relative_auto` warn if a station is in no daily solution and its coordinates are extrapolated with the reference frame IGS20. For ISTA these are wrong by 6 cm.
 - **PPP finds cycle slips with a new method, which also works in a disturbed ionosphere. Results of PPP change.** So far the difference of the two phases was tested, as in the other engines. It contains the ionosphere:
   in geomagnetic storms small slips stayed unseen, and the ionosphere was taken for slips. The new detector `ionosphere-free` looks for jumps of the ionosphere-free phase after the orbits and clocks of PPP
@@ -89,6 +79,8 @@ The old names still work, with a `FutureWarning`, until version 2.0. No default 
 
 ### Fixed
 
+- The broadcast model of the ionosphere without coefficients (no `nav`, or a file without them) corrected nothing and said nothing; `info["signals"]` still named it `"klobuchar"`. Now there is a warning, and the name is `"none"`. This also holds for `ionosphere="auto"` with one frequency.
+  The positions are the same as before, 4 to 12 m wrong (RMS at 16 stations).
 - `--set NAME=false` on the command line switched an option **on**, because the word was taken for a text. `true`, `false` and `none` may now be written with small or capital letters.
 - **Kinematic positions could be wrong by up to kilometres for some epochs if the satellites were in a singular geometry**, for example four satellites with a PDOP of several
   hundred, which happens with one constellation. Every epoch starts from a position computed with the code; the filter took it as known to 100 m

@@ -5,10 +5,11 @@
     python single_point.py drives --ppc DIR --austin DIR    drives through cities (folders of ../gnss_ins)
     python single_point.py antenna                     precise orbits with and without the offsets of the antennas
     python single_point.py orbits                      the offsets in the products, without any receiver
+    python single_point.py beidou                      many wrong satellites: clocks of BeiDou-2 in products of Wuhan
     python single_point.py ionosphere                  the broadcast model without its coefficients
 
 Each takes one to three minutes with four processes and prints the table that is kept in results/.
-The products of Wuhan (``antenna``, last rows) need an Earthdata login.
+The products of Wuhan (``antenna``, last rows, ``orbits`` and ``beidou``) need an Earthdata login.
 """
 
 import argparse
@@ -46,6 +47,7 @@ ANTENNA = [
     ("C", "WUM0MGXRAP", "2026-10-13", "BRUX HARB KOUR MIZU NKLG OUS2 REYK TASH"),
     ("GREC", "WUM0MGXRAP", "2026-10-13", "BRUX HARB KOUR MIZU NKLG OUS2 REYK TASH"),
 ]
+BEIDOU = {"2026-01-21": "DLF1 KIR0 ALIC", "2026-04-08": "ARHT", "2026-07-29": "DLF1", "2026-10-13": "BRUX", "2026-10-21": "MIZU"}
 IONOSPHERE = {"2026-10-13": "HARB KOUR REYK BRUX MIZU TASH VOIM NKLG", "2026-12-09": "CUSV NTUS LAUT ALIC", "2025-01-15": "CEDU FRDN INEG USUD"}
 #: name, SPPConfig.outlier_test, minimum difference, limit in metres applied to the residual instead of the error
 TESTS = [("residual", "residual", 1.0, False), ("standardised residual", "redundancy", -np.inf, True),
@@ -78,7 +80,7 @@ def outlier_test(difference: float, limit_for_residual: bool):
     old = engine._SEPARATION, engine._standardised
     engine._SEPARATION = difference
     if limit_for_residual:
-        engine._standardised = lambda v, *a: (old[1](v, *a)[0], np.abs(v))
+        engine._standardised = lambda v, *a: (old[1](v, *a)[0], v)
     yield
     engine._SEPARATION, engine._standardised = old
 
@@ -322,6 +324,44 @@ def orbits() -> None:
 
 
 # ---------------------------------------------------------------------------
+# many wrong satellites
+# ---------------------------------------------------------------------------
+
+def beidou_task(task):
+    from pygnsslab.coords import azimuth_elevation
+    from pygnsslab.models.satellite import sagnac_rotate
+    from pygnsslab.positioning.observables import select_signals
+
+    station, date = task
+    obs, _, _, position, _ = load(station, date, 600.0)
+    p, sig = products(date, "WUM0MGXRAP"), select_signals(obs, "C")
+    a = sig.freq[:, 0] ** 2 / (sig.freq[:, 0] ** 2 - sig.freq[:, 1] ** 2)
+    sats, code, offset = [str(s) for s in sig.sats], a * sig.code[:, :, 0] + (1 - a) * sig.code[:, :, 1], []
+    second = np.array([int(s[1:]) <= 16 for s in sats])                     # C01 to C16: BeiDou-2
+    for k, t in enumerate(obs.epochs):
+        way = -np.nan_to_num(code[k], nan=2.4e7) / C
+        pos, clk = p.ephemeris.state(sats, t, way)
+        pos = sagnac_rotate(pos, np.linalg.norm(pos - position, axis=1) / C)
+        v = code[k] - np.linalg.norm(pos - position, axis=1) + C * clk
+        v[np.nan_to_num(azimuth_elevation(position, pos)[1]) < np.radians(20)] = np.nan
+        if np.isfinite(v[second]).any() and np.isfinite(v[~second]).any():
+            offset.append(np.nanmedian(v[second]) - np.nanmedian(v[~second]))
+    out = [f"{station} {date}  BeiDou-2 minus BeiDou-3 {np.median(offset):+6.1f} m"]
+    for systems in ("C", "GREC"):
+        for test in ("residual", "redundancy"):
+            sol = spp(obs.select(systems=systems), p.ephemeris, config=SPPConfig(systems=systems, outlier_test=test), bias=p.bias, antex=p.antex)
+            e = np.linalg.norm(sol.xyz - position, axis=1)
+            marked = 100 * np.mean(sol.extra["unresolved_outlier"]) if test == "redundancy" else 0.0
+            out.append(f"   {systems:4s} {test:10s}  3D error: median {np.nanpercentile(e, 50):6.1f}  95 % {np.nanpercentile(e, 95):6.1f} m   marked {marked:3.0f} %")
+    return "\n".join(out)
+
+
+def beidou(jobs: int) -> None:
+    with mp.get_context("fork").Pool(jobs) as pool:
+        print("\n".join(pool.imap(beidou_task, places(BEIDOU))))
+
+
+# ---------------------------------------------------------------------------
 # ionosphere
 # ---------------------------------------------------------------------------
 
@@ -352,11 +392,11 @@ def ionosphere(jobs: int) -> None:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("part", choices=("errors", "days", "drives", "antenna", "orbits", "ionosphere"))
+    ap.add_argument("part", choices=("errors", "days", "drives", "antenna", "orbits", "beidou", "ionosphere"))
     ap.add_argument("which", nargs="?", choices=("choice", "check"), default="check")
     ap.add_argument("--ppc", type=Path)
     ap.add_argument("--austin", type=Path)
     ap.add_argument("--jobs", type=int, default=4)
     o = ap.parse_args()
     {"errors": lambda: errors(o.which, o.jobs), "days": lambda: days(o.jobs), "drives": lambda: drives(o.ppc, o.austin, o.jobs), "antenna": lambda: antenna(o.jobs),
-     "orbits": orbits, "ionosphere": lambda: ionosphere(o.jobs)}[o.part]()
+     "orbits": orbits, "beidou": lambda: beidou(o.jobs), "ionosphere": lambda: ionosphere(o.jobs)}[o.part]()

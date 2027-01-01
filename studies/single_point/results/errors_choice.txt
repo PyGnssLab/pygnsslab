@@ -117,15 +117,15 @@ GE, iono-free, 1 bad satellite, 30 m
    7 satellites  residual                       cases   497  good  17.3  right  13.7  wrong   5.0  open   0.0  hidden   4.0
    7 satellites  standardised residual          cases   497  good  32.8  right  29.4  wrong   1.8  open   0.0  hidden   4.0
    7 satellites  the same, limit for the error  cases   497  good  49.5  right  46.7  wrong   3.6  open   0.0  hidden   5.2
-   7 satellites  redundancy                     cases   497  good  29.8  right  26.4  wrong   0.0  open  24.1  hidden   2.8
+   7 satellites  redundancy                     cases   497  good  34.4  right  31.2  wrong   0.0  open  19.3  hidden   2.8
    8 satellites  residual                       cases   560  good  27.7  right  23.2  wrong   8.9  open   0.0  hidden   1.8
    8 satellites  standardised residual          cases   560  good  52.1  right  48.2  wrong   1.2  open   0.0  hidden   0.9
    8 satellites  the same, limit for the error  cases   560  good  71.4  right  67.7  wrong   1.1  open   0.0  hidden   0.9
-   8 satellites  redundancy                     cases   560  good  66.8  right  62.9  wrong   1.2  open   5.0  hidden   0.7
+   8 satellites  redundancy                     cases   560  good  68.2  right  64.5  wrong   1.2  open   3.4  hidden   0.7
   10 satellites  residual                       cases   720  good  56.9  right  49.6  wrong   3.3  open   0.0  hidden   0.8
   10 satellites  standardised residual          cases   720  good  78.6  right  73.6  wrong   0.0  open   0.0  hidden   0.4
   10 satellites  the same, limit for the error  cases   720  good  89.2  right  84.2  wrong   0.0  open   0.0  hidden   0.4
-  10 satellites  redundancy                     cases   720  good  88.6  right  83.6  wrong   0.0  open   0.6  hidden   0.4
+  10 satellites  redundancy                     cases   720  good  89.2  right  84.2  wrong   0.0  open   0.0  hidden   0.4
   12 satellites  residual                       cases   864  good  82.2  right  72.5  wrong   1.4  open   0.0  hidden   0.2
   12 satellites  standardised residual          cases   864  good  92.0  right  85.4  wrong   0.2  open   0.0  hidden   0.2
   12 satellites  the same, limit for the error  cases   864  good  95.0  right  88.4  wrong   0.1  open   0.0  hidden   0.2
@@ -135,15 +135,15 @@ GE, iono-free, 1 bad satellite, 60 m
    7 satellites  residual                       cases   497  good  40.4  right  39.4  wrong  33.8  open   0.0  hidden  20.5
    7 satellites  standardised residual          cases   497  good  63.0  right  62.2  wrong   5.4  open   0.0  hidden   7.8
    7 satellites  the same, limit for the error  cases   497  good  80.3  right  80.9  wrong   7.8  open   0.0  hidden  10.1
-   7 satellites  redundancy                     cases   497  good  55.9  right  55.9  wrong   0.0  open  33.0  hidden   3.4
+   7 satellites  redundancy                     cases   497  good  63.0  right  63.4  wrong   0.0  open  25.6  hidden   3.4
    8 satellites  residual                       cases   560  good  58.9  right  58.0  wrong  30.5  open   0.0  hidden  11.1
    8 satellites  standardised residual          cases   560  good  87.5  right  87.1  wrong   0.4  open   0.0  hidden   1.2
    8 satellites  the same, limit for the error  cases   560  good  97.7  right  97.3  wrong   0.0  open   0.0  hidden   1.1
-   8 satellites  redundancy                     cases   560  good  93.0  right  92.0  wrong   0.4  open   5.4  hidden   1.1
+   8 satellites  redundancy                     cases   560  good  96.2  right  95.9  wrong   0.0  open   1.4  hidden   1.1
   10 satellites  residual                       cases   720  good  85.0  right  83.8  wrong  13.5  open   0.0  hidden   5.3
   10 satellites  standardised residual          cases   720  good  96.9  right  96.9  wrong   0.0  open   0.0  hidden   0.3
   10 satellites  the same, limit for the error  cases   720  good  99.6  right  99.7  wrong   0.0  open   0.0  hidden   0.0
-  10 satellites  redundancy                     cases   720  good  99.0  right  99.2  wrong   0.0  open   0.6  hidden   0.0
+  10 satellites  redundancy                     cases   720  good  99.6  right  99.7  wrong   0.0  open   0.0  hidden   0.0
   12 satellites  residual                       cases   864  good  96.9  right  96.8  wrong   3.1  open   0.0  hidden   1.7
   12 satellites  standardised residual          cases   864  good  99.7  right  99.7  wrong   0.0  open   0.0  hidden   0.2
   12 satellites  the same, limit for the error  cases   864  good 100.0  right 100.0  wrong   0.0  open   0.0  hidden   0.0
@@ -153,12 +153,12 @@ GREC, iono-free, 2 bad satellites, 60 m
   10 satellites  residual                       cases   408  good  21.8  right   7.4  wrong  65.2  open   0.0  hidden  15.4
   10 satellites  standardised residual          cases   408  good  29.7  right  11.0  wrong  66.2  open   0.0  hidden  18.6
   10 satellites  the same, limit for the error  cases   408  good  36.8  right  17.2  wrong  73.5  open   0.0  hidden  25.7
-  10 satellites  redundancy                     cases   408  good  26.7  right   9.8  wrong  59.8  open  27.7  hidden  18.1
+  10 satellites  redundancy                     cases   408  good  32.8  right  14.0  wrong  71.8  open  11.5  hidden  21.6
   12 satellites  residual                       cases   420  good  33.1  right  20.0  wrong  70.5  open   0.0  hidden  11.2
   12 satellites  standardised residual          cases   420  good  59.5  right  46.2  wrong  41.2  open   0.0  hidden   7.9
   12 satellites  the same, limit for the error  cases   420  good  66.7  right  52.4  wrong  43.3  open   0.0  hidden   9.5
-  12 satellites  redundancy                     cases   420  good  46.0  right  30.2  wrong  49.8  open  30.0  hidden   7.6
+  12 satellites  redundancy                     cases   420  good  65.5  right  51.4  wrong  42.6  open   2.9  hidden   9.3
   16 satellites  residual                       cases   432  good  72.7  right  60.0  wrong  38.7  open   0.0  hidden   3.9
   16 satellites  standardised residual          cases   432  good  86.3  right  76.9  wrong  20.4  open   0.0  hidden   2.1
   16 satellites  the same, limit for the error  cases   432  good  92.8  right  81.9  wrong  17.6  open   0.0  hidden   2.1
-  16 satellites  redundancy                     cases   432  good  79.9  right  67.4  wrong  24.1  open  16.7  hidden   1.6
+  16 satellites  redundancy                     cases   432  good  92.1  right  81.0  wrong  17.4  open   1.4  hidden   1.9

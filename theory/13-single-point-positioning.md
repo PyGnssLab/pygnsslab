@@ -452,7 +452,7 @@ The software chooses automatically: two frequencies if the receiver has them, el
 ## 13.8 Finding a bad observation
 
 A reflected signal or a satellite with a wrong clock can falsify a range by tens of metres. Least squares spreads such an error over the position and all
-residuals. The simplest test, and the default of the software:
+residuals. The simplest test:
 
 1. compute the residuals $\hat{\mathbf v}$ after the iteration has converged;
 2. take the satellite with the largest $\lvert\hat v\rvert/\sigma(E)$;
@@ -543,8 +543,9 @@ The simple test finds three of the six. In the other cases it would remove a goo
 The last column is a warning. $w_i^2$ of the best explanation is only a little larger than that of the second best for satellites 0 and 5. With a slightly different noise the order would be reversed. With *five* satellites it is always like this: all $\lvert w_i\rvert$ are equal, because the residuals have only one degree of freedom. One
 sees that something is wrong, and nothing can tell what. Then it is better not to remove any satellite than to remove a wrong one.
 
-The option `outlier_test="redundancy"` works with these quantities: the satellite with the largest $w_i$ is removed if $w_i$ is above 5, the *estimated error* above 8 m, and if $w_i^2$ exceeds the second largest by at least 1. Otherwise all satellites stay, the standard deviation of the position grows with the
-residuals, and `extra["unresolved_outlier"]` marks the epoch. A satellite that is the only one of its constellation has $r_i=0$ and cannot be tested.
+The software works with these quantities. The satellite with the largest $w_i$ is removed if $w_i$ is above 5 and the *estimated error* above 8 m, with one exception: another satellite explains the misfit as well ($w^2$ smaller by less than 1), and the position without the one differs by more than 1 m from the position without
+the other. Then nobody knows which position is right. All satellites stay, the standard deviation of the position grows with the residuals, and `extra["unresolved_outlier"]` marks the epoch. Of two satellites of a constellation with a clock of its own either may go: the one that is left does not influence the position (exercise 13.3).
+For the same reason it has $r_i=0$ and cannot be tested. (`outlier_test="residual"` selects the simple test.)
 
 How much this helps was measured with real observations of twelve stations (GPS, ionosphere-free). 60 m were added to both codes of one satellite, in 4255 cases:
 
@@ -558,8 +559,8 @@ How much this helps was measured with real observations of twelve stations (GPS,
 
 In the other cases the error stayed below the limits. With five satellites the simple test finds the right one as rarely as a die with five faces would.
 
-On days without a bad satellite both tests give practically the same positions. In cities, where several ranges are bad at the same time, the gain is small, and the last condition is essential. Without it the satellites are taken out one after the other until four are left,
-which fit together perfectly, whatever their errors are: with GPS alone on six drives the median error became smaller, but the RMS grew from 101 to 219 m. With the condition it is 103 m, and 6.8 % of the epochs are marked ([study](https://github.com/PyGnssLab/pygnsslab/tree/main/studies/single_point)).
+On days without a bad satellite both tests give practically the same positions. In cities, where several ranges are bad at the same time, the gain is small, and the exception is essential. Without it the satellites are taken out one after the other until four are left,
+which fit together perfectly, whatever their errors are: with GPS alone on six drives the median error became smaller, but the RMS grew from 101 to 219 m. With the exception it is 103 m, and 6.8 % of the epochs are marked ([study](https://github.com/PyGnssLab/pygnsslab/tree/main/studies/single_point)).
 [Section 14.7](14-data-quality.md#147-a-lesson-about-outlier-tests) treats the same trap for the phase.
 
 ## 13.9 An example with real data
@@ -998,7 +999,7 @@ position   10 m too high: velocity E N U [ 12.0043 -20.0023   0.4948] m/s, clock
 * `pygnsslab.positioning.velocity`: function `doppler_velocity`, options `VelocityConfig`; `_range_rates` is (13.30).
 * `pygnsslab.models.troposphere.zenith_delays` and `simple_mapping`, `pygnsslab.models.ionosphere.klobuchar`, `pygnsslab.orbits.broadcast.BroadcastEphemeris.group_delays`.
 
-Simplifications of the software: the default outlier test does not consider the redundancy of the single observation; `outlier_test="redundancy"` does (section 13.8). With precise orbits the offset between the centre of mass and the antenna of the satellite is
+Simplifications of the software: with precise orbits the offset between the centre of mass and the antenna of the satellite is
 applied only if the calibrations are given (`antex=`), and the code biases only with `bias=` (section 13.9 shows what both change). The variation of the phase centre with the direction, up to 3 cm for the ionosphere-free combination of GPS, is always neglected, and so is the antenna of the receiver: the position is that of its phase centre.
 With the broadcast clocks the group delay is applied. In the velocity the change of the atmospheric delays is neglected, which matters below about 15° elevation. The PDOP is computed without weights.
 

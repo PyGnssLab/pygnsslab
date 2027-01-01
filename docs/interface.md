@@ -80,7 +80,7 @@ A name can get a better one. Then the old name still works until version 2.0 and
 | `info["rejected_observations"]`, `info["ambiguity_resets"]` | how many |
 | `extra["fixed"]` | per epoch: integer ambiguities |
 | `extra["ztd"]` | per epoch: zenith total delay [m], PPP only |
-| `extra["unresolved_outlier"]` | per epoch: a wrong observation was noticed but not identified; only `spp` with `outlier_test="redundancy"` |
+| `extra["unresolved_outlier"]` | per epoch: a wrong observation was noticed but not identified; only `spp` |
 
 ## Settings that differ between the engines
 

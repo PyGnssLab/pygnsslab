@@ -301,7 +301,7 @@
    "max_iterations": "12",
    "outlier_sigma": "5.0",
    "outlier_floor": "8.0",
-   "outlier_test": "'residual'",
+   "outlier_test": "'redundancy'",
    "min_sats": "4",
    "max_pdop": "20.0",
    "bands": "{}",

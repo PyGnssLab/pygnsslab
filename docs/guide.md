@@ -182,15 +182,15 @@ Other options: `elevation_mask`, `code_sigma`, `system_weight`, `max_pdop`,
 The Klobuchar model needs the coefficients of the navigation file (`nav`). If it is not given, or if the file has none, the ionosphere is not corrected:
 a warning says so, and `sol.info["signals"]` names the model `"none"`. The positions are then wrong by 4 to 12 m (RMS, 16 stations), mostly in height.
 
-**A wrong code.** `SPPConfig(outlier_test="redundancy")` compares every residual with its own standard deviation instead of that of the observation. With few satellites it finds the bad one much more often,
-and if it cannot tell which one is bad, it removes none and marks the epoch in `sol.extra["unresolved_outlier"]`. The default (`"residual"`) is the simpler test of the earlier versions.
-On days without bad satellites both give practically the same ([study](../studies/single_point/README.md); [theory](../theory/13-single-point-positioning.md#138-finding-a-bad-observation)).
+**A wrong code.** Every residual is compared with its own standard deviation, and the satellite that explains the misfit best is removed. If a second one explains it as well and the position without it is another one, none is removed, and
+`sol.extra["unresolved_outlier"]` marks the epoch; its standard deviation is large. The versions before 0.9.0 compared the residual with the standard deviation of the observation, which often removes a good satellite if there are few.
+`SPPConfig(outlier_test="residual")` is this former test. On days without bad satellites both give practically the same ([study](../studies/single_point/README.md); [theory](../theory/13-single-point-positioning.md#138-finding-a-bad-observation)).
 Real observations of twelve stations with GPS, 60 m added to the code of one satellite:
 
 | satellites | 5 | 6 | 7 | 8 | 9 |
 |---|---:|---:|---:|---:|---:|
-| `"residual"`: right satellite removed / wrong one | 17 / 39 % | 42 / 40 % | 68 / 24 % | 86 / 13 % | 93 / 6 % |
-| `"redundancy"`: right satellite removed / wrong one | 0 / 1 % | 77 / 1 % | 98 / 1 % | 100 / 0 % | 100 / 0 % |
+| `"residual"`, before 0.9.0: right satellite removed / wrong one | 17 / 39 % | 42 / 40 % | 68 / 24 % | 86 / 13 % | 93 / 6 % |
+| `"redundancy"`, default: right satellite removed / wrong one | 0 / 1 % | 77 / 1 % | 98 / 1 % | 100 / 0 % | 100 / 0 % |
 | `"redundancy"`: none removed, epoch marked | 72 % | 18 % | 1 % | 0 % | 0 % |
 
 `pipeline.spp_auto("WTZR", "2024-04-09")` downloads the files and runs this.
@@ -201,6 +201,7 @@ signals. With broadcast ephemerides the group delays of the message are applied 
 
 Precise orbits belong to the centre of mass of the satellites. With the antenna calibrations, `spp(..., bias=bias, antex=atx)`, the offsets of their antennas are applied.
 At 29 stations the error (RMS, 3D, GPS, ionosphere-free) was 2.01 m without and 1.55 m with them; with broadcast ephemerides it was 1.87 m.
+In some products of Wuhan the clocks of BeiDou-2 and BeiDou-3 differ by more than 80 m (2026-01-21 and 2026-04-08, not from July on). Do not use BeiDou alone with them.
 
 **GPS L5, BeiDou B1C, B2a and B2b.** The group delays of these signals are not in the old navigation messages, so not in RINEX 3
 files, only in the new messages in RINEX 4 files. `spp_auto` and `pygnsslab spp` load such a file by themselves if you ask for these signals

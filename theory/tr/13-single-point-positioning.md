@@ -452,7 +452,7 @@ Yazılım seçimi kendisi yapar: alıcıda varsa iki frekans, yoksa yayın model
 ## 13.8 Kötü bir ölçüyü bulmak
 
 Yansımış bir sinyal ya da saati yanlış bir uydu, bir uzaklığı onlarca metre bozabilir. En küçük kareler böyle bir hatayı konuma ve bütün
-residual'lara yayar. En basit test, yazılımın da varsayılan testi, şudur:
+residual'lara yayar. En basit test şudur:
 
 1. $\hat{\mathbf v}$ residual'ları, iterasyon yakınsadıktan sonra hesaplanır;
 2. $\lvert\hat v\rvert/\sigma(E)$ değeri en büyük olan uydu seçilir;
@@ -544,8 +544,9 @@ Basit test altı uydudan üçünü buluyor. Öteki durumlarda iyi bir uyduyu ç�
 Son sütun bir uyarıdır. 0 ve 5 numaralı uydularda en iyi açıklamanın $w_i^2$ değeri, ikinci en iyininkinden yalnızca biraz büyük. Gürültü biraz farklı olsaydı sıra değişirdi. *Beş* uyduyla durum hep böyledir: residual'ların yalnızca bir serbestlik derecesi olduğu için bütün $\lvert w_i\rvert$ değerleri eşittir. Bir
 şeyin yanlış olduğu görülür, ama neyin yanlış olduğunu hiçbir şey söyleyemez. O zaman hiçbir uyduyu çıkarmamak, yanlış olanı çıkarmaktan iyidir.
 
-`outlier_test="redundancy"` seçeneği bu büyüklüklerle çalışır: $w_i$ değeri en büyük olan uydu, $w_i$ 5'ten ve *kestirilen hata* 8 m'den büyükse ve $w_i^2$ ikinci en büyük değeri en az 1 aşıyorsa çıkarılır. Yoksa bütün uydular kalır, konumun standart sapması residual'larla birlikte
-büyür ve `extra["unresolved_outlier"]` o epoku işaretler. Kendi uydu sisteminin tek uydusu olan bir uydu için $r_i=0$ olur; böyle bir uydu test edilemez.
+Yazılım bu büyüklüklerle çalışır. $w_i$ değeri en büyük olan uydu, $w_i$ 5'ten ve *kestirilen hata* 8 m'den büyükse çıkarılır. Tek bir istisna vardır: başka bir uydu uyumsuzluğu aynı derecede iyi açıklıyorsa ($w^2$ farkı 1'den küçükse) ve birini çıkarınca bulunan konum, ötekini çıkarınca bulunandan
+1 m'den fazla ayrılıyorsa. O zaman hangi konumun doğru olduğunu kimse bilemez. Bütün uydular kalır, konumun standart sapması residual'larla birlikte büyür ve `extra["unresolved_outlier"]` o epoku işaretler. Kendi saati olan bir uydu sisteminin iki uydusundan ise hangisi çıkarılırsa çıkarılsın fark etmez: kalan uydu konumu etkilemez (alıştırma 13.3).
+Aynı nedenle onun için $r_i=0$ olur ve test edilemez. (`outlier_test="residual"` basit testi seçer.)
 
 Bunun ne kadar işe yaradığı, on iki istasyonun gerçek ölçüleriyle denendi (GPS, ionosphere-free). Tek bir uydunun iki koduna da 60 m eklendi, toplam 4255 durumda:
 
@@ -559,8 +560,8 @@ Bunun ne kadar işe yaradığı, on iki istasyonun gerçek ölçüleriyle denend
 
 Öteki durumlarda hata sınırların altında kaldı. Beş uyduyla basit test, doğru uyduyu ancak beş yüzlü bir zar kadar bulabiliyor.
 
-Kötü uydunun olmadığı günlerde iki test de pratikte aynı konumları verir. Birçok uzaklığın aynı anda kötü olduğu şehirlerde kazanç küçüktür ve son koşul vazgeçilmezdir. O olmadan uydular tek tek çıkarılır, sonunda dört tane kalır ve
-bunlar, hataları ne olursa olsun birbirine kusursuz uyar: yalnız GPS ile altı sürüşte medyan hata küçüldü, ama RMS 101 m'den 219 m'ye çıktı. Bu koşulla RMS 103 m'dir ve epokların %6.8'i işaretlenir ([çalışma](https://github.com/PyGnssLab/pygnsslab/tree/main/studies/single_point)).
+Kötü uydunun olmadığı günlerde iki test de pratikte aynı konumları verir. Birçok uzaklığın aynı anda kötü olduğu şehirlerde kazanç küçüktür ve bu istisna vazgeçilmezdir. O olmadan uydular tek tek çıkarılır, sonunda dört tane kalır ve
+bunlar, hataları ne olursa olsun birbirine kusursuz uyar: yalnız GPS ile altı sürüşte medyan hata küçüldü, ama RMS 101 m'den 219 m'ye çıktı. Bu istisnayla RMS 103 m'dir ve epokların %6.8'i işaretlenir ([çalışma](https://github.com/PyGnssLab/pygnsslab/tree/main/studies/single_point)).
 [14.7 kısmı](14-data-quality.md#147-outlier-testleri-üzerine-bir-ders) aynı tuzağı faz için ele alır.
 
 ## 13.9 Gerçek verilerle bir örnek
@@ -999,7 +1000,7 @@ position   10 m too high: velocity E N U [ 12.0043 -20.0023   0.4948] m/s, clock
 * `pygnsslab.positioning.velocity`: `doppler_velocity` fonksiyonu, `VelocityConfig` seçenekleri; `_range_rates` (13.30)'dur.
 * `pygnsslab.models.troposphere.zenith_delays` ve `simple_mapping`, `pygnsslab.models.ionosphere.klobuchar`, `pygnsslab.orbits.broadcast.BroadcastEphemeris.group_delays`.
 
-Yazılımın basitleştirmeleri: varsayılan outlier testi tek tek ölçülerin redundancy'sini hesaba katmaz; `outlier_test="redundancy"` katar (13.8 kısmı). Hassas yörüngelerle, uydunun kütle merkezi ile anteni arasındaki ofset
+Yazılımın basitleştirmeleri: hassas yörüngelerle, uydunun kütle merkezi ile anteni arasındaki ofset
 yalnızca kalibrasyonlar verilirse (`antex=`), kod bias'ları da yalnızca `bias=` ile uygulanır (ikisinin neyi değiştirdiğini 13.9 kısmı gösterir). Faz merkezinin yönle değişimi (GPS'in ionosphere-free kombinasyonunda 3 cm'ye kadar) her zaman ihmal edilir; alıcının anteni de öyle: konum, onun faz merkezinin konumudur.
 Yayın saatleriyle grup gecikmesi uygulanır. Hız hesabında atmosfer gecikmelerinin değişimi ihmal edilir; bu, yaklaşık 15° yükseklik açısının altında önem kazanır. PDOP ağırlıksız hesaplanır.
 

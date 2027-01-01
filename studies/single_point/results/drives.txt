@@ -14,13 +14,13 @@ Tokyo and Nagoya, GRE, iono-free
   residual                       epochs  3797  3D error: median  7.26  95 %   95.8  RMS   57.5 m   above 30 m: 16.1 %, not marked 16.1 %   marked  0.0 %
   standardised residual          epochs  3796  3D error: median  6.70  95 %   68.3  RMS   48.9 m   above 30 m: 13.8 %, not marked 13.8 %   marked  0.0 %
   the same, limit for the error  epochs  3788  3D error: median  6.64  95 %   71.6  RMS   48.2 m   above 30 m: 13.6 %, not marked 13.6 %   marked  0.0 %
-  redundancy                     epochs  3796  3D error: median  6.69  95 %   73.3  RMS   48.2 m   above 30 m: 14.2 %, not marked 11.8 %   marked  3.8 %
+  redundancy                     epochs  3796  3D error: median  6.66  95 %   69.9  RMS   47.7 m   above 30 m: 13.7 %, not marked 12.5 %   marked  1.9 %
 
 Tokyo and Nagoya, GRE, klobuchar
   residual                       epochs  3855  3D error: median  3.56  95 %   78.7  RMS   44.0 m   above 30 m: 13.2 %, not marked 13.2 %   marked  0.0 %
   standardised residual          epochs  3853  3D error: median  3.59  95 %   79.0  RMS   42.2 m   above 30 m: 13.3 %, not marked 13.3 %   marked  0.0 %
   the same, limit for the error  epochs  3829  3D error: median  3.26  95 %   73.9  RMS   45.7 m   above 30 m: 13.1 %, not marked 13.1 %   marked  0.0 %
-  redundancy                     epochs  3845  3D error: median  3.28  95 %   76.2  RMS   41.5 m   above 30 m: 13.6 %, not marked 10.8 %   marked  5.3 %
+  redundancy                     epochs  3840  3D error: median  3.27  95 %   75.7  RMS   41.6 m   above 30 m: 13.2 %, not marked 11.7 %   marked  2.2 %
 
 Austin, G, iono-free
   residual                       epochs  1499  3D error: median  3.81  95 %   45.3  RMS   26.1 m   above 30 m:  7.6 %, not marked  7.6 %   marked  0.0 %
@@ -38,10 +38,10 @@ Austin, GRE, iono-free
   residual                       epochs  1649  3D error: median  3.01  95 %   35.6  RMS   58.4 m   above 30 m:  6.2 %, not marked  6.2 %   marked  0.0 %
   standardised residual          epochs  1649  3D error: median  2.94  95 %   30.3  RMS   53.4 m   above 30 m:  5.2 %, not marked  5.2 %   marked  0.0 %
   the same, limit for the error  epochs  1649  3D error: median  2.91  95 %   29.0  RMS   53.9 m   above 30 m:  4.6 %, not marked  4.6 %   marked  0.0 %
-  redundancy                     epochs  1649  3D error: median  2.92  95 %   29.0  RMS   52.8 m   above 30 m:  4.7 %, not marked  3.9 %   marked  1.6 %
+  redundancy                     epochs  1649  3D error: median  2.92  95 %   28.5  RMS   52.6 m   above 30 m:  4.5 %, not marked  4.0 %   marked  1.0 %
 
 Austin, GRE, klobuchar
   residual                       epochs  1653  3D error: median  5.63  95 %   48.7  RMS   21.9 m   above 30 m:  9.6 %, not marked  9.6 %   marked  0.0 %
   standardised residual          epochs  1653  3D error: median  5.62  95 %   46.2  RMS   19.6 m   above 30 m:  9.4 %, not marked  9.4 %   marked  0.0 %
   the same, limit for the error  epochs  1647  3D error: median  5.39  95 %   42.2  RMS   20.0 m   above 30 m:  7.6 %, not marked  7.6 %   marked  0.0 %
-  redundancy                     epochs  1648  3D error: median  5.39  95 %   42.3  RMS   20.0 m   above 30 m:  7.8 %, not marked  6.4 %   marked  2.5 %
+  redundancy                     epochs  1648  3D error: median  5.39  95 %   42.2  RMS   20.1 m   above 30 m:  7.8 %, not marked  6.9 %   marked  1.3 %

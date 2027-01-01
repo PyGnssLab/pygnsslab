@@ -11,7 +11,7 @@ import pytest
 from pygnsslab import io, pipeline
 from pygnsslab.models.satellite import nadir_angle
 from pygnsslab.orbits.broadcast import BroadcastEphemeris
-from pygnsslab.positioning.spp import NO_COEFFICIENTS, SPPConfig, _standardised, spp, start_positions
+from pygnsslab.positioning.spp import NO_COEFFICIENTS, SPPConfig, _standardised, _undecided, spp, start_positions
 
 OBS, NAV = "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz", "brdc1000.24n.gz"
 PRODUCTS = {
@@ -74,13 +74,40 @@ def test_standardised_residuals_are_those_of_leaving_one_out():
         return v, float(np.sum(w[rows] * v * v)), x
 
     v, total, _ = solve(np.arange(n))
-    norm, size = _standardised(v, sgm, h, np.linalg.inv(h.T @ (h * w[:, None])))
+    norm, error = _standardised(v, sgm, h, np.linalg.inv(h.T @ (h * w[:, None])))
     for i in range(n - 1):
         rest = np.delete(np.arange(n), i)
         _, without, x = solve(rest)
         assert norm[i] ** 2 == pytest.approx(total - without, rel=1e-9)
-        assert size[i] == pytest.approx(abs(y[i] - h[i, :4] @ x[:4]), rel=1e-9)   # misfit to the solution of the others
-    assert norm[-1] == size[-1] == 0.0                                        # cannot be tested, and no division by zero
+        assert error[i] == pytest.approx(y[i] - h[i, :4] @ x[:4], rel=1e-9)       # misfit to the solution of the others
+    assert norm[-1] == error[-1] == 0.0                                        # cannot be tested, and no division by zero
+
+
+def test_undecided_only_if_the_position_depends_on_it():
+    rng = np.random.default_rng(4)
+    u = rng.normal(size=(9, 3))
+    u /= np.linalg.norm(u, axis=1)[:, None]
+    sgm = np.full(9, 1.0)
+
+    def decide(h, bad):
+        w, v = 1.0 / sgm[: len(h)] ** 2, np.zeros(len(h))
+        v[bad] = 50.0
+        q = np.linalg.inv(h.T @ (h * w[:, None]))
+        v = v - h @ (q @ (h.T @ (w * v)))
+        norm, error = _standardised(v, sgm[: len(h)], h, q)
+        return int(np.argmax(norm)), np.sort(norm)[::-1], _undecided(int(np.argmax(norm)), norm, error, w, h, q)
+
+    # five satellites with one clock: all explain the misfit, every one with another position
+    _, norm, open_ = decide(np.column_stack([u[:5], np.ones(5)]), 2)
+    assert np.ptp(norm) < 1e-9 * norm[0] and open_
+    # nine with one clock: the bad one is clear
+    worst, norm, open_ = decide(np.column_stack([u, np.ones(9)]), 2)
+    assert worst == 2 and norm[0] ** 2 - norm[1] ** 2 > 1.0 and not open_
+    # two of a constellation with its own clock: nobody knows which one is bad, but the position does not depend on it
+    clocks = np.zeros((9, 2))
+    clocks[:7, 0], clocks[7:, 1] = 1.0, 1.0
+    worst, norm, open_ = decide(np.column_stack([u, clocks]), 8)
+    assert worst in (7, 8) and norm[0] - norm[1] < 1e-9 * norm[0] and not open_
 
 
 def test_redundancy_finds_the_bad_satellite(hours, zimm_ref):
@@ -114,8 +141,8 @@ def test_five_satellites_do_not_tell_which_one_is_bad(hours, zimm_ref):
 
 def test_outlier_tests_agree_without_a_bad_satellite(hours):
     obs, nav, eph = hours
-    a, b = spp(obs, eph, nav, SPPConfig(systems="G")), spp(obs, eph, nav, SPPConfig(systems="G", outlier_test="redundancy"))
-    assert SPPConfig().outlier_test == "residual"                             # a new default is the decision of a release
+    a, b = (spp(obs, eph, nav, SPPConfig(systems="G", outlier_test=t)) for t in ("residual", "redundancy"))
+    assert SPPConfig().outlier_test == "redundancy"
     assert np.array_equal(a.xyz, b.xyz) and not b.extra["unresolved_outlier"].any()
     with pytest.raises(ValueError, match="outlier test"):
         spp(obs, eph, nav, SPPConfig(outlier_test="raim"))

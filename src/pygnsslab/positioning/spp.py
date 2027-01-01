@@ -4,7 +4,7 @@ References
 ----------
 * IS-GPS-200, https://www.gps.gov/sites/default/files/2025-07/IS-GPS-200N.pdf
 * Øvstedal (2002), doi:10.1007/PL00012910
-* Baarda (1968), doi:10.54419/t8w4sg (``outlier_test="redundancy"``)
+* Baarda (1968), doi:10.54419/t8w4sg (test for outliers)
 
 Full entries: ``docs/references.md``.
 """
@@ -60,11 +60,11 @@ class SPPConfig:
     outlier_sigma: float = 5.0
     #: absolute residual threshold [m] below which nothing is rejected
     outlier_floor: float = 8.0
-    #: what is compared with the two limits.  ``"residual"``: the residual and its ratio to the standard deviation of
-    #: the observation.  ``"redundancy"``: the residual divided by its own standard deviation, and the error of the
-    #: observation that it stands for.  This finds the bad satellite more often if there are few; if a second
-    #: satellite explains the misfit as well, none is removed, and ``extra["unresolved_outlier"]`` marks the epoch
-    outlier_test: str = "residual"
+    #: what is compared with the two limits.  ``"redundancy"``: the residual divided by its own standard deviation, and
+    #: the error of the observation that it stands for; if a second satellite explains the misfit as well and the position
+    #: without it is another one, none is removed, and ``extra["unresolved_outlier"]`` marks the epoch.  ``"residual"``: the residual and its ratio to the standard
+    #: deviation of the observation, the test of the versions before 0.9.0; with few satellites it often removes a good one
+    outlier_test: str = "redundancy"
     min_sats: int = 4
     #: epochs with a position dilution of precision above this are not solved
     max_pdop: float = 20.0
@@ -78,8 +78,13 @@ class SPPConfig:
 #: start of the warning that the broadcast model of the ionosphere has no coefficients
 NO_COEFFICIENTS = "no coefficients of the Klobuchar model"
 
-#: a satellite is the bad one if without it the sum of (residual / sigma)^2 is smaller by this than without any other
+#: a satellite is the bad one if without it the sum of (residual / sigma)^2 is smaller by this than without any other,
 _SEPARATION = 1.0
+#: or if the position without it and without the others that explain as much is the same to this [m]
+_AGREEMENT = 1.0
+
+#: :attr:`SPPConfig.outlier_test` for the start positions of the other engines
+START_TEST = "residual"
 
 #: built-in values of :attr:`SPPConfig.ionosphere`
 IONOSPHERE_OPTIONS = ("auto", "iono-free", "klobuchar", "ionex", "none")
@@ -108,7 +113,19 @@ def _standardised(v: np.ndarray, sgm: np.ndarray, h: np.ndarray, q: np.ndarray):
     r = 1.0 - np.einsum("ij,jk,ik->i", h, q, h) / (sgm * sgm)
     tested = r > 1e-6
     r = np.where(tested, r, 1.0)
-    return np.where(tested, np.abs(v) / (sgm * np.sqrt(r)), 0.0), np.where(tested, np.abs(v) / r, 0.0)
+    return np.where(tested, np.abs(v) / (sgm * np.sqrt(r)), 0.0), np.where(tested, v / r, 0.0)
+
+
+def _undecided(worst: int, norm: np.ndarray, error: np.ndarray, w: np.ndarray, h: np.ndarray, q: np.ndarray) -> bool:
+    """Whether another satellite explains the misfit as well as ``worst`` and leads to another position.
+
+    Without satellite i the sum of (residual / sigma)^2 is smaller by norm[i]^2, and the unknowns change by
+    -Q h_i w_i error_i.  Of two satellites of a constellation with its own clock either may go: the position is the same."""
+    rivals = np.flatnonzero(norm[worst] ** 2 - norm ** 2 < _SEPARATION)
+    if rivals.size < 2:
+        return False
+    change = (h[rivals] * (w * error)[rivals, None]) @ q[:, :3]
+    return bool(np.linalg.norm(change - change[rivals == worst], axis=1).max() > _AGREEMENT)
 
 
 def _satellite_antennas(antex, sig: SystemSignals, epoch) -> np.ndarray:
@@ -410,13 +427,12 @@ def spp(
             idx = np.where(active)[0]
             dof = idx.size - (3 + present.size)
             if cfg.outlier_test == "residual":
-                norm, size = np.abs(v) / sgm, np.abs(v)
+                norm, error = np.abs(v) / sgm, v
             else:
-                norm, size = _standardised(v, sgm, h, q)
+                norm, error = _standardised(v, sgm, h, q)
             worst = int(np.argmax(norm))
-            if dof > 0 and norm[worst] > cfg.outlier_sigma and size[worst] > cfg.outlier_floor:
-                # without satellite i the sum of (residual / sigma)^2 is smaller by norm[i]^2: is there a second one as good?
-                if cfg.outlier_test == "redundancy" and norm[worst] ** 2 - np.partition(norm, -2)[-2] ** 2 < _SEPARATION:
+            if dof > 0 and norm[worst] > cfg.outlier_sigma and abs(error[worst]) > cfg.outlier_floor:
+                if cfg.outlier_test == "redundancy" and _undecided(worst, norm, error, w, h, q):
                     unresolved[k] = True
                 else:
                     active[idx[worst]] = False
@@ -451,11 +467,14 @@ def spp(
 
 
 def start_positions(obs: ObsData, ephemeris, systems: str) -> PositionSolution:
-    """:func:`spp` for the other engines, which need an approximate position only: some metres from the
-    ionosphere do no harm there, so there is no warning about it."""
+    """:func:`spp` for the other engines, which need an approximate position only.
+
+    Some metres from the ionosphere do no harm there, so there is no warning about it.  With the simple test for outliers: precise
+    clocks are used here without the code biases, and in some products the clocks of BeiDou-2 and BeiDou-3 differ by 80 m.
+    Many satellites are wrong then, not one, and the simple test does less harm (studies/single_point)."""
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", message=NO_COEFFICIENTS)
-        return spp(obs, ephemeris, config=SPPConfig(systems=systems))
+        return spp(obs, ephemeris, config=SPPConfig(systems=systems, outlier_test=START_TEST))
 
 
 def _with_known_delays(signals, modes, ephemeris, t):
