@@ -25,6 +25,7 @@ from pygnsslab import cli, extensions, pipeline
 from pygnsslab._renamed import renamed_arguments, renamed_fields
 from pygnsslab.positioning.ppp import PPPConfig
 from pygnsslab.positioning.ppp_uc import UCPPPConfig
+from pygnsslab.positioning.spp import SPPConfig
 from pygnsslab.positioning.relative import RelativeConfig
 from pygnsslab.positioning.solution import PositionSolution
 
@@ -184,7 +185,10 @@ def test_documented_entries_of_solutions(data):
     """The table in ``docs/interface.md`` against solutions of the three engines."""
     text = (ROOT / "docs" / "interface.md").read_text(encoding="utf-8").split("## What a solution contains")[1].split("\n## ")[0]
     info, extra = (set(re.findall(rf'(?m)`{k}\["(\w+)"\]`', "\n".join(line for line in text.splitlines() if line.startswith("| `")))) for k in ("info", "extra"))
-    assert {"final_fixed", "a_priori_sigma", "float_final_cov"} <= info and extra == {"fixed", "ztd"}
+    assert {"final_fixed", "a_priori_sigma", "float_final_cov"} <= info and extra == {"fixed", "ztd", "unresolved_outlier"}
+    code = pipeline.spp_files(data / "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz", data / "brdc1000.24n.gz", SPPConfig(systems="G", outlier_test="redundancy"))
+    assert "unresolved_outlier" in code.extra and {"station", "systems", "signals"} <= set(code.info)
+    extra -= {"unresolved_outlier"}
     rover, base = data / "ZIMM00CHE_R_20241000000_03H_30S_MO.crx.gz", data / "ZIM200CHE_R_20241000000_03H_30S_GO.rnx.gz"
     name = lambda kind: data / f"COD0OPSFIN_20241000000_{kind}"  # noqa: E731
     files = dict(sp3=name("ORB_sample.SP3.gz"), clk=name("CLK_sample.CLK.gz"), bias=name("OSB_GPS_sample.BIA.gz"), antex=data / "igs20_sample.atx.gz")

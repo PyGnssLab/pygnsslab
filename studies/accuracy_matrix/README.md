@@ -45,8 +45,8 @@ Network RTK is not in the table yet.
 
 ## Result
 
-Version 0.9.0, all numbers in `results/0.9.0.json`, computed on 2026-12-29 and 30 with commit 84674a7. After it only names, messages and documents changed; GUAM and KOUG-KOUR were computed again
-with the version number 0.9.0 (two days each, 374 solutions) and have the same values. Errors in millimetres:
+Version 0.9.0, all numbers in `results/0.9.0.json`. PPP and baselines were computed on 2026-12-29 and 30 with commit 84674a7; after it nothing was changed that concerns them, and GUAM and KOUG-KOUR (two days each, 374 solutions) were computed again
+with the version number 0.9.0 and have the same values. The positions from the code were computed on 2027-01-01, after their test for outliers had changed (last section). Errors in millimetres:
 the median over the stations and days (horizontal / up) and the RMS over all of them (east / north / up). `G` is GPS, `R` GLONASS, `E` Galileo, `C` BeiDou-3. *Fixed* means integer ambiguities.
 
 ### PPP, station at rest (24 station-days, 72 sessions of one hour)
@@ -141,17 +141,17 @@ the median over the stations and days (horizontal / up) and the RMS over all of 
 
 | Position from the code | as if moving: median H / U | RMS E / N / U | epochs with a position | beyond 5 sigma |
 |---|---:|---:|---:|---:|
-| spp G one frequency | 1321 / 3257 | 800 / 1801 / 3488 | 100.0 % | 1.5 % |
+| spp G one frequency | 1305 / 3342 | 799 / 1791 / 3496 | 100.0 % | 1.6 % |
 | spp G two frequencies | 815 / 1528 | 582 / 621 / 1705 | 100.0 % | 0.0 % |
-| spp R one frequency | 3911 / 6865 | 2743 / 3122 / 7565 | 99.4 % | 0.0 % |
-| spp R two frequencies | 5350 / 8207 | 4318 / 3871 / 9270 | 96.6 % | 0.0 % |
-| spp E one frequency | 1367 / 3098 | 814 / 1756 / 3385 | 100.0 % | 0.5 % |
+| spp R one frequency | 3936 / 6870 | 2753 / 3124 / 7600 | 99.4 % | 0.0 % |
+| spp R two frequencies | 5350 / 8207 | 4317 / 3871 / 9267 | 96.6 % | 0.0 % |
+| spp E one frequency | 1367 / 3126 | 817 / 1757 / 3420 | 100.0 % | 0.5 % |
 | spp E two frequencies | 656 / 1280 | 778 / 901 / 1722 | 96.6 % | 0.0 % |
-| spp C one frequency | 1364 / 3266 | 891 / 1991 / 3615 | 99.9 % | 0.6 % |
-| spp C two frequencies | 1512 / 2818 | 1124 / 1196 / 2990 | 99.9 % | 0.0 % |
-| spp GE one frequency | 1246 / 3061 | 740 / 1740 / 3298 | 100.0 % | 8.1 % |
+| spp C one frequency | 1364 / 3266 | 891 / 1991 / 3614 | 99.9 % | 0.6 % |
+| spp C two frequencies | 1494 / 2818 | 1122 / 1193 / 2980 | 99.9 % | 0.0 % |
+| spp GE one frequency | 1246 / 3042 | 738 / 1737 / 3292 | 100.0 % | 8.1 % |
 | spp GE two frequencies | 541 / 1153 | 384 / 388 / 1208 | 100.0 % | 0.0 % |
-| spp GREC one frequency | 1168 / 2955 | 723 / 1767 / 3296 | 100.0 % | 12.9 % |
+| spp GREC one frequency | 1165 / 2971 | 723 / 1765 / 3295 | 100.0 % | 13.1 % |
 | spp GREC two frequencies | 568 / 1192 | 405 / 421 / 1248 | 100.0 % | 0.0 % |
 
 ## What the table shows
@@ -228,3 +228,6 @@ What became worse:
 * `ppp G L1/L5`, as if moving: the median of the height grows from 36 to 41 mm, the RMS stays. Ten station-days are worse and six better by more than 1 mm.
 
 No setting was changed after this comparison, because the settings must not depend on these data.
+
+**Position from the code.** On 2027-01-01 `spp` got a new test for outliers ([study](../single_point/README.md)), developed with other station-days. No row changes by more than 1 % (RMS over all stations and days). With two frequencies the RMS changes on 11 of 144 station-days, always to the better, by at most 0.12 m. With one
+frequency it changes on 40 of 144, 16 times to the better and 24 times to the worse, by at most 0.43 m (Galileo at GUAM on 2026-04-08): the delay that the broadcast model leaves is sometimes taken for an outlier. The gain of the new test, a wrong code among few satellites, hardly occurs in these data.

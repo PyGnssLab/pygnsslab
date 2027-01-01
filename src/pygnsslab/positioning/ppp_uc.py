@@ -89,7 +89,7 @@ from ..io.bias import MATCHING_MODES
 from .observables import SubstitutionLog, SystemSignals, bias_priority, select_signals
 from .ppp import _beidou_wanted, _clock_groups, _code_position, _code_position_sigma, _detector_name, _phase_levels, _reset, _thin
 from .solution import PositionSolution
-from .spp import SPPConfig, spp
+from .spp import START_TEST, SPPConfig, spp
 from .user_models import corrections, displacement, functions
 from .weighting import code_minus_carrier, make_code_weights
 
@@ -404,7 +404,7 @@ def ppp_uc(
     else:
         keep = np.zeros(n_ep, dtype=bool)
         keep[:: max(1, n_ep // 60)] = True
-        scfg = SPPConfig(systems="".join(s.system for s in systems))
+        scfg = SPPConfig(systems="".join(s.system for s in systems), outlier_test=START_TEST)
         if single:
             scfg.bands = {s.system: s.sig.bands for s in systems}
             scfg.ionosphere = "ionex" if ionex is not None else "none"

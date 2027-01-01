@@ -288,7 +288,8 @@
    "config": "None",
    "initial_position": "None",
    "ionex": "None",
-   "bias": "None"
+   "bias": "None",
+   "antex": "None"
   },
   "positioning.spp.SPPConfig": {
    "systems": "'GREC'",
@@ -300,6 +301,7 @@
    "max_iterations": "12",
    "outlier_sigma": "5.0",
    "outlier_floor": "8.0",
+   "outlier_test": "'redundancy'",
    "min_sats": "4",
    "max_pdop": "20.0",
    "bands": "{}",

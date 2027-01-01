@@ -447,12 +447,12 @@ What does an unmodelled ionosphere do to the position? All ranges are too long, 
 The rest looks as if the low satellites were farther away compared with the high ones, and this is what a receiver sees that stands *higher* than it does. An uncorrected ionosphere (or
 troposphere) therefore gives heights that are too large, while the horizontal position suffers less.
 
-The software chooses automatically: two frequencies if the receiver has them, else the broadcast model.
+The software chooses automatically: two frequencies if the receiver has them, else the broadcast model. If the navigation file does not contain its eight coefficients, nothing is corrected, and a warning says so.
 
 ## 13.8 Finding a bad observation
 
 A reflected signal or a satellite with a wrong clock can falsify a range by tens of metres. Least squares spreads such an error over the position and all
-residuals. The test of the software is simple:
+residuals. The simplest test:
 
 1. compute the residuals $\hat{\mathbf v}$ after the iteration has converged;
 2. take the satellite with the largest $\lvert\hat v\rvert/\sigma(E)$;
@@ -501,6 +501,67 @@ for step in range(2):
 
 The residual of the bad satellite is much smaller than the 60 m that were added, because the position has given way. Even so it stands out. In the second
 round no residual is above 5 sigma, and the solution is accepted with the remaining satellites.
+
+### The satellite with the largest residual is not always the bad one
+
+The test above compares a residual with the standard deviation of the *observation*. Section 4.14 warns against this: a residual has a standard deviation of its own, $\sigma_i\sqrt{r_i}$, with the redundancy number $r_i$ of (4.17). With six satellites and four unknowns the six numbers $r_i$ add up to 2, so many are small. An error
+$\nabla$ then leaves only $r_i\nabla$ in its own residual. The rest shifts the position and from there gets into the residuals of the *other* satellites. The *standardised residual* $w_i=\hat v_i/(\sigma_i\sqrt{r_i})$, (4.42), does not have this weakness: $w_i^2$ is exactly the amount by which the sum of all
+$(\hat v/\sigma)^2$ falls if satellite $i$ is left out. And $\hat v_i/r_i$ is an estimate of the error itself. We make each of the six satellites wrong by 60 m, one after the other:
+
+```python
+def standardised(v, sat, r, sigma):
+    """Standardised residuals (4.42), estimated errors, redundancy numbers (4.17)."""
+    d = sat - r
+    A = np.column_stack([-d / np.linalg.norm(d, axis=1)[:, None], np.ones(len(sat))])
+    W = np.diag(1 / sigma**2)
+    share = 1 - np.diag(A @ np.linalg.solve(A.T @ W @ A, A.T @ W))
+    return np.abs(v) / (sigma * np.sqrt(share)), np.abs(v) / share, share
+
+noisy[2] -= 60.0                                                       # all ranges are good again
+print("bad satellite  redundancy   largest |v|/sigma   largest w   estimated error   w^2 minus that of the second")
+for bad in range(6):
+    wrong = noisy.copy()
+    wrong[bad] += 60.0
+    pos, v = solve(wrong, sat, truth + 1e4, sigma)
+    w, size, share = standardised(v, sat, pos, sigma)
+    first, second = np.argsort(-w)[:2]
+    print(f"{bad:13d} {share[bad]:11.2f} {np.argmax(np.abs(v) / sigma):19d} {first:11d} {size[first]:15.0f} m {w[first]**2 - w[second]**2:22.1f}")
+```
+
+```text
+bad satellite  redundancy   largest |v|/sigma   largest w   estimated error   w^2 minus that of the second
+            0        0.23                   2           0              60 m                    0.1
+            1        0.40                   1           1              59 m                  345.2
+            2        0.44                   2           2              60 m                   94.0
+            3        0.14                   2           3              60 m                   50.8
+            4        0.54                   4           4              61 m                  261.1
+            5        0.25                   2           5              60 m                    0.1
+```
+
+The simple test finds three of the six. In the other cases it would remove a good satellite and keep the bad one. The standardised residual finds all six, and the estimated error is right to one or two metres.
+
+The last column is a warning. $w_i^2$ of the best explanation is only a little larger than that of the second best for satellites 0 and 5. With a slightly different noise the order would be reversed. With *five* satellites it is always like this: all $\lvert w_i\rvert$ are equal, because the residuals have only one degree of freedom. One
+sees that something is wrong, and nothing can tell what. Then it is better not to remove any satellite than to remove a wrong one.
+
+The software works with these quantities. The satellite with the largest $w_i$ is removed if $w_i$ is above 5 and the *estimated error* above 8 m, with one exception: another satellite explains the misfit as well ($w^2$ smaller by less than 1), and the position without the one differs by more than 1 m from the position without
+the other. Then nobody knows which position is right. All satellites stay, the standard deviation of the position grows with the residuals, and `extra["unresolved_outlier"]` marks the epoch. Of two satellites of a constellation with a clock of its own either may go: the one that is left does not influence the position (exercise 13.3).
+For the same reason it has $r_i=0$ and cannot be tested. (`outlier_test="residual"` selects the simple test.)
+
+How much this helps was measured with real observations of twelve stations (GPS, ionosphere-free). 60 m were added to both codes of one satellite, in 4255 cases:
+
+| satellites | simple test: right one removed | wrong one | with the redundancy: right one removed | wrong one | none, epoch marked |
+|---:|---:|---:|---:|---:|---:|
+| 5 | 17 % | 39 % | 0 % | 1 % | 72 % |
+| 6 | 42 % | 40 % | 77 % | 1 % | 18 % |
+| 7 | 68 % | 24 % | 98 % | 1 % | 1 % |
+| 8 | 86 % | 13 % | 100 % | 0 % | 0 % |
+| 9 | 93 % | 6 % | 100 % | 0 % | 0 % |
+
+In the other cases the error stayed below the limits. With five satellites the simple test finds the right one as rarely as a die with five faces would.
+
+On days without a bad satellite both tests give practically the same positions. In cities, where several ranges are bad at the same time, the gain is small, and the exception is essential. Without it the satellites are taken out one after the other until four are left,
+which fit together perfectly, whatever their errors are: with GPS alone on six drives the median error became smaller, but the RMS grew from 101 to 219 m. With the exception it is 103 m, and 6.8 % of the epochs are marked ([study](https://github.com/PyGnssLab/pygnsslab/tree/main/studies/single_point)).
+[Section 14.7](14-data-quality.md#147-a-lesson-about-outlier-tests) treats the same trap for the phase.
 
 ## 13.9 An example with real data
 
@@ -654,6 +715,29 @@ ionex       biases subtracted   0.13  -0.01  -0.03          0.19   0.31   0.64
 ```
 
 With one frequency the biases decide everything. Without them the result is worse than with the broadcast message, which contains the group delay. With them it is the best of all: some decimetres in the horizontal position and 0.6 m in height, without a phase observation.
+
+One correction is still missing. The precise orbits belong to the centre of mass of the satellites, and the signal starts at the antenna ([section 11.3](11-antennas.md#113-satellite-antennas)). If this offset were the same for all satellites, it would go into the receiver clock. But for the ionosphere-free combination of GPS it lies between 0.6 m (Block IIR-M)
+and 2.0 m (Block III), and the differences go into the position. The function `spp` applies the biases and the offsets if it gets the files:
+
+```python
+atx = io.read_antex(data + "igs20_2309_satellites_sample.atx.gz")
+print("precise orbits, clocks, biases  mean E     N     U  [m]    scatter E     N     U  [m]")
+for option in ("iono-free", "ionex"):
+    for label, antennas in (("centre of mass", None), ("antenna", atx)):
+        q = spp(obs, precise, nav, SPPConfig(systems="G", ionosphere=option), ionex=gim, bias=osb, antex=antennas).statistics(known)
+        print(f"{option:12s}{label:17s}" + "".join(f"{x:7.2f}" for x in q["mean"]) + "       " + "".join(f"{x:7.2f}" for x in q["std"]))
+```
+
+```text
+precise orbits, clocks, biases  mean E     N     U  [m]    scatter E     N     U  [m]
+iono-free   centre of mass      0.27  -0.34   0.78          0.49   0.59   1.08
+iono-free   antenna             0.06   0.13   0.52          0.36   0.47   1.02
+ionex       centre of mass      0.13  -0.01  -0.03          0.19   0.31   0.64
+ionex       antenna             0.02   0.24  -0.52          0.12   0.16   0.46
+```
+
+The scatter becomes smaller in all components. The means say little, because the errors of the troposphere and of the map hardly change in three hours. Whole days show the effect better: at 29 stations all over the world (GPS, ionosphere-free, 2026-10-13) the error (RMS, 3D) falls from 2.01 to 1.55 m. With the broadcast message it is 1.87 m.
+So without the offsets the precise products were *worse* than the broadcast message, at 23 of the 29 stations; with them they are better at 28 ([study](https://github.com/PyGnssLab/pygnsslab/tree/main/studies/single_point)).
 
 ## 13.10 What limits the accuracy
 
@@ -876,6 +960,7 @@ position   10 m too high: velocity E N U [ 12.0043 -20.0023   0.4948] m/s, clock
 * **Signs.** If the clock of the receiver is ahead, the pseudorange is too long (+). If the clock of the satellite is ahead, it is too short (−). The row of the design matrix has $-\mathbf u$ when $\mathbf u$ points to the satellite.
 * **DOP is not accuracy.** It is a factor. An excellent PDOP does not help against a reflection of 50 m.
 * **The group delay** is needed for one frequency and must not be applied to the combination to which the clock refers (GPS: P(Y) on L1 and L2; Galileo: E1 with the partner of the message). Every *other* combination needs it, multiplied by the factors of the combination: GPS L1 and L5, or any pair of BeiDou, whose clock refers to B3I alone ([BeiDou ICD][beidou-icd]). Without it, positions from B1C and B2a are wrong by 20 m, with it by 1 to 2 m (median, 3D, two stations on one day).
+* **Precise orbits without the antenna.** They belong to the centre of mass. The offsets must be combined like the observations: a Block III satellite has 1.2 m on L1 and 0.7 m on L2, and this makes 1.9 to 2.0 m for the ionosphere-free combination, not 1.2 m.
 * **A good formal accuracy** proves nothing about errors that all satellites share or that repeat. The formal sigma knows only what we told it with $\sigma_0$.
 * **Doppler from phase differences.** The difference of two phases divided by the interval is the mean velocity over the interval. The Doppler observation belongs to one epoch, or to the time just before it, depending on the receiver.
 
@@ -914,8 +999,9 @@ position   10 m too high: velocity E N U [ 12.0043 -20.0023   0.4948] m/s, clock
 * `pygnsslab.positioning.velocity`: function `doppler_velocity`, options `VelocityConfig`; `_range_rates` is (13.30).
 * `pygnsslab.models.troposphere.zenith_delays` and `simple_mapping`, `pygnsslab.models.ionosphere.klobuchar`, `pygnsslab.orbits.broadcast.BroadcastEphemeris.group_delays`.
 
-Simplifications of the software: the outlier test does not consider the redundancy of the single observation. With precise orbits the offset between the centre of mass and the antenna of the satellite is
-neglected (its radial part, 1 to 3 m, goes mostly into the clock). With the broadcast clocks the group delay is applied. With precise clocks the code biases of the satellites are corrected only if they are given (`bias=`; section 13.9 shows what happens without them). In the velocity the change of the atmospheric delays is neglected, which matters below about 15° elevation. The PDOP is computed without weights.
+Simplifications of the software: with precise orbits the offset between the centre of mass and the antenna of the satellite is
+applied only if the calibrations are given (`antex=`), and the code biases only with `bias=` (section 13.9 shows what both change). The variation of the phase centre with the direction, up to 3 cm for the ionosphere-free combination of GPS, is always neglected, and so is the antenna of the receiver: the position is that of its phase centre.
+With the broadcast clocks the group delay is applied. In the velocity the change of the atmospheric delays is neglected, which matters below about 15° elevation. The PDOP is computed without weights.
 
 ## Further reading
 

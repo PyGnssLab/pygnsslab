@@ -1,0 +1,12 @@
+G    iono-free residual    epochs 4608  3D error: RMS 1.997  median 1.464  largest 16.0 m   satellites used 42621   unresolved 0
+G    iono-free redundancy  epochs 4608  3D error: RMS 1.997  median 1.464  largest 16.0 m   satellites used 42621   unresolved 0
+     station-days with the same positions: 16 of 16
+G    klobuchar residual    epochs 4608  3D error: RMS 3.186  median 1.753  largest 15.5 m   satellites used 42623   unresolved 0
+G    klobuchar redundancy  epochs 4608  3D error: RMS 3.169  median 1.753  largest 15.5 m   satellites used 42616   unresolved 0
+     station-days with the same positions: 14 of 16
+R    iono-free residual    epochs 4312  3D error: RMS 12.854  median 7.180  largest 136.4 m   satellites used 25248   unresolved 0
+R    iono-free redundancy  epochs 4312  3D error: RMS 12.854  median 7.180  largest 136.4 m   satellites used 25248   unresolved 0
+     station-days with the same positions: 16 of 16
+GREC iono-free residual    epochs 4608  3D error: RMS 1.319  median 0.972  largest 6.0 m   satellites used 156826   unresolved 0
+GREC iono-free redundancy  epochs 4608  3D error: RMS 1.319  median 0.972  largest 6.0 m   satellites used 156826   unresolved 0
+     station-days with the same positions: 16 of 16
