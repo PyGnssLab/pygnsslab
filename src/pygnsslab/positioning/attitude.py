@@ -37,14 +37,14 @@ from ..io.rinex_obs import ObsData
 from .ambiguity import FixResult, Resolver
 from .lambda_ar import LambdaError, _search, decorrelate
 from .solution import PositionSolution
-from .spp import SPPConfig, spp
+from .spp import start_positions
 from .velocity import doppler_velocity
 
 
 def track(obs: ObsData, ephemeris, systems: str, given: Optional[PositionSolution] = None) -> Tuple[np.ndarray, np.ndarray]:
     """Position (n, 3) and receiver clock [s] at every epoch from the code
     observations; the positions of ``given`` replace those from the code."""
-    own = spp(obs, ephemeris, config=SPPConfig(systems=systems))
+    own = start_positions(obs, ephemeris, systems)
     xyz = own.xyz
     if given is not None:
         if not isinstance(given, PositionSolution):

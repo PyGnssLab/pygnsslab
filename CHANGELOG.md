@@ -4,6 +4,21 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
+## Unreleased
+
+Three remarks of a user about the position from the code (`spp`), each measured again with own data: `studies/single_point`. Positions computed with the default settings do not change.
+
+### Added
+
+- `SPPConfig(outlier_test="redundancy")`: the residuals are divided by their own standard deviations (Baarda's test) instead of those of the observations. With 60 m added to the code of one of six satellites the right one is removed in 77 instead of 42 % of the cases,
+  a wrong one in 1 instead of 40 %. If two satellites explain the misfit equally well, as always with five satellites and one clock, none is removed and `extra["unresolved_outlier"]` marks the epoch. The default stays `"residual"`.
+- `spp(..., antex=)`: offsets of the satellite antennas with precise orbits. At 29 stations the error (GPS, ionosphere-free, RMS, 3D) falls from 2.01 to 1.55 m; with broadcast ephemerides it is 1.87 m.
+
+### Fixed
+
+- The broadcast model of the ionosphere without coefficients (no `nav`, or a file without them) corrected nothing and said nothing; `info["signals"]` still named it `"klobuchar"`. Now there is a warning, and the name is `"none"`. This also holds for `ionosphere="auto"` with one frequency.
+  The positions are the same as before, 4 to 12 m wrong (RMS at 16 stations).
+
 ## 0.9.0 (2026-12-30)
 
 **The public interface is fixed with this version** ([docs/interface.md](docs/interface.md)): what stays, what may change, and how long an old name works. `tests/interface.json` holds all names, arguments and default

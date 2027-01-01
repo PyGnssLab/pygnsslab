@@ -447,12 +447,12 @@ Modellenmemiş bir iyonosfer konumu nasıl etkiler? Bütün uzaklıklar fazla uz
 Geriye kalan etki, alçak uydular yüksektekilere göre daha uzaktaymış izlenimini verir; olduğundan *daha yüksekte* duran bir alıcı da tam bunu görürdü. Bu nedenle düzeltilmemiş iyonosfer (ya da
 troposfer) fazla büyük yükseklikler verir, yatay konum ise bundan daha az zarar görür.
 
-Yazılım seçimi kendisi yapar: alıcıda varsa iki frekans, yoksa yayın modeli.
+Yazılım seçimi kendisi yapar: alıcıda varsa iki frekans, yoksa yayın modeli. Navigasyon dosyasında modelin sekiz katsayısı yoksa hiçbir düzeltme yapılmaz ve bir uyarı bunu söyler.
 
 ## 13.8 Kötü bir ölçüyü bulmak
 
 Yansımış bir sinyal ya da saati yanlış bir uydu, bir uzaklığı onlarca metre bozabilir. En küçük kareler böyle bir hatayı konuma ve bütün
-residual'lara yayar. Yazılımın testi basittir:
+residual'lara yayar. En basit test, yazılımın da varsayılan testi, şudur:
 
 1. $\hat{\mathbf v}$ residual'ları, iterasyon yakınsadıktan sonra hesaplanır;
 2. $\lvert\hat v\rvert/\sigma(E)$ değeri en büyük olan uydu seçilir;
@@ -502,6 +502,66 @@ for step in range(2):
 
 Kötü uydunun residual'ı, eklenen 60 m'den çok daha küçüktür, çünkü konum hataya doğru kaymıştır. Yine de göze çarpar. İkinci
 turda hiçbir residual 5 sigma'nın üstünde değildir ve çözüm, kalan uydularla kabul edilir.
+
+### Residual'ı en büyük olan uydu her zaman kötü olan değildir
+
+Yukarıdaki test bir residual'ı *ölçünün* standart sapmasıyla karşılaştırır. 4.14 kısmı buna karşı uyarır: residual'ın kendi standart sapması vardır, $\sigma_i\sqrt{r_i}$; $r_i$, (4.17)'deki redundancy sayısıdır. Altı uydu ve dört bilinmeyenle altı $r_i$ sayısının toplamı 2'dir, yani birçoğu küçüktür. Bir
+$\nabla$ hatası o zaman kendi residual'ında yalnızca $r_i\nabla$ bırakır. Gerisi konumu kaydırır ve oradan *öteki* uyduların residual'larına geçer. *Standartlaştırılmış residual* $w_i=\hat v_i/(\sigma_i\sqrt{r_i})$, (4.42), bu zayıflığı taşımaz: $w_i^2$, $i$ uydusu dışarıda bırakılınca bütün
+$(\hat v/\sigma)^2$ değerlerinin toplamının tam olarak ne kadar azaldığını verir. $\hat v_i/r_i$ ise hatanın kendisinin bir kestirimidir. Altı uydunun her birini sırayla 60 m hatalı yapalım:
+
+```python
+def standardised(v, sat, r, sigma):
+    """Standardised residuals (4.42), estimated errors, redundancy numbers (4.17)."""
+    d = sat - r
+    A = np.column_stack([-d / np.linalg.norm(d, axis=1)[:, None], np.ones(len(sat))])
+    W = np.diag(1 / sigma**2)
+    share = 1 - np.diag(A @ np.linalg.solve(A.T @ W @ A, A.T @ W))
+    return np.abs(v) / (sigma * np.sqrt(share)), np.abs(v) / share, share
+
+noisy[2] -= 60.0                                                       # all ranges are good again
+print("bad satellite  redundancy   largest |v|/sigma   largest w   estimated error   w^2 minus that of the second")
+for bad in range(6):
+    wrong = noisy.copy()
+    wrong[bad] += 60.0
+    pos, v = solve(wrong, sat, truth + 1e4, sigma)
+    w, size, share = standardised(v, sat, pos, sigma)
+    first, second = np.argsort(-w)[:2]
+    print(f"{bad:13d} {share[bad]:11.2f} {np.argmax(np.abs(v) / sigma):19d} {first:11d} {size[first]:15.0f} m {w[first]**2 - w[second]**2:22.1f}")
+```
+
+```text
+bad satellite  redundancy   largest |v|/sigma   largest w   estimated error   w^2 minus that of the second
+            0        0.23                   2           0              60 m                    0.1
+            1        0.40                   1           1              59 m                  345.2
+            2        0.44                   2           2              60 m                   94.0
+            3        0.14                   2           3              60 m                   50.8
+            4        0.54                   4           4              61 m                  261.1
+            5        0.25                   2           5              60 m                    0.1
+```
+
+Basit test altı uydudan üçünü buluyor. Öteki durumlarda iyi bir uyduyu çıkarıp kötü olanı bırakırdı. Standartlaştırılmış residual altısını da buluyor ve kestirilen hata bir iki metre içinde doğru çıkıyor.
+
+Son sütun bir uyarıdır. 0 ve 5 numaralı uydularda en iyi açıklamanın $w_i^2$ değeri, ikinci en iyininkinden yalnızca biraz büyük. Gürültü biraz farklı olsaydı sıra değişirdi. *Beş* uyduyla durum hep böyledir: residual'ların yalnızca bir serbestlik derecesi olduğu için bütün $\lvert w_i\rvert$ değerleri eşittir. Bir
+şeyin yanlış olduğu görülür, ama neyin yanlış olduğunu hiçbir şey söyleyemez. O zaman hiçbir uyduyu çıkarmamak, yanlış olanı çıkarmaktan iyidir.
+
+`outlier_test="redundancy"` seçeneği bu büyüklüklerle çalışır: $w_i$ değeri en büyük olan uydu, $w_i$ 5'ten ve *kestirilen hata* 8 m'den büyükse ve $w_i^2$ ikinci en büyük değeri en az 1 aşıyorsa çıkarılır. Yoksa bütün uydular kalır, konumun standart sapması residual'larla birlikte
+büyür ve `extra["unresolved_outlier"]` o epoku işaretler. Kendi uydu sisteminin tek uydusu olan bir uydu için $r_i=0$ olur; böyle bir uydu test edilemez.
+
+Bunun ne kadar işe yaradığı, on iki istasyonun gerçek ölçüleriyle denendi (GPS, ionosphere-free). Tek bir uydunun iki koduna da 60 m eklendi, toplam 4255 durumda:
+
+| uydu sayısı | basit test: doğru uydu çıkarıldı | yanlış uydu | redundancy ile: doğru uydu çıkarıldı | yanlış uydu | hiçbiri, epok işaretlendi |
+|---:|---:|---:|---:|---:|---:|
+| 5 | %17 | %39 | %0 | %1 | %72 |
+| 6 | %42 | %40 | %77 | %1 | %18 |
+| 7 | %68 | %24 | %98 | %1 | %1 |
+| 8 | %86 | %13 | %100 | %0 | %0 |
+| 9 | %93 | %6 | %100 | %0 | %0 |
+
+Öteki durumlarda hata sınırların altında kaldı. Beş uyduyla basit test, doğru uyduyu ancak beş yüzlü bir zar kadar bulabiliyor.
+
+Kötü uydunun olmadığı günlerde iki test de pratikte aynı konumları verir. Birçok uzaklığın aynı anda kötü olduğu şehirlerde kazanç küçüktür ve son koşul vazgeçilmezdir. O olmadan uydular tek tek çıkarılır, sonunda dört tane kalır ve
+bunlar, hataları ne olursa olsun birbirine kusursuz uyar: yalnız GPS ile altı sürüşte medyan hata küçüldü, ama RMS 101 m'den 219 m'ye çıktı. Bu koşulla RMS 103 m'dir ve epokların %6.8'i işaretlenir ([çalışma](https://github.com/PyGnssLab/pygnsslab/tree/main/studies/single_point)).
+[14.7 kısmı](14-data-quality.md#147-outlier-testleri-üzerine-bir-ders) aynı tuzağı faz için ele alır.
 
 ## 13.9 Gerçek verilerle bir örnek
 
@@ -655,6 +715,29 @@ ionex       biases subtracted   0.13  -0.01  -0.03          0.19   0.31   0.64
 ```
 
 Tek frekansta her şeyi bias'lar belirliyor. Onlar olmadan sonuç, grup gecikmesini içeren yayın mesajıyla elde edilenden daha kötü. Onlarla ise en iyisi: hiçbir faz ölçüsü olmadan yatay konumda birkaç desimetre, yükseklikte 0.6 m.
+
+Bir düzeltme hâlâ eksik. Hassas yörüngeler uydunun kütle merkezine aittir, sinyal ise antenden çıkar ([11.3 kısmı](11-antennas.md#113-uydu-antenleri)). Bu ofset bütün uydularda aynı olsaydı alıcı saatine geçerdi. Ama GPS'in ionosphere-free kombinasyonu için 0.6 m (Block IIR-M)
+ile 2.0 m (Block III) arasında değişir ve farklar konuma geçer. Dosyalar verilirse `spp` fonksiyonu bias'ları ve ofsetleri uygular:
+
+```python
+atx = io.read_antex(data + "igs20_2309_satellites_sample.atx.gz")
+print("precise orbits, clocks, biases  mean E     N     U  [m]    scatter E     N     U  [m]")
+for option in ("iono-free", "ionex"):
+    for label, antennas in (("centre of mass", None), ("antenna", atx)):
+        q = spp(obs, precise, nav, SPPConfig(systems="G", ionosphere=option), ionex=gim, bias=osb, antex=antennas).statistics(known)
+        print(f"{option:12s}{label:17s}" + "".join(f"{x:7.2f}" for x in q["mean"]) + "       " + "".join(f"{x:7.2f}" for x in q["std"]))
+```
+
+```text
+precise orbits, clocks, biases  mean E     N     U  [m]    scatter E     N     U  [m]
+iono-free   centre of mass      0.27  -0.34   0.78          0.49   0.59   1.08
+iono-free   antenna             0.06   0.13   0.52          0.36   0.47   1.02
+ionex       centre of mass      0.13  -0.01  -0.03          0.19   0.31   0.64
+ionex       antenna             0.02   0.24  -0.52          0.12   0.16   0.46
+```
+
+Saçılma bütün bileşenlerde küçülüyor. Ortalamalar pek bir şey söylemez, çünkü troposferin ve haritanın hataları üç saat içinde neredeyse değişmez. Bütün bir gün etkiyi daha iyi gösterir: dünyanın her yanından 29 istasyonda (GPS, ionosphere-free, 2026-10-13) hata (RMS, 3D) 2.01 m'den 1.55 m'ye iniyor. Yayın mesajıyla 1.87 m.
+Yani ofsetler olmadan hassas ürünler, 29 istasyonun 23'ünde yayın mesajından *daha kötüydü*; ofsetlerle 28'inde daha iyi ([çalışma](https://github.com/PyGnssLab/pygnsslab/tree/main/studies/single_point)).
 
 ## 13.10 Doğruluğu ne sınırlar
 
@@ -877,6 +960,7 @@ position   10 m too high: velocity E N U [ 12.0043 -20.0023   0.4948] m/s, clock
 * **İşaretler.** Alıcının saati ileriyse pseudorange fazla uzundur (+). Uydunun saati ileriyse fazla kısadır (−). $\mathbf u$ uyduya doğruysa tasarım matrisinin satırında $-\mathbf u$ bulunur.
 * **DOP doğruluk değildir.** Bir çarpandır. Çok iyi bir PDOP, 50 m'lik bir yansımaya karşı işe yaramaz.
 * **Grup gecikmesi** tek frekans için gereklidir ve saatin ait olduğu kombinasyona uygulanmamalıdır (GPS: L1 ve L2'de P(Y); Galileo: E1 ile mesajdaki eşi). *Başka* her kombinasyonda, kombinasyonun katsayılarıyla çarpılarak uygulanması gerekir: GPS L1 ve L5 ya da saati yalnızca B3I'ya ait olan BeiDou'nun herhangi bir çifti ([BeiDou ICD][beidou-icd]). O olmadan B1C ve B2a'dan elde edilen konumlar 20 m, onunla 1 ile 2 m arası hatalıdır (medyan, 3D, bir günde iki istasyon).
+* **Anteni unutulan hassas yörüngeler.** Bunlar kütle merkezine aittir. Ofsetler de ölçüler gibi birleştirilmelidir: bir Block III uydusunun ofseti L1'de 1.2 m, L2'de 0.7 m'dir ve bu, ionosphere-free kombinasyon için 1.2 m değil, 1.9 ile 2.0 m arası eder.
 * **İyi bir formal doğruluk**, bütün uyduların paylaştığı ya da tekrarlanan hatalar hakkında hiçbir şey kanıtlamaz. Formal sigma yalnızca $\sigma_0$ ile ona söylediğimizi bilir.
 * **Faz farklarından Doppler.** İki fazın farkının aralığa bölümü, aralık boyunca ortalama hızdır. Doppler ölçüsü ise, alıcıdan alıcıya değişmek üzere, ya tek bir epoka ya da o epoktan hemen önceki zamana aittir.
 
@@ -915,8 +999,9 @@ position   10 m too high: velocity E N U [ 12.0043 -20.0023   0.4948] m/s, clock
 * `pygnsslab.positioning.velocity`: `doppler_velocity` fonksiyonu, `VelocityConfig` seçenekleri; `_range_rates` (13.30)'dur.
 * `pygnsslab.models.troposphere.zenith_delays` ve `simple_mapping`, `pygnsslab.models.ionosphere.klobuchar`, `pygnsslab.orbits.broadcast.BroadcastEphemeris.group_delays`.
 
-Yazılımın basitleştirmeleri: outlier testi tek tek ölçülerin redundancy'sini hesaba katmaz. Hassas yörüngelerle, uydunun kütle merkezi ile anteni arasındaki kayıklık
-ihmal edilir (1 ile 3 m arasındaki radyal kısmının çoğu saate geçer). Yayın saatleriyle grup gecikmesi uygulanır. Hassas saatlerle, uyduların kod bias'ları yalnızca verilirse düzeltilir (`bias=`; verilmezse ne olduğunu 13.9 kısmı gösterir). Hız hesabında atmosfer gecikmelerinin değişimi ihmal edilir; bu, yaklaşık 15° yükseklik açısının altında önem kazanır. PDOP ağırlıksız hesaplanır.
+Yazılımın basitleştirmeleri: varsayılan outlier testi tek tek ölçülerin redundancy'sini hesaba katmaz; `outlier_test="redundancy"` katar (13.8 kısmı). Hassas yörüngelerle, uydunun kütle merkezi ile anteni arasındaki ofset
+yalnızca kalibrasyonlar verilirse (`antex=`), kod bias'ları da yalnızca `bias=` ile uygulanır (ikisinin neyi değiştirdiğini 13.9 kısmı gösterir). Faz merkezinin yönle değişimi (GPS'in ionosphere-free kombinasyonunda 3 cm'ye kadar) her zaman ihmal edilir; alıcının anteni de öyle: konum, onun faz merkezinin konumudur.
+Yayın saatleriyle grup gecikmesi uygulanır. Hız hesabında atmosfer gecikmelerinin değişimi ihmal edilir; bu, yaklaşık 15° yükseklik açısının altında önem kazanır. PDOP ağırlıksız hesaplanır.
 
 ## Okuma önerileri
 

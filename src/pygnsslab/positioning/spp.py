@@ -4,6 +4,7 @@ References
 ----------
 * IS-GPS-200, https://www.gps.gov/sites/default/files/2025-07/IS-GPS-200N.pdf
 * Øvstedal (2002), doi:10.1007/PL00012910
+* Baarda (1968), doi:10.54419/t8w4sg (``outlier_test="redundancy"``)
 
 Full entries: ``docs/references.md``.
 """
@@ -25,7 +26,8 @@ from ..io.rinex_nav import NavData
 from ..io.rinex_obs import ObsData
 from ..models import ionosphere as iono_model
 from ..models import troposphere as tropo_model
-from ..models.satellite import sagnac_rotate
+from ..models.satellite import nominal_attitude, sagnac_rotate, satellite_pco_ecef
+from ..orbits.sunmoon import sun_moon_ecef
 from .observables import SystemSignals, select_signals
 from .solution import PositionSolution
 from .user_models import corrections, functions
@@ -58,6 +60,11 @@ class SPPConfig:
     outlier_sigma: float = 5.0
     #: absolute residual threshold [m] below which nothing is rejected
     outlier_floor: float = 8.0
+    #: what is compared with the two limits.  ``"residual"``: the residual and its ratio to the standard deviation of
+    #: the observation.  ``"redundancy"``: the residual divided by its own standard deviation, and the error of the
+    #: observation that it stands for.  This finds the bad satellite more often if there are few; if a second
+    #: satellite explains the misfit as well, none is removed, and ``extra["unresolved_outlier"]`` marks the epoch
+    outlier_test: str = "residual"
     min_sats: int = 4
     #: epochs with a position dilution of precision above this are not solved
     max_pdop: float = 20.0
@@ -67,6 +74,12 @@ class SPPConfig:
     #: (:data:`pygnsslab.extensions.corrections`)
     corrections: Sequence[Union[str, Callable]] = ()
 
+
+#: start of the warning that the broadcast model of the ionosphere has no coefficients
+NO_COEFFICIENTS = "no coefficients of the Klobuchar model"
+
+#: a satellite is the bad one if without it the sum of (residual / sigma)^2 is smaller by this than without any other
+_SEPARATION = 1.0
 
 #: built-in values of :attr:`SPPConfig.ionosphere`
 IONOSPHERE_OPTIONS = ("auto", "iono-free", "klobuchar", "ionex", "none")
@@ -87,6 +100,29 @@ class _EpochData:
     __slots__ = ("sats", "p", "sys_idx", "f1", "bands", "combo", "sigma_scale", "freq_ref")
 
 
+def _standardised(v: np.ndarray, sgm: np.ndarray, h: np.ndarray, q: np.ndarray):
+    """Residuals divided by their own standard deviations, and the errors of the single observations that would explain them [m].
+
+    With the redundancy number r = 1 - (H Q H' W)_ii a residual has the standard deviation sigma sqrt(r), and an
+    error e of this observation alone leaves a residual r e.  An observation without redundancy cannot be tested (zeros)."""
+    r = 1.0 - np.einsum("ij,jk,ik->i", h, q, h) / (sgm * sgm)
+    tested = r > 1e-6
+    r = np.where(tested, r, 1.0)
+    return np.where(tested, np.abs(v) / (sgm * np.sqrt(r)), 0.0), np.where(tested, np.abs(v) / r, 0.0)
+
+
+def _satellite_antennas(antex, sig: SystemSignals, epoch) -> np.ndarray:
+    """Offsets of the antenna from the centre of mass [m], body-fixed, (n_sats, first and last band, 3); NaN if not known."""
+    out = np.full((sig.n_sats, 2, 3), np.nan)
+    for j, sat in enumerate(sig.sats):
+        antenna = antex.satellite(str(sat), epoch)
+        for i, band in enumerate((sig.bands[0], sig.bands[-1])):
+            code = f"{sig.system}{int(band):02d}"
+            if antenna is not None and antenna.resolve(code) is not None:
+                out[j, i] = antenna.pco(code)
+    return out
+
+
 def spp(
     obs: ObsData,
     ephemeris,
@@ -95,6 +131,7 @@ def spp(
     initial_position: Optional[np.ndarray] = None,
     ionex=None,
     bias=None,
+    antex=None,
 ) -> PositionSolution:
     """Compute a code-based position for every epoch of an observation file.
 
@@ -113,6 +150,11 @@ def spp(
         that belong to precise clocks.  Without them a position from
         precise products is one to several metres worse.  Broadcast clocks
         do not need them, their group delays are applied
+    antex : :class:`~pygnsslab.io.antex.Antex`, antenna calibrations.  Precise
+        orbits belong to the centre of mass of the satellites; with this
+        argument the offsets of their antennas are applied (satellites without
+        a calibration are then not used).  Broadcast orbits belong to the
+        antenna already: no effect
     """
     cfg = config or SPPConfig()
     own_iono = None
@@ -124,6 +166,8 @@ def spp(
             raise ValueError(f"unknown ionosphere option {cfg.ionosphere!r}; available: {known}") from None
     if isinstance(cfg.troposphere, str) and cfg.troposphere not in ("saastamoinen", "none"):
         raise ValueError(f"unknown troposphere option {cfg.troposphere!r}: 'saastamoinen', 'none' or a model")
+    if cfg.outlier_test not in ("residual", "redundancy"):
+        raise ValueError(f"unknown outlier test {cfg.outlier_test!r}: 'residual' or 'redundancy'")
     own_corrections = functions(extensions.corrections, cfg.corrections)
     if cfg.ionosphere == "ionex" and ionex is None:
         raise ValueError("ionosphere='ionex' needs the ionex argument")
@@ -190,13 +234,27 @@ def spp(
     sol.info["systems"] = "".join(s.system for s in signals)
     if bias is not None:
         sol.info["code_biases"] = "".join(corrected)
+    klob = nav.klobuchar("G") if nav is not None else None
+    if "klobuchar" in modes and (klob is None or not np.any(klob)):
+        which = ", ".join(f"{s.system} {s.bands[0]}" for s, m in zip(signals, modes) if m == "klobuchar")
+        why = "nav is not given" if nav is None else "the navigation data have none" if klob is None else "all are zero in the navigation data"
+        done = "is not corrected" if klob is None else "is corrected by a constant only"
+        warnings.warn(f"{NO_COEFFICIENTS} ({why}): the ionosphere {done} for {which}, and the positions can be wrong by about ten metres, "
+                      "mostly in height (use navigation data of another source, ionosphere='ionex' or two frequencies)", stacklevel=2)
+        if klob is None:
+            modes = ["none" if m == "klobuchar" else m for m in modes]
     sol.info["signals"] = {s.system: (s.bands, m) for s, m in zip(signals, modes)}
     for s in signals:
         sol.clock[s.system] = np.full(obs.n_epochs, np.nan)
     if not signals:
         return sol
 
-    klob = nav.klobuchar("G") if nav is not None else None
+    offsets = None
+    if antex is not None and not is_broadcast and obs.n_epochs:
+        offsets = [_satellite_antennas(antex, sig, obs.epochs[0]) for sig in signals]
+        known = [bool(np.isfinite(o).any()) for o in offsets]
+        offsets = [o if k else np.zeros_like(o) for o, k in zip(offsets, known)]
+        sol.info["satellite_antennas"] = "".join(s.system for s, k in zip(signals, known) if k)
 
     x = np.zeros(3)
     if initial_position is not None and np.linalg.norm(initial_position) > 1e6:
@@ -204,12 +262,16 @@ def spp(
     elif np.linalg.norm(obs.header.approx_position) > 1e6:
         x = obs.header.approx_position.astype(float).copy()
 
+    unresolved = np.zeros(obs.n_epochs, dtype=bool)
+    if cfg.outlier_test == "redundancy":
+        sol.extra["unresolved_outlier"] = unresolved
     el_mask = np.radians(cfg.elevation_mask)
     for k in range(obs.n_epochs):
         t = obs.epochs[k]
         sats: List[str] = []
         p_list, sys_list, f_list, scale_list, gd_a, gd_b, band_list = [], [], [], [], [], [], []
         names: List[np.ndarray] = []
+        offset_list: List[np.ndarray] = []
         for isys, (sig, mode) in enumerate(zip(signals, modes)):
             code = sig.code[k]
             if mode == "if":
@@ -234,6 +296,8 @@ def spp(
                 gd_b.append(np.zeros(p.size))
             sats.extend(sig.sats[ok].tolist())
             names.append(sig.code_names[ok][:, [0, -1]])
+            if offsets is not None:
+                offset_list.append(offsets[isys][ok])
             p_list.append(p)
             sys_list.append(np.full(p.size, isys))
             f_list.append(np.stack([sig.freq[ok, 0], sig.freq[ok, -1]], axis=1))
@@ -251,6 +315,10 @@ def spp(
         # ---- satellite states at the emission time -------------------------
         _, clk0 = ephemeris.state(sats, t, -p / C)
         pos, clk = ephemeris.state(sats, t, -p / C - np.nan_to_num(clk0))
+        if offsets is not None:
+            o = np.concatenate(offset_list)
+            body = nominal_attitude(pos, sun_moon_ecef(t)[0])
+            pos = pos + satellite_pco_ecef(ca[:, None] * o[:, 0] + cb[:, None] * o[:, 1], *body)
         if is_broadcast:
             codes = np.concatenate(names)
             for j, factor in enumerate((ca, cb)):
@@ -341,11 +409,18 @@ def spp(
             # ---- outlier test ----------------------------------------------
             idx = np.where(active)[0]
             dof = idx.size - (3 + present.size)
-            norm = np.abs(v) / sgm
+            if cfg.outlier_test == "residual":
+                norm, size = np.abs(v) / sgm, np.abs(v)
+            else:
+                norm, size = _standardised(v, sgm, h, q)
             worst = int(np.argmax(norm))
-            if dof > 0 and norm[worst] > cfg.outlier_sigma and abs(v[worst]) > cfg.outlier_floor:
-                active[idx[worst]] = False
-                continue
+            if dof > 0 and norm[worst] > cfg.outlier_sigma and size[worst] > cfg.outlier_floor:
+                # without satellite i the sum of (residual / sigma)^2 is smaller by norm[i]^2: is there a second one as good?
+                if cfg.outlier_test == "redundancy" and norm[worst] ** 2 - np.partition(norm, -2)[-2] ** 2 < _SEPARATION:
+                    unresolved[k] = True
+                else:
+                    active[idx[worst]] = False
+                    continue
             solved = True
             break
         if not solved or q is None:
@@ -373,6 +448,14 @@ def spp(
         for j, s in enumerate(present):
             sol.clock[signals[s].system][k] = clock[s]
     return sol
+
+
+def start_positions(obs: ObsData, ephemeris, systems: str) -> PositionSolution:
+    """:func:`spp` for the other engines, which need an approximate position only: some metres from the
+    ionosphere do no harm there, so there is no warning about it."""
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message=NO_COEFFICIENTS)
+        return spp(obs, ephemeris, config=SPPConfig(systems=systems))
 
 
 def _with_known_delays(signals, modes, ephemeris, t):

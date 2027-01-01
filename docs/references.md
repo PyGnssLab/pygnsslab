@@ -81,6 +81,7 @@ How this list is kept:
 | module | method | sources |
 |---|---|---|
 | `positioning.spp` | single point positioning, with a global ionosphere map | IS-GPS-200, Øvstedal (2002) |
+|  | `outlier_test="redundancy"`: standardised residuals; that nothing is removed if two satellites explain the misfit is our own rule, tested in [single_point](../studies/single_point/README.md) | Baarda (1968) |
 | `positioning.ppp` | precise point positioning | Zumberge et al. (1997), Kouba and Héroux (2001) |
 |  | Kalman filter and smoother | Kalman (1960), Rauch et al. (1965) |
 | `positioning.realistic` | standard deviation of a static position with errors that last; the model and its numbers are our own (below) | Schön and Brunner (2008) |

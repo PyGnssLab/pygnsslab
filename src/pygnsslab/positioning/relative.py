@@ -80,7 +80,7 @@ from .observables import SystemSignals, select_signals
 from .ppp import _append_copy, _code_position_sigma, _reset, _rts_smooth, _thin
 from .solution import PositionSolution
 from .user_models import corrections, displacement, functions
-from .spp import SPPConfig, spp
+from .spp import start_positions
 
 
 @renamed_fields(troposphere="correct_troposphere")
@@ -394,7 +394,7 @@ def _smooth_motion(rover, ephemeris, position, cfg) -> SmoothMotion:
     if cfg.motion.use_velocity and any(c.startswith("D") for s in cfg.systems if s in rover.systems for c in rover.systems[s].codes):
         from .velocity import VelocityConfig, doppler_velocity
 
-        velocity = spp(rover, ephemeris, config=SPPConfig(systems=cfg.systems))
+        velocity = start_positions(rover, ephemeris, cfg.systems)
         channels = glo.channel_table(rover.header, None, ephemeris) if "R" in cfg.systems else None
         doppler_velocity(rover, ephemeris, velocity, VelocityConfig(systems=cfg.systems), channels)
     return SmoothMotion(rover.epochs, position, cfg.motion, velocity, cfg.hold_time, cfg.hold_sigma)
@@ -646,7 +646,7 @@ def relative(
         thin[:: max(1, n_ep // 60)] = True
         with warnings.catch_warnings():                          # unknown group delays: a start value may be wrong by some metres
             warnings.filterwarnings("ignore", message="the navigation file has no group delays")
-            s0 = spp(_thin(rover, thin), ephemeris, config=SPPConfig(systems="".join(p.system for p in pairs)))
+            s0 = start_positions(_thin(rover, thin), ephemeris, "".join(p.system for p in pairs))
         x0 = s0.mean_position()
         if not np.isfinite(x0).all():
             x0 = rover.header.approx_position.astype(float).copy()

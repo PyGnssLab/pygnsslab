@@ -73,7 +73,7 @@ from .ambiguity import ARConfig, Resolver, WidelaneArcs
 from .observables import SubstitutionLog, SystemSignals, bias_priority, select_signals
 from .realistic import realistic_covariance
 from .solution import PositionSolution
-from .spp import SPPConfig, spp
+from .spp import start_positions
 from .user_models import corrections, displacement, functions
 from .weighting import code_minus_carrier, make_code_weights
 
@@ -679,7 +679,7 @@ def ppp(
     else:
         keep = np.zeros(n_ep, dtype=bool)
         keep[:: max(1, n_ep // 60)] = True
-        s0 = spp(_thin(obs, keep), ephemeris, config=SPPConfig(systems="".join(s.system for s in systems)))
+        s0 = start_positions(_thin(obs, keep), ephemeris, "".join(s.system for s in systems))
         x0 = s0.mean_position()
         if not np.isfinite(x0).all():
             x0 = obs.header.approx_position.astype(float).copy()

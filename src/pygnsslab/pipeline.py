@@ -34,7 +34,7 @@ from .positioning.ambiguity import ARConfig
 from .positioning.ppp import PPPConfig, ppp
 from .positioning.relative import RelativeConfig, relative
 from .positioning.solution import PositionSolution
-from .positioning.spp import SPPConfig, spp
+from .positioning.spp import SPPConfig, spp, start_positions
 
 PathLike = Union[str, Path]
 
@@ -1621,7 +1621,7 @@ def network_rtk_files(
         rov_signals = None
     if rover_position is None:
         first = rov.select(end=rov.epochs[0] + np.timedelta64(300, "s"))
-        rover_position = spp(first, eph, config=SPPConfig(systems=cfg.systems)).mean_position()
+        rover_position = start_positions(first, eph, cfg.systems).mean_position()
     xr = np.asarray(rover_position, dtype=float)
     if not np.all(np.isfinite(xr)):
         raise ValueError("no approximate rover position (single point positioning failed)")

@@ -1,0 +1,51 @@
+G, COD0OPSFIN, 2026-10-13, 29 stations, ionosphere-free, RMS of the 3D error [m]
+  broadcast                           all  1.87   E 0.63 N 0.75 U 1.60   median station 1.68
+  precise, no offsets                 all  2.01   E 0.60 N 0.79 U 1.75   median station 1.94
+  precise, offsets of the first band  all  1.84   E 0.57 N 0.73 U 1.59   median station 1.74
+  precise, offsets (antex=)           all  1.55   E 0.49 N 0.63 U 1.33   median station 1.36
+  better with the offsets than without: 29 of 29;  better than broadcast: without 6, with 28
+
+G, COD0OPSFIN, 2026-12-09, 10 stations, ionosphere-free, RMS of the 3D error [m]
+  broadcast                           all  1.91   E 0.61 N 0.68 U 1.68   median station 1.98
+  precise, no offsets                 all  2.05   E 0.63 N 0.69 U 1.83   median station 2.04
+  precise, offsets of the first band  all  1.92   E 0.57 N 0.66 U 1.71   median station 1.89
+  precise, offsets (antex=)           all  1.66   E 0.50 N 0.60 U 1.47   median station 1.67
+  better with the offsets than without: 10 of 10;  better than broadcast: without 3, with 10
+    CUSV  1.50  2.10  1.88  1.46
+    SUTH  1.46  1.91  1.69  1.35
+    BSHM  1.40  1.67  1.47  1.14
+    HRAO  2.05  2.34  2.15  1.87
+    GMSD  2.44  2.07  1.94  1.65
+    NTUS  2.08  2.00  1.91  1.43
+    DGAR  2.01  2.11  2.01  1.97
+    ALIC  1.83  1.94  1.87  1.69
+    KIRI  1.96  1.91  1.87  1.80
+    LAUT  2.10  2.38  2.30  2.02
+
+GRE, COD0OPSFIN, 2026-06-15, 16 stations, ionosphere-free, RMS of the 3D error [m]
+  broadcast                           all  1.46   E 0.48 N 0.55 U 1.26   median station 1.40
+  precise, no offsets                 all  1.25   E 0.37 N 0.46 U 1.11   median station 1.21
+  precise, offsets of the first band  all  1.19   E 0.35 N 0.44 U 1.04   median station 1.17
+  precise, offsets (antex=)           all  1.12   E 0.33 N 0.43 U 0.98   median station 1.09
+  better with the offsets than without: 16 of 16;  better than broadcast: without 16, with 16
+
+E, COD0OPSFIN, 2026-10-13, 8 stations, ionosphere-free, RMS of the 3D error [m]
+  broadcast                           all  1.06   E 0.34 N 0.40 U 0.92   median station 0.93
+  precise, no offsets                 all  0.98   E 0.31 N 0.36 U 0.86   median station 0.83
+  precise, offsets of the first band  all  0.97   E 0.31 N 0.36 U 0.85   median station 0.82
+  precise, offsets (antex=)           all  0.96   E 0.31 N 0.35 U 0.84   median station 0.81
+  better with the offsets than without: 7 of 8;  better than broadcast: without 8, with 8
+
+C, WUM0MGXRAP, 2026-10-13, 8 stations, ionosphere-free, RMS of the 3D error [m]
+  broadcast                           all  2.74   E 0.92 N 1.15 U 2.31   median station 2.65
+  precise, no offsets                 all  2.34   E 0.86 N 0.86 U 2.00   median station 2.44
+  precise, offsets of the first band  all  2.17   E 0.68 N 0.86 U 1.87   median station 2.20
+  precise, offsets (antex=)           all  2.32   E 0.78 N 0.98 U 1.96   median station 2.08
+  better with the offsets than without: 7 of 8;  better than broadcast: without 6, with 5
+
+GREC, WUM0MGXRAP, 2026-10-13, 8 stations, ionosphere-free, RMS of the 3D error [m]
+  broadcast                           all  1.05   E 0.35 N 0.39 U 0.91   median station 0.92
+  precise, no offsets                 all  0.96   E 0.28 N 0.32 U 0.86   median station 0.91
+  precise, offsets of the first band  all  0.91   E 0.27 N 0.29 U 0.82   median station 0.89
+  precise, offsets (antex=)           all  0.84   E 0.27 N 0.27 U 0.75   median station 0.78
+  better with the offsets than without: 8 of 8;  better than broadcast: without 5, with 8
