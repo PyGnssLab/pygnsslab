@@ -20,6 +20,7 @@ import ssl
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -30,6 +31,10 @@ _HREF = re.compile(r'href\s*=\s*["\']([^"\'#?]+)["\']', re.IGNORECASE)
 
 class DownloadError(IOError):
     """A file could not be retrieved."""
+
+
+class ServerUnavailable(DownloadError):
+    """The server did not answer, or the connection broke off: the file may well exist."""
 
 
 EARTHDATA_HOST = "urs.earthdata.nasa.gov"
@@ -84,11 +89,12 @@ def _receive(resp, out) -> str:
 class HttpClient:
     """Fetch files and directory listings with retries and a listing cache."""
 
-    def __init__(self, timeout: float = 120.0, retries: int = 3, verbose: bool = False):
+    def __init__(self, timeout: float = 120.0, retries: int = 4, verbose: bool = False):
         self.timeout = timeout
         self.retries = retries
         self.verbose = verbose
         self._listing: Dict[str, List[str]] = {}
+        self._silent: Dict[str, float] = {}                       # server -> time when it did not answer
         handlers = [urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())]
         # Earthdata login (CDDIS): ~/.netrc or environment variables
         auth = earthdata_credentials()
@@ -103,18 +109,30 @@ class HttpClient:
             print(msg, flush=True)
 
     def _open(self, url: str):
-        last: Optional[Exception] = None
-        for attempt in range(self.retries):
+        """The answer of the server.  :class:`DownloadError` if it says that there is no such file,
+        :class:`ServerUnavailable` if it says nothing, also after some tries."""
+        host, start, reason = urllib.parse.urlsplit(url).netloc, time.monotonic(), ""
+        # a server that was silent a moment ago gets one short try, not the whole waiting time again
+        silent = start - self._silent.get(host, -float("inf")) < 60.0
+        for attempt in range(1 if silent else self.retries):
+            if attempt:
+                self._log(f"{host} does not answer ({reason}); trying again")
+                time.sleep(1.5 * 2 ** (attempt - 1))
             try:
-                return self._opener.open(url, timeout=self.timeout)
+                resp = self._opener.open(url, timeout=min(self.timeout, 20.0) if silent else self.timeout)
+                self._silent.pop(host, None)
+                return resp
             except urllib.error.HTTPError as exc:
                 if exc.code in (400, 401, 403, 404, 410):
+                    self._silent.pop(host, None)
                     raise DownloadError(f"HTTP {exc.code} for {url}") from exc
-                last = exc
-            except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
-                last = exc
-            time.sleep(1.5 * (attempt + 1))
-        raise DownloadError(f"cannot fetch {url}: {last}")
+                reason = f"HTTP {exc.code}"
+            except (OSError, http.client.HTTPException) as exc:            # also URLError and timeouts
+                reason = str(getattr(exc, "reason", "") or exc) or type(exc).__name__
+            if time.monotonic() - start > 1.5 * self.timeout:
+                break
+        self._silent[host] = time.monotonic()
+        raise ServerUnavailable(f"{host} does not answer ({reason}). Try again later, or check the connection to the Internet. Address: {url}")
 
     def exists(self, url: str) -> bool:
         """True if the URL can be opened."""
@@ -128,8 +146,9 @@ class HttpClient:
     def list_dir(self, url: str) -> List[str]:
         """File and directory names of an HTML directory index.
 
-        Returns an empty list if the page cannot be read (some archives do
-        not offer listings).
+        Returns an empty list if there is no such page (some archives do not
+        offer listings).  A server that does not answer is an error
+        (:class:`ServerUnavailable`), not an empty directory.
         """
         if not url.endswith("/"):
             url += "/"
@@ -139,13 +158,17 @@ class HttpClient:
         try:
             with self._open(url) as resp:
                 text = resp.read().decode("utf-8", "replace")
-            for m in _HREF.finditer(text):
-                name = html.unescape(m.group(1)).strip()
-                if name.startswith(("http://", "https://", "/", "..", "mailto:")):
-                    continue
-                names.append(name)
-        except (OSError, http.client.HTTPException):                  # DownloadError is an OSError
-            names = []
+        except ServerUnavailable:
+            raise
+        except DownloadError:
+            text = ""
+        except (OSError, http.client.HTTPException) as exc:
+            raise ServerUnavailable(f"the connection broke off while {url} was read ({type(exc).__name__}: {exc})") from exc
+        for m in _HREF.finditer(text):
+            name = html.unescape(m.group(1)).strip()
+            if name.startswith(("http://", "https://", "/", "..", "mailto:")):
+                continue
+            names.append(name)
         self._listing[url] = names
         return names
 
@@ -180,4 +203,4 @@ class HttpClient:
                         os.unlink(tmp)
             self._log(f"{problem}; trying again")
             time.sleep(1.5 * (attempt + 1))
-        raise DownloadError(f"cannot fetch {url}: {problem}")
+        raise ServerUnavailable(f"cannot fetch {url}: {problem}")

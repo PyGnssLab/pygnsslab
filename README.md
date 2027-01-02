@@ -117,7 +117,7 @@ epoch per second it reaches 54 %. pygnsslab has 34 % with its default constellat
 git clone https://github.com/PyGnssLab/pygnsslab.git
 cd pygnsslab
 pip install -e ".[dev]"
-pytest                 # 547 tests, a few minutes, no network needed
+pytest                 # 552 tests, a few minutes, no network needed
 ```
 
 | folder | content |
