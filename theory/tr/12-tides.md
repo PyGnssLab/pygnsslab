@@ -444,7 +444,7 @@ at 6 h: -47.133 mm, pygnsslab -47.133 mm
 
 *Örnekteki uydurma katsayılarla, 30 gün boyunca okyanus yüklemesinin yol açtığı düşey yer değiştirme. $M_2$ ile $S_2$ arasındaki vuru (beat), büyük ve küçük gelgitleri oluşturur. Turuncu noktalar günlük ortalamalardır.*
 
-pygnsslab ile ölçülen değerler (docs/guide.md): BRST istasyonunda (Brest) modellenen yükseklik 2026-11-16 günü 59 mm değişir. Düzeltme yapılmayan kinematik çözüm bu hareketi 1.03 katsayısıyla izler; düzeltmeyle bu katsayı 0.03 olur. Zenit gecikmeleri de bundan yararlanır: BRST'de CODE ile olan RMS fark 8.8 mm'den 5.0 mm'ye iner.
+pygnsslab ile ölçülen değerler ([kılavuz](../../docs/guide/ppp-corrections.md#ocean-tide-loading)): BRST istasyonunda (Brest) modellenen yükseklik 2026-11-16 günü 59 mm değişir. Düzeltme yapılmayan kinematik çözüm bu hareketi 1.03 katsayısıyla izler; düzeltmeyle bu katsayı 0.03 olur. Zenit gecikmeleri de bundan yararlanır: BRST'de CODE ile olan RMS fark 8.8 mm'den 5.0 mm'ye iner.
 
 ## 12.10 Bir günlük ortalama neden her şeyi yok etmez
 

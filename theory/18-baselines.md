@@ -1186,7 +1186,7 @@ What would it be for antennas along the keel?
   given as `ionex`. The slips are found by `time_difference_slips` in `preprocess/cycle_slip.py`.
 * `positioning/attitude.py`: `direction` is (18.22) with the full covariance matrix instead of (18.23), `way_between` the last term of (18.24), and
   `length_search` is (18.25) with the 60 nearest candidates. `RelativeConfig(moving_base=True, baseline_length=...)` uses them.
-* `docs/guide.md`, section 7, `studies/baselines`, `studies/single_frequency_baselines`, `studies/moving_base`, `studies/high_rate` and `studies/city_integers` contain the options and the tests from which the measured numbers come.
+* The [guide](../docs/guide/baselines.md), `studies/baselines`, `studies/single_frequency_baselines`, `studies/moving_base`, `studies/high_rate` and `studies/city_integers` contain the options and the tests from which the measured numbers come.
 
 ## Further reading
 

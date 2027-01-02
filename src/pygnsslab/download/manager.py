@@ -89,7 +89,7 @@ class Archive:
     products : function (GPS week, campaign, long names?) -> directories
     centres : analysis centres whose products are looked for here if no
         archive is named, e.g. ``("COD",)``
-    locate : for archives with other file names: function (what, **details) ->
+    locate : for archives with other file names: function ``(what, **details)`` ->
         path or URL of the file, or ``None``.  ``what`` is ``"observations"``
         (details: station, date, rate), ``"navigation"`` (date, version) or
         ``"products"`` (kind, date, ac, campaign, solution)

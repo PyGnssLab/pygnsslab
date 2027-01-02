@@ -175,3 +175,8 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# documentation: written by every build
+docs/api/
+docs/cli/*.rst
+docs/cli/commands.txt

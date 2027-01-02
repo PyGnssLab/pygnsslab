@@ -329,7 +329,7 @@ latitude   47: north   2.1 mm, up   0.7 mm, clock   4.4 mm
 latitude  -47: north   2.1 mm, up  -0.7 mm, clock  -4.4 mm
 ```
 
-For a VTEC of 50 TECU the position at the equator moves 3 mm to the north, on *both* hemispheres to the north, and the effect grows with the electron content. This is what one finds in real data. Measured with pygnsslab at twelve stations over four years (docs/guide.md): without the
+For a VTEC of 50 TECU the position at the equator moves 3 mm to the north, on *both* hemispheres to the north, and the effect grows with the electron content. This is what one finds in real data. Measured with pygnsslab at twelve stations over four years ([guide](../docs/guide/ppp-corrections.md#second-order-effect-of-the-ionosphere)): without the
 correction the north coordinate differs from that of CODE by 3.0 to 4.7 mm at four stations at low latitudes (Cocos Islands, Kourou, Libreville, Port Vila), with the correction by $-0.1$ to 2.3 mm. At the Cocos Islands the correlation of the difference with the TEC falls from 0.71 to 0.04. At the eight other stations the
 differences are smaller, 0.3 to 1.8 mm without the correction. East and height hardly change. As the solar activity changes over the years, the neglected effect also falsifies velocities, here by up to 0.4 mm per year in north.
 

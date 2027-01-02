@@ -329,7 +329,7 @@ latitude   47: north   2.1 mm, up   0.7 mm, clock   4.4 mm
 latitude  -47: north   2.1 mm, up  -0.7 mm, clock  -4.4 mm
 ```
 
-50 TECU'luk bir VTEC'te ekvatordaki konum 3 mm kuzeye kayar; kayma *iki* yarımkürede de kuzeye doğrudur ve etki elektron içeriğiyle büyür. Gerçek veride bulunan da budur. pygnsslab ile on iki istasyonda dört yıl boyunca ölçülen (docs/guide.md) şudur: düzeltme
+50 TECU'luk bir VTEC'te ekvatordaki konum 3 mm kuzeye kayar; kayma *iki* yarımkürede de kuzeye doğrudur ve etki elektron içeriğiyle büyür. Gerçek veride bulunan da budur. pygnsslab ile on iki istasyonda dört yıl boyunca ölçülen ([kılavuz](../../docs/guide/ppp-corrections.md#second-order-effect-of-the-ionosphere)) şudur: düzeltme
 yapılmazsa kuzey koordinatı, düşük enlemlerdeki dört istasyonda (Cocos Adaları, Kourou, Libreville, Port Vila) CODE'unkinden 3.0 ile 4.7 mm arası, düzeltmeyle $-0.1$ ile 2.3 mm arası farklıdır. Cocos Adaları'nda farkın TEC ile korelasyonu 0.71'den 0.04'e düşer. Öteki sekiz istasyonda
 farklar daha küçüktür: düzeltme olmadan 0.3 ile 1.8 mm arası. Doğu ve yükseklik neredeyse hiç değişmez. Güneş etkinliği yıllar içinde değiştiği için ihmal edilen etki hızları da bozar; burada kuzeyde yılda 0.4 mm'ye kadar.
 

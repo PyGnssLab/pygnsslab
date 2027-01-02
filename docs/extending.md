@@ -19,6 +19,7 @@ The built-in models are in the same lists. A new one *inside* pygnsslab is conne
 - [Methods](#methods): weights, cycle slips, ambiguities, network RTK, noise of time series, engines, commands
 - [Check your extension](#check-your-extension)
 - [What cannot be exchanged](#what-cannot-be-exchanged)
+- [How the parts depend on each other](#how-the-parts-depend-on-each-other)
 
 All examples on this page run in the automatic tests (from the main directory of the repository).
 
@@ -459,3 +460,21 @@ A new *kind* of extension is a new `Registry` in `extensions.py`, and `extension
 The estimators themselves (the least-squares adjustment and the Kalman filters with their states), the smoothers, the handling of the GLONASS inter-frequency biases and the detection of
 slips with one frequency are fixed parts of the engines; a method that needs another one is an engine of its own. Solid Earth tides, phase
 wind-up and relativistic effects can be switched off or supplemented with `corrections` and `displacements`, but have no list of alternatives.
+
+## How the parts depend on each other
+
+In one direction only:
+
+```
+constants, gnss, gtime, coords, extensions
+   └─ io            readers return plain data objects, no processing
+   └─ download      knows archives and file names, nothing about formats
+   └─ orbits        consume io objects, expose state(sats, t, dt)
+   └─ models        pure functions of geometry and time
+   └─ preprocess    work on observation grids
+   └─ positioning   engines combining the above
+   └─ pipeline, cli convenience layers
+```
+
+A complete engine of your own can build on `positioning.observables.select_signals`, the cycle slip detector, the orbit providers
+and the model functions without touching the readers.

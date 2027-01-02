@@ -40,7 +40,7 @@ pygnsslab = "pygnsslab.cli:main"
 [project.urls]
 Homepage = "https://pygnsslab.github.io"
 Source = "https://github.com/PyGnssLab/pygnsslab"
-Documentation = "https://github.com/PyGnssLab/pygnsslab/blob/main/docs/guide.md"
+Documentation = "https://pygnsslab.github.io/pygnsslab/"
 "Theory book" = "https://pygnsslab.github.io/theory/"
 Changelog = "https://github.com/PyGnssLab/pygnsslab/blob/main/CHANGELOG.md"
 Issues = "https://github.com/PyGnssLab/pygnsslab/issues"

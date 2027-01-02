@@ -447,7 +447,7 @@ at 6 h: -47.133 mm, pygnsslab -47.133 mm
 
 *Vertical displacement by ocean loading during 30 days with the invented coefficients of the example. The beats between $M_2$ and $S_2$ produce spring and neap tides. The orange dots are the means of the days.*
 
-Measured with pygnsslab (docs/guide.md): at the station BRST (Brest) the modelled height changes by 59 mm on 2026-11-16. A kinematic solution without the correction follows this motion with a factor of 1.03; with the correction the factor is 0.03. The zenith delays profit as well: at BRST the RMS difference from CODE decreases from 8.8 to 5.0 mm.
+Measured with pygnsslab ([guide](../docs/guide/ppp-corrections.md#ocean-tide-loading)): at the station BRST (Brest) the modelled height changes by 59 mm on 2026-11-16. A kinematic solution without the correction follows this motion with a factor of 1.03; with the correction the factor is 0.03. The zenith delays profit as well: at BRST the RMS difference from CODE decreases from 8.8 to 5.0 mm.
 
 ## 12.10 Why the average over a day does not remove everything
 

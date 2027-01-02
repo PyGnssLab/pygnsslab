@@ -328,10 +328,10 @@ def ppp_auto(
         station; ``True`` downloads those of the stations that CODE processes
         (:meth:`Downloader.ocean_loading`)
     troposphere : a priori troposphere model, see :func:`troposphere_model`:
-        ``"vmf3"`` (VMF3 grid + GRAD gradients, files of the day from TU
-        Wien), ``"vmf3-site"`` (site-wise VMF3 for listed stations),
+        ``"vmf3"`` (default; VMF3 grid + GRAD gradients, files of the day from
+        TU Wien), ``"vmf3-site"`` (site-wise VMF3 for listed stations),
         ``"gpt3"`` (empirical, VMF3 mapping + gradients), ``"gpt2w"``
-        (empirical, VMF1 mapping; default) or ``"niell"`` (standard
+        (empirical, VMF1 mapping) or ``"niell"`` (standard
         atmosphere + Niell, no file)
     ambiguity_resolution : resolve the integer ambiguities (overrides the
         field of ``config``); needs products with satellite phase biases
@@ -1568,8 +1568,8 @@ def network_rtk_files(
     Parameters
     ----------
     rover : observations of the rover
-    master, auxiliaries, coordinates, nav, sp3, clk, antex, troposphere, config,
-    uniform_signals, start, end : as in :func:`network_files`
+    master, auxiliaries, coordinates, nav, sp3, clk, antex : as in :func:`network_files`
+    troposphere, config, uniform_signals, start, end : as in :func:`network_files`
     method : ``"vrs"`` (virtual reference station at the rover),
         ``"fkp"`` (area correction parameters) or ``"mac"``
         (master-auxiliary concept)

@@ -11,6 +11,7 @@ cd pygnsslab
 pip install -e ".[dev]"
 pytest                               # no network needed
 python docs/check_guide.py           # runs the examples of the user guide (downloads data)
+pip install -r docs/requirements.txt && sphinx-build -W -b dirhtml docs docs/_build/html      # the documentation as on the website
 python theory/check_examples.py      # runs the examples of the theory book
 ```
 
@@ -41,7 +42,8 @@ of them are up to date:
       other data. Report what does not work as well.
 - [ ] **Sources**: the publication or standard in the docstring of the module and in `docs/references.md`, looked up at its
       publisher. Values from own measurements are marked as such.
-- [ ] **User guide** (`docs/`), **README** (features, command line, limitations) and **changelog**.
+- [ ] **Documentation** (`docs/`: guide, features, accuracy, limitations) and **changelog**; the README only for what everybody has to know. The website follows by itself
+      when the change is on `main` (`.github/workflows/docs.yml`).
 - [ ] **Theory book** (`theory/`): the derivation, an example, an exercise, and the entry under "Where this is used". Statements that are not
       derived or measured need a citation in the text, `(Marini, 1972)`; `python theory/citations.py --write` links it with the bibliography.
 - [ ] **Turkish edition of the book** (`theory/tr`): `python theory/translation.py` names the paragraphs whose English text changed; the top of that file says
@@ -60,7 +62,7 @@ intended, `python tests/test_interface.py --write` records it; a name that disap
 - [ ] The complete test suite, the examples of the guide (`python docs/check_guide.py`) and of the book (`python theory/check_examples.py`) run.
 - [ ] The accuracy table is computed again (`studies/accuracy_matrix`, some hours) and compared with the one of the release before
       (`python matrix.py compare`). Every row that changed is explained in the changelog, or the change is a mistake.
-- [ ] The numbers in the README, the book and the website are those of the new table.
+- [ ] The numbers in the README, the documentation (`docs/index.md`, `docs/accuracy.md`), the book and the website are those of the new table.
 
 Then publish a release on GitHub with the tag `v` and the version, for example `v0.9.1`. The workflow `publish` builds the package and sends it to PyPI. A version on PyPI cannot be replaced: a mistake needs a new number.
 
