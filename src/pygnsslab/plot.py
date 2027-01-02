@@ -316,7 +316,7 @@ def electron_content(tec, path=None, theme: str = "light"):
                     label=None if s in seen else f"{SYSTEMS.get(s, s)} satellites")
             seen.add(s)
     ax.plot(t, tec.vtec, color=th["text"], linewidth=_LINE + 0.5, label="above the station")
-    ax.legend(loc="upper left", fontsize=8, frameon=False, labelcolor=th["text2"], ncols=3)
+    ax.legend(loc="upper left", fontsize=8, frameon=False, labelcolor=th["text2"], ncol=3)        # "ncols" needs matplotlib 3.6
     ax.margins(y=0.16)
     _time_axis(ax, tec.epochs, th)
     _title(fig, ax, tec, "total electron content", "vertical TEC [TECU]", th)
@@ -339,7 +339,7 @@ def roti(result, path=None, theme: str = "light"):
                    linewidths=0, label=SYSTEMS.get(s, s))
     ax.plot(t, result.station(), color=th["text"], linewidth=_LINE, label="mean")
     ax.set_ylim(0.0, max(0.5, 1.15 * float(np.nanmax(result.roti))))
-    ax.legend(loc="upper left", fontsize=8, frameon=False, labelcolor=th["text2"], ncols=4)
+    ax.legend(loc="upper left", fontsize=8, frameon=False, labelcolor=th["text2"], ncol=4)        # "ncols" needs matplotlib 3.6
     _time_axis(ax, result.epochs, th)
     _title(fig, ax, result, "rate of TEC index", "ROTI [TECU/min]", th)
     _save(fig, path)

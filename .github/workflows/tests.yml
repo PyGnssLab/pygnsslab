@@ -2,23 +2,31 @@ name: tests
 
 on:
   push:
+    branches: ["**"]                                       # not for tags: the same commit was tested on main
   pull_request:
 
 jobs:
   pytest:
+    # a pull request from a branch of this repository was tested by the push; one from a fork is tested here
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.10", "3.13"]
+        python-version: ["3.10", "3.14"]
+        versions: [""]                                     # the newest packages
+        include:                                           # the oldest that pyproject.toml promises
+          - os: ubuntu-latest
+            python-version: "3.10"
+            versions: numpy==1.22.0 pandas==1.4.0 matplotlib==3.5.0 pytest==7.0.0
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev]" ${{ matrix.versions }}
       - name: Test
         run: pytest -q
       - name: Examples of the theory book

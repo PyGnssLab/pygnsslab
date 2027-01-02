@@ -62,4 +62,6 @@ intended, `python tests/test_interface.py --write` records it; a name that disap
       (`python matrix.py compare`). Every row that changed is explained in the changelog, or the change is a mistake.
 - [ ] The numbers in the README, the book and the website are those of the new table.
 
+Then publish a release on GitHub with the tag `v` and the version, for example `v0.9.1`. The workflow `publish` builds the package and sends it to PyPI. A version on PyPI cannot be replaced: a mistake needs a new number.
+
 Code, comments and documents are written in English. Numbers have a decimal point.

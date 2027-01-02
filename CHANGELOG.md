@@ -4,6 +4,14 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
+## 0.9.1 (2027-01-02)
+
+The first version on PyPI: `pip install pygnsslab`. The results of 0.9.0 do not change.
+
+- A release on GitHub is sent to PyPI by itself (`.github/workflows/publish.yml`), after the package was built and used in an empty environment.
+- Two figures (ROTI, electron content) needed matplotlib 3.6, although 3.5 is allowed. The tests now also run with the oldest allowed versions of NumPy, pandas and matplotlib, and with Python 3.14.
+- The page on PyPI is this README with addresses that work there (`setup.py`).
+
 ## 0.9.0 (2027-01-02)
 
 **The public interface is fixed with this version** ([docs/interface.md](docs/interface.md)): what stays, what may change, and how long an old name works. `tests/interface.json` holds all names, arguments and default

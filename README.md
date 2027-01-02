@@ -6,7 +6,7 @@
 # pygnsslab
 
 [![tests](https://github.com/PyGnssLab/pygnsslab/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/PyGnssLab/pygnsslab/actions/workflows/tests.yml)
-[![release](https://img.shields.io/github/v/release/PyGnssLab/pygnsslab)](https://github.com/PyGnssLab/pygnsslab/releases)
+[![PyPI](https://img.shields.io/pypi/v/pygnsslab)](https://pypi.org/project/pygnsslab/)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
 
@@ -60,7 +60,14 @@ between versions are listed in the [changelog](CHANGELOG.md).
 ## Installation
 
 ```bash
-pip install "pygnsslab[all] @ git+https://github.com/PyGnssLab/pygnsslab.git"   # with matplotlib and pandas
+pip install "pygnsslab[all]"     # with matplotlib and pandas
+pip install pygnsslab            # needs only NumPy
+```
+
+The state of the development, before it is released:
+
+```bash
+pip install "pygnsslab[all] @ git+https://github.com/PyGnssLab/pygnsslab.git"
 ```
 
 To work on the code:
@@ -962,7 +969,7 @@ the epochs (forward filter, GPS+Galileo+BeiDou-3), the ionosphere-free one
 ## Tests
 
 ```bash
-pytest                 # 545 tests, a few minutes, no network needed
+pytest                 # 547 tests, a few minutes, no network needed
 pytest -m network      # additionally: live download + PPP against the archives
 ```
 

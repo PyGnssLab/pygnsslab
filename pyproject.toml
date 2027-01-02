@@ -4,18 +4,24 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pygnsslab"
-version = "0.9.0"
+version = "0.9.1"
 description = "Modular GNSS toolkit: data download, format readers, SPP, PPP(-AR), RTK and network RTK"
-readme = "README.md"
+dynamic = ["readme"]                     # README.md with full addresses, see setup.py
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "PyGNSSLab" }]
+authors = [{ name = "Cemali Altuntas" }]
 keywords = ["GNSS", "GPS", "Galileo", "PPP", "PPP-AR", "RTK", "RINEX", "SP3", "geodesy", "positioning", "ionosphere", "troposphere"]
 classifiers = [
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Education",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Operating System :: OS Independent",
     "Topic :: Scientific/Engineering :: GIS",
     "Topic :: Scientific/Engineering :: Physics",
@@ -32,8 +38,10 @@ all = ["pandas>=1.4", "matplotlib>=3.5"]
 pygnsslab = "pygnsslab.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/PyGnssLab/pygnsslab"
+Homepage = "https://pygnsslab.github.io"
+Source = "https://github.com/PyGnssLab/pygnsslab"
 Documentation = "https://github.com/PyGnssLab/pygnsslab/blob/main/docs/guide.md"
+"Theory book" = "https://pygnsslab.github.io/theory/"
 Changelog = "https://github.com/PyGnssLab/pygnsslab/blob/main/CHANGELOG.md"
 Issues = "https://github.com/PyGnssLab/pygnsslab/issues"
 
