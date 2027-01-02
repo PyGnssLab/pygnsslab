@@ -4,7 +4,9 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
-## Not released yet
+## 0.9.2 (2027-01-02)
+
+The page on PyPI leads to the documentation on the website. The code and its results are those of 0.9.1.
 
 - **The documentation is on the website**: https://pygnsslab.github.io/pygnsslab/, with a search, one page per topic, a page for every command and a reference of all public functions and settings.
   It is made from `docs/` and published by itself after every change (`.github/workflows/docs.yml`). The README is short now; its long parts are the pages Features, Accuracy and Limitations.
