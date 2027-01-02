@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pygnsslab"
-version = "0.9.1"
+version = "0.9.2"
 description = "Modular GNSS toolkit: data download, format readers, SPP, PPP(-AR), RTK and network RTK"
 dynamic = ["readme"]                     # README.md with full addresses, see setup.py
 requires-python = ">=3.10"
@@ -42,7 +42,7 @@ Homepage = "https://pygnsslab.github.io"
 Source = "https://github.com/PyGnssLab/pygnsslab"
 Documentation = "https://pygnsslab.github.io/pygnsslab/"
 "Theory book" = "https://pygnsslab.github.io/theory/"
-Changelog = "https://github.com/PyGnssLab/pygnsslab/blob/main/CHANGELOG.md"
+Changelog = "https://pygnsslab.github.io/pygnsslab/changelog/"
 Issues = "https://github.com/PyGnssLab/pygnsslab/issues"
 
 [tool.setuptools.packages.find]
