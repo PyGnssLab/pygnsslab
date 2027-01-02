@@ -50,7 +50,7 @@ from .._renamed import renamed_arguments, renamed_fields
 from ..constants import C
 from ..coords import azimuth_elevation, ecef_to_geodetic, enu_to_ecef
 from ..gnss import SYSTEMS
-from ..io.antex import Antex
+from ..io.antex import Antex, receiver_calibration, warn_uncalibrated
 from ..io.bias import MATCHING_MODES, BiasData
 from ..io.erp import ERP
 from ..io.rinex_obs import ObsData
@@ -750,9 +750,11 @@ def ppp(
     # ---- antennas -----------------------------------------------------------
     rcv_ant = None
     if antex is not None and cfg.receiver_antenna:
-        rcv_ant = antex.receiver(obs.header.antenna_type)
+        rcv_ant = receiver_calibration(antex, obs.header)
         sol.info["receiver_antenna"] = rcv_ant.type if rcv_ant is not None else None
     if antex is not None:
+        if cfg.satellite_antenna:
+            warn_uncalibrated([str(s) for sy in systems for s in sy.sig.sats if antex.satellite(str(s), t_first) is None and ephemeris.has(str(s))])
         for sy in systems:
             for j, sat in enumerate(sy.sig.sats):
                 if cfg.satellite_antenna:

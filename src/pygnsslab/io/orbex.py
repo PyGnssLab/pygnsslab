@@ -33,7 +33,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from .. import gtime
-from .common import FormatError, PathLike, read_lines
+from .common import FormatError, PathLike, file_errors, read_lines
 
 #: ``FRAME_TYPE`` values meaning Earth-fixed / inertial quaternions
 EARTH_FIXED_FRAMES = ("ECEF", "ECF", "ITRF", "TRF", "EARTH-FIXED", "TERRESTRIAL")
@@ -210,35 +210,36 @@ def read_orbex(path: PathLike, *more: PathLike) -> Orbex:
     rows: List[Dict[str, Tuple[float, float, float, float]]] = []
     header: Dict[str, str] = {}
     for p in (path,) + tuple(more):
-        lines = read_lines(p)
-        if not lines or not lines[0].startswith("%=ORBEX"):
-            raise FormatError(f"{p}: not an ORBEX file")
-        in_desc = in_data = False
-        cur: Optional[Dict[str, Tuple[float, float, float, float]]] = None
-        for line in lines[1:]:
-            if line.startswith("+FILE/DESCRIPTION"):
-                in_desc = True
-            elif line.startswith("-FILE/DESCRIPTION"):
-                in_desc = False
-            elif line.startswith("+EPHEMERIS/DATA"):
-                in_data = True
-            elif line.startswith("-EPHEMERIS/DATA"):
-                in_data = False
-            elif in_desc and len(line) > 21 and not line.startswith("*"):
-                header[line[1:20].strip()] = line[20:].strip()
-            elif in_data:
-                if line.startswith("##"):
-                    f = line[2:].split()
-                    t = gtime.from_calendar(int(f[0]), int(f[1]), int(f[2]), int(f[3]), int(f[4]), float(f[5]))
-                    cur = {}
-                    epochs.append(t)
-                    rows.append(cur)
-                elif line.startswith(" ATT") and cur is not None:
-                    f = line.split()
-                    try:
-                        cur[f[1]] = (float(f[3]), float(f[4]), float(f[5]), float(f[6]))
-                    except (IndexError, ValueError):
-                        continue
+        with file_errors(p):
+            lines = read_lines(p)
+            if not lines or not lines[0].startswith("%=ORBEX"):
+                raise FormatError(f"{p}: not an ORBEX file")
+            in_desc = in_data = False
+            cur: Optional[Dict[str, Tuple[float, float, float, float]]] = None
+            for line in lines[1:]:
+                if line.startswith("+FILE/DESCRIPTION"):
+                    in_desc = True
+                elif line.startswith("-FILE/DESCRIPTION"):
+                    in_desc = False
+                elif line.startswith("+EPHEMERIS/DATA"):
+                    in_data = True
+                elif line.startswith("-EPHEMERIS/DATA"):
+                    in_data = False
+                elif in_desc and len(line) > 21 and not line.startswith("*"):
+                    header[line[1:20].strip()] = line[20:].strip()
+                elif in_data:
+                    if line.startswith("##"):
+                        f = line[2:].split()
+                        t = gtime.from_calendar(int(f[0]), int(f[1]), int(f[2]), int(f[3]), int(f[4]), float(f[5]))
+                        cur = {}
+                        epochs.append(t)
+                        rows.append(cur)
+                    elif line.startswith(" ATT") and cur is not None:
+                        f = line.split()
+                        try:
+                            cur[f[1]] = (float(f[3]), float(f[4]), float(f[5]), float(f[6]))
+                        except (IndexError, ValueError):
+                            continue
     frame, inferred = frame_type(header)
     if frame == "ECI":
         raise FormatError(

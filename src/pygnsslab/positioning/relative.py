@@ -63,6 +63,7 @@ from .._renamed import renamed_arguments, renamed_fields
 from ..constants import C
 from ..coords import azimuth_elevation, ecef_to_geodetic, enu_to_ecef
 from ..gnss import DEFAULT_BAND_PAIRS
+from ..io.antex import receiver_calibration
 from ..io.rinex_obs import ObsData
 from ..models import tides
 from ..models import troposphere as tropo
@@ -374,7 +375,7 @@ class _Station:
         self.delta_enu = np.array([d[1], d[2], d[0]])
         self.antenna = None
         if antex is not None and cfg.receiver_antenna:
-            self.antenna = antex.receiver(obs.header.antenna_type)
+            self.antenna = receiver_calibration(antex, obs.header)
 
     def geometry(self, marker: np.ndarray, spos: np.ndarray, disp: np.ndarray):
         lat, lon, hgt = (float(v) for v in ecef_to_geodetic(marker))

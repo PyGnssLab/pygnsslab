@@ -556,7 +556,7 @@ Alışılmış uzlaşma iki parçalıdır. Bir *sınırın* (mask) altındaki ö
 
 * **Ofsetin işaretini yanlış almak.** $\mathbf u$ iki durumda da uyduya bakıyorsa alıcı ofseti çıkarılır, uydu ofseti eklenir (11.2, 11.4).
 * **Kuzey, doğu, yukarı ile doğu, kuzey, yukarı sırasını karıştırmak.** ANTEX önce kuzeyi verir. Yatay ofsetler yalnızca birkaç milimetre olduğundan bu hata fark edilmez.
-* **Anten tipini radomsuz yazmak** ya da başlıkta yanlış tip kullanmak: yükseklikte santimetreler.
+* **Anten tipini radomsuz yazmak** ya da başlıkta yanlış tip kullanmak: yükseklikte santimetreler. Kalibrasyon dosyası tipi hiç tanımıyorsa hiçbir şey düzeltilmez: `igs20.atx` dosyasında L1'in faz merkezi ARP'nin 9 cm üstündedir (512 antenin medyanı), %5'inde 15 cm'den fazla. Yazılım uyarır.
 * **Anten yüksekliğini yanlış noktaya ölçmek,** örneğin ARP'nin yüksekliği yerine eğik yükseklik ya da faz merkezinin yüksekliği.
 * **Uydu antenlerini, ürünlerinkinden farklı bir dosya sürümünden almak:** tam sayı ambiguity elde edilemez.
 * **Wind-up'ı kodda da düzeltmek.** Yalnızca fazı etkiler.

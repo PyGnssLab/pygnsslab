@@ -15,7 +15,7 @@ import numpy as np
 
 from .. import gtime
 from ..constants import K_IONO
-from .common import FormatError, PathLike, read_lines
+from .common import FormatError, PathLike, names_its_file, read_lines
 
 _ROT = 2.0 * np.pi / 86400.0  # rad/s: Sun-fixed rotation of the maps
 
@@ -216,6 +216,7 @@ def parse_ionex(lines: Sequence[str], path=None) -> Ionex:
     return out
 
 
+@names_its_file
 def read_ionex(path: PathLike) -> Ionex:
     """Read an IONEX file (optionally compressed)."""
     return parse_ionex(read_lines(path), path=str(path))

@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import base64
 import html
+import http.client
 import http.cookiejar
 import netrc
 import os
 import re
 import shutil
+import ssl
 import tempfile
 import time
 import urllib.error
@@ -63,6 +65,20 @@ class _EarthdataAuth(urllib.request.BaseHandler):
         if req.host.split(":")[0].lower() == EARTHDATA_HOST:
             req.add_unredirected_header("Authorization", self._header)
         return req
+
+
+def _receive(resp, out) -> str:
+    """Write the answer of a server to a file; what went wrong, or an empty text.
+
+    Python does not complain if a connection ends before the announced length."""
+    try:
+        shutil.copyfileobj(resp, out, 1 << 16)
+    except (http.client.HTTPException, ConnectionError, TimeoutError, ssl.SSLError) as exc:
+        return f"the connection broke off ({type(exc).__name__}: {exc})"
+    length = resp.headers.get("Content-Length") or ""
+    if length.isdigit() and out.tell() != int(length):
+        return f"the connection broke off after {out.tell()} of {length} bytes"
+    return ""
 
 
 class HttpClient:
@@ -128,7 +144,7 @@ class HttpClient:
                 if name.startswith(("http://", "https://", "/", "..", "mailto:")):
                     continue
                 names.append(name)
-        except DownloadError:
+        except (OSError, http.client.HTTPException):                  # DownloadError is an OSError
             names = []
         self._listing[url] = names
         return names
@@ -140,22 +156,28 @@ class HttpClient:
             return dest
         dest.parent.mkdir(parents=True, exist_ok=True)
         self._log(f"downloading {url}")
-        with self._open(url) as resp:
-            ctype = resp.headers.get("Content-Type", "")
-            fd, tmp = tempfile.mkstemp(dir=str(dest.parent), prefix=".part-")
-            try:
-                with os.fdopen(fd, "wb") as out:
-                    shutil.copyfileobj(resp, out, 1 << 16)
-                # a login page instead of the file (CDDIS without credentials)
-                if "text/html" in ctype and not dest.name.lower().endswith((".html", ".htm")):
-                    with open(tmp, "rb") as fh:
-                        head = fh.read(512).lower()
-                    if b"<html" in head or b"<!doctype html" in head:
-                        raise DownloadError(
-                            f"{url} returned an HTML page instead of the file (authentication required?)"
-                        )
-                os.replace(tmp, dest)
-            finally:
-                if os.path.exists(tmp):
-                    os.unlink(tmp)
-        return dest
+        problem = ""
+        for attempt in range(self.retries):
+            with self._open(url) as resp:
+                ctype = resp.headers.get("Content-Type", "")
+                fd, tmp = tempfile.mkstemp(dir=str(dest.parent), prefix=".part-")
+                try:
+                    with os.fdopen(fd, "wb") as out:
+                        problem = _receive(resp, out)
+                    if not problem:
+                        # a login page instead of the file (CDDIS without credentials)
+                        if "text/html" in ctype and not dest.name.lower().endswith((".html", ".htm")):
+                            with open(tmp, "rb") as fh:
+                                head = fh.read(512).lower()
+                            if b"<html" in head or b"<!doctype html" in head:
+                                raise DownloadError(
+                                    f"{url} returned an HTML page instead of the file (authentication required?)"
+                                )
+                        os.replace(tmp, dest)
+                        return dest
+                finally:
+                    if os.path.exists(tmp):
+                        os.unlink(tmp)
+            self._log(f"{problem}; trying again")
+            time.sleep(1.5 * (attempt + 1))
+        raise DownloadError(f"cannot fetch {url}: {problem}")

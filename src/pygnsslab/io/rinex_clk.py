@@ -15,7 +15,7 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 
 from .. import gtime
-from .common import FormatError, PathLike, fortran_float, read_lines, to_int
+from .common import FormatError, PathLike, file_errors, fortran_float, read_lines, to_int
 
 _LABELS = (
     "RINEX VERSION / TYPE", "PGM / RUN BY / DATE", "COMMENT", "SYS / # / OBS TYPES",
@@ -220,6 +220,7 @@ def read_rinex_clk(*paths: PathLike, stations: bool = False) -> ClockData:
         raise ValueError("no file given")
     out: Optional[ClockData] = None
     for p in paths:
-        c = parse_rinex_clk(read_lines(p), stations=stations, path=str(p))
+        with file_errors(p):
+            c = parse_rinex_clk(read_lines(p), stations=stations, path=str(p))
         out = c if out is None else out.merge(c)
     return out

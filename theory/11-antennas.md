@@ -570,7 +570,7 @@ The usual compromise consists of two parts. Observations below a *mask* are not 
 
 * **Wrong sign of the offset.** The receiver offset is subtracted, the satellite offset added (11.2, 11.4), if $\mathbf u$ points to the satellite in both cases.
 * **North, east, up versus east, north, up.** ANTEX gives north first. The horizontal offsets are only some millimetres, therefore the mistake stays unnoticed.
-* **Antenna type without radome,** or a wrong type in the header: centimetres in height.
+* **Antenna type without radome,** or a wrong type in the header: centimetres in height. If the calibration file does not know the type at all, nothing is corrected: in the file `igs20.atx` the phase centre on L1 is 9 cm above the ARP (median of 512 antennas), in 5 % of them more than 15 cm. The software warns.
 * **Antenna height to the wrong point,** for example slant height or height of the phase centre instead of the height of the ARP.
 * **Satellite antennas from another file version** than that of the products: no integer ambiguities.
 * **Wind-up corrected for the code.** It affects the phase only.

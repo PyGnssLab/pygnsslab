@@ -16,7 +16,7 @@ import numpy as np
 
 from .. import gtime
 from ..constants import AS2RAD
-from .common import FormatError, PathLike, read_lines
+from .common import FormatError, PathLike, file_errors, names_its_file, read_lines
 
 
 class ERP:
@@ -190,26 +190,28 @@ def read_erp(*paths: PathLike) -> ERP:
     (IGS ERP, IERS finals or IERS C04).  Several files are merged."""
     out: Optional[ERP] = None
     for p in paths:
-        lines = read_lines(p)
-        head = "\n".join(lines[:40]).lower()
-        if "version 2" in head or "mjd" in head and "xpole" in head:
-            e = parse_igs_erp(lines, str(p))
-        elif "c04" in head or "eop (iers)" in head:
-            e = parse_iers_c04(lines, str(p))
-        else:
-            try:
+        with file_errors(p):
+            lines = read_lines(p)
+            head = "\n".join(lines[:40]).lower()
+            if "version 2" in head or "mjd" in head and "xpole" in head:
                 e = parse_igs_erp(lines, str(p))
-            except FormatError:
+            elif "c04" in head or "eop (iers)" in head:
+                e = parse_iers_c04(lines, str(p))
+            else:
                 try:
-                    e = parse_iers_finals(lines, str(p))
+                    e = parse_igs_erp(lines, str(p))
                 except FormatError:
-                    e = parse_iers_c04(lines, str(p))
+                    try:
+                        e = parse_iers_finals(lines, str(p))
+                    except FormatError:
+                        e = parse_iers_c04(lines, str(p))
         out = e if out is None else out.merge(e)
     if out is None:
         raise ValueError("no file given")
     return out
 
 
+@names_its_file
 def read_leap_seconds(path: PathLike):
     """Read an IERS ``Leap_Second.dat`` file.
 

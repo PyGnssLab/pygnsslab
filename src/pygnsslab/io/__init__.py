@@ -62,13 +62,19 @@ __all__ = [
 def file_head(path) -> bytes:
     """The first 4096 bytes of a file, decompressed."""
     import gzip
+    import zlib
+
+    from .common import ADVICE
 
     # read only the beginning of the file: SINEX files can be huge
     with open(path, "rb") as fh:
         magic = fh.read(2)
     if magic == b"\x1f\x8b":
-        with gzip.open(path, "rb") as fh:
-            head = fh.read(4096)
+        try:
+            with gzip.open(path, "rb") as fh:
+                head = fh.read(4096)
+        except (EOFError, gzip.BadGzipFile, zlib.error) as exc:
+            raise FormatError(f"{path}: {ADVICE} ({exc})") from exc
     elif magic == b"\x1f\x9d":
         from .common import read_bytes
 

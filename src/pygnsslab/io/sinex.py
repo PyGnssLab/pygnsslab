@@ -17,13 +17,14 @@ from __future__ import annotations
 
 import gzip
 import re
+import zlib
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, Iterator, List, Optional, Tuple
 
 import numpy as np
 
 from .. import gtime
-from .common import FormatError, PathLike, read_lines
+from .common import ADVICE, FormatError, PathLike, check_end, names_its_file, read_lines
 from .bias import _snx_epoch
 
 _DEFAULT_BLOCKS = (
@@ -36,18 +37,22 @@ def _iter_lines(path: PathLike) -> Iterator[str]:
     """Stream the lines of a plain or gzip-compressed text file."""
     with open(path, "rb") as fh:
         magic = fh.read(2)
-    if magic == b"\x1f\x8b":
-        with gzip.open(path, "rt", encoding="ascii", errors="replace") as fh:
-            for line in fh:
-                yield line.rstrip("\r\n")
-    elif magic == b"\x1f\x9d":
+    if magic not in (b"\x1f\x8b", b"%="):
         yield from read_lines(path)
-    else:
-        with open(path, "rt", encoding="ascii", errors="replace") as fh:
+        return
+    first = last = ""
+    try:
+        with (gzip.open if magic == b"\x1f\x8b" else open)(path, "rt", encoding="ascii", errors="replace") as fh:
             for line in fh:
-                yield line.rstrip("\r\n")
+                line = line.rstrip("\r\n")
+                first, last = first or line, line or last
+                yield line
+    except (EOFError, gzip.BadGzipFile, zlib.error) as exc:
+        raise FormatError(f"{path}: {ADVICE} ({exc})") from exc
+    check_end(first, last, path)
 
 
+@names_its_file
 def read_sinex_blocks(path: PathLike, blocks: Optional[Iterable[str]] = None) -> Dict[str, List[str]]:
     """Read raw block contents of a SINEX-like file.
 
@@ -153,6 +158,7 @@ class SinexSolution:
         return f"<SinexSolution {len(self.stations)} stations>"
 
 
+@names_its_file
 def read_sinex(path: PathLike) -> SinexSolution:
     """Read station coordinates and metadata from a SINEX file (plain or
     compressed; ``.snx`` and ``.ssc`` files)."""
@@ -442,6 +448,7 @@ def write_sinex(solution, path: PathLike, epoch=None, agency: str = "---", organ
     Path(path).write_text("\n".join(line.encode("ascii", "replace").decode() for line in out) + "\n", encoding="ascii")
 
 
+@names_its_file
 def read_sinex_covariance(path: PathLike) -> Tuple[List[Tuple[str, str, str]], np.ndarray]:
     """Covariance matrix of the parameters of a SINEX file.
 
@@ -498,6 +505,7 @@ class TropoSolution:
         return f"<TropoSolution {len(self.data)} stations>"
 
 
+@names_its_file
 def read_sinex_tro(path: PathLike) -> TropoSolution:
     """Read a SINEX_TRO troposphere file (versions 0.01 and 2.00)."""
     blocks = read_sinex_blocks(path, None)

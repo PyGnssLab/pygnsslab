@@ -136,6 +136,12 @@ snx = io.read_sinex(dl.sinex(day))             # daily station coordinates
 snx.coordinates("WTZR")
 ```
 
+**Incomplete files.** A damaged or incomplete compressed file gives a `FormatError` with its name. A text file that was cut off is read as far as it goes, with a warning if the end mark of its format is missing
+(SP3, ANTEX, SINEX, IONEX, ORBEX) or if a RINEX file ends in the middle of a line. RINEX has no end mark, so a file that was cut exactly between two lines is not noticed: look at the number of epochs. `Downloader` keeps complete files only.
+
+**Antennas.** If the calibration file does not know the receiver antenna, or if the observation file names none, the engines warn and go on without the correction; the height can then be wrong by 10 cm and more.
+`sol.info["receiver_antenna"]` (baselines: `sol.info["antennas"]`) says which calibration was used. A missing radome is replaced by `NONE` without a warning, as is usual in the IGS.
+
 Other readers: `read_rinex_met` (meteorological RINEX), `read_sinex_tro`
 (troposphere estimates), `read_blq` (ocean loading), `read_leap_seconds`.
 
