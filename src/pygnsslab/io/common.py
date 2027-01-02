@@ -4,11 +4,15 @@ fixed-format number parsing."""
 from __future__ import annotations
 
 import bz2
+import functools
 import gzip
 import io
 import lzma
 import os
+import warnings
 import zipfile
+import zlib
+from contextlib import contextmanager
 from pathlib import Path
 from typing import List, Union
 
@@ -19,6 +23,55 @@ PathLike = Union[str, os.PathLike]
 
 class FormatError(ValueError):
     """Raised when a file does not follow the expected format."""
+
+
+#: what the decompressors raise if the data are damaged or end too early
+DAMAGED = (EOFError, OSError, ValueError, zlib.error, lzma.LZMAError, zipfile.BadZipFile)
+ADVICE = "the file is damaged or incomplete; delete it and get it again"
+
+
+@contextmanager
+def file_errors(path):
+    """Errors in the contents of a file become a :class:`FormatError` with its name."""
+    try:
+        yield
+    except FormatError as exc:
+        if str(path) in str(exc):
+            raise
+        raise FormatError(f"{path}: {exc}") from exc
+    except (ValueError, IndexError, KeyError) as exc:
+        raise FormatError(f"{path}: {ADVICE} ({type(exc).__name__}: {exc})") from exc
+
+
+def names_its_file(read):
+    """Decorator for a reader of one file: :func:`file_errors`."""
+    @functools.wraps(read)
+    def reader(path, *args, **kwargs):
+        with file_errors(path):
+            return read(path, *args, **kwargs)
+    return reader
+
+
+def check_end(first: str, last: str, path, complete_line: bool = True) -> None:
+    """Warn if a file does not end as its format prescribes.
+
+    first, last : first line and last line that is not empty
+    complete_line : the file ends with the end of a line; all that can be checked with RINEX, which has no end mark
+    """
+    marks = {"#a": "EOF", "#b": "EOF", "#c": "EOF", "#d": "EOF", "%=SNX": "%ENDSNX", "%=BIA": "%=ENDBIA", "%=TRO": "%=ENDTRO",
+             "%=ORBEX": "%END_ORBEX"}
+    mark = next((m for start, m in marks.items() if first.startswith(start)), None)
+    if "ANTEX VERSION" in first:
+        mark = "END OF ANTENNA"
+    elif "IONEX VERSION" in first:
+        mark = "END OF FILE"
+    if mark is not None and mark not in last:
+        problem = f"the end mark {mark!r} is missing"
+    elif not complete_line and ("CRINEX VERS" in first or "RINEX VERSION" in first and first[20:21] != "M"):
+        problem = "it ends in the middle of a line"
+    else:
+        return
+    warnings.warn(f"{path}: {problem}; the file is probably incomplete, and only its first part is used", stacklevel=4)
 
 
 # ---------------------------------------------------------------------------
@@ -147,20 +200,23 @@ def decompress_bytes(raw: bytes) -> bytes:
                 break
         if kind is None:
             return raw
-        if kind == "gz":
-            raw = gzip.decompress(raw)
-        elif kind == "Z":
-            raw = unlzw(raw)
-        elif kind == "bz2":
-            raw = bz2.decompress(raw)
-        elif kind == "xz":
-            raw = lzma.decompress(raw)
-        elif kind == "zip":
-            with zipfile.ZipFile(io.BytesIO(raw)) as zf:
-                names = [n for n in zf.namelist() if not n.endswith("/")]
-                if not names:
-                    raise FormatError("empty zip archive")
-                raw = zf.read(names[0])
+        try:
+            if kind == "gz":
+                raw = gzip.decompress(raw)
+            elif kind == "Z":
+                raw = unlzw(raw)
+            elif kind == "bz2":
+                raw = bz2.decompress(raw)
+            elif kind == "xz":
+                raw = lzma.decompress(raw)
+            elif kind == "zip":
+                with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                    names = [n for n in zf.namelist() if not n.endswith("/")]
+                    if not names:
+                        raise FormatError("empty zip archive")
+                    raw = zf.read(names[0])
+        except DAMAGED as exc:
+            raise FormatError(f"{ADVICE} ({kind}: {exc})") from exc
     return raw
 
 
@@ -168,7 +224,8 @@ def read_bytes(path: PathLike) -> bytes:
     """Read a file, transparently decompressing it."""
     with open(path, "rb") as fh:
         raw = fh.read()
-    return decompress_bytes(raw)
+    with file_errors(path):
+        return decompress_bytes(raw)
 
 
 def read_text(path: PathLike, encoding: str = "ascii") -> str:
@@ -183,8 +240,11 @@ def read_lines(path: PathLike) -> List[str]:
     if "\r" in text:
         text = text.replace("\r\n", "\n").replace("\r", "\n")
     lines = text.split("\n")
-    if lines and lines[-1] == "":
+    complete = lines[-1] == ""
+    if complete:
         lines.pop()
+    if lines:
+        check_end(lines[0], next((x for x in reversed(lines) if x.strip()), ""), path, complete)
     return lines
 
 

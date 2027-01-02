@@ -23,7 +23,7 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 
 from .. import gtime
-from .common import FormatError, PathLike, fortran_float, read_lines, to_int
+from .common import FormatError, PathLike, file_errors, fortran_float, read_lines, to_int
 
 #: Offset between the BeiDou and GPS week numbers
 BDT_WEEK_OFFSET = 1356
@@ -577,6 +577,7 @@ def read_rinex_nav(*paths: PathLike) -> NavData:
         raise ValueError("no file given")
     data: Optional[NavData] = None
     for p in paths:
-        d = parse_rinex_nav(read_lines(p), path=str(p))
+        with file_errors(p):
+            d = parse_rinex_nav(read_lines(p), path=str(p))
         data = d if data is None else data.merge(d)
     return data

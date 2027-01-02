@@ -14,7 +14,7 @@ from typing import Dict, Sequence
 
 import numpy as np
 
-from .common import FormatError, PathLike, read_lines
+from .common import FormatError, PathLike, names_its_file, read_lines
 
 #: order of the constituents in a BLQ record
 CONSTITUENTS = ("M2", "S2", "N2", "K2", "K1", "O1", "P1", "Q1", "MF", "MM", "SSA")
@@ -57,6 +57,7 @@ def parse_blq(lines: Sequence[str]) -> Dict[str, Dict[str, np.ndarray]]:
     return out
 
 
+@names_its_file
 def read_blq(path: PathLike) -> Dict[str, Dict[str, np.ndarray]]:
     """Read a BLQ ocean loading file."""
     return parse_blq(read_lines(path))

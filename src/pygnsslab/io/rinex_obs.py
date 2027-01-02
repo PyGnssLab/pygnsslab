@@ -26,7 +26,7 @@ import numpy as np
 
 from .. import gtime
 from ..gnss import SYSTEMS, rinex2_to_rinex3_code
-from .common import FormatError, PathLike, fixed_width_floats, fortran_float, read_lines, to_int
+from .common import FormatError, PathLike, file_errors, fixed_width_floats, fortran_float, read_lines, to_int
 from .hatanaka import crx_to_rnx_lines, is_crinex
 
 
@@ -937,7 +937,8 @@ def read_rinex_obs(path: PathLike, *more: PathLike) -> ObsData:
     Several files of the same receiver (e.g. hourly files) can be given and
     are merged in time.
     """
-    first = parse_rinex_obs(read_lines(path), path=str(path))
-    if not more:
-        return first
-    return merge_obs([first] + [parse_rinex_obs(read_lines(p), path=str(p)) for p in more])
+    parts = []
+    for p in (path,) + more:
+        with file_errors(p):
+            parts.append(parse_rinex_obs(read_lines(p), path=str(p)))
+    return merge_obs(parts) if more else parts[0]

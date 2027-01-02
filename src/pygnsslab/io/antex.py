@@ -12,13 +12,16 @@ Full entries: ``docs/references.md``.
 
 from __future__ import annotations
 
+import difflib
+import warnings
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
 from .. import gtime
-from .common import FormatError, PathLike, read_lines
+from .common import FormatError, PathLike, names_its_file, read_lines
 
 #: Frequencies to fall back on when a calibration lacks the requested one
 #: (nearest carrier frequency first).
@@ -313,6 +316,28 @@ class CombinedAntex:
         return ant if ant is not None else self._satellites.receiver(antenna_type, radome)
 
 
+def receiver_calibration(antex, header) -> Optional[Antenna]:
+    """Calibration of the antenna that the header of an observation file names; a warning if there is none."""
+    antenna = antex.receiver(header.antenna_type)
+    if antenna is None:
+        name, station = " ".join(header.antenna_type.split()), header.station or "the receiver"
+        source = f" in {Path(antex.path).name}" if getattr(antex, "path", None) else ""
+        if name:
+            similar = difflib.get_close_matches(header.antenna_type[:16].strip().upper(), sorted({t[:16].strip() for t in antex.receiver_types}), 3, 0.75)
+            what = f"no calibration for the antenna {name!r} of {station}{source}" + (f" (similar names: {', '.join(similar)})" if similar else "")
+        else:
+            what = f"the observation file of {station} does not name its antenna"
+        warnings.warn(f"{what}: its phase centre is not corrected, and the height can be wrong by 10 cm and more", stacklevel=3)
+    return antenna
+
+
+def warn_uncalibrated(satellites) -> None:
+    """Warn that the offsets of these satellites are taken as zero."""
+    if satellites:
+        warnings.warn(f"no antenna calibration for {', '.join(satellites)}: the offsets of these satellites (0.6 to 5 m) are not corrected", stacklevel=3)
+
+
+@names_its_file
 def read_antex(path: PathLike) -> Antex:
     """Open an ANTEX file (optionally compressed)."""
     return Antex(read_lines(path), path=str(path))

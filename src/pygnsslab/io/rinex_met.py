@@ -17,7 +17,7 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 
 from .. import gtime
-from .common import FormatError, PathLike, fortran_float, read_lines
+from .common import FormatError, PathLike, fortran_float, names_its_file, read_lines
 
 #: meaning and unit of the observation types
 MET_TYPES = {
@@ -155,6 +155,7 @@ def parse_rinex_met(lines: Sequence[str], path=None) -> MetData:
     return MetData(h, epochs, values, path)
 
 
+@names_its_file
 def read_rinex_met(path: PathLike) -> MetData:
     """Read a RINEX meteorological file (optionally compressed)."""
     return parse_rinex_met(read_lines(path), path=str(path))

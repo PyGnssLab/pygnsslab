@@ -54,7 +54,7 @@ import numpy as np
 from .. import gtime
 from ..constants import C
 from ..gnss import ATTRIBUTE_PRIORITY, frequency
-from .common import FormatError, PathLike, read_lines
+from .common import FormatError, PathLike, file_errors, read_lines
 
 _NS = C * 1e-9
 
@@ -444,11 +444,12 @@ def read_bias(*paths: PathLike) -> BiasData:
     """Read SINEX-BIAS or CODE DCB files (optionally compressed) and merge them."""
     out: Optional[BiasData] = None
     for p in paths:
-        lines = read_lines(p)
-        if lines and lines[0].startswith("%=BIA"):
-            b = parse_sinex_bias(lines, str(p))
-        else:
-            b = parse_code_dcb(lines, str(p))
+        with file_errors(p):
+            lines = read_lines(p)
+            if lines and lines[0].startswith("%=BIA"):
+                b = parse_sinex_bias(lines, str(p))
+            else:
+                b = parse_code_dcb(lines, str(p))
         out = b if out is None else out.merge(b)
     if out is None:
         raise ValueError("no file given")

@@ -15,7 +15,7 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 
 from .. import gtime
-from .common import FormatError, PathLike, fixed_width_floats, read_lines
+from .common import FormatError, PathLike, file_errors, fixed_width_floats, read_lines
 
 
 @dataclass
@@ -347,7 +347,7 @@ def read_sp3(*paths: PathLike) -> SP3:
         raise ValueError("no file given")
     out: Optional[SP3] = None
     for p in paths:
-        s = parse_sp3(read_lines(p), path=str(p))
-        s = _unique_epochs(s)
+        with file_errors(p):
+            s = _unique_epochs(parse_sp3(read_lines(p), path=str(p)))
         out = s if out is None else out.merge(s)
     return out

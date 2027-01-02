@@ -4,7 +4,7 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
-## 0.9.0 (2027-01-01)
+## 0.9.0 (2027-01-02)
 
 **The public interface is fixed with this version** ([docs/interface.md](docs/interface.md)): what stays, what may change, and how long an old name works. `tests/interface.json` holds all names, arguments and default
 values, and a test fails if one of them changes. Until 1.0.0 only corrections are planned.
@@ -82,6 +82,10 @@ The old names still work, with a `FutureWarning`, until version 2.0. No default 
 - The broadcast model of the ionosphere without coefficients (no `nav`, or a file without them) corrected nothing and said nothing; `info["signals"]` still named it `"klobuchar"`. Now there is a warning, and the name is `"none"`. This also holds for `ionosphere="auto"` with one frequency.
   The positions are the same as before, 4 to 12 m wrong (RMS at 16 stations).
 - `--set NAME=false` on the command line switched an option **on**, because the word was taken for a text. `true`, `false` and `none` may now be written with small or capital letters.
+- **Downloads that broke off were kept as if they were complete**, and were not loaded again. Now the length is compared with the one that the server announces; the download is repeated, and after the last attempt there is an error.
+- Damaged or incomplete files: a message with the name of the file instead of an error from inside Python. Text files that were cut off were read without a word; now there is a warning if the end mark of the format is missing (SP3, ANTEX, SINEX, IONEX, ORBEX)
+  or a RINEX file ends in the middle of a line. A file that is short but complete is not affected.
+- PPP, `ppp-uc` and baselines warn if the calibration file does not contain the antenna of the receiver, if the observation file names none, or if satellites are missing. Before, only `sol.info` said it. With a short baseline the height was wrong by 10 cm in our test.
 - **Kinematic positions could be wrong by up to kilometres for some epochs if the satellites were in a singular geometry**, for example four satellites with a PDOP of several
   hundred, which happens with one constellation. Every epoch starts from a position computed with the code; the filter took it as known to 100 m
   (`position_sigma`) although it was not, and the error also spoiled the troposphere and the ambiguities for the following quarter of an hour. Epochs whose

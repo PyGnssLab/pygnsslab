@@ -72,6 +72,7 @@ from .._renamed import renamed_arguments
 from ..constants import C
 from ..coords import azimuth_elevation, ecef_to_geodetic, enu_to_ecef
 from ..gnss import SYSTEMS
+from ..io.antex import receiver_calibration, warn_uncalibrated
 from ..io.rinex_obs import ObsData
 from ..models import beidou
 from ..models import tides
@@ -503,9 +504,11 @@ def ppp_uc(
     sol.info["ifcb"] = {"mode": cfg.ifcb, "satellites": [str(s) for s in all_sats[iif]]}
 
     # ---- antennas -------------------------------------------------------------
-    rcv_ant = antex.receiver(obs.header.antenna_type) if (antex is not None and cfg.receiver_antenna) else None
+    rcv_ant = receiver_calibration(antex, obs.header) if (antex is not None and cfg.receiver_antenna) else None
     sol.info["receiver_antenna"] = rcv_ant.type if rcv_ant is not None else None
     if antex is not None:
+        if cfg.satellite_antenna:
+            warn_uncalibrated([str(s) for sy in systems for s in sy.sig.sats if antex.satellite(str(s), t_first) is None and ephemeris.has(str(s))])
         for sy in systems:
             for j, sat in enumerate(sy.sig.sats):
                 if cfg.satellite_antenna:
