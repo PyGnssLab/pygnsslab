@@ -139,7 +139,7 @@ and Höfn, which now rises by 16 instead of 10 mm/yr.
 **North component at low latitudes.** Close to the equator the positions are 3 to 5 mm
 farther north than those of CODE, elsewhere 0 to 2 mm. The difference grows with the
 electron content of the ionosphere (0.4 to 0.8 mm per 10 TECU at these stations). The
-cause is the [second-order effect of the ionosphere](guide.md#second-order-effect-of-the-ionosphere),
+cause is the [second-order effect of the ionosphere](guide/ppp-corrections.md#second-order-effect-of-the-ionosphere),
 which was not corrected in this run. With `--second-order` (`second_order=True`) the mean
 difference in north decreases from 2.3 to 0.9 mm (RMS of the stations) and no longer depends
 on the electron content. As the solar activity changes over the years, the correction also

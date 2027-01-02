@@ -22,8 +22,10 @@ from .common import FormatError, PathLike, file_errors, names_its_file, read_lin
 class ERP:
     """Earth rotation parameter series.
 
-    Attributes (arrays over the tabulated epochs)
+    Attributes
     ----------
+    All are arrays over the tabulated epochs.
+
     mjd : epochs [MJD, UTC]
     xp, yp : pole coordinates [rad]
     ut1_utc : UT1 - UTC [s]

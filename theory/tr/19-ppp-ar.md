@@ -526,7 +526,7 @@ Demek ki son üç bölümün yöntemleri birbirinin rakibi değil, tek bir ailen
 * `positioning/ppp_uc.py`: uncombined PPP. Frekans başına ambiguity'leri, bir bazdaki gibi `Resolver.fix_direct` ile çözülür.
 * `io/bias.py`: 19.11 kısmındaki yerine koyma kurallarıyla `BiasData.find_phase_osb` ve `find_code_osb`.
 * Basitleştirmeler: wide-lane'ler birlikte aranmaz, tek tek yuvarlanır. Kod bias'ları ilk epokta alınır ve bütün oturum boyunca aynı kalır. Faz bias'ları ise her epokun kendi değerleridir; bu, bazı GPS uydularının L5 bias'ını 15 dakikada bir veren ürünlerde önemlidir ([20. bölüm](20-glonass.md)).
-* `docs/guide.md` dosyasının 6 ve 8 numaralı kısımları ile `studies/ppp_ar_convergence` seçenekleri, kuralları ve denemeleri anlatır.
+* Kılavuz ([iki frekans](../../docs/guide/ppp-ambiguities.md), [üç frekans](../../docs/guide/ppp-uncombined.md)) ile `studies/ppp_ar_convergence` seçenekleri, kuralları ve denemeleri anlatır.
 
 ## Okuma önerileri
 

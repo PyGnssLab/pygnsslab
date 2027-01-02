@@ -1140,7 +1140,7 @@ olurdu?
   `preprocess/cycle_slip.py` içindeki `time_difference_slips` bulur.
 * `positioning/attitude.py`: `direction`, (18.23) yerine tam kovaryans matrisini kullanan (18.22) hesabıdır; `way_between` (18.24)'ün son terimi, `length_search` ise en yakın 60
   adayla (18.25) aramasıdır. Bunları `RelativeConfig(moving_base=True, baseline_length=...)` kullanır.
-* Seçenekler ve ölçülen sayıların geldiği testler `docs/guide.md`, 7. kısımda, `studies/baselines`, `studies/single_frequency_baselines`, `studies/moving_base`, `studies/high_rate` ve `studies/city_integers` klasörlerindedir.
+* Seçenekler ve ölçülen sayıların geldiği testler [kılavuzda](../../docs/guide/baselines.md), `studies/baselines`, `studies/single_frequency_baselines`, `studies/moving_base`, `studies/high_rate` ve `studies/city_integers` klasörlerindedir.
 
 ## Okuma önerileri
 

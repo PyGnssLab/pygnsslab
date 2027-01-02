@@ -22,7 +22,7 @@ def _dois(text):
 def test_every_doi_is_in_the_bibliography():
     known = _dois((ROOT / "docs" / "references.md").read_text(encoding="utf-8"))
     assert len(known) > 80
-    files = [*(ROOT / "src").rglob("*.py"), *(ROOT / "docs").glob("*.md"), *(ROOT / "studies").rglob("*.md"),
+    files = [*(ROOT / "src").rglob("*.py"), *(ROOT / "docs").rglob("*.md"), *(ROOT / "studies").rglob("*.md"),
              *(ROOT / "studies").rglob("*.py"), ROOT / "README.md"]
     missing = {}
     for f in files:

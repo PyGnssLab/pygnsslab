@@ -921,7 +921,7 @@ def build_parser() -> argparse.ArgumentParser:
         map_opts(sp)
         sp.add_argument("--set", nargs="+", metavar="NAME=VALUE", action="extend",
                         help="any other setting of the configuration, e.g. outlier_sigma=5 slip.gf_threshold=0.05 "
-                             "(docs/guide.md lists them)")
+                             "(the documentation of this engine lists them)")
         sp.add_argument("-o", "--out", "--output", help="write the solution to this file: .kml (Google Earth), .gpx, .geojson, .snx (SINEX, static solutions), otherwise CSV")
         sp.add_argument("--plot", help="write an overview figure to this file (PNG, PDF or SVG; needs matplotlib)")
         sp.add_argument("--ref", nargs=3, type=float, metavar=("X", "Y", "Z"), help="reference ECEF coordinates [m]")

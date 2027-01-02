@@ -129,7 +129,7 @@ def _blocks(path: Path):
     return re.findall(r"(?ms)^```(\w*)\n(.*?)^```$", path.read_text(encoding="utf-8"))
 
 
-DOCUMENTS = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
+DOCUMENTS = [ROOT / "README.md", *(p for p in sorted((ROOT / "docs").rglob("*.md")) if "_build" not in p.parts)]
 
 
 def test_documents_use_only_the_public_interface():
@@ -157,7 +157,9 @@ def test_documented_commands_are_accepted():
                 try:
                     with contextlib.redirect_stderr(message):
                         parser.parse_args(words)
-                except SystemExit:
+                except SystemExit as stop:
+                    if stop.code == 0:                                # --version
+                        continue
                     wrong.append(f"{path.name}: {m[1]}: {message.getvalue().splitlines()[-1]}")
     assert count > 50 and not wrong, "\n".join(wrong)
 

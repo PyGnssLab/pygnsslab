@@ -697,7 +697,7 @@ frequencies. What happens to its wide and narrow lane?
 * Simplifications: the wide lanes are rounded one by one, not searched together. Code biases are
   taken at the first epoch and kept for the whole session. Phase biases are those of each epoch, which
   matters for products that give the L5 bias of some GPS satellites every 15 minutes ([chapter 20](20-glonass.md)).
-* `docs/guide.md`, sections 6 and 8, and `studies/ppp_ar_convergence` describe the options, the rules and the tests.
+* The guide ([two frequencies](../docs/guide/ppp-ambiguities.md), [three](../docs/guide/ppp-uncombined.md)) and `studies/ppp_ar_convergence` describe the options, the rules and the tests.
 
 ## Further reading
 

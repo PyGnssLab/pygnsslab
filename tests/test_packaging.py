@@ -23,7 +23,7 @@ def test_every_link_of_the_description_leads_somewhere():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     setup = _setup()
     links = _links(setup.description(readme, "v" + setup.version()))
-    assert len(links) == len(_links(readme)) > 50
+    assert len(links) == len(_links(readme)) > 20
     files = 0
     for link in links:
         assert re.match(r"https?://", link), link
@@ -31,7 +31,7 @@ def test_every_link_of_the_description_leads_somewhere():
         if m:
             files += 1
             assert (ROOT / m[1]).exists(), link
-    assert files > 40
+    assert files > 5
 
 
 def test_links_of_the_description():

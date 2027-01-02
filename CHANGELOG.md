@@ -4,6 +4,13 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
+## Not released yet
+
+- **The documentation is on the website**: https://pygnsslab.github.io/pygnsslab/, with a search, one page per topic, a page for every command and a reference of all public functions and settings.
+  It is made from `docs/` and published by itself after every change (`.github/workflows/docs.yml`). The README is short now; its long parts are the pages Features, Accuracy and Limitations.
+- Every page of the guide can be read and run on its own; `docs/check_guide.py` does that.
+- The docstring of `ppp_auto` named `"gpt2w"` as the default troposphere model; it has been `"vmf3"` since 0.4.0.
+
 ## 0.9.1 (2027-01-02)
 
 The first version on PyPI: `pip install pygnsslab`. The results of 0.9.0 do not change.

@@ -20,7 +20,7 @@ is still looking for the ambiguities are as good as the others. (Baselines of 23
 station in `results/smoothing.txt`.)
 
 **With a receiver in motion** (Zenodo 19347614, 1 Hz, 50 minutes through a city towards the base,
-[README](../../README.md#validation)) there is no reference trajectory, only an RTKLIB solution of the same data. Compared at the 550
+[documentation](../../docs/accuracy.md#moving-receivers-open-data-from-zenodo)) there is no reference trajectory, only an RTKLIB solution of the same data. Compared at the 550
 epochs where two variants of RTKLIB are fixed and agree within 3 cm:
 
 | | fixed epochs of the drive | median difference to RTKLIB | more than 5 cm | more than 10 cm |
