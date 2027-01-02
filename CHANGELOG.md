@@ -4,7 +4,7 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
-## 0.9.0 (2027-01-01)
+## 0.9.0 (2027-01-02)
 
 **The public interface is fixed with this version** ([docs/interface.md](docs/interface.md)): what stays, what may change, and how long an old name works. `tests/interface.json` holds all names, arguments and default
 values, and a test fails if one of them changes. Until 1.0.0 only corrections are planned.

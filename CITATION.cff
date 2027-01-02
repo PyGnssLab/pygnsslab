@@ -9,7 +9,7 @@ authors:
   - family-names: Altuntas
     given-names: Cemali
 version: 0.9.0
-date-released: 2027-01-01
+date-released: 2027-01-02
 license: MIT
 repository-code: https://github.com/PyGnssLab/pygnsslab
 url: https://pygnsslab.github.io
