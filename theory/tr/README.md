@@ -72,7 +72,7 @@ ya örneklerinde hesaplanmış ya da pygnsslab ile ölçülmüştür; son durumd
 
 Her bölümün biçimi aynıdır: yanıtladığı soru, türetmelerin bütün adımlarıyla açıklama, elle ya da birkaç satır Python ile hesaplanan sayılar, özet, alıştırmalar (çözümleri ek D'de) ve içeriğin pygnsslab'da nerede kullanıldığı.
 
-Aksi belirtilmedikçe Python örneklerine yalnızca NumPy gerekir. Altlarında yazan sayılar elle girilmemiştir: bir test her örneği çalıştırır ve çıktısını karşılaştırır (`python theory/check_examples.py`).
+Aksi belirtilmedikçe Python örneklerine yalnızca NumPy (2.0 ya da daha yeni sürüm) gerekir. Altlarında yazan sayılar elle girilmemiştir: bir test her örneği çalıştırır ve çıktısını karşılaştırır (`python theory/check_examples.py`).
 
 ## Gösterim
 
