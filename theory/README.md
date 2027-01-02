@@ -80,7 +80,7 @@ Every chapter has the same form: the question it answers, the explanation with a
 worked through by hand or with a few lines of Python, a summary, exercises (solutions in appendix D), and where the
 content is used in pygnsslab.
 
-The Python examples need only NumPy unless they say otherwise. The numbers printed below them are not typed by hand: a
+The Python examples need only NumPy (version 2.0 or newer) unless they say otherwise. The numbers printed below them are not typed by hand: a
 test runs every example and compares its output (`python theory/check_examples.py`).
 
 ## Notation
