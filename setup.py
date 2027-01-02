@@ -6,8 +6,6 @@ It is README.md, with links that also work outside of GitHub: the relative ones 
 import re
 from pathlib import Path
 
-from setuptools import setup
-
 HERE = Path(__file__).resolve().parent
 REPOSITORY = "PyGnssLab/pygnsslab"
 
@@ -38,6 +36,8 @@ def description(text: str, tag: str) -> str:
 
 
 if __name__ == "__main__":
+    from setuptools import setup                                    # only to build: the test of this file does without it
+
     setup(
         long_description=description((HERE / "README.md").read_text(encoding="utf-8"), f"v{version()}"),
         long_description_content_type="text/markdown",
