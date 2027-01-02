@@ -540,11 +540,12 @@ def cmd_relative(args) -> int:
             nav = [dl.nav(date)]
         antex = args.antex
         if antex is None:
-            from .download import DownloadError
+            from .download import DownloadError, say_if_silent
 
             try:
                 antex = (dl or _downloader(args)).antex(date)
-            except DownloadError:
+            except DownloadError as exc:
+                say_if_silent(exc, "no antenna calibrations are used")
                 antex = None
         if base_pos is None and args.compare and not args.moving_base:
             base_pos = reference_position(bas.header.station, date, _downloader(args))
@@ -590,7 +591,7 @@ def cmd_relative(args) -> int:
 
 
 def cmd_ins(args) -> int:
-    from .download import DownloadError
+    from .download import DownloadError, say_if_silent
     from .inertial import InsConfig
     from .io import read_imu
     from .pipeline import ins_files, reference_position, resolve_products
@@ -633,8 +634,8 @@ def cmd_ins(args) -> int:
         if args.antex is None:
             try:
                 files["antex"] = dl.antex(date)
-            except DownloadError:
-                pass
+            except DownloadError as exc:
+                say_if_silent(exc, "no antenna calibrations are used")
         base_pos = np.array(args.base_position, dtype=float) if args.base_position else None
         if base_pos is None and args.compare and base.header.station:
             base_pos = reference_position(base.header.station, date, dl)
@@ -803,11 +804,12 @@ def cmd_nrtk(args) -> int:
             nav = [dl.nav(date)]
         antex = args.antex
         if antex is None:
-            from .download import DownloadError
+            from .download import DownloadError, say_if_silent
 
             try:
                 antex = (dl or _downloader(args)).antex(date)
-            except DownloadError:
+            except DownloadError as exc:
+                say_if_silent(exc, "no antenna calibrations are used")
                 antex = None
         master = _observations(args.master)
         aux = [_observations(a) for a in args.aux]

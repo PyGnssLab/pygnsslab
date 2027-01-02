@@ -4,6 +4,13 @@ All notable changes of pygnsslab. Versions follow
 [semantic versioning](https://semver.org/) (0.x: the interface may still
 change between minor versions).
 
+## Not released yet
+
+- **A server that does not answer is no longer reported as a missing file.** pygnsslab said "no observation file found" although the archive had only closed the connection. It now asks four times and then names the server
+  (`ServerUnavailable`, a kind of `DownloadError`). The failed listing is not remembered, so that the next try can succeed.
+- If a server was silent, PPP could go on without clocks, biases or antenna calibrations, or with products of second choice. That is now an error; baselines without antenna calibrations and the search for reference
+  coordinates go on with a warning. Files that do not exist are treated as before.
+
 ## 0.9.2 (2027-01-02)
 
 The page on PyPI leads to the documentation on the website. The code and its results are those of 0.9.1.

@@ -322,3 +322,155 @@ def test_listing_names_are_stripped(monkeypatch):
     assert client.list_dir("https://cddis.nasa.gov/archive/gnss/products/2394/") == [
         "WUM0MGXRAP_20253310000_01D_01D_OSB.BIA.gz"
     ]
+
+
+# ---------------------------------------------------------------------------
+# a server that does not answer is not an empty directory
+# ---------------------------------------------------------------------------
+
+class _Server:
+    """A real server on this computer that closes the first connections without a word, as BKG did on 2027-01-02."""
+
+    def __init__(self, silent=0, files=(), missing_is=404):
+        import http.server
+        import threading
+
+        outer, self.silent, self.files, self.requests = self, silent, dict(files), []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                outer.requests.append(self.path)
+                if outer.silent > 0:
+                    outer.silent -= 1
+                    self.close_connection = True
+                    return
+                names = [f.rsplit("/", 1)[1] for f in outer.files if f.rsplit("/", 1)[0] + "/" == self.path]
+                data = outer.files.get(self.path) or "".join(f'<a href="{n}">x</a>' for n in names).encode()
+                self.send_response(200 if data else missing_is)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@pytest.fixture
+def waits(monkeypatch):
+    """The waiting times between the tries, without waiting."""
+    from pygnsslab.download import http
+
+    out = []
+    monkeypatch.setattr(http.time, "sleep", out.append)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    return out
+
+
+WTZR = "WTZR00DEU_R_20241000000_01D_30S_MO.crx.gz"
+
+
+def test_silent_server_is_asked_again(tmp_path, waits, monkeypatch):
+    with _Server(silent=3, files={f"/IGS/obs/2024/100/{WTZR}": b"data"}) as server:
+        monkeypatch.setattr(mgr, "BKG", server.url)
+        assert Downloader(tmp_path).obs("WTZR", "2024-04-09").read_bytes() == b"data"
+    assert waits == [1.5, 3.0, 6.0] and len(server.requests) == 5
+
+
+def test_silent_server_is_not_a_missing_file(tmp_path, waits, monkeypatch):
+    from pygnsslab.download import ServerUnavailable
+
+    with _Server(silent=10**6, files={f"/IGS/obs/2024/100/{WTZR}": b"data"}) as server:
+        monkeypatch.setattr(mgr, "BKG", server.url)
+        dl = Downloader(tmp_path)
+        with pytest.raises(ServerUnavailable, match=r"127\.0\.0\.1:\d+ does not answer .*Try again later.*IGS/obs/2024/100") as e:
+            dl.obs("WTZR", "2024-04-09")
+        assert "no observation file" not in str(e.value)
+        assert len(server.requests) == 4 + 3                 # one directory patiently, the three others with one try each
+        for ask in (lambda: dl.nav("2024-04-09"), lambda: dl.stations("2024-04-09"), lambda: dl.product("sp3", "2024-04-09", "IGS")):
+            with pytest.raises(ServerUnavailable):
+                ask()
+        server.silent = 0                                    # it is back: the same object finds the file
+        assert dl.obs("WTZR", "2024-04-09").name == WTZR
+        with pytest.raises(DownloadError, match="no observation file found for ABCD") as e:
+            dl.obs("ABCD", "2024-04-09")
+        assert not isinstance(e.value, ServerUnavailable)
+
+
+def test_missing_directory_is_not_a_silent_server(tmp_path, waits, monkeypatch):
+    from pygnsslab.download import ServerUnavailable
+
+    with _Server() as server:
+        monkeypatch.setattr(mgr, "BKG", server.url)
+        with pytest.raises(DownloadError, match="no observation file found") as e:
+            Downloader(tmp_path).obs("WTZR", "2024-04-09")
+    assert not isinstance(e.value, ServerUnavailable) and waits == []
+    with _Server(missing_is=503) as server:                  # overloaded
+        monkeypatch.setattr(mgr, "BKG", server.url)
+        with pytest.raises(ServerUnavailable, match="HTTP 503"):
+            Downloader(tmp_path).obs("WTZR", "2024-04-09")
+
+
+def test_no_second_choice_because_of_a_silent_server(tmp_path):
+    """Other products are taken if a file does not exist, not if its server did not answer."""
+    from pygnsslab.download import ServerUnavailable
+
+    class Http(FakeHttp):
+        silent = ()
+
+        def fetch(self, url, dest, overwrite=False):
+            if any(s in url for s in self.silent):
+                raise ServerUnavailable("x does not answer")
+            return super().fetch(url, dest, overwrite)
+
+    day, base = "2024-04-09", f"{mgr.AIUB}/CODE/2024/COD0OPSFIN_"
+    orbits = [f"{base}{d}0000_01D_05M_ORB.SP3.gz" for d in ("2024099", "2024100", "2024101")]
+    rest = [f"{base}20241000000_{x}.gz" for x in ("01D_30S_CLK.CLK", "01D_01D_ERP.ERP", "01D_01D_OSB.BIA")] + [f"{mgr.IGS_FILES}/station/general/igs20.atx.gz"]
+    for k, silent in enumerate([(), ("OSB.BIA",), ("CLK.CLK",), ("igs20.atx",), ("2024101",)]):
+        dl = Downloader(tmp_path / str(k))
+        dl.http = Http(existing=orbits + rest)
+        dl.http.silent = silent
+        if silent:
+            with pytest.raises(ServerUnavailable):
+                dl.ppp_products(day)
+        else:
+            assert None not in dl.ppp_products(day).values()
+    dl = Downloader(tmp_path / "missing")                    # not published: the entry is None, as before
+    dl.http = Http(existing=orbits + rest[1:])
+    assert dl.ppp_products(day)["clk"] is None
+
+
+def test_programs_that_go_on_say_so(tmp_path):
+    import warnings
+
+    from pygnsslab.download import ServerUnavailable
+    from pygnsslab.pipeline import reference_position
+
+    class Silent(FakeHttp):
+        def list_dir(self, url):
+            raise ServerUnavailable("x does not answer")
+
+        def fetch(self, url, dest, overwrite=False):
+            raise ServerUnavailable("x does not answer")
+
+    dl = Downloader(tmp_path)
+    dl.http = Silent()
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        assert reference_position("WTZR", "2024-04-09", dl) is None
+    assert len(w) == 3 and str(w[-1].message) == "WTZR is not looked up in the IGS20 frame, because x does not answer"
+    dl.http = FakeHttp()                                     # the files do not exist: no warning
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert reference_position("WTZR", "2024-04-09", dl) is None

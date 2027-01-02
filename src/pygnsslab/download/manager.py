@@ -31,7 +31,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 import numpy as np
 
 from .. import extensions, gtime
-from .http import DownloadError, HttpClient
+from .http import DownloadError, HttpClient, ServerUnavailable
 
 BKG = "https://igs.bkg.bund.de/root_ftp"
 AIUB = "https://download.aiub.unibe.ch"
@@ -220,7 +220,8 @@ class Downloader:
 
     def _from_listing(self, dirs: Sequence[str], pattern: str, subdir: str, rank=None) -> Optional[Path]:
         """Find the first file matching ``pattern`` in the listed directories.
-        Files of this computer are used where they are."""
+        Files of this computer are used where they are.  If nothing is found and
+        a server did not answer, that is the error: the file may be there."""
         rx = re.compile(pattern, re.IGNORECASE)
         for d in dirs:
             here = _local(d)
@@ -233,17 +234,21 @@ class Downloader:
             return hit
         if self.offline:
             return None
+        silent = None
         for d in dirs:
             if _local(d) is not None:
                 continue
-            names = [n for n in self.http.list_dir(d) if rx.fullmatch(n)]
-            if not names:
-                continue
-            names.sort(key=rank if rank else None)
             try:
-                return self.http.fetch(d.rstrip("/") + "/" + names[0], self.cache_dir / subdir / names[0])
+                names = [n for n in self.http.list_dir(d) if rx.fullmatch(n)]
+                if names:
+                    names.sort(key=rank if rank else None)
+                    return self.http.fetch(d.rstrip("/") + "/" + names[0], self.cache_dir / subdir / names[0])
+            except ServerUnavailable as exc:
+                silent = silent or exc
             except DownloadError:
                 continue
+        if silent is not None:
+            raise silent
         return None
 
     def _first_existing(self, urls: Iterable[str], subdir: str) -> Optional[Path]:
@@ -258,6 +263,8 @@ class Downloader:
         for u in urls:
             try:
                 return self.http.fetch(u, self.cache_dir / subdir / u.rsplit("/", 1)[-1])
+            except ServerUnavailable:
+                raise                                    # not the second choice because the first could not be asked for
             except DownloadError:
                 continue
         return None
@@ -513,6 +520,8 @@ class Downloader:
         for d in days:
             try:
                 out.append(self.product("sp3", t + np.timedelta64(d, "D"), ac, campaign, solution))
+            except ServerUnavailable:
+                raise
             except DownloadError:
                 if d == 0:
                     raise
@@ -529,6 +538,8 @@ class Downloader:
         product when the analysis centre does not provide OSBs."""
         try:
             return self.product("bia", date, ac, campaign, solution)
+        except ServerUnavailable:
+            raise
         except DownloadError:
             return self.product("dcb", date)
 
@@ -612,11 +623,17 @@ class Downloader:
             return best
 
         url = f"{IGS_FILES}/station/general/pcv_archive/"
-        best = None if self.offline else pick(self.http.list_dir(url))
+        best, silent = None, None
+        try:
+            best = None if self.offline else pick(self.http.list_dir(url))
+        except ServerUnavailable as exc:
+            silent = exc
         if best is None:
             # no listing (offline): the newest suitable version in the cache
             d = self.cache_dir / "antex"
             best = pick([p.name for p in d.iterdir()]) if d.is_dir() else None
+            if best is None and silent is not None:
+                raise silent
             if best is None:
                 return None
         return self._first_existing([url + best[1]], "antex")
@@ -790,7 +807,8 @@ class Downloader:
 
         Returns a dictionary with the keys ``sp3`` (list of paths), ``clk``,
         ``erp``, ``bias`` and ``antex``; entries that are not available are
-        ``None`` (only the orbit is mandatory).  For ambiguity resolution
+        ``None`` (only the orbit is mandatory).  A server that does not answer
+        is an error, because the entry may be available.  For ambiguity resolution
         the satellite attitude (``attitude``) and the ANTEX version in use
         at the time (``satellite_antex``) are fetched as well.
         """
@@ -798,10 +816,14 @@ class Downloader:
         for key, fn in (("clk", self.clk), ("erp", self.erp), ("bias", self.bias)):
             try:
                 out[key] = fn(date, ac, campaign, solution)
+            except ServerUnavailable:
+                raise
             except DownloadError:
                 out[key] = None
         try:
             out["antex"] = self.antex(date)
+        except ServerUnavailable:
+            raise
         except DownloadError:
             out["antex"] = None
         if ambiguity_resolution:
@@ -811,6 +833,8 @@ class Downloader:
             ):
                 try:
                     out[key] = fn()
+                except ServerUnavailable:
+                    raise
                 except DownloadError:
                     out[key] = None
             if out.get("satellite_antex") == out.get("antex"):

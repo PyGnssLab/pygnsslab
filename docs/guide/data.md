@@ -29,3 +29,17 @@ NASA CDDIS needs an Earthdata account; put the credentials for
 `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD`. Products of analysis centres
 other than CODE and the IGS (e.g. `ac="WUM"`) are then taken from CDDIS
 automatically; `source="cddis"` forces it for the others.
+
+## If a server does not answer
+
+Public archives are sometimes overloaded or out of service. A server that gives no answer is asked four times, with pauses of some seconds.
+Then there is an error that names it:
+
+```
+error: igs.bkg.bund.de does not answer (Remote end closed connection without response). Try again later, ...
+```
+
+- This is different from `no observation file found for ABCD on 2024-100 (bkg)`: there the server did answer, and the station, the day or the name is wrong.
+- Files that were complete before are in the cache and are not downloaded again.
+- Observations and broadcast ephemerides are at NASA CDDIS as well (login as above): `Downloader(archive="cddis")`, or `--archive cddis` on the command line.
+- If a program can go on without the file, a warning says what is missing.

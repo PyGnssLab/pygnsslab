@@ -21,7 +21,7 @@ import numpy as np
 from . import extensions, gtime
 from ._renamed import old_order, renamed_arguments
 from .constants import C
-from .download import Downloader, DownloadError
+from .download import Downloader, DownloadError, say_if_silent
 from .io import read_as
 from .io.antex import Antex, CombinedAntex
 from .io.bias import BiasData
@@ -1016,7 +1016,8 @@ def relative_auto(
     model = troposphere_model(troposphere, date, dl)
     try:
         antex = dl.antex(date)
-    except DownloadError:
+    except DownloadError as exc:
+        say_if_silent(exc, "no antenna calibrations are used")
         antex = None
     source = "given"
     if cfg.moving_base:
@@ -1058,17 +1059,18 @@ def reference_position(station: str, date, downloader: Optional[Downloader] = No
         xyz = read_sinex(dl.sinex(date)).coordinates(sta)
         if xyz is not None:
             return xyz
-    except (DownloadError, ValueError):
-        pass
+    except (DownloadError, ValueError) as exc:
+        say_if_silent(exc, f"{sta} is not looked up in the daily coordinates of CODE")
     try:
         xyz = read_sinex(dl.euref_sinex(date)).coordinates(sta)
         if xyz is not None:
             return xyz
-    except (DownloadError, ValueError):
-        pass
+    except (DownloadError, ValueError) as exc:
+        say_if_silent(exc, f"{sta} is not looked up in the daily coordinates of the EPN")
     try:
         xyz = read_sinex(dl.reference_frame()).coordinates(sta, date)
-    except (DownloadError, ValueError):
+    except (DownloadError, ValueError) as exc:
+        say_if_silent(exc, f"{sta} is not looked up in the IGS20 frame")
         return None
     if xyz is not None:
         _warn_extrapolated(sta, date)
@@ -1312,8 +1314,8 @@ def troposphere_model(
             paths = [dl.vmf3_sites(d, "V3GR", version) for d in days[:-1]]
             try:
                 paths.append(dl.vmf3_sites(days[-1], "V3GR", version))
-            except DownloadError:
-                pass                  # the epoch 00 UT of the next day is in its file only
+            except DownloadError as exc:                   # the epoch 00 UT of the next day is in its file only
+                say_if_silent(exc, "the troposphere of 00 UT of the next day is not used")
             return VMF3Sites.read(paths, dl.vmf3_stations(), fallback=grid, apply_gradients=gradients)
         except (DownloadError, ValueError) as exc:
             warnings.warn(f"site-wise VMF3 not available ({exc}); using the VMF3 grid", stacklevel=2)
@@ -1406,8 +1408,8 @@ def station_coordinates(
             break
         try:
             take(read_sinex(getter()), label, epoch)
-        except (DownloadError, ValueError):
-            continue
+        except (DownloadError, ValueError) as exc:
+            say_if_silent(exc, f"no coordinates are taken from {label}")
     old = [n for n in names if out.sources.get(n) == "IGS20"]
     if old:
         _warn_extrapolated(" ".join(old), date)
@@ -1720,7 +1722,8 @@ def network_rtk_auto(
     model = _gpt_or_none(troposphere, dl, date, start, end)
     try:
         antex = dl.antex(date)
-    except DownloadError:
+    except DownloadError as exc:
+        say_if_silent(exc, "no antenna calibrations are used")
         antex = None
     rcfg = rover_config or default_rover_config(
         systems=cfg.systems, mode=mode, elevation_mask=cfg.elevation_mask,
